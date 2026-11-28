@@ -3,25 +3,25 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,500;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
 <style>
 /* Layout: a three-pane course reader. Black top bar with personal stats, unit menu on the left, a serif reading column in the middle, the tutor on the right. Two typefaces: Plex Sans for the interface, Source Serif for reading. */
 :root{
-  --ground:#f5f6f4; --sheet:#ffffff; --ink:#1b1f1d; --muted:#59605c; --line:#dde2df; --soft:#efeee8;
+  --ground:#f4f8f5; --sheet:#ffffff; --ink:#10241c; --muted:#4c5f57; --line:#cfdcd5; --soft:#efeee8;
   --bar:#006747; --bar-ink:#ffffff; --yellow:#006747; --yellow-ink:#ffffff; --yellow-soft:#e3efe8;
   --def:#6f6527; --def-soft:#f3f0dd; --gold:#6f6527;
   --gain:#1b7643; --loss:#b3342a; --gain-soft:#dcefe1; --loss-soft:#f6dfdb;
-  --ui:"IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ui:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   --read:"Source Serif 4",Georgia,"Times New Roman",serif;
   --r:10px;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --ground:#111110; --sheet:#1a1a18; --ink:#ebeae4; --muted:#a3a198; --line:#2e2d29; --soft:#22211e;
+  --ground:#0d1c16; --sheet:#13261e; --ink:#e6efe9; --muted:#a3b5ac; --line:#2a4136; --soft:#22211e;
   --bar:#003d2a; --bar-ink:#ecebe6; --yellow:#2f9e6f; --yellow-ink:#ffffff; --yellow-soft:#173a2b;
   --def:#f5c400; --def-soft:#2a2410; --gold:#f5c400;
   --gain:#62c98a; --loss:#ef7d70; --gain-soft:#163222; --loss-soft:#3b1e1a; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --ground:#111110; --sheet:#1a1a18; --ink:#ebeae4; --muted:#a3a198; --line:#2e2d29; --soft:#22211e;
+  --ground:#0d1c16; --sheet:#13261e; --ink:#e6efe9; --muted:#a3b5ac; --line:#2a4136; --soft:#22211e;
   --bar:#003d2a; --bar-ink:#ecebe6; --yellow:#2f9e6f; --yellow-ink:#ffffff; --yellow-soft:#173a2b;
   --def:#f5c400; --def-soft:#2a2410; --gold:#f5c400;
   --gain:#62c98a; --loss:#ef7d70; --gain-soft:#163222; --loss-soft:#3b1e1a; color-scheme:dark}
@@ -30,7 +30,7 @@ html,body{height:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.55 var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
-h1,h2,h3,h4{margin:0;font-family:var(--ui);text-wrap:balance;letter-spacing:-.005em}
+h1,h2,h3,h4{margin:0;font-family:"Bricolage Grotesque",var(--ui);text-wrap:balance;letter-spacing:-.005em}
 p{margin:0}
 a{color:inherit}
 .hidden{display:none!important}

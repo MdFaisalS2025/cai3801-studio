@@ -62,26 +62,35 @@ function agentMessages(p,v,prompt){const contract=`REQUIRED FUNCTION: ${p.sig}, 
   if(!v)return [{role:"user",content:`${AGENT_RULES}\n\n${contract}\n\nSTUDENT'S REQUEST:\n${prompt}`}];
   return [{role:"user",content:`${AGENT_RULES}\n\n${contract}\n\nCURRENT APP:\n\`\`\`html\n${v.code}\n\`\`\`\n\nSTUDENT'S CHANGE REQUEST:\n${prompt}\n\nReturn the full updated HTML document.`}];}
 let buildBusy=false;
+function benchCoach(p,S,v){const n=p.tests.length;
+  if(buildBusy)return ["wow",`<div class="row"><span class="assembly" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>The code agent is writing your app. The tests run as soon as it's done.</span></div>`];
+  if(!v)return ["happy","Say who uses the app and the rule for each tricky case. The tests check the edges, like a number exactly at the limit."];
+  if(v.pass==null)return ["wow","Running the tests…"];
+  if(v.pass===n)return ["happy",S.done?"Built and explained. Try another project, or think of an input that could still break this one.":"All tests pass. Last step: explain how your app decides, in your own words."];
+  const left=n-v.pass;return [v.pass?"meh":"sad",`${left} ${left===1?"test":"tests"} to go. ${esc((v.fails&&v.fails[0])||"Look at what the failing tests expected.")}`];}
 function vBuild(){const b=B(),p=PJ[b.cur],S=b[p.id],v=S.versions[S.sel]||S.versions[S.versions.length-1],first=!S.versions.length;
-  const draft=(b.draft||{})[p.id]||"";const prevPrompt=v?v.prompt:null;const live=pscore(draft,prevPrompt?{}:null);
+  const draft=(b.draft||{})[p.id]||"";const prevPrompt=v?v.prompt:null;const live=pscore(draft,prevPrompt?{}:null);const n=p.tests.length;const [mood,say]=benchCoach(p,S,v);
+  const lamp=(t,i)=>{const r=v&&v.results?v.results[i]:null;return `<span class="lamp ${r?(r.ok?"ok":"no"):""}" title="${esc(t[2])}"><i></i>Test ${i+1}</span>`;};
   return `<div class="page"><h2>App Builder</h2><p class="soft lede">Describe an app. The AI writes it. The tests tell you what your prompt missed.</p>
-  <div class="tabs" role="tablist">${PROJECTS.map(x=>{const s=b[x.id],last=s.versions[s.versions.length-1];return `<button role="tab" aria-selected="${x.id===p.id}" data-bproj="${x.id}">${esc(x.title)} <span class="soft small">${s.done?"✓":last?last.pass+"/"+x.tests.length:""}</span></button>`;}).join("")}</div>
+  <div class="bproj" role="tablist" aria-label="Projects">${PROJECTS.map(x=>{const s=b[x.id],last=s.versions[s.versions.length-1];return `<button role="tab" aria-selected="${x.id===p.id}" data-bproj="${x.id}"><b>${esc(x.title)}</b><span class="tiny soft">${esc(x.tool)}</span><span class="mini" aria-label="${s.done?"Done":last&&last.pass!=null?last.pass+" of "+x.tests.length+" tests pass":"Not built yet"}">${x.tests.map((t,i)=>{const r=last&&last.results?last.results[i]:null;return `<i class="${r?(r.ok?"ok":"no"):""}"></i>`;}).join("")}</span></button>`;}).join("")}</div>
+  <div class="bench"><div class="lamps ${v&&v.pass==null||buildBusy?"run":""}" aria-label="Test results">${p.tests.map(lamp).join("")}<span class="score">${v&&v.pass!=null?v.pass:"–"}/${n}<small>tests pass</small></span></div>
+   <div class="coach">${dotSVG(mood,"bob")}<div class="say" aria-live="polite">${say}</div></div></div>
   <div class="grid2"><section class="card"><div class="hd"><h3>${esc(p.title)}</h3><span class="pill g">${esc(p.tool)}</span></div><p>${esc(p.brief)}</p>
     <p class="small"><b>Your app must have:</b> <code>${esc(p.sig)}</code> returning ${esc(p.ret)}.</p>
     <details><summary class="small">Data the agent gets</summary><pre class="code">${esc(JSON.stringify(p.data,null,1))}</pre></details>
-    <h3 style="margin-top:6px">Tests</h3><div class="tw"><table class="t"><tr><th>Input</th><th>Expected</th>${v?"<th></th>":""}</tr>${p.tests.map((t,i)=>{const r=v&&v.results?v.results[i]:null;return `<tr><td class="small"><code>${esc(p.fn)}(${esc(t[0].map(x=>JSON.stringify(x)).join(", "))})</code><div class="tiny soft">${esc(t[2].split(".")[0])}</div></td><td class="small"><code>${esc(JSON.stringify(t[1]))}</code></td>${v?`<td class="small">${r?(r.ok?'<b class="ok">✓</b>':`<b class="bad">✗</b><div class="tiny soft">got ${esc(String(r.got).slice(0,60))}</div>`):""}</td>`:""}</tr>`;}).join("")}</table></div></section>
-   <section class="card"><h3>${first?"1. Describe your app":"Ask for a change"}</h3>
+    <h3 style="margin-top:6px">Tests</h3><div class="tw"><table class="t"><tr><th>Test</th><th>Expected</th>${v?"<th></th>":""}</tr>${p.tests.map((t,i)=>{const r=v&&v.results?v.results[i]:null;return `<tr><td class="small"><b>${i+1}.</b> <code>${esc(p.fn)}(${esc(t[0].map(x=>JSON.stringify(x)).join(", "))})</code><div class="tiny soft">${esc(t[2].split(".")[0])}</div></td><td class="small"><code>${esc(JSON.stringify(t[1]))}</code></td>${v?`<td class="small">${r?(r.ok?'<b class="ok">✓</b>':`<b class="bad">✗</b><div class="tiny soft">got ${esc(String(r.got).slice(0,60))}</div>`):""}</td>`:""}</tr>`;}).join("")}</table></div></section>
+   <section class="card"><h3>${first?"Describe your app":"Ask for a change"}</h3>
     <p class="small soft">${first?"Say what it does, who uses it, what data to use, how it should look, and the rules for tricky cases.":"Say exactly what to fix. The AI keeps the rest."}</p>
     <textarea id="bprompt" aria-label="Your prompt to the code agent" placeholder="${first?"Build an app for a sales rep that…":"The test for … failed. Change it so…"}">${esc(draft)}</textarea>
     <div id="blive">${chipsFor(live)}</div>
     <div class="row"><button class="btn" id="bgo" ${buildBusy?"disabled":""}>${buildBusy?"Building…":first?"Build it":"Update the app"}</button>${!sampleOK?`<button class="btn alt" data-bexample="${p.id}">See an example build</button>`:""}<span class="small soft" id="bstat" aria-live="polite">${sampleOK?"Runs on "+esc(AI.label):"No AI model here: you can still load an example and run the tests."}</span></div>
     ${v&&v.fails&&v.fails.length&&!buildBusy?`<div class="note small"><b>What to add to your next prompt:</b><ul>${v.fails.slice(0,3).map(f=>`<li>${esc(f)}</li>`).join("")}</ul></div>`:""}</section></div>
-  ${v?`<section class="card"><div class="hd"><h3>Your app · version ${S.versions.indexOf(v)+1}</h3><span class="${v.pass===p.tests.length?"ok":"warn"}"><b>${v.pass==null?"…":v.pass}/${p.tests.length} tests pass</b></span></div>
-   <iframe id="bframe" class="bframe" sandbox="allow-scripts allow-forms" title="Your app preview"></iframe>
-   <div class="row"><span class="small soft">Versions:</span>${S.versions.map((x,i)=>`<button class="chip vchip ${x===v?"on":""}" data-bver="${i}" title="${esc(x.prompt.slice(0,120))}">v${i+1} · ${x.pass==null?"?":x.pass}/${p.tests.length}</button>`).join("")}</div>
+  ${v?`<section class="card"><div class="hd"><h3>Your app, version ${S.versions.indexOf(v)+1}</h3><span class="${v.pass===n?"ok":"warn"}"><b>${v.pass==null?"…":v.pass}/${n} tests pass</b></span></div>
+   <div class="browser"><div class="chrome"><i></i><i></i><i></i><span>${esc(p.id)}-v${S.versions.indexOf(v)+1}.html</span></div><iframe id="bframe" class="bframe" sandbox="allow-scripts allow-forms" title="Your app preview"></iframe></div>
+   <div class="row"><span class="small soft">Versions:</span><span class="vline">${S.versions.map((x,i)=>`<button class="chip vchip ${x===v?"on":""} ${x.pass===n?"full":""}" data-bver="${i}" title="${esc(x.prompt.slice(0,120))}">v${i+1}: ${x.pass==null?"?":x.pass}/${n}</button>`).join("")}</span></div>
    <details><summary class="small">Prompt for this version</summary><div class="work">${esc(v.prompt)}</div></details>
    <details><summary class="small">See the code (${v.code.split("\n").length} lines)</summary><pre class="code">${esc(v.code)}</pre></details></section>`:""}
-  ${v&&v.pass===p.tests.length?`<section class="card"><h3>${S.done?"Explained ✓":"Last step: explain your app"}</h3><p class="small soft">In your own words. Your TA reads these. This is how you show you're growing alongside the AI, not just using it.</p>
+  ${v&&v.pass===n?`<section class="card"><h3>${S.done?"Explained ✓":"Last step: explain your app"}</h3><p class="small soft">In your own words. Your TA reads these. This is how you show you're growing alongside the AI, not just using it.</p>
    <label class="small"><b>How does your app decide?</b><textarea id="bex0">${esc(S.explain[0])}</textarea></label>
    <label class="small"><b>What input could still break it, and how would you test that?</b><textarea id="bex1">${esc(S.explain[1])}</textarea></label>
    <div class="row"><button class="btn" data-bexplain="${p.id}">${S.done?"Update":"Save (+60 XP)"}</button></div></section>`:""}

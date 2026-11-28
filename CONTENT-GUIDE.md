@@ -23,6 +23,22 @@ the point of the course.
 | 13 | Agents across the business: marketing, operations, supply chain, management | 8.1 (draft), 3.4 | Test set for one function's agent | |
 | 14 | Final project demo | 9.1 | Agent with a human gate | |
 
+### Proposed topics for owners (from the meeting: 8 to 10 topics, 2 per person)
+
+Put your name next to two topics in the team chat, then fill in the Owner column above.
+
+| Topic | Weeks |
+|---|---|
+| 1. AI vs analytics for business: the key terms | 1 |
+| 2. Generative AI and prompting (system vs user prompts) | 2 |
+| 3. Inside LLMs: tokens, temperature, grounding, company use | 3 |
+| 4. Descriptive and diagnostic analytics with an LLM | 4, 5 |
+| 5. Predictive and prescriptive analytics | 6, 7 |
+| 6. Dashboards and storytelling (Tableau) | 8, 9 |
+| 7. Automating workflows (Make), workflows vs agents | 10, 11 |
+| 8. Guardrails and the human gate | 12 |
+| 9. Agents across the business, final project | 13, 14 |
+
 "Draft" readings were written to fill gaps in the new order. The topic owner reviews and rewrites
 them, then removes `draft:true`.
 

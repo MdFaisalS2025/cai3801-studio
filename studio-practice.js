@@ -165,7 +165,7 @@ function bindRole(){const f=$("#askvp");const R=ST.role;if(!R)return;const c=$("
 const RV_GAP=[1,3,7,14,30],RV_CAP=3;
 function rvToday(){return Math.floor(Date.now()/86400000);}
 function rvDue(){const L=ST.leit||{},t=rvToday();
-  const past=LESSONS.filter(l=>l.w<NOW&&PRACTICE[l.acts[1][4].practice]);
+  const past=LESSONS.filter(l=>l.w<NOW&&quizFor(l.w));
   const miss=l=>ST.quiz["w"+l.w]&&!ST.quiz["w"+l.w].ok?0:1;
   return past.filter(l=>!L[l.w]||L[l.w].due<=t).sort((x,y)=>miss(x)-miss(y)||((L[x.w]||{box:0}).box-(L[y.w]||{box:0}).box)||x.w-y.w);}
 function rvState(){const R=(ST.review=ST.review||{});const t=rvToday();if(!R.day||R.day.d!==t)R.day={d:t,n:0};return R;}
@@ -175,7 +175,7 @@ function reviewCard(){const R=rvState();const t=rvToday();let cur=R.cur&&R.cur.d
   if(!cur&&(!due.length||R.day.n>=RV_CAP)){const L=ST.leit||{};const next=Object.values(L).map(x=>x.due).filter(d=>d>t).sort((a,b)=>a-b)[0];
     return `<section class="card"><div class="hd"><h3>Quick review</h3><span class="pill g">Done for today</span></div><p class="small">${R.day.n?`You reviewed ${R.day.n} today.`:"Nothing due today."} ${next?`Next one comes back in ${next-t} day${next-t>1?"s":""}.`:""}</p>${calibLine()}</section>`;}
   if(!cur){cur=R.cur={d:t,w:due[0].w};}
-  const l=LV(cur.w),P=PRACTICE[l.acts[1][4].practice],a=cur.pick!=null;
+  const l=LV(cur.w),P=quizFor(cur.w),a=cur.pick!=null;
   const left=Math.min(RV_CAP-R.day.n,due.filter(x=>x.w!==cur.w).length+(a?0:1));
   const head=`<div class="hd"><h3>Quick review</h3><span class="pill">Week ${cur.w}</span></div><p><b>${esc(P.q)}</b></p>`;
   if(!cur.conf)return `<section class="card">${head}<p class="small">Before you see the options: how sure are you that you remember this?</p>
@@ -189,7 +189,7 @@ function reviewCard(){const R=rvState();const t=rvToday();let cur=R.cur&&R.cur.d
 function reviewClick(e){const c=e.target.closest("[data-rconf]"),rv=e.target.closest("[data-rev]"),nx=e.target.closest("[data-rnext]");if(!c&&!rv&&!nx)return false;
   const R=rvState();
   if(c&&R.cur){R.cur.conf=c.dataset.rconf;save();render();return true;}
-  if(rv&&R.cur&&R.cur.pick==null){const w=R.cur.w,P=PRACTICE[LV(w).acts[1][4].practice],j=+rv.dataset.rev,ok=j===P.a;
+  if(rv&&R.cur&&R.cur.pick==null){const w=R.cur.w,P=quizFor(w),j=+rv.dataset.rev,ok=j===P.a;
     R.cur.pick=j;R.cur.ok=ok;R.day.n++;const L=(ST.leit=ST.leit||{});const old=(L[w]||{box:0}).box;
     const box=!ok?0:Math.min(RV_GAP.length-1,old+(R.cur.conf==="sure"?2:1));L[w]={box,due:rvToday()+(ok?RV_GAP[box]:1)};
     (ST.calib=ST.calib||[]).push({w,conf:R.cur.conf,ok,t:Date.now()});if(ST.calib.length>200)ST.calib.shift();

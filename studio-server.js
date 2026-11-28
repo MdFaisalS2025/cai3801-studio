@@ -23,7 +23,7 @@ if(SRV)(function(){
 
   /* ---- saving: to the server, never to this browser (shared computers) ---- */
   const SKIP=new Set(["queue","persona","sel"]);let tSave=null;
-  function payload(){const o={};for(const k in ST)if(!SKIP.has(k))o[k]=ST[k];if(Array.isArray(o.events)&&o.events.length>600)o.events=o.events.slice(-600);if(Array.isArray(o.plog)&&o.plog.length>400)o.plog=o.plog.slice(-400);return o;}
+  function payload(){const o={};for(const k in ST)if(!SKIP.has(k))o[k]=ST[k];if(U.promptConsent===false)delete o.plog;if(Array.isArray(o.events)&&o.events.length>600)o.events=o.events.slice(-600);if(Array.isArray(o.plog)&&o.plog.length>400)o.plog=o.plog.slice(-400);return o;}
   async function push(keep){clearTimeout(tSave);tSave=null;
     try{const r=await fetch("/api/c/me/state/studio",{method:"PUT",headers:H,body:JSON.stringify({data:payload()}),keepalive:!!keep});
       if(r.status===401){location.href="/login";return;}if(!r.ok)throw 0;warned=false;}
@@ -245,7 +245,7 @@ SUBMISSION:
       const g=guessProvider(v);if(g&&g!==p){p=g;keyProv=g;$("#gprov").value=g;toast("That's a "+PROVIDERS[g].short+" key, so I switched the provider.");}
       await useProvider(p,v,rem,m);}
     catch(err){const mm=$("#kmsg")||m;mm.textContent=(err&&err.message)||"That key didn't work.";}}
-  const _vHome2=vHome;vHome=()=>{const h=_vHome2();if(AI.provider)return h;return h.replace(/(<h2>[^<]*<\/h2>)/,`$1<section class="card" style="border-color:var(--gold)"><div class="hd"><h3>Connect your AI key</h3><button class="btn sm" data-v="aikey">Set it up</button></div><p class="small">The tutor and practice tools use your own AI key: Gemini, OpenAI, Claude, OpenRouter, Groq or Grok. Gemini and Groq are free and take about 2 minutes.</p></section>`);};
+  const _vHome2=vHome;vHome=()=>{const h=_vHome2();if(AI.provider)return h;return h.replace(/(<!--\/hero-->)/,`$1<section class="card" style="border-color:var(--gold)"><div class="hd"><h3>Connect your AI key</h3><button class="btn sm" data-v="aikey">Set it up</button></div><p class="small">The tutor and practice tools use your own AI key: Gemini, OpenAI, Claude, OpenRouter, Groq or Grok. Gemini and Groq are free and take about 2 minutes.</p></section>`);};
   const _top=topBar;topBar=function(t){const h=_top(t);return AI.provider?h:h.replace('<span class="end">','<span class="end"><button class="btn sm" data-v="aikey">Connect AI</button>');};
   document.addEventListener("click",async e=>{const t=e.target;
     if(t.closest("[data-kset]")){e.preventDefault();e.stopImmediatePropagation();await saveKey();return;}
@@ -272,6 +272,42 @@ SUBMISSION:
   PERSONAS[ROLE].nav=PERSONAS[ROLE].nav.map(n=>n[0]==="aikey"?["aikey","Account & AI key","settings"]:n);TITLES.aikey="Account & AI key";
   if(ROLE==="faculty")PERSONAS.faculty.nav=PERSONAS.faculty.nav.filter(n=>n[0]!=="settings");
   PERSONAS[ROLE].nav.push(["help","Help","info"]);VIEWS.add("help");TITLES.help="Help";
+  /* ---- small-group discussion: groups of up to 7, post first in your own words, then reply to 2 classmates ---- */
+  PERSONAS[ROLE].nav.splice(Math.min(3,PERSONAS[ROLE].nav.length),0,["discuss","Discussion","cohort"]);VIEWS.add("discuss");TITLES.discuss="Discussion";
+  const DS={w:NOW,data:null,loading:false,open:null,at:0};
+  function loadDiscuss(){if(DS.loading)return;DS.loading=true;call("GET",(ROLE==="student"?"/me/discuss/":"/class/discuss/")+DS.w).then(r=>{DS.loading=false;DS.data=r;DS.at=Date.now();if(ST.view==="discuss")render();});}
+  const wc=t=>(String(t).trim().match(/\S+/g)||[]).length;
+  const when=ts=>new Date(ts).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  function postHTML(p,replies,canReply,staffView){return `<article class="dpost"><div class="dwho"><span class="av">${esc(p.name.split(/\s+/).map(x=>x[0]).join("").slice(0,2))}</span><b>${esc(p.mine?"You":p.name)}</b><span class="tiny soft">${when(p.ts)}</span>${staffView?`<button class="link tiny" data-dremove="${p.id}">Remove</button>`:""}</div><p>${esc(p.text)}</p>
+    ${replies.map(r=>`<div class="dreply"><div class="dwho"><b>${esc(r.mine?"You":r.name)}</b><span class="tiny soft">${when(r.ts)}</span>${staffView?`<button class="link tiny" data-dremove="${r.id}">Remove</button>`:""}</div><p>${esc(r.text)}</p></div>`).join("")}
+    ${canReply?(DS.open===p.id?`<div class="dreply"><textarea id="dr-${p.id}" aria-label="Your reply to ${esc(p.name)}" placeholder="Build on their idea, ask a question, or respectfully disagree. 15+ words."></textarea><div class="row"><button class="btn sm" data-dsend="${p.id}">Post reply</button><button class="link small" data-dreply="">Cancel</button></div></div>`:`<button class="btn sm alt" data-dreply="${p.id}">Reply</button>`):""}</article>`;}
+  function vDiscuss(){const d=DS.data&&DS.data.week===DS.w?DS.data:null;if(!d||Date.now()-DS.at>60000)loadDiscuss();
+    const pick=`<label class="small">Week <select id="dweek">${LESSONS.filter(l=>ROLE!=="student"||l.w<=NOW).map(l=>`<option value="${l.w}" ${l.w===DS.w?"selected":""}>${l.w}: ${esc(l.t)}</option>`).join("")}</select></label>`;
+    let h=`<div class="page"><h2>Discussion</h2><p class="soft lede">${ROLE==="student"?"Your group: up to 7 classmates from your section. Write in your own words. No AI here.":"Students talk in groups of up to 7 from their section. Each posts first, then replies to 2 classmates."}</p>${pick}`;
+    if(!d)return h+emptyHTML("Loading…","wow")+"</div>";
+    h+=`<blockquote class="dprompt">${dotSVG("happy")}<span>${esc(d.prompt)}</span></blockquote>`;
+    if(ROLE==="student"){const steps=[["Post your answer",d.posted],["Reply to a classmate",d.replies>=1],["Reply to another",d.replies>=2]];
+      h+=`<ol class="dsteps">${steps.map(([t,ok])=>`<li class="${ok?"ok":""}">${ok?"✓ ":""}${t}</li>`).join("")}</ol>`;
+      if(!d.posted)return h+`<section class="card"><h3>Your answer</h3><p class="small soft">You'll see your group's posts after you post, so everyone's first answer is their own. 40+ words.</p><textarea id="dtext" rows="6" aria-label="Your answer">${esc(DS.draft||"")}</textarea><div class="row"><button class="btn" data-dpost>Post to my group</button><span class="small soft" id="dwc">${wc(DS.draft||"")} words</span></div></section></div>`;
+      const tops=d.posts.filter(p=>!p.replyTo),rep=id=>d.posts.filter(p=>p.replyTo===id);
+      return h+`<section class="card"><h3>Your group (${d.members} ${d.members===1?"person":"people"} so far)</h3>${tops.length>1?"":emptyHTML("You're first. Come back later to reply to classmates.")}<div class="dlist">${tops.map(p=>postHTML(p,rep(p.id),!p.mine,false)).join("")}</div></section></div>`;}
+    if(ROLE==="faculty")h+=`<details class="small"><summary><b>Change this week's question</b></summary><textarea id="dpr" rows="3" maxlength="600" style="margin-top:8px">${esc(d.prompt)}</textarea><div class="row"><button class="btn sm" data-dprompt>Save question</button><span class="tiny soft">Empty and save to go back to the default question.</span></div></details>`;
+    const ppl=d.people.slice().sort((a,b)=>a.group.localeCompare(b.group)||a.name.localeCompare(b.name));const done=ppl.filter(p=>p.posted&&p.replies>=2).length;
+    h+=`<section class="card"><h3>Who took part</h3>${ppl.length?`<p class="small"><b>${done}</b> of ${ppl.length} posted and replied twice.</p><div class="tw"><table class="t"><tr><th>Student</th><th>Group</th><th>Posted</th><th>Replies</th></tr>${ppl.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.group)}</td><td>${p.posted?"✓":"–"}</td><td>${p.replies}</td></tr>`).join("")}</table></div>`:emptyHTML("No posts this week yet.")}</section>`;
+    const G=Object.entries(d.groups).sort((a,b)=>a[0].localeCompare(b[0]));
+    h+=G.length?`<section class="card"><h3>Groups</h3>${G.map(([g,ps])=>{const tops=ps.filter(p=>!p.replyTo);return `<details><summary><b>Group ${esc(g)}</b> <span class="small soft">${tops.length} posts, ${ps.length-tops.length} replies</span></summary><div class="dlist">${tops.map(p=>postHTML(p,ps.filter(r=>r.replyTo===p.id),false,true)).join("")}</div></details>`;}).join("")}</section>`:"";
+    return h+"</div>";}
+  const _rDisc=render;render=function(){if(ST.persona&&ST.view==="discuss"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Discussion");showPane("view");$("#view").innerHTML=vDiscuss();bindView();return;}_rDisc();};
+  document.addEventListener("input",e=>{if(e.target.id==="dtext"){DS.draft=e.target.value;const c=$("#dwc");if(c)c.textContent=wc(DS.draft)+" words";}});
+  document.addEventListener("change",e=>{if(e.target.id==="dweek"){DS.w=+e.target.value;DS.data=null;DS.open=null;render();}});
+  document.addEventListener("click",async e=>{
+    const rp=e.target.closest("[data-dreply]");if(rp){DS.open=rp.dataset.dreply||null;render();const t=DS.open&&$("#dr-"+DS.open);if(t)t.focus();return;}
+    if(e.target.closest("[data-dpost]")){const t=($("#dtext")||{}).value||"";if(wc(t)<40){toast("Write at least 40 words first");return;}const r=await post("/me/discuss/"+DS.w,{text:t});if(r){DS.draft="";DS.data=null;toast("Posted. Now read your group and reply to 2 classmates.");loadDiscuss();}return;}
+    const sd=e.target.closest("[data-dsend]");if(sd){const id=sd.dataset.dsend,t=($("#dr-"+id)||{}).value||"";if(wc(t)<15){toast("Write at least 15 words");return;}const r=await post("/me/discuss/"+DS.w,{text:t,replyTo:id});if(r){DS.open=null;DS.data=null;toast("Reply posted. Well done.");loadDiscuss();}return;}
+    const rm=e.target.closest("[data-dremove]");if(rm){if(!confirm("Remove this post for everyone?"))return;const r=await post("/class/discuss/remove",{id:rm.dataset.dremove});if(r){DS.data=null;toast("Removed");loadDiscuss();}return;}
+    if(e.target.closest("[data-dprompt]")){const r=await post("/class/discuss",{week:DS.w,prompt:($("#dpr")||{}).value||""});if(r){DS.data=null;toast("Question saved");loadDiscuss();}return;}
+  });
+
   const _vk=vAIKey;vAIKey=()=>_vk().replace("<h2>Your AI key</h2>","<h2>Account and AI key</h2>").replace(/<\/div>$/,`
     <section class="card"><h3>Your account</h3><p class="small">${esc(U.name)} · ${esc(U.email)}${U.section?" · Section "+esc(U.section):""}</p>
       <details><summary class="small"><b>Change password</b></summary><div style="display:grid;gap:8px;max-width:360px;margin-top:8px">
@@ -298,13 +334,14 @@ SUBMISSION:
     const rtq={};let tRt=null;
     LS.readTime=(rid,secs)=>{const l=LESSONS.find(x=>x.acts[0][4].read===rid||(x.acts[0][4].more||[]).includes(rid));if(!l)return;rtq[rid]={verb:"read",object:"r-"+rid,week:l.w,score:Math.round(secs)};
       clearTimeout(tRt);tRt=setTimeout(()=>{const ev=Object.values(rtq);for(const k in rtq)delete rtq[k];if(ev.length)post("/me/events",{events:ev});},3000);};
-    LS.standing=()=>SRV.part&&SRV.part.standing&&SRV.part.standing.band||null;
+    // standing appears once a student has some points, so nobody starts the term at "Bottom 20%"
+    LS.standing=()=>SRV.part&&SRV.part.total>0&&SRV.part.standing&&SRV.part.standing.band||null;
     LS.promptsSaved=()=>U.promptConsent!==false;
     function partCard(){const p=SRV.part;if(!p)return "";const P=p.rules,wk=p.weeks[Math.min(NOW,p.weeks.length)-1]||{pts:0,readMin:0},st=p.standing||{};
       const tick=(ok,t)=>`<li class="${ok?"ok":""}">${ok?"✓":"○"} ${t}</li>`;
       return `<section class="card"><div class="hd"><h3>Participation this week</h3><span class="pill g">${wk.pts} of ${p.perWeek}</span></div>
         <ul class="small plist" style="list-style:none;padding:0;margin:6px 0">${tick(wk.readMin>=P.readMin,`Reading: ${wk.readMin} of ${P.readMin} active minutes on this week's readings (up to ${P.read} points)`)}${tick(wk.checked,`Quick check answered (${P.check} points, right or wrong)`)}${tick(wk.reflected,`Reflection saved (${P.reflect} points)`)}</ul>
-        <p class="small">Term so far: <b>${p.total}</b> of ${p.max} points.${st.band?` Class standing: <b>${esc(st.band)}</b> of ${st.n} students.`:""}</p>
+        <p class="small">Term so far: <b>${p.total}</b> of ${p.max} points.${st.band&&p.total>0?` Class standing: <b>${esc(st.band)}</b> of ${st.n} students.`:""}</p>
         <button class="link small" data-v="help">How points work</button></section>`;}
     const _vHomeP=vHome;vHome=()=>{if(Date.now()-(SRV.partAt||0)>30000)loadPart();const h=_vHomeP();const c=partCard();return c?h.replace(/(<div class="grid2">)/,c+"$1"):h;};
     const _topP=topBar;topBar=function(t){const h=_topP(t);const b=LS.standing();return b?h.replace('<span class="end">',`<span class="end"><span class="pill" title="Where your participation points sit in your class">${esc(b)}</span>`):h;};
@@ -334,6 +371,9 @@ SUBMISSION:
           <td><select data-pl="${id}|ai">${RULES.map(([v,n])=>`<option value="${v}" ${(S.ai||"")===v?"selected":""}>${n}${v===""?" ("+AI_LABEL[actRule("x",t)]+")":""}</option>`).join("")}</select></td>
           <td>${num(id,"points",S.points,0,500,a[3])}</td><td>${t==="practice"?num(id,"attempts",S.attempts,1,5,2):t==="build"||t==="lab"?num(id,"attempts",S.attempts,1,5,3):""}</td>
           <td>${t==="build"||t==="lab"?num(id,"maxPrompts",S.maxPrompts,0,50,"none"):""}</td><td><input type="text" data-pl="${id}|note" value="${esc(S.note||"")}" maxlength="400" style="width:100%" placeholder="Optional"></td></tr>
+          <tr><td colspan="6"><details class="small"><summary>Edit the wording students see</summary><div style="display:grid;gap:8px;margin:8px 0"><label>Title<input type="text" data-pl="${id}|title" value="${esc(S.title||"")}" maxlength="120" style="width:100%" placeholder="${esc(a[2])}"></label>
+            ${t==="build"||t==="reflect"?`<label>${t==="reflect"?"Extra guidance under the question":"Task instructions"}<textarea data-pl="${id}|task" rows="3" maxlength="1500" style="width:100%" placeholder="Empty keeps the default">${esc(S.task||"")}</textarea></label>`:""}
+            ${t==="practice"?`<label>Question<input type="text" data-pl="${id}|qq" value="${esc(S.quiz&&S.quiz.q||"")}" maxlength="300" style="width:100%" placeholder="${esc((PRACTICE[a[4].practice]||{}).q||"")}"></label><label>Options, one per line (2 to 5)<textarea data-pl="${id}|qo" rows="4" style="width:100%">${esc(S.quiz?S.quiz.o.join("\n"):"")}</textarea></label><label>Number of the right option <input type="number" data-pl="${id}|qa" min="1" max="5" value="${S.quiz?S.quiz.a+1:""}" style="width:70px"></label><label>Why it is right (shown after answering)<input type="text" data-pl="${id}|qw" value="${esc(S.quiz&&S.quiz.w||"")}" maxlength="400" style="width:100%"></label><span class="tiny soft">Leave the question empty to keep the reading's own question.</span>`:""}</div></details></td></tr>
           ${t==="build"?`<tr><td colspan="6"><div class="small" style="display:grid;gap:6px;grid-template-columns:1fr 1fr"><label>Steps in the outside tool (one per line)<textarea data-pl="${id}|steps" rows="3" style="width:100%">${esc((S.steps||ACT_DEFAULT[id]&&ACT_DEFAULT[id].steps||[]).join("\n"))}</textarea></label>
             <div><label>Answer check question<input type="text" data-pl="${id}|cq" value="${esc(S.check&&S.check.q||"")}" maxlength="300" style="width:100%" placeholder="e.g. Which state has the highest profit?"></label>
             <label>Expected answer <input type="text" data-pl="${id}|ca" value="${esc(S.check&&S.check.a||"")}" maxlength="120" style="width:140px"></label> <label>± <input type="number" data-pl="${id}|ct" value="${S.check&&S.check.tol||""}" min="0" style="width:80px"></label>
@@ -342,7 +382,7 @@ SUBMISSION:
       ${_vPl().replace(/^<div class="page"><h2>Lesson planner<\/h2>/,"<div><h3>Skills by week</h3>")}</div>`;};
     function readPlanner(){const out={};document.querySelectorAll("[data-pl]").forEach(el=>{const [id,f]=el.dataset.pl.split("|");const o=out[id]=out[id]||{};
         if(f==="evidence"){o.evidence=el.checked;return;}const v=el.value.trim();if(v==="")return;
-        if(f==="cq")(o.check=o.check||{}).q=v;else if(f==="ca")(o.check=o.check||{}).a=v;else if(f==="ct")(o.check=o.check||{}).tol=+v;else if(f==="steps")o.steps=v;else o[f]=v;});
+        if(f==="qq")(o.quiz=o.quiz||{}).q=v;else if(f==="qo")(o.quiz=o.quiz||{}).o=v;else if(f==="qa")(o.quiz=o.quiz||{}).a=+v-1;else if(f==="qw")(o.quiz=o.quiz||{}).w=v;else if(f==="cq")(o.check=o.check||{}).q=v;else if(f==="ca")(o.check=o.check||{}).a=v;else if(f==="ct")(o.check=o.check||{}).tol=+v;else if(f==="steps")o.steps=v;else o[f]=v;});
       return out;}
     document.addEventListener("click",async e=>{const t=e.target;
       if(t.closest("[data-plsave]")){e.preventDefault();e.stopImmediatePropagation();const r=await post("/class/activities",{acts:readPlanner()});if(r){SRV.class=r.class;if(SRV.snapshot)SRV.snapshot.class=r.class;toast("Activity settings saved. Students see them on their next page load.");render();}return;}

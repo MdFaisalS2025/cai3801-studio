@@ -3,13 +3,13 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,500;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Caveat:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 /* CAI 3801 Studio: a standalone course platform in USF green and gold. Three personas, one weekly rhythm, one clear action per screen. */
 /*__DESK_TOKENS__*/
 :root{
   --usf:#006747; --usf-d:#00543a; --usf-dd:#003d2a; --gold:#cfc493; --gold-l:#f3f0dd; --gold-t:#6f6527; --link:#006747;
-  --h:"Archivo",ui-sans-serif,system-ui,sans-serif; --b:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --h:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif; --b:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",ui-sans-serif,system-ui,sans-serif; --hand:"Caveat","Segoe Print",cursive;
   --r:10px; --side:232px; --barh:60px;
   --c-critical:#006747; --c-design:#2b6cb0; --c-computational:#6b46c1;--c-systems:#1a5f8a; --c-creativity:#c05621; --c-communication:#b83280; --c-aiconcepts:#2c7a7b; --c-agentic:#975a16; --c-responsible:#4a5568;
 }
@@ -284,6 +284,7 @@ details.strong p{margin-top:6px;background:var(--paper);border-left:3px solid va
 .airule.ok{color:var(--gain);border-color:color-mix(in srgb,var(--gain) 40%,var(--sheet))}
 .airule.no{color:var(--loss);border-color:color-mix(in srgb,var(--loss) 40%,var(--sheet))}
 .airule.lim{color:var(--gold-t);border-color:var(--gold)}
+.task{white-space:pre-line;font-size:15.5px;margin-bottom:10px}
 .phase{font-weight:600}.actnote{display:block;margin-top:2px;color:var(--muted)}
 .wfil{margin-bottom:10px}.wfil .chip{cursor:pointer;font:inherit}.wfil .chip.on{background:var(--usf);color:#fff;border-color:var(--usf)}
 .guided{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:var(--soft,transparent)}.gsteps{margin:6px 0 0 18px;padding:0}.gsteps li{margin:4px 0}.gsteps label{display:flex;gap:8px;align-items:flex-start}
@@ -309,6 +310,303 @@ details.strong p{margin-top:6px;background:var(--paper);border-left:3px solid va
 }
 @media (max-width:600px){.lvl{flex-direction:column;align-items:flex-start}.lvl>div{flex:none;width:100%}.lvl .btn{width:100%}.card .hd{flex-wrap:wrap}.card .hd .tiny{display:none}.stat{min-width:0}.stat b{font-size:20px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ===== Theme: graph-paper notebook (Dec 2026) =====
+   The course is about data, so the Studio looks like an analyst's notebook: graph paper, USF green ink,
+   a lime highlighter (USF secondary colour) and Dot, a data point with eyes who follows each student's
+   progress line. Bold in one place (the home chart and Dot); everything else stays quiet.
+   Dark mode is a chalkboard. Motion respects prefers-reduced-motion. */
+:root{
+  --paper:#f4f8f5; --sheet:#ffffff; --ink:#10241c; --muted:#4c5f57; --line:#cfdcd5; --edge:#10241c;
+  --lime:#dbe442; --lime-ink:#3d4200; --gridline:rgba(0,103,71,.075); --board:#00543a; --board-d:#003d2a;
+  --dot:var(--usf); --press:0 3px 0 var(--edge);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0d1c16;--sheet:#13261e;--ink:#e6efe9;--muted:#a3b5ac;--line:#2a4136;--edge:#000;--gridline:rgba(255,255,255,.035);--board:#0f3a2b;--board-d:#0a2a1f;--dot:#7fd1a8;--lime-ink:#dbe442}}
+:root[data-theme="dark"]{--paper:#0d1c16;--sheet:#13261e;--ink:#e6efe9;--muted:#a3b5ac;--line:#2a4136;--edge:#000;--gridline:rgba(255,255,255,.035);--board:#0f3a2b;--board-d:#0a2a1f;--dot:#7fd1a8;--lime-ink:#dbe442}
+body{background-color:var(--paper);background-image:linear-gradient(var(--gridline) 1px,transparent 1px),linear-gradient(90deg,var(--gridline) 1px,transparent 1px);background-size:24px 24px;font-size:16.5px}
+h1,h2,h3,h4{font-variation-settings:"opsz" 48;letter-spacing:-.01em}
+.page>h2{font-size:clamp(28px,3.4vw,36px);font-weight:800;line-height:1.05;justify-self:start;align-self:flex-start;background:linear-gradient(transparent 62%,color-mix(in srgb,var(--lime) 70%,transparent) 62%, color-mix(in srgb,var(--lime) 70%,transparent) 92%,transparent 92%);padding:0 4px;margin-left:-4px}
+.card h3,.panel h3{font-size:18px;font-weight:700}
+
+/* frame: a green board with graph lines */
+.side{background-color:var(--board);background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:24px 24px}
+.brand{border-bottom:1px dashed rgba(255,255,255,.22)}
+.brand i{background:none;width:40px;height:40px}
+.brand i svg{width:40px;height:40px}
+.brand b{font:800 17px/1.05 var(--h)}
+.nv{border-radius:10px;font-weight:500}
+.nv:hover{background:rgba(255,255,255,.08)}
+.nv.on{background:var(--lime);color:var(--board-d);font-weight:700;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.who{border-top:1px dashed rgba(255,255,255,.22)}
+.av{background:var(--lime);color:var(--board-d)}
+.bar{background:color-mix(in srgb,var(--sheet) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1.5px solid var(--line)}
+.bar h1{font:800 19px/1 var(--h)}
+.pill{background:var(--sheet);color:var(--ink);border:1.5px solid var(--edge);font-weight:700}
+.pill.g{background:var(--sheet);color:var(--ink);border-color:var(--line)}
+.pill.keep{background:var(--lime);color:#1d2100;border-color:var(--edge)}
+
+/* paper sheets instead of identical rounded cards */
+.card,.panel,.acts,.wk,.pcard,.stat{border:1.5px solid var(--line);border-radius:14px}
+.card{padding:20px 22px}
+.stat{border-radius:12px;background:var(--paper)}
+.stat b{font-family:var(--h);font-size:28px}
+
+/* buttons you can press */
+.btn{border-radius:12px;border:1.5px solid var(--edge);box-shadow:var(--press);font-weight:700;transition:transform .08s,box-shadow .08s}
+.btn:hover{background:var(--usf-d)}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 var(--edge)}
+.btn.alt{background:var(--sheet);color:var(--ink);border-color:var(--edge)}
+.btn.alt:hover{background:color-mix(in srgb,var(--lime) 35%,var(--sheet));border-color:var(--edge)}
+.btn.sm{border-radius:10px;box-shadow:0 2px 0 var(--edge)}
+.btn.sm:active:not(:disabled){transform:translateY(2px)}
+.btn:disabled{box-shadow:none}
+.btn.fbk{background:var(--lime);color:#1d2100}
+.chip{border-width:1.5px}
+.tabs button{border:1.5px solid var(--line);font-weight:600}
+.tabs button[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tabs button[aria-selected="true"] .soft{color:var(--paper)}
+.note{border-left:0;background:color-mix(in srgb,var(--lime) 28%,var(--sheet));border-radius:12px;box-shadow:inset 4px 0 0 var(--lime)}
+.xpbar{height:14px;border:1.5px solid var(--edge);background:var(--sheet)}
+.xpbar i{background:repeating-linear-gradient(-45deg,var(--usf) 0 8px,color-mix(in srgb,var(--usf) 80%,#fff) 8px 16px)}
+.prog{height:8px}.prog i{background:var(--usf)}
+.act.next{background:color-mix(in srgb,var(--lime) 18%,var(--sheet));box-shadow:inset 5px 0 0 var(--lime)}
+.nextpill{text-transform:none;letter-spacing:0;font-size:12px;background:var(--lime);color:#1d2100;border:1px solid var(--edge)}
+.act .xp{color:var(--usf);font-family:var(--h)}
+.act.done .ic{background:var(--usf)}
+.rec .n{background:var(--lime);color:#1d2100;border:1.5px solid var(--edge)}
+.wk.now{border:2px solid var(--edge);box-shadow:0 4px 0 var(--edge)}
+.wk:hover{border-color:var(--edge)}
+.badge{border-width:1.5px}
+.badge .hex{background:var(--lime);color:#1d2100}
+.toast{background:var(--ink);color:var(--paper);border-radius:14px;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;animation:toastIn .35s cubic-bezier(.2,1.4,.4,1)}
+.toast svg{width:30px;height:30px;flex:none}.toast{--dot:var(--lime)}
+@keyframes toastIn{from{transform:translate(-50%,20px) scale(.9);opacity:0}}
+dialog .dh{background:var(--board)}
+
+/* Dot, the course mascot: a data point with eyes */
+.dotm{display:inline-block;color:var(--dot);overflow:visible}
+.dotm .eyes{transform-box:fill-box;transform-origin:center;animation:blink 5.5s infinite}
+.dotm.bob{animation:bob 2.6s ease-in-out infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+
+/* home hero: your own progress line on a green board */
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:10px 28px;align-items:center;padding:28px 28px 22px;border-radius:20px;color:#fff;
+  background-color:var(--board);background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:24px 24px;border:1.5px solid var(--edge);box-shadow:0 6px 0 var(--edge);overflow:hidden}
+.hero h2{color:#fff;font-size:clamp(30px,4vw,46px);font-weight:800;line-height:1}
+.hero .wkline{font-size:17px;margin-top:10px;color:rgba(255,255,255,.88)}
+.hero .wkline b{color:var(--lime);font-weight:700}
+.hero .row{margin-top:18px}
+.hero .btn{background:var(--lime);color:#1d2100;border-color:#000;box-shadow:0 3px 0 #000}
+.hero .btn:hover{background:#e7ee6a}
+.hero .meta{font-size:14px;color:rgba(255,255,255,.78)}
+.curve{position:relative;width:100%;aspect-ratio:10/4.2;min-height:170px}
+.curve svg.line{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.curve .ln{fill:none;stroke:var(--lime);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.curve .ahead{fill:none;stroke:rgba(255,255,255,.45);stroke-width:2;stroke-dasharray:2 7;stroke-linecap:round}
+.curve .area{fill:rgba(219,228,66,.12)}
+.curve .base{stroke:rgba(255,255,255,.3);stroke-width:1}
+.curve.draw .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:drawln 1.4s .15s cubic-bezier(.6,.1,.3,1) forwards}
+.curve.draw .area{opacity:0;animation:fadein .6s 1.2s forwards}
+@keyframes drawln{to{stroke-dashoffset:0}}
+@keyframes fadein{to{opacity:1}}
+.curve .pt{position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;padding:0;border:2.5px solid var(--lime);background:var(--board);cursor:pointer}
+.curve .pt.done{background:var(--lime)}
+.curve .pt.future{border-color:rgba(255,255,255,.45);border-style:dashed}
+.curve .pt:hover,.curve .pt:focus-visible{transform:translate(-50%,-50%) scale(1.35)}
+.curve .pt span{position:absolute;top:18px;white-space:nowrap;left:50%;transform:translateX(-50%);font:600 11.5px/1 var(--b);color:rgba(255,255,255,.7)}
+.curve .me{position:absolute;transform:translate(-50%,-86%);width:54px;height:54px;pointer-events:none;--dot:var(--lime)}
+.curve .me svg{width:54px;height:54px}
+.curve .tag{position:absolute;font:700 21px/1 var(--hand);color:var(--lime);white-space:nowrap;transform:rotate(-4deg);pointer-events:none}
+.curve .flag{position:absolute;transform:translate(-30%,-100%);font-size:22px;pointer-events:none}
+.curve.draw .me,.curve.draw .tag{opacity:0;animation:fadein .4s 1.35s forwards}
+
+
+/* discussion: a question on the board, posts as a conversation, not boxes */
+.dprompt{display:flex;gap:14px;align-items:flex-start;font:700 clamp(19px,2.2vw,24px)/1.3 var(--h);margin:0;max-width:62ch}
+.dprompt svg{width:48px;height:48px;flex:none}
+.dsteps{list-style:none;padding:0;display:flex;gap:10px;flex-wrap:wrap;counter-reset:d}
+.dsteps li{padding:6px 14px;border-radius:99px;border:1.5px dashed var(--line);font-size:14.5px;font-weight:600;color:var(--muted)}
+.dsteps li.ok{border:1.5px solid var(--edge);background:var(--lime);color:#1d2100}
+.dlist{display:flex;flex-direction:column;gap:22px;margin-top:8px}
+.dpost{display:flex;flex-direction:column;gap:8px;max-width:70ch}
+.dpost>p,.dreply>p{white-space:pre-wrap}
+.dwho{display:flex;align-items:center;gap:10px}
+.dwho .av{width:30px;height:30px;font-size:11.5px;background:var(--usf);color:#fff}
+.dreply{margin-left:40px;padding-left:14px;border-left:3px solid var(--lime);display:flex;flex-direction:column;gap:6px}
+.dreply textarea{min-height:90px}
+.dpost>.btn,.dreply .btn{align-self:flex-start}
+/* confetti made of tiny charts */
+.bit{position:fixed;z-index:95;pointer-events:none;border-radius:2px}
+
+@media (max-width:1000px){.hero{grid-template-columns:1fr}.curve{min-height:150px}}
+@media (max-width:600px){.hero{padding:20px 16px 18px;border-radius:16px}.curve .pt{width:13px;height:13px}.curve .pt span{display:none}.curve .pt.now span,.curve .pt:first-child span{display:block}.curve .tag{font-size:17px}.curve .tag.fin{display:none}.curve .me,.curve .me svg{width:42px;height:42px}}
+
+/* App Builder: a workbench */
+.bench{display:flex;flex-direction:column;gap:14px}
+.lamps{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:var(--board);background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:16px 16px;color:#fff;border:1.5px solid var(--edge)}
+.lamp{display:flex;flex-direction:column;align-items:center;gap:6px;width:64px;text-align:center;font-size:11.5px;line-height:1.2;color:rgba(255,255,255,.8)}
+.lamp i{width:26px;height:26px;border-radius:50%;background:#26473a;border:2px solid #0a2a1f;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.lamp.ok i{background:var(--lime);box-shadow:0 0 14px 2px rgba(219,228,66,.7),inset 0 -3px 0 rgba(0,0,0,.15)}
+.lamp.no i{background:#ff6b5e;box-shadow:0 0 12px 1px rgba(255,107,94,.55),inset 0 -3px 0 rgba(0,0,0,.2)}
+.lamps.run .lamp i{animation:scan 1s infinite}
+.lamps.run .lamp:nth-child(2) i{animation-delay:.15s}.lamps.run .lamp:nth-child(3) i{animation-delay:.3s}.lamps.run .lamp:nth-child(4) i{animation-delay:.45s}.lamps.run .lamp:nth-child(5) i{animation-delay:.6s}.lamps.run .lamp:nth-child(6) i{animation-delay:.75s}
+@keyframes scan{50%{background:#5f7d2a}}
+.lamps .score{margin-left:auto;align-self:center;font:800 30px/1 var(--h);color:var(--lime)}
+.lamps .score small{display:block;font:600 12px/1.2 var(--b);color:rgba(255,255,255,.75);text-align:right}
+.coach{display:flex;gap:12px;align-items:flex-start}
+.coach svg{width:46px;height:46px;flex:none}
+.coach .say{position:relative;background:var(--sheet);border:1.5px solid var(--edge);border-radius:14px;padding:10px 14px;font-size:15px;box-shadow:0 3px 0 var(--edge)}
+.coach .say::before{content:"";position:absolute;left:-8px;top:16px;width:12px;height:12px;background:var(--sheet);border-left:1.5px solid var(--edge);border-bottom:1.5px solid var(--edge);transform:rotate(45deg)}
+.browser{border:1.5px solid var(--edge);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 4px 0 var(--edge)}
+.browser .chrome{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--paper);border-bottom:1.5px solid var(--edge);font:500 12.5px/1 "IBM Plex Mono",monospace;color:var(--muted)}
+.browser .chrome i{width:10px;height:10px;border-radius:50%;background:var(--line);display:inline-block}
+.browser .chrome i:nth-child(1){background:#ff6b5e}.browser .chrome i:nth-child(2){background:#f5c84b}.browser .chrome i:nth-child(3){background:#3fb56b}
+.browser .chrome span{margin-left:8px;background:var(--sheet);border:1px solid var(--line);border-radius:99px;padding:4px 12px}
+.browser .bframe{border:0;border-radius:0;display:block}
+.vline{display:flex;align-items:center;gap:0;flex-wrap:wrap;row-gap:10px}
+.vline .vchip{position:relative;margin-right:22px}
+.vline .vchip:not(:last-child)::after{content:"";position:absolute;left:100%;top:50%;width:22px;height:2px;background:var(--line)}
+.vchip.full{background:var(--lime);color:#1d2100;border-color:var(--edge)}
+.assembly{display:flex;align-items:flex-end;gap:4px;height:34px}
+.assembly i{width:8px;border-radius:2px 2px 0 0;background:var(--usf);animation:stack 1s ease-in-out infinite}
+.assembly i:nth-child(2){animation-delay:.1s}.assembly i:nth-child(3){animation-delay:.2s}.assembly i:nth-child(4){animation-delay:.3s}.assembly i:nth-child(5){animation-delay:.4s}.assembly i:nth-child(6){animation-delay:.5s}
+@keyframes stack{0%,100%{height:6px}50%{height:32px;background:var(--lime)}}
+.bproj{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.bproj button{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;background:var(--sheet);text-align:left}
+.bproj button:hover{border-color:var(--edge)}
+.bproj button[aria-selected="true"]{border-color:var(--edge);box-shadow:0 4px 0 var(--edge);background:color-mix(in srgb,var(--lime) 22%,var(--sheet))}
+.bproj b{font:700 16px/1.2 var(--h)}
+.bproj .mini{display:flex;gap:4px}
+.bproj .mini i{width:12px;height:12px;border-radius:50%;background:var(--line);border:1px solid color-mix(in srgb,var(--edge) 30%,transparent)}
+.bproj .mini i.ok{background:var(--usf)}
+.bproj .mini i.no{background:#e0574b}
+
+@media (prefers-reduced-motion:reduce){.dotm .eyes,.dotm.bob,.lamps.run .lamp i,.assembly i,.toast{animation:none!important}.curve.draw .ln{animation:none;stroke-dashoffset:0}.curve.draw .area,.curve.draw .me,.curve.draw .tag{animation:none;opacity:1}}
+.signin{background-color:var(--board);background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:24px 24px}
+.scard{border:1.5px solid var(--edge);border-radius:20px;box-shadow:0 8px 0 var(--edge)}
+.scard .l{background:color-mix(in srgb,var(--lime) 24%,var(--sheet))}
+.scard .l .mark{background:none;width:72px;height:72px}.scard .l .mark svg{width:72px;height:72px}
+.scard .l h1{font-size:clamp(30px,3.6vw,42px);font-weight:800;line-height:1.02}
+.persona{border:1.5px solid var(--line);border-radius:14px}
+.persona:hover{border-color:var(--edge);background:color-mix(in srgb,var(--lime) 20%,var(--sheet))}
+.brand i{--dot:var(--lime)}
+
+/* ===== Theme, part 2: open layout and motion (Dec 2026) =====
+   Fewer boxes. Content sits on the graph paper and is grouped by space and headings, not borders.
+   A box only appears where it means something: the green board (the one big thing on each home page),
+   the step you should do next, inputs, dialogs and the app preview.
+   Sequences (this week's steps, next steps, the course weeks) are drawn as a path with points.
+   Motion: pages slide in with the View Transitions API, the lime nav marker glides to the new page,
+   and bars fill when a page opens. All of it is off with prefers-reduced-motion. */
+.card,.panel{background:none;border:0;border-radius:0;padding:0;box-shadow:none}
+.card>.hd h3,.card>h3,.secth{display:flex;align-items:center;gap:10px}
+.card>.hd h3::before,.card>h3::before,.secth::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--usf);box-shadow:0 0 0 3px color-mix(in srgb,var(--lime) 70%,transparent);flex:none}
+.grid2{gap:40px 48px}
+.page{gap:34px}
+.page>.card+.card{padding-top:30px;border-top:1.5px dashed var(--line)}
+.grid2>div>.card+.card,.grid2>div>section+section{padding-top:26px;border-top:1.5px dashed var(--line)}
+
+/* numbers without boxes */
+.stats{gap:0}
+.stat{background:none;border:0;border-left:1.5px dashed var(--line);border-radius:0;padding:4px 20px}
+.stat:first-child{border-left:0;padding-left:0}
+.stat b{font-size:34px;line-height:1.1}
+
+/* a path of steps */
+.acts{border:0;background:none;border-radius:0;overflow:visible;position:relative;gap:6px}
+.acts::before{content:"";position:absolute;left:19px;top:22px;bottom:22px;width:3px;border-radius:3px;background:repeating-linear-gradient(var(--line) 0 8px,transparent 8px 13px)}
+.act{border-top:0;padding:12px 14px 12px 0;border-radius:14px;position:relative}
+.act .ic{position:relative;z-index:1;width:40px;height:40px;border-radius:50%;background:var(--sheet);border:2.5px solid var(--line);color:var(--ink)}
+.act.done .ic{background:var(--usf);border-color:var(--usf);color:#fff}
+.act.next{background:none;box-shadow:none}
+.act.next .ic{border-color:var(--edge);background:var(--lime);color:#1d2100;animation:nudge 2.4s ease-in-out infinite}
+.act.next .t b{background:linear-gradient(transparent 60%,color-mix(in srgb,var(--lime) 75%,transparent) 60%);}
+@keyframes nudge{0%,100%{box-shadow:0 0 0 0 rgba(219,228,66,.0)}50%{box-shadow:0 0 0 7px rgba(219,228,66,.35)}}
+.act.open{background:none}
+.panel.inl{border:0;background:none;padding:6px 0 18px 54px;border-left:0}
+.recs{position:relative;gap:4px}
+.recs::before{content:"";position:absolute;left:13px;top:18px;bottom:18px;width:2px;background:var(--line)}
+.rec{border:0;background:none;padding:10px 0;position:relative}
+.rec .n{position:relative;z-index:1}
+
+/* lessons as a list you can scan, not a wall of tiles */
+.weeks{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 40px}
+.wk{flex-direction:row;align-items:center;gap:16px;border:0;border-bottom:1.5px dashed var(--line);border-radius:0;background:none;padding:14px 4px}
+.wk .num{font:800 34px/1 var(--h);color:var(--line);width:46px;flex:none;text-align:right;transition:color .2s}
+.wk.now .num,.wk:hover .num{color:var(--dot)}
+.wk.now{border:0;border-bottom:1.5px dashed var(--line);box-shadow:none;background:linear-gradient(90deg,color-mix(in srgb,var(--lime) 30%,transparent),transparent 70%)}
+.wk .body{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.wk .top{font-weight:500}
+.wk h3{font-size:16.5px}
+.wk:hover{border-color:var(--line)}
+.wk.allok .num{color:var(--dot)}
+
+/* badges, queue rows, choices: rows instead of boxes */
+.badge{border:0;background:none}
+.qi{border:0;border-bottom:1.5px dashed var(--line);border-radius:0;background:none}
+.qi.sel{border:0;border-bottom:1.5px dashed var(--line);background:color-mix(in srgb,var(--lime) 25%,transparent);border-radius:10px}
+.pcard{border:0;background:none;padding:6px 0}
+.pcard .ic{border-radius:50%;width:48px;height:48px;background:var(--usf);box-shadow:0 0 0 4px color-mix(in srgb,var(--lime) 60%,transparent)}
+.pcard:hover b{text-decoration:underline;text-decoration-color:var(--lime);text-decoration-thickness:4px;text-underline-offset:3px}
+.tryit{border:0;border-radius:0;background:none;padding:0}
+.bproj{gap:0 22px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-bottom:1.5px dashed var(--line)}
+.bproj button{border:0;border-radius:0;background:none;padding:10px 2px 12px;box-shadow:none;border-bottom:4px solid transparent;margin-bottom:-2px}
+.bproj button[aria-selected="true"]{box-shadow:none;background:none;border-bottom-color:var(--lime)}
+.bproj button:hover{border-bottom-color:color-mix(in srgb,var(--lime) 50%,transparent)}
+.note{box-shadow:none;background:none;border-left:4px solid var(--lime);border-radius:0;padding:4px 0 4px 14px}
+.start ol{gap:8px}
+
+/* empty states */
+.empty{display:flex;align-items:center;gap:14px;color:var(--muted)}
+.empty svg{width:48px;height:48px;flex:none}
+
+/* boards for the TA and faculty homes (same idea as the student's) */
+.board{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px 28px;align-items:center;padding:28px;border-radius:20px;color:#fff;background-color:var(--board);background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:24px 24px;border:1.5px solid var(--edge);box-shadow:0 6px 0 var(--edge);overflow:hidden}
+.board h2{color:#fff;font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1}
+.board p{color:rgba(255,255,255,.88)}
+.board b.hl{color:var(--lime)}
+.board .btn{background:var(--lime);color:#1d2100;border-color:#000;box-shadow:0 3px 0 #000}
+.board .btn.alt{background:transparent;color:#fff;border-color:rgba(255,255,255,.6);box-shadow:none}
+.board .btn.alt:hover{background:rgba(255,255,255,.1)}
+.board .row{margin-top:16px}
+.board .art{position:relative;min-height:190px}
+.board .art svg{width:100%;height:auto;display:block;overflow:visible}
+.board .tag{position:absolute;font:700 21px/1 var(--hand);color:var(--lime);transform:rotate(-4deg);white-space:nowrap}
+.board .art .dotm{position:absolute;width:54px;height:54px;--dot:var(--lime)}
+.board .bignum{font:800 64px/1 var(--h);color:var(--lime)}
+.cohort .ln{fill:none;stroke:rgba(255,255,255,.16);stroke-width:2}
+.cohort .med{fill:none;stroke:var(--lime);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.cohort .low{fill:none;stroke:#ff8a7a;stroke-width:2;stroke-dasharray:3 5}
+.tray .sheet{fill:#fff;stroke:#0a2a1f;stroke-width:2}
+.tray .rule{stroke:#cfdcd5;stroke-width:3;stroke-linecap:round}
+.tray .mark{stroke:var(--usf);stroke-width:4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.board.anim .sheetg{animation:deal .5s cubic-bezier(.2,1.2,.4,1) both}
+.board.anim .sheetg:nth-child(2){animation-delay:.08s}.board.anim .sheetg:nth-child(3){animation-delay:.16s}.board.anim .sheetg:nth-child(4){animation-delay:.24s}.board.anim .sheetg:nth-child(5){animation-delay:.32s}
+@keyframes deal{from{transform:translateY(-40px);opacity:0}}
+.board.anim .cohort .low{opacity:0;animation:fadein .5s 1s forwards}
+.board.anim .cohort .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:drawln 1s ease-out forwards}
+.board.anim .cohort .med{stroke-dasharray:1;stroke-dashoffset:1;animation:drawln 1.3s .3s ease-out forwards}
+@media (max-width:1000px){.board{grid-template-columns:1fr}}
+@media (max-width:600px){.board{padding:20px 16px;border-radius:16px}.board .bignum{font-size:48px}.stat{padding:4px 12px}.stat b{font-size:26px}}
+
+/* page transitions (View Transitions API): the page slides in, the side bar stays put, the nav marker glides */
+.side{view-transition-name:side}
+#view{view-transition-name:view}
+.nv.on{view-transition-name:navmark}
+.bar h1{view-transition-name:bartitle}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-old(view){animation:vtOut .16s ease-in both}
+::view-transition-new(view){animation:vtIn .34s cubic-bezier(.2,.9,.3,1) both}
+::view-transition-group(navmark){animation-duration:.32s;animation-timing-function:cubic-bezier(.3,1.3,.5,1)}
+@keyframes vtOut{to{opacity:0;transform:translateY(-6px)}}
+@keyframes vtIn{from{opacity:0;transform:translateY(14px)}}
+/* bars fill when a page opens (not on every click) */
+#view.enter .xpbar i,#view.enter .prog i,#view.enter .comp .tr i,#view.enter .pbar .tr i{animation:fillx .9s .1s cubic-bezier(.2,.9,.3,1) both;transform-origin:left}
+@keyframes fillx{from{transform:scaleX(0)}}
+#view.enter .stat b{animation:vtIn .5s both}
+#view.enter .stat:nth-child(2) b{animation-delay:.06s}#view.enter .stat:nth-child(3) b{animation-delay:.12s}#view.enter .stat:nth-child(4) b{animation-delay:.18s}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}#view.enter *{animation:none!important}.act.next .ic{animation:none}.board.anim *{animation:none!important;stroke-dashoffset:0!important}}
 </style>
 
 <div class="app">
@@ -373,6 +671,8 @@ const AI_LABEL={ok:"AI OK",tutor:"AI tutor OK",disclose:"AI OK, disclose it",no:
 const ACT_DEFAULT={
  "w8-build":{steps:["Open the course workbook in Tableau Desktop.","Build the views your dashboard needs (Reading 6.3 lists them).","Add the filters and check the totals still match your control totals.","Publish to Tableau Public, or save the .twbx to OneDrive, and copy the link."],evidence:true},
  "w10-build":{steps:["Export the Tableau crosstab to Google Sheets.","In Make, build the scenario: Sheets to the AI model to a Google Doc.","Add a check step that stops the run if a total is missing.","Run it once and copy the link to the report it made."],evidence:true}};
+/* the week's quick check: the instructor's own question if set in the Lesson planner, otherwise the reading's */
+function quizFor(w){const l=LV(w),a=l&&l.acts.find(x=>x[1]==="practice");return a?(actSet(a[0]).quiz||PRACTICE[a[4].practice]):null;}
 function actSet(id){const c=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.acts)||{};return Object.assign({},ACT_DEFAULT[id]||{},c[id]||{});}
 function actRule(id,type){return actSet(id).ai||(type==="read"?"tutor":type==="practice"||type==="reflect"?"no":"disclose");}
 function actPoints(a){const p=actSet(a[0]).points;return p!=null?p:a[3];}
@@ -406,7 +706,7 @@ const $=s=>document.querySelector(s);
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pct=v=>Math.round(v)+"%";
-function toast(t){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}el.textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>el.remove(),Math.max(2400,t.length*55));}
+function toast(t){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}el.innerHTML=dotSVG(/not|n.t |try again|offline|error|couldn/i.test(t)?"meh":"happy")+"<span>"+esc(t)+"</span>";if(/\+\d+ XP|All tests pass|Correct|well done|explained/i.test(t))burst();clearTimeout(toast.t);toast.t=setTimeout(()=>el.remove(),Math.max(2400,t.length*55));}
 const ICON={
  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
  week:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -521,7 +821,7 @@ function calibData(){const r=rng(9);return RUBRIC_W11.map(c=>{const ai=[],ta=[];
 function radar(vals,size=320,cohortVals){const n=COMPS.length,cx=size/2,cy=size/2,R=size*0.30;const pt=(i,v)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [cx+Math.cos(a)*R*v/100,cy+Math.sin(a)*R*v/100];};
   let s=`<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Competency levels: ${COMPS.map(([k,nm])=>nm+" "+vals[k]).join(", ")}">`;
   [25,50,75,100].forEach(g=>{s+=`<polygon points="${COMPS.map((_,i)=>pt(i,g).join(",")).join(" ")}" fill="none" stroke="var(--line)"/>`;});
-  COMPS.forEach(([k,nm],i)=>{const [x,y]=pt(i,100);s+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/>`;const [lx,ly]=pt(i,122);s+=`<text x="${lx}" y="${ly}" font-size="11" text-anchor="middle" dominant-baseline="middle" fill="var(--muted)" font-family="IBM Plex Sans">${esc(nm.replace(" thinking","").replace("AI & analytics concepts","AI concepts").replace("Agentic AI skills","Agentic"))}</text>`;});
+  COMPS.forEach(([k,nm],i)=>{const [x,y]=pt(i,100);s+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/>`;const [lx,ly]=pt(i,122);s+=`<text x="${lx}" y="${ly}" font-size="11" text-anchor="middle" dominant-baseline="middle" fill="var(--muted)" font-family="Atkinson Hyperlegible Next, sans-serif">${esc(nm.replace(" thinking","").replace("AI & analytics concepts","AI concepts").replace("Agentic AI skills","Agentic"))}</text>`;});
   if(cohortVals)s+=`<polygon points="${COMPS.map(([k],i)=>pt(i,cohortVals[k]).join(",")).join(" ")}" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/>`;
   s+=`<polygon points="${COMPS.map(([k],i)=>pt(i,vals[k]).join(",")).join(" ")}" fill="color-mix(in srgb,var(--usf) 22%,transparent)" stroke="var(--usf)" stroke-width="2"/>`;
   COMPS.forEach(([k],i)=>{const [x,y]=pt(i,vals[k]);s+=`<circle cx="${x}" cy="${y}" r="3.5" fill="var(--usf)"/>`;});
@@ -536,7 +836,7 @@ const PERSONAS={
  ta:{name:"Alex Rivera",role:"Teaching assistant",ini:"AR",nav:[["tahome","Overview","home"],["queue","Grading queue","queue"],["activity","Class activity","activity"],["risk","Students to check on","risk"],["pinsights","Prompt insights","activity"],["tutor","Course companion","tutor"],["features","Features","skills"]]},
  faculty:{name:"Dr. Nasir Uddin",role:"Faculty",ini:"NU",nav:[["fhome","Course overview","home"],["planner","Lesson planner","plan"],["calib","Grading calibration","calib"],["cohort","Cohort insights","cohort"],["pinsights","Prompt insights","activity"],["queue","Grading queue","queue"],["settings","AI & integrations","settings"],["features","Features","skills"]]}};
 function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";
-  return `<div class="brand"><i>USF</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · Fall 2026</small></span></div>
+  return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · Fall 2026</small></span></div>
    ${p.nav.map(([v,l,ic])=>{const on=ST.view===v||(v==="practice"&&["prompt","trainer","agent","role"].includes(ST.view));return `<button class="nv ${on?"on":""}" data-v="${v}" ${on?'aria-current="page"':""}>${ICON[ic]}<span>${l}</span></button>`;}).join("")}
    <span class="grow"></span>
    <button class="nv" data-act="tour">${ICON.info}<span>Reviewer tour</span></button>
@@ -548,7 +848,7 @@ function topBar(title){const p=ST.persona;const xp=myXP(),lv=level(xp);
 
 /* =================== sign in =================== */
 function vSignin(){return `<div class="signin"><div class="scard">
-  <section class="l"><span class="mark"><svg viewBox="0 0 32 32" width="34" height="34"><path d="M7 24l9-16 9 16z" fill="#CFC493"/></svg></span>
+  <section class="l"><span class="mark">${dotSVG("happy","bob")}</span>
     <span class="code">CAI 3801 · Fall 2026 · Section 001</span><h1>AI &amp; Analytics Studio</h1>
     <p>Lessons, labs and an AI tutor for CAI 3801.</p>
     <dl class="facts"><dt>Instructor</dt><dd>Dr. Nasir Uddin</dd><dt>Office hours</dt><dd>Thursdays 3:30–4:30 PM, CIS 2007</dd><dt>Help session</dt><dd>Weekdays 6–7 PM, online</dd></dl></section>
@@ -558,19 +858,64 @@ function vSignin(){return `<div class="signin"><div class="scard">
 const TOUR=[["student","home","Student home","Next steps with reasons, XP, streak, skills."],["student","week","This week","Four steps in order. Try the quick check and the reflection checklist."],["student","lab","Discount Desk lab","The graded lab, with an AI review on request."],["student","prompt","Prompt Lab","Write a prompt, run it on a real model, check the numbers."],["student","agent","Agent Builder","Add guardrails, pick a model, run 10 tests."],["student","tutor","AI tutor","Hints grounded in the course readings, never answers."],["student","build","App Builder","Prompt a code agent to build an app; tests show what the prompt missed."],["faculty","pinsights","Prompt insights","How the class prompts AI, each student's timeline, and what to teach next."],["ta","queue","Grading queue","AI scores first with quoted evidence; the TA decides."],["ta","risk","Students to check on","Each flag shows its reason. Draft a check-in."],["faculty","calib","Grading calibration","Where AI first passes are allowed, by agreement (κ)."],["faculty","features","Features","What is live, simulated, built or planned."]];
 function tourHTML(){return `<ol class="tour">${TOUR.map(([p,v,t,d],i)=>`<li><span><b>${esc(t)}</b> <span class="tiny soft">${esc(PERSONAS[p].role)}</span><br><span class="small soft">${esc(d)}</span></span><button class="btn sm alt" data-tour="${i}">Open</button></li>`).join("")}</ol>`;}
 
+/* Dot, the course mascot: a data point with eyes. Moods: happy, meh, sad, wow. */
+function dotSVG(m,c){const mouth=m==="sad"?"M14.5 29q5.5-4.5 11 0":m==="meh"?"M15.5 28.5h9":m==="wow"?"M17.8 28a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0-4.8 0":"M14 26q6 5.5 12 0";
+  return `<svg class="dotm ${c||""}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="21" r="17.5" fill="currentColor" stroke="var(--edge)" stroke-width="2"/><ellipse cx="12.5" cy="12.5" rx="4" ry="2.4" fill="#fff" opacity=".4" transform="rotate(-35 12.5 12.5)"/><g class="eyes"><ellipse cx="14.5" cy="19.5" rx="3.3" ry="4" fill="#fff"/><ellipse cx="25.5" cy="19.5" rx="3.3" ry="4" fill="#fff"/><circle cx="15.3" cy="20.4" r="1.9" fill="#10241c"/><circle cx="26.3" cy="20.4" r="1.9" fill="#10241c"/></g><path d="${mouth}" fill="${m==="wow"?"#10241c":"none"}" stroke="#10241c" stroke-width="2.2" stroke-linecap="round"/></svg>`;}
+/* home hero: the student's own progress line across the 14 weeks, with Dot on the current week */
+function heroHTML(){const cur=LV(NOW),total=LESSONS.reduce((a,l)=>a+l.acts.length,0);let run=0;
+  const X=i=>40+i*(900/(LESSONS.length-1)),Y=f=>370-f*300;
+  const pts=LESSONS.map((l,i)=>{const d=l.acts.filter(a=>ST.done[a[0]]).length;run+=d;return {w:l.w,t:l.t,d,n:l.acts.length,x:X(i),y:Y(run/total)};});
+  const past=pts.slice(0,NOW),me=past[past.length-1],goal={x:X(LESSONS.length-1),y:Y(1)};
+  const line=past.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" ");
+  const area=line+` L${me.x.toFixed(1)} 370 L${past[0].x.toFixed(1)} 370 Z`;
+  const draw=!window.__heroDrawn;window.__heroDrawn=true;const pc=(v,h)=>(v/h*100).toFixed(2)+"%";
+  const wp=weekProgress(NOW),left=cur.acts.length-Math.round(wp*cur.acts.length);
+  return `<header class="hero"><div><h2>Welcome back, Maya</h2><p class="wkline">Week ${NOW} of ${LESSONS.length}: <b>${esc(cur.t)}</b></p>
+   <div class="row"><button class="btn" data-go='{"view":"week","week":${NOW}}'>${wp?"Continue":"Start"} week ${NOW}</button><span class="meta">${left?`${left} of ${cur.acts.length} steps left, due ${esc(cur.due)}`:"All steps done this week"}</span></div></div>
+   <div class="curve ${draw?"draw":""}" role="group" aria-label="Your progress line: share of all course steps done, week by week">
+    <svg class="line" viewBox="0 0 1000 420" preserveAspectRatio="none" aria-hidden="true"><line class="base" x1="20" y1="370" x2="980" y2="370"/><path class="area" d="${area}"/><path class="ahead" d="M${me.x} ${me.y} L${goal.x} ${goal.y}"/><path class="ln" pathLength="1" d="${line}"/></svg>
+    ${pts.map(p=>{const st=p.w<NOW?"done":p.w===NOW?"now":"future";const y=p.w<=NOW?p.y:me.y+(goal.y-me.y)*(p.x-me.x)/((goal.x-me.x)||1);return `<button class="pt ${st==="done"?"done":st==="now"?"now":"future"}" style="left:${pc(p.x,1000)};top:${pc(y,420)}" data-go='{"view":"week","week":${p.w}}' aria-label="Week ${p.w}: ${esc(p.t)}, ${p.d} of ${p.n} steps done"><span>${p.w}</span></button>`;}).join("")}
+    <span class="me" style="left:${pc(me.x,1000)};top:${pc(me.y,420)}">${dotSVG(wp>=1?"happy":wp?"happy":"wow","bob")}</span>
+    <span class="tag" style="${NOW<8?`left:calc(${pc(me.x,1000)} + 30px)`:`right:calc(${pc(1000-me.x,1000)} + 32px)`};top:calc(${pc(me.y,420)} - 58px)">you are here</span>
+    ${NOW<LESSONS.length?`<span class="tag fin" style="right:2%;top:calc(${pc(goal.y,420)} - 40px)">final demo</span>`:""}
+   </div></header><!--/hero-->`;}
+/* small celebration: confetti made of tiny bars and points */
+function burst(){if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;const cx=innerWidth/2,cy=innerHeight-70,cols=["#006747","#dbe442","#cfc493","#ffffff","#10241c"];
+  for(let i=0;i<26;i++){const el=document.createElement("i");el.className="bit";const bar=i%3!==0;el.style.cssText=`left:${cx}px;top:${cy}px;width:${bar?6:9}px;height:${bar?10+Math.random()*14:9}px;background:${cols[i%cols.length]};${bar?"":"border-radius:50%;"}outline:1px solid rgba(0,0,0,.25)`;
+    document.body.appendChild(el);const dx=(Math.random()-.5)*520,dy=-160-Math.random()*300;
+    el.animate([{transform:"translate(-50%,-50%) rotate(0)",opacity:1},{transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) rotate(${(Math.random()-.5)*540}deg)`,opacity:1,offset:.7},{transform:`translate(calc(-50% + ${dx*1.1}px),calc(-50% + ${dy+120}px)) rotate(${(Math.random()-.5)*720}deg)`,opacity:0}],{duration:1100+Math.random()*500,easing:"cubic-bezier(.2,.8,.3,1)"}).onfinish=()=>el.remove();}}
+/* empty states: Dot says what to do next */
+function emptyHTML(t,m){return `<div class="empty">${dotSVG(m||"happy")}<span>${t}</span></div>`;}
+/* TA home board: the pile of work waiting, as a stack of papers */
+function taBoard(){const q=ST.queue,pending=q.filter(s=>s.status==="ai_suggested").length;const anim=!window.__taDrawn;window.__taDrawn=true;
+  const n=pending?Math.min(5,Math.max(1,Math.ceil(pending/3))):1;let sheets="";
+  for(let i=0;i<n;i++){const top=i===n-1;sheets+=`<g class="sheetg"><g transform="translate(${70+i*12} ${40-i*6}) rotate(${(i%2?3:-4)+i})"><rect class="sheet" width="150" height="118" rx="7"/><line class="rule" x1="18" y1="28" x2="118" y2="28"/><line class="rule" x1="18" y1="50" x2="132" y2="50"/><line class="rule" x1="18" y1="72" x2="100" y2="72"/>${top&&!pending?`<path class="mark" d="M44 92l16 14 34-36"/>`:""}</g></g>`;}
+  return `<header class="board ${anim?"anim":""}"><div><h2>Hi Alex</h2><p style="margin-top:8px">Week 11 brief. AI scored first; you decide.</p>
+   <div class="row" style="align-items:flex-end;gap:14px"><span class="bignum">${pending}</span><span style="padding-bottom:8px">${pending===1?"submission":"submissions"} waiting for you</span></div>
+   <div class="row"><button class="btn" data-v="queue">${pending?"Open the queue":"See the queue"}</button><button class="btn alt" data-v="risk">Students to check on</button></div></div>
+   <div class="art tray"><svg viewBox="0 0 320 200" aria-hidden="true">${sheets}</svg>${dotSVG(pending?"wow":"happy","bob").replace('class="dotm','style="right:8%;bottom:4%" class="dotm')}<span class="tag" style="left:4%;top:4%">${pending?"one at a time":"all clear!"}</span></div></header><!--/board-->`;}
+/* faculty home board: every student's progress line, the class median in lime */
+function facBoard(){const anim=!window.__facDrawn;window.__facDrawn=true;const W=14,X=i=>10+i*(300/(W-1)),Y=f=>180-f*160;
+  const cums=COHORT.map(s=>{let c=0;return s.weeks.map(v=>(c+=v)/(W*4));});
+  const path=a=>a.map((f,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(f).toFixed(1)).join(" ");
+  const med=[];for(let i=0;i<NOW;i++){const v=cums.map(c=>c[i]||0).sort((a,b)=>a-b);med.push(v.length?v[Math.floor(v.length/2)]:0);}
+  const lows=COHORT.map((s,i)=>atRisk(s).length?i:-1).filter(i=>i>=0);const active=COHORT.filter(s=>s.weeks[NOW-1]>0).length;const end=med[med.length-1]||0;
+  return `<header class="board ${anim?"anim":""}"><div><h2>Course overview</h2><p style="margin-top:8px">Week ${NOW} of 14: <b class="hl">${esc(LV(NOW).t)}</b></p>
+   <p style="margin-top:10px">${COHORT.length?`<b class="hl">${active} of ${COHORT.length}</b> students worked on this week so far.${lows.length?` ${lows.length} may need a check-in (dashed lines).`:""}`:"No students yet. Share the join code from Roster &amp; access."}</p>
+   <div class="row"><button class="btn" data-v="planner">Lesson planner</button><button class="btn alt" data-v="cohort">Cohort insights</button></div></div>
+   <div class="art cohort"><svg viewBox="0 0 320 200" aria-label="Each student's progress so far, one line each; lime is the class median"><line x1="0" y1="182" x2="320" y2="182" stroke="rgba(255,255,255,.3)"/>
+    ${cums.map((c,i)=>`<path class="${lows.includes(i)?"low":"ln"}" ${lows.includes(i)?"":'pathLength="1"'} d="${path(c)}"/>`).join("")}${med.length>1?`<path class="med" pathLength="1" d="${path(med)}"/>`:""}</svg>
+    ${dotSVG(COHORT.length?"happy":"meh","bob").replace('class="dotm','style="left:calc('+(X(NOW-1)/320*100).toFixed(1)+'% - 27px);top:calc('+(Y(end)/200*100).toFixed(1)+'% - 58px)" class="dotm')}
+    <span class="tag" style="left:2%;top:2%">${COHORT.length?"lime line = class median":"lines appear as students work"}</span></div></header><!--/board-->`;}
 /* =================== student views =================== */
 function vHome(){const xp=myXP(),lv=level(xp),cur=LV(NOW),p=weekProgress(NOW),comps=myComps(),earned=BADGES.filter(b=>b.test());
-  return `<div class="page"><h2>Welcome back, Maya</h2>
+  return `<div class="page">${heroHTML()}
   ${ST.seenStart?"":`<section class="card start"><div class="hd"><h3>Start here</h3><button class="link small" data-act="hidestart">Got it, hide this</button></div>
    <ol class="small"><li><b>Do this week's 4 steps</b> in order: read, quick check, build, reflect.</li><li><b>Practice</b> with AI in a safe sandbox when you want more.</li><li><b>Stuck?</b> The AI tutor gives hints, never answers.</li></ol>
    <div class="row"><button class="btn sm" data-go='{"view":"week","week":${NOW}}'>Start week ${NOW}</button><button class="btn sm alt" data-v="practice">See practice</button></div></section>`}
   <div class="grid2"><div style="display:flex;flex-direction:column;gap:22px;min-width:0">
-   <section class="card"><div class="hd"><h3>This week: ${esc(cur.t)}</h3><span class="pill">Due ${cur.due}</span></div>
-    <div class="lvl">${ring(p,Math.round(p*4)+"/4","done")}<div style="flex:1;min-width:0"><div class="chips">${cur.comps.map(compChip).join("")}</div>
-     <p class="small soft" style="margin-top:8px">${cur.ag.length?"Agentic skills: "+cur.ag.map(a=>esc(AGN[a])).join(", ")+".":""}</p></div>
-    <button class="btn" data-go='{"view":"week","week":${NOW}}'>${p?"Continue":"Start"}</button></div></section>
    <section class="card"><div class="hd"><h3>Next steps</h3></div>
-    <div class="recs">${myRecs().map((r,i)=>`<div class="rec"><span class="n">${i+1}</span><span><b>${esc(r.title)}</b><small>${esc(r.why)}</small></span><button class="btn sm alt act" data-go='${esc(JSON.stringify(r.go))}'>Go</button></div>`).join("")||'<p class="soft">You are all caught up.</p>'}</div></section>
+    <div class="recs">${myRecs().map((r,i)=>`<div class="rec"><span class="n">${i+1}</span><span><b>${esc(r.title)}</b><small>${esc(r.why)}</small></span><button class="btn sm alt act" data-go='${esc(JSON.stringify(r.go))}'>Go</button></div>`).join("")||emptyHTML("You are all caught up. Nice.")}</div></section>
   </div>
   <div style="display:flex;flex-direction:column;gap:22px;min-width:0">
    <section class="card"><div class="hd"><h3>Level ${lv.n}</h3><span class="small soft">${lv.into} / 500 XP</span></div><div class="xpbar"><i style="width:${lv.into/5}%"></i></div>
@@ -579,7 +924,7 @@ function vHome(){const xp=myXP(),lv=level(xp),cur=LV(NOW),p=weekProgress(NOW),co
    ${reviewCard()}
    <section class="card"><div class="hd"><h3>Skills snapshot</h3><button class="link small" data-v="skills">All skills</button></div><div class="radar">${radar(comps,300)}</div></section>
   </div></div></div>`;}
-function actRow(l,a,i,next){let [id,type,t,xp,ex]=a;const done=!!ST.done[id];const isOpen=ST.opened[l.w]===id;
+function actRow(l,a,i,next){let [id,type,t,xp,ex]=a;t=actSet(id).title||t;const done=!!ST.done[id];const isOpen=ST.opened[l.w]===id;
   const sub=type==="read"?"Read":type==="practice"?"1 question":type==="lab"?"Lab":type==="build"?"Submit your work":"2–3 sentences";
   const S=actSet(id),rule=actRule(id,type),ai=[AI_CLS[rule],type==="reflect"&&rule==="no"?"Your own words":AI_LABEL[rule]],phase=type==="read"?"Learn":type==="practice"?"Test yourself":type==="reflect"?"Reflect":"Assignment";xp=actPoints(a);
   const label=done?(isOpen?"Close":"Review"):type==="read"?"Read":type==="practice"?"Answer":type==="lab"?"Open lab":type==="build"?"Submit":"Write";
@@ -594,7 +939,7 @@ function words(t){return (String(t).trim().match(/\S+/g)||[]).length;}
 function runChecks(kind,t){return WCHECKS[kind].map(([n,r])=>({n,ok:typeof r==="function"?r(t):r.test(t)}));}
 function checksHTML(kind,t){return runChecks(kind,t).map(c=>`<li class="${c.ok?"ok":""}">${c.ok?"✓":"○"} ${esc(c.n)}</li>`).join("");}
 function actPanel(l,a){const w=l.w;
-  if(a[1]==="practice"){const P=PRACTICE[a[4].practice];if(!P)return "";const q=ST.quiz["w"+w];const tries=q?q.tries||1:0;const att=actSet(`w${w}-practice`).attempts||2;const final=q&&(q.ok||tries>=att);
+  if(a[1]==="practice"){const P=quizFor(w);if(!P)return "";const q=ST.quiz["w"+w];const tries=q?q.tries||1:0;const att=actSet(`w${w}-practice`).attempts||2;const final=q&&(q.ok||tries>=att);
     const cls=j=>!q?"":final?(j===P.a?"right":j===q.pick&&!q.ok?"wrong":""):(j===q.pick?"wrong":"");
     return `<div class="panel inl"><p><b>${esc(P.q)}</b></p><div class="opts">${P.o.map((o,j)=>`<button data-ans="${w}|${j}" ${final||(q&&j===q.pick)?"disabled":""} class="${cls(j)}">${esc(o)}</button>`).join("")}</div>
      ${!q?`<p class="tiny soft">From memory first. ${att>1?"You get "+att+" tries.":"One try."}</p>`:final?`<p class="small">${q.ok?`<b class="ok">${tries>1?"Got it on the second try.":"Correct."}</b>`:'<b class="bad">Not this time.</b>'} ${esc(P.w)}</p>`:`<p class="small"><b class="bad">Not quite.</b> Think about it once more, then pick again.</p>`}
@@ -602,7 +947,7 @@ function actPanel(l,a){const w=l.w;
   if(a[1]==="reflect"||a[1]==="build"){const k=a[0],kind=a[1],txt=ST.reflect[k]||"";
     const S=actSet(k),gs=(ST.gs||{})[k]||{},gc=(ST.gc||{})[k],gAtt=S.attempts||3;
     const guided=kind==="build"&&(S.steps||S.check||S.evidence)?`<div class="guided">${S.steps?`<p class="small"><b>Steps</b> <span class="soft">· do these in the tool, then come back</span></p><ol class="gsteps">${S.steps.map((x,j)=>`<li><label><input type="checkbox" data-gstep="${k}|${j}" ${gs[j]?"checked":""}> ${esc(x)}</label></li>`).join("")}</ol>`:""}${S.check?`<p class="small" style="margin-top:8px"><b>Check your result:</b> ${esc(S.check.q)}</p><div class="row"><input type="text" id="gans" aria-label="${esc(S.check.q)}" value="${gc?esc(gc.v):""}" ${gc&&(gc.ok||gc.tries>=gAtt)?"disabled":""} style="max-width:240px"><button class="btn sm alt" data-gcheck="${k}" ${gc&&(gc.ok||gc.tries>=gAtt)?"disabled":""}>Check</button></div><p class="small" aria-live="polite">${gc?(gc.ok?'<b class="ok">Correct.</b> That matches a finished worksheet.':gc.tries>=gAtt?'<b class="bad">Not this time.</b> Your TA will see your answer; explain what you found in your write-up.':`<b class="bad">Not quite.</b> Recheck the steps. ${gAtt-gc.tries} ${gAtt-gc.tries===1?"try":"tries"} left.`):""}</p>`:""}${S.evidence?`<label class="small" for="gev" style="display:block;margin-top:8px"><b>Link to your work</b> (Tableau Public, OneDrive or Google Drive). Links instead of uploads keep the course free.</label><input type="url" id="gev" placeholder="https://" value="${esc((ST.gev||{})[k]||"")}" style="width:100%">`:""}</div>`:"";
-    return `<div class="panel inl">${guided}<p class="small soft">${kind==="build"?(guided?"Then say what you did and what you checked.":"Paste a link and say what you did."):"Two or three sentences in your own words."} Tap a starter to begin.</p>
+    return `<div class="panel inl">${S.task?`<p class="task">${esc(S.task)}</p>`:""}${guided}<p class="small soft">${kind==="build"?(guided?"Then say what you did and what you checked.":"Paste a link and say what you did."):"Two or three sentences in your own words."} Tap a starter to begin.</p>
      <div class="starters">${STARTERS[kind].map(s=>`<button class="chip" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div>
      <textarea id="txt" data-kind="${kind}" aria-label="${esc(a[2])}">${esc(txt)}</textarea>
      <div class="wcheck"><span class="tiny soft" id="wc">${words(txt)} words</span><ul id="wchecks" aria-live="polite">${checksHTML(kind,txt)}</ul></div>
@@ -625,7 +970,7 @@ function vWeek(){const w=ST.week||NOW,l=LV(w);const nextI=l.acts.findIndex(a=>!S
 function weekPractice(w){const items=[...PROMPT_TASKS.filter(t=>t.week===w).map(t=>["prompt","Prompt Lab: "+t.title,{ptask:t.id}]),...TRAINERS.filter(t=>t.week===w).map(t=>["trainer","Tool Trainer: "+t.title,{tr:t.id}]),...(w>=11&&w<=13?[["agent","Agent Builder",{}]]:[])];
   if(!items.length)return "";return `<div class="tryit"><b>Try it</b>${items.map(([v,l,x])=>`<button class="link" data-try='${esc(JSON.stringify({v,...x}))}'>${esc(l)}</button>`).join("")}</div>`;}
 function vLessons(){return `<div class="page"><h2>Lessons</h2><p class="soft lede">Each week builds 2–3 skills.</p>
-  <div class="weeks">${LESSONS.map(l=>{const p=weekProgress(l.w);return `<button class="wk ${l.w===NOW?"now":""}" data-go='{"view":"week","week":${l.w}}'><span class="top"><span>Week ${l.w}${l.w===NOW?" · now":""}</span><span>${Math.round(p*4)}/4</span></span><h3>${esc(l.t)}</h3><span class="chips">${l.comps.map(compChip).join("")}</span><span class="prog"><i style="width:${p*100}%"></i></span></button>`;}).join("")}</div></div>`;}
+  <div class="weeks">${LESSONS.map(l=>{const p=weekProgress(l.w);return `<button class="wk ${l.w===NOW?"now":""} ${p===1?"allok":""}" aria-label="Week ${l.w}: ${esc(l.t)}, ${Math.round(p*4)} of 4 done" data-go='{"view":"week","week":${l.w}}'><span class="num" aria-hidden="true">${l.w}</span><span class="body"><span class="top small soft"><span>${l.w===NOW?"This week, ":""}${Math.round(p*4)} of 4 done</span></span><h3>${esc(l.t)}</h3><span class="prog"><i style="width:${p*100}%"></i></span></span></button>`;}).join("")}</div></div>`;}
 function vSkills(){const comps=myComps();const cohort={};COMPS.forEach(([k])=>{cohort[k]=Math.round(COHORT.reduce((s,x)=>s+x.comps[k],0)/COHORT.length);});
   const agDone=s=>LESSONS.some(l=>l.ag.includes(s)&&ST.done[`w${l.w}-build`]||l.ag.includes(s)&&ST.done[`w${l.w}-lab`]);
   return `<div class="page"><h2>My skills</h2>
@@ -646,9 +991,9 @@ function vGrades(){const rows=LESSONS.filter(l=>l.w<NOW).map(l=>{const r=rng(l.w
 
 /* =================== TA views =================== */
 function vTaHome(){const q=ST.queue;const pending=q.filter(s=>s.status==="ai_suggested").length;const risk=COHORT.filter(s=>atRisk(s).length);const activeWeek=COHORT.filter(s=>s.weeks[NOW-1]>0).length;
-  return `<div class="page"><h2>Hi Alex</h2>
-  <div class="stats"><div class="stat"><span>To review</span><b>${pending}</b></div><div class="stat"><span>Sent to faculty</span><b>${q.filter(s=>s.status==="faculty").length}</b></div><div class="stat"><span>Active this week</span><b>${activeWeek}/${COHORT.length}</b></div><div class="stat"><span>To check on</span><b>${risk.length}</b></div></div>
-  <div class="grid2"><section class="card"><div class="hd"><h3>Grading queue</h3><button class="btn sm" data-v="queue">Open queue</button></div><p class="small soft">Week 11 brief. AI scored first; you decide.</p></section>
+  return `<div class="page">${taBoard()}
+  <div class="stats"><div class="stat"><span>Sent to faculty</span><b>${q.filter(s=>s.status==="faculty").length}</b></div><div class="stat"><span>Active this week</span><b>${activeWeek}/${COHORT.length}</b></div><div class="stat"><span>To check on</span><b>${risk.length}</b></div></div>
+  <div class="grid2"><section class="card"><div class="hd"><h3>Students to check on</h3><button class="btn sm alt" data-v="risk">See all</button></div>${risk.length?`<ul class="small" style="list-style:none;padding:0;display:flex;flex-direction:column;gap:8px">${risk.slice(0,4).map(s=>`<li><b>${esc(s.name)}</b><br><span class="soft">${esc(atRisk(s).join(", "))}</span></li>`).join("")}</ul>`:emptyHTML("Everyone is on track this week.")}</section>
    <section class="card"><div class="hd"><h3>What students asked the tutor</h3></div><ol class="small">${tutorThemes(allPrompts()).out.slice(0,3).map(x=>`<li><b>${esc(x.n)}</b> <span class="soft">(${x.recent} this fortnight)</span><br><span class="tiny soft">e.g. ${esc(x.ex.slice(0,80))}</span></li>`).join("")}</ol><div class="row"><span class="tiny soft">Topics only on this card.</span><button class="btn sm alt" data-v="pinsights">Prompt insights</button></div></section></div></div>`;}
 /* Queue helpers: sections and TAs are assigned by roster; confidence under 75% is worth a closer look. */
 const Q_SECTIONS=["001","002","003"],Q_TAS={"001":"Alex Rivera","002":"Alex Rivera","003":"Jordan Lee"},Q_CHECK=0.75;
@@ -719,7 +1064,7 @@ function vRisk(){const list=COHORT.map(s=>({s,why:atRisk(s)})).filter(x=>x.why.l
 
 /* =================== faculty views =================== */
 function vFacHome(){const avg={};COMPS.forEach(([k])=>{avg[k]=COHORT.length?Math.round(COHORT.reduce((s,x)=>s+x.comps[k],0)/COHORT.length):0;});const cal=calibData();const kmin=Math.min(...cal.map(c=>c.k));
-  return `<div class="page"><h2>Course overview</h2>
+  return `<div class="page">${facBoard()}
   <div class="stats"><div class="stat"><span>Students</span><b>${COHORT.length}</b></div><div class="stat"><span>Active this week</span><b>${COHORT.filter(s=>s.weeks[NOW-1]>0).length}</b></div><div class="stat"><span>AI–TA agreement (κ)</span><b>${kmin.toFixed(2)}+</b></div><div class="stat"><span>Waiting for you</span><b>${ST.queue.filter(s=>s.status==="faculty").length+openAppeals().length}</b><span class="tiny">${openAppeals().length?`<button class="link" data-v="calib">${openAppeals().length} review request${openAppeals().length>1?"s":""}</button>`:"grades and requests"}</span></div></div>
   <div class="grid2"><section class="card"><h3>Class competencies</h3><div class="radar">${radar(avg,320)}</div></section>
    <section class="card"><h3>This week</h3><p><b>Week ${NOW}: ${esc(LV(NOW).t)}</b></p><div class="chips">${LV(NOW).comps.map(compChip).join("")}</div><p class="small soft">${COHORT.length?`Lowest skill: <b>${esc(CN[Object.entries(avg).sort((a,b)=>a[1]-b[1])[0][0]])}</b>.`:"Skills fill in as students work."}</p>
@@ -799,7 +1144,10 @@ function render(){const out=!ST.persona;document.body.classList.toggle("out",out
   showPane("view");const v=ST.view;
   $("#view").innerHTML=v==="home"?vHome():v==="week"?vWeek():v==="lessons"?vLessons():v==="skills"?vSkills():v==="grades"?vGrades():v==="tahome"?vTaHome():v==="queue"?vQueue():v==="activity"?vActivity():v==="risk"?vRisk():v==="fhome"?vFacHome():v==="planner"?vPlanner():v==="calib"?vCalib():v==="cohort"?vCohort():v==="settings"?vSettings():v==="practice"?vPractice():v==="prompt"?vPrompt():v==="trainer"?vTrainer():v==="agent"?vAgent():v==="role"?vRole():v==="features"?vFeatures():v==="build"?vBuild():v==="myprompts"?vMyPrompts():v==="pinsights"?vPInsights():v==="verify"?vVerify():vHome();
   bindView();}
-function go(v,extra){Object.assign(ST,{view:v},extra||{});save();document.body.classList.remove("navopen");render();window.scrollTo(0,0);const h=$("#view h2");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}}
+function go(v,extra){const changed=ST.view!==v||!!(extra&&extra.week&&extra.week!==ST.week);Object.assign(ST,{view:v},extra||{});save();document.body.classList.remove("navopen");
+  const run=()=>{render();window.scrollTo(0,0);const vw=$("#view");if(changed&&vw){vw.classList.add("enter");clearTimeout(go.t);go.t=setTimeout(()=>vw.classList.remove("enter"),1300);}const h=$("#view h2");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}};
+  // pages slide in where the browser supports view transitions; otherwise they just appear
+  if(changed&&document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.startViewTransition(run);else run();}
 function bindView(){
   bindPrompt();bindTrainer();bindAgent();bindRole();bindBuild();bindPrompts();
   const tx=$("#txt");if(tx&&tx.dataset.kind)tx.oninput=()=>{$("#wc").textContent=words(tx.value)+" words";$("#wchecks").innerHTML=checksHTML(tx.dataset.kind,tx.value);};
@@ -832,7 +1180,7 @@ document.addEventListener("click",e=>{
   const gst=e.target.closest("[data-gstep]");if(gst){const [k,j]=gst.dataset.gstep.split("|");((ST.gs=ST.gs||{})[k]=ST.gs[k]||{})[j]=gst.checked;save();return;}
   const gck=e.target.closest("[data-gcheck]");if(gck){const k=gck.dataset.gcheck,S=actSet(k),v=(($("#gans")||{}).value||"").trim();if(!v){toast("Type your answer first");return;}const prev=(ST.gc||{})[k];const tries=(prev?prev.tries:0)+1;gck.disabled=true;checkAnswer(k,v).then(ok=>{if(ok===null){gck.disabled=false;return;}
     (ST.gc=ST.gc||{})[k]={v,ok,tries};const ev=$("#gev");if(ev)(ST.gev=ST.gev||{})[k]=ev.value.trim();const ta=$("#txt");if(ta)ST.reflect[k]=ta.value;logEvent("checked",k,+k.split("-")[0].slice(1),{score:ok?1:0});save();render();});return;}
-  const an=e.target.closest("[data-ans]");if(an){const [w,j]=an.dataset.ans.split("|").map(Number);const P=PRACTICE[LV(w).acts[1][4].practice];const ok=j===P.a;const prev=ST.quiz["w"+w];const tries=(prev?prev.tries||1:0)+1;const att=actSet(`w${w}-practice`).attempts||2;if(prev&&(prev.ok||(prev.tries||1)>=att))return;ST.quiz["w"+w]={pick:j,ok,tries};
+  const an=e.target.closest("[data-ans]");if(an){const [w,j]=an.dataset.ans.split("|").map(Number);const P=quizFor(w);const ok=j===P.a;const prev=ST.quiz["w"+w];const tries=(prev?prev.tries||1:0)+1;const att=actSet(`w${w}-practice`).attempts||2;if(prev&&(prev.ok||(prev.tries||1)>=att))return;ST.quiz["w"+w]={pick:j,ok,tries};
     const id=`w${w}-practice`;if(!ST.done[id]){ST.done[id]=true;logEvent("completed",id,w,{score:ok?1:0});}
     toast(ok?(tries>1?"Got it on try "+tries+" · +40 XP":"Correct · +40 XP"):tries>=att?"+15 XP. Read why below.":"Not quite. Try again.");save();render();return;}
   const bk=e.target.closest("[data-back]");if(bk){const f=ST.readFrom||{view:"home"};ST.readFrom=null;if(f.view==="lab"){openLab();return;}go(f.view,{week:f.week||NOW});return;}

@@ -103,3 +103,10 @@ while the server is stopped) before the real class.
 - **Week 8 Tableau lab.** Steps, an answer check (set one in the Lesson planner first) and a link
   to your work. The TA sees all of it with the submission.
 - **Canvas import file** on Roster & access (professor).
+- **Discussion (new page in the menu).** Students are put in groups of up to 7 from their section.
+  Post your own answer first (40+ words, no AI), then you see your group and reply to 2 classmates.
+  The professor can change each week's question; staff see who took part and can remove a post.
+- **Edit wording (professor).** Lesson planner, open "Edit the wording students see" under any
+  activity: change its title, the task text, or write your own quick-check question with options.
+- **New look.** Graph-paper theme, Dot the mascot, a progress line on each home page (student, TA,
+  professor), sliding page changes. Tell us if anything is hard to read or find.

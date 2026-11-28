@@ -60,6 +60,15 @@ export function cleanActivity(v) {
   if (o.points !== undefined && o.points !== '') out.points = num(o.points, 0, 500, 0);
   if (o.maxPrompts !== undefined && o.maxPrompts !== '') out.maxPrompts = num(o.maxPrompts, 0, 50, 0);
   const note = s(o.note, 400); if (note) out.note = note;
+  // Wording the instructor can change without touching code: the activity title, the task text,
+  // and for a quick check its own question (2 to 5 options, the right one, and why).
+  const title = s(o.title, 120); if (title) out.title = title;
+  const task = s(o.task, 1500); if (task) out.task = task;
+  if (o.quiz && typeof o.quiz === 'object') {
+    const q = s(o.quiz.q, 300), opts = (Array.isArray(o.quiz.o) ? o.quiz.o : String(o.quiz.o || '').split('\n')).map((x) => s(String(x), 200)).filter(Boolean).slice(0, 5);
+    const a = Number(o.quiz.a);
+    if (q && opts.length >= 2 && Number.isInteger(a) && a >= 0 && a < opts.length) out.quiz = { q, o: opts, a, w: s(o.quiz.w, 400) };
+  }
   // An answer check: a question students answer after finishing work in an outside tool (Tableau, Make).
   if (o.check && typeof o.check === 'object') {
     const q = s(o.check.q, 300), a = s(o.check.a, 120);

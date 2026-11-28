@@ -20,10 +20,11 @@ const fakeLLM = {
   },
 };
 
-let server, base;
+let server, base, skew = 0;
+const later = (min) => { skew += min * 60_000; };
 const SETUP = 'setup-secret';
 before(async () => {
-  const app = createClassroomApp({ store: createMemoryDocStore(), llm: fakeLLM, env: { COOKIE_SECURE: 'off' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
+  const app = createClassroomApp({ store: createMemoryDocStore(), llm: fakeLLM, env: { COOKIE_SECURE: 'off' }, siteDir: site, setupToken: SETUP, logger: { error() {} }, clock: () => Date.now() + skew });
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -379,6 +380,8 @@ test('faculty sets what each activity allows; values are checked; everyone sees 
 
 test('participation: reading time, quick check and reflection; standing needs 5 students', async () => {
   const { c } = await newStudent('Omar Hale', 'omar@example.edu');
+  await c.post('/api/c/me/events', { events: [{ verb: 'read', object: 'r-1a', week: 1, score: 1 }] });
+  later(10);
   await c.post('/api/c/me/events', { events: [{ verb: 'read', object: 'r-1a', week: 1, score: 200 }, { verb: 'read', object: 'r-1a', week: 1, score: 150 }, { verb: 'read', object: 'r-1b', week: 1, score: 100 },
     { verb: 'completed', object: 'w1-practice', week: 1, score: 1 }, { verb: 'completed', object: 'w1-reflect', week: 1 }, { verb: 'read', object: 'r-2a', week: 2, score: 150 }] });
   let p = (await c.get('/api/c/me/participation')).data;
@@ -413,8 +416,13 @@ test('lab answer checks run on the server; students never see the answer', async
   const page = await c.get('/');
   assert.doesNotMatch(page.data, /"a":"Ohio"/);
   assert.equal((await c.post('/api/c/me/check', { key: 'w8-build', answer: ' ohio. ' })).data.ok, true);
-  assert.equal((await c.post('/api/c/me/check', { key: 'w8-build', answer: 'Texas' })).data.ok, false);
   assert.equal((await c.post('/api/c/me/check', { key: 'w3-build', answer: 'x' })).status, 400);
+  const other = (await newStudent('Ula Moss', 'ula@example.edu')).c;
+  const tries = [];
+  for (let i = 0; i < 11; i++) tries.push(await other.post('/api/c/me/check', { key: 'w8-build', answer: 'Texas' }));
+  assert.equal(tries[0].data.ok, false);
+  assert.equal(tries[9].data.left, 0);
+  assert.equal(tries[10].status, 403);
   const staffPage = await fac.get('/api/c/class/snapshot');
   assert.equal(staffPage.data.class.acts['w8-build'].check.a, 'Ohio');
 });
@@ -425,4 +433,68 @@ test('reading time ignores odd names and weeks', async () => {
   const p = (await c.get('/api/c/me/participation')).data;
   assert.equal(p.weeks[0].readMin, 1);
   assert.equal({}.polluted, undefined);
+});
+
+test('reading time cannot grow faster than the clock', async () => {
+  const { c } = await newStudent('Vic Lane', 'vic@example.edu');
+  await c.post('/api/c/me/events', { events: [{ verb: 'read', object: 'r-3a', week: 3, score: 3000 }] });
+  let p = (await c.get('/api/c/me/participation')).data;
+  assert.equal(p.weeks[2].readMin, 1);
+  for (let i = 0; i < 5; i++) await c.post('/api/c/me/events', { events: [{ verb: 'read', object: 'r-3a', week: 3, score: 3000 }] });
+  p = (await c.get('/api/c/me/participation')).data;
+  assert.equal(p.weeks[2].readMin, 1);
+  later(3);
+  await c.post('/api/c/me/events', { events: [{ verb: 'read', object: 'r-3a', week: 3, score: 3000 }] });
+  p = (await c.get('/api/c/me/participation')).data;
+  assert.equal(p.weeks[2].readMin, 4);
+});
+
+test('saying no to saved prompts removes the ones already saved', async () => {
+  const { c, user } = await newStudent('Wes Park', 'wes@example.edu', { promptConsent: true });
+  await c.post('/api/c/me/prompts', { prompts: [{ tool: 'tutor', text: 'an old question' }] });
+  await c.put('/api/c/me/state/studio', { data: { plog: [{ text: 'an old question' }], xp: 5 } });
+  await c.post('/api/c/me/consent', { prompts: false });
+  const snap = (await fac.get('/api/c/class/snapshot')).data;
+  assert.equal(snap.prompts.filter((p) => p.name === 'Wes Park').length, 0);
+  await c.put('/api/c/me/state/studio', { data: { plog: [{ text: 'a new question' }], xp: 6 } });
+  const st = (await fac.get(`/api/c/students/${user.id}/state/studio`)).data.data;
+  assert.equal(st.plog, undefined);
+  assert.equal(st.xp, 6);
+});
+
+test('discussion: small groups, post first, then reply to classmates; staff see it all', async () => {
+  const words = (n) => Array.from({ length: n }, (_, i) => 'word' + i).join(' ');
+  const a = (await newStudent('Disc One', 'd1@example.edu')).c, b = (await newStudent('Disc Two', 'd2@example.edu')).c;
+  let g = (await a.get('/api/c/me/discuss/3')).data;
+  assert.ok(g.group); assert.equal(g.posted, false); assert.deepEqual(g.posts, []);
+  assert.equal((await a.post('/api/c/me/discuss/3', { text: 'too short' })).status, 400);
+  assert.equal((await a.post('/api/c/me/discuss/3', { text: words(45) })).status, 201);
+  assert.equal((await a.post('/api/c/me/discuss/3', { text: words(45) })).status, 400);
+  const bView = (await b.get('/api/c/me/discuss/3')).data;
+  assert.equal(bView.group, g.group);
+  assert.deepEqual(bView.posts, []);
+  const aPost = (await a.get('/api/c/me/discuss/3')).data.posts[0];
+  assert.equal((await b.post('/api/c/me/discuss/3', { text: words(20), replyTo: aPost.id })).status, 400);
+  await b.post('/api/c/me/discuss/3', { text: words(42) });
+  assert.equal((await b.post('/api/c/me/discuss/3', { text: words(20), replyTo: aPost.id })).status, 201);
+  const own = (await b.get('/api/c/me/discuss/3')).data.posts.find((p) => p.mine && !p.replyTo);
+  assert.equal((await b.post('/api/c/me/discuss/3', { text: words(20), replyTo: own.id })).status, 400);
+  g = (await a.get('/api/c/me/discuss/3')).data;
+  assert.equal(g.posts.length, 3);
+  assert.equal((await ta.post('/api/c/class/discuss', { week: 3, prompt: 'x' })).status, 403);
+  assert.equal((await fac.post('/api/c/class/discuss', { week: 3, prompt: 'Name one KPI you would not trust.' })).data.prompt, 'Name one KPI you would not trust.');
+  const staffView = (await fac.get('/api/c/class/discuss/3')).data;
+  assert.equal(staffView.groups[g.group].length, 3);
+  assert.ok(staffView.people.some((p) => p.name === 'Disc Two' && p.posted && p.replies === 1));
+  assert.equal((await fac.post('/api/c/class/discuss/remove', { id: aPost.id })).status, 200);
+  assert.equal((await a.get('/api/c/me/discuss/99')).status, 400);
+});
+
+test('faculty can change activity wording and the quick-check question', async () => {
+  const acts = { 'w3-practice': { title: 'Check: temperature', quiz: { q: 'Which setting makes answers vary more?', o: 'Low temperature\nHigh temperature', a: 1, w: 'Higher means more random.' } },
+    'w3-reflect': { task: 'Use one number from your test.', quiz: { q: 'no options', o: '', a: 0 } } };
+  const r = await fac.post('/api/c/class/activities', { acts });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.class.acts['w3-practice'], { title: 'Check: temperature', quiz: { q: 'Which setting makes answers vary more?', o: ['Low temperature', 'High temperature'], a: 1, w: 'Higher means more random.' } });
+  assert.deepEqual(r.data.class.acts['w3-reflect'], { task: 'Use one number from your test.' });
 });

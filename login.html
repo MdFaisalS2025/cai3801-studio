@@ -19,9 +19,27 @@ button.btn{margin-top:20px;width:100%;font:600 16px/1 inherit;font-family:inheri
 .note{background:var(--gold-l);border-radius:8px;padding:10px 12px;font-size:14px;margin-top:14px}
 .chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px}.chk input{margin-top:3px}
 details{font-size:14px;margin-top:10px}summary{cursor:pointer;color:var(--usf)}
-</style></head>
+
+/* theme: graph-paper notebook, same as the Studio */
+:root{--ink:#10241c;--muted:#4c5f57;--line:#cfdcd5;--bg:#00543a;--sheet:#fff;--lime:#dbe442;--edge:#10241c}
+@media (prefers-color-scheme:dark){:root{--ink:#e6efe9;--muted:#a3b5ac;--line:#2a4136;--bg:#0a2a1f;--sheet:#13261e;--edge:#000}}
+body{font:16.5px/1.55 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif;background-color:var(--bg);background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:24px 24px}
+header{background:transparent;border:0;padding:18px 22px;font:800 18px/1 "Bricolage Grotesque",system-ui,sans-serif}header b{color:var(--lime)}
+header .dotm{width:34px;height:34px}
+main{padding:56px 16px 40px}
+.card{position:relative;border:1.5px solid var(--edge);border-radius:18px;box-shadow:0 6px 0 var(--edge);padding:34px 28px 28px}
+.card::before{content:"";position:absolute;top:-30px;left:24px;width:56px;height:56px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%20aria-hidden%3D%22true%22%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2221%22%20r%3D%2217.5%22%20fill%3D%22%23dbe442%22%20stroke%3D%22%2310241c%22%20stroke-width%3D%222%22%2F%3E%3Cellipse%20cx%3D%2212.5%22%20cy%3D%2212.5%22%20rx%3D%224%22%20ry%3D%222.4%22%20fill%3D%22%23fff%22%20opacity%3D%22.45%22%20transform%3D%22rotate(-35%2012.5%2012.5)%22%2F%3E%3Cg%20class%3D%22eyes%22%3E%3Cellipse%20cx%3D%2214.5%22%20cy%3D%2219.5%22%20rx%3D%223.3%22%20ry%3D%224%22%20fill%3D%22%23fff%22%2F%3E%3Cellipse%20cx%3D%2225.5%22%20cy%3D%2219.5%22%20rx%3D%223.3%22%20ry%3D%224%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2215.3%22%20cy%3D%2220.4%22%20r%3D%221.9%22%20fill%3D%22%2310241c%22%2F%3E%3Ccircle%20cx%3D%2226.3%22%20cy%3D%2220.4%22%20r%3D%221.9%22%20fill%3D%22%2310241c%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M14%2026q6%205.5%2012%200%22%20fill%3D%22none%22%20stroke%3D%22%2310241c%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+h1{font:800 28px/1.1 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.01em;margin-top:6px}
+input[type=text],input[type=email],input[type=password],input[type=date]{border:1.5px solid var(--line);border-radius:10px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline-color:var(--lime)}
+button.btn{background:var(--lime);color:#1d2100;border:1.5px solid #000;border-radius:12px;box-shadow:0 3px 0 #000;font-weight:700;transition:transform .08s,box-shadow .08s}
+button.btn:active:not(:disabled){transform:translateY(3px);box-shadow:none}
+.note{background:color-mix(in srgb,var(--lime) 28%,var(--sheet));border-radius:12px}
+@media (prefers-reduced-motion:reduce){.card::before{animation:none}button.btn{transition:none}}
+</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap"></head>
 <body>
-<header><span><b>CAI 3801</b> · AI &amp; Analytics Studio</span></header>
+<header><span><b>CAI 3801</b> &nbsp;AI &amp; Analytics Studio</span></header>
 <main><div class="card" id="card" aria-live="polite"><p>Loading…</p></div></main>
 <script>
 const $=s=>document.querySelector(s);

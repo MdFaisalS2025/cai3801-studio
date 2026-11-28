@@ -50,7 +50,7 @@ export function weekOf(termStart, now = new Date()) {
   return Math.max(1, Math.min(14, Math.floor((+now - +t) / (7 * DAY)) + 1));
 }
 
-export function createClassroomApp({ store, llm, env = process.env, siteDir, logger = console, setupToken }) {
+export function createClassroomApp({ store, llm, env = process.env, siteDir, logger = console, setupToken, clock = () => Date.now() }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY === 'off' ? false : 1);
@@ -286,6 +286,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const data = req.body?.data;
     if (!data || typeof data !== 'object') throw bad('No data.');
     if (JSON.stringify(data).length > MAX_STATE_BYTES) throw new HttpError(413, 'too_big', 'Saved progress is too large.');
+    // Students who said no to saving prompts keep their prompt history in this browser only.
+    if (req.user.promptConsent === false && data.plog) delete data.plog;
     const id = `${req.user.id}:${req.params.app}`;
     const prev = await store.get('state', id);
     const rev = (prev?.rev || 0) + 1;
@@ -302,6 +304,13 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (!list.length) return res.json({ ok: true, n: 0 });
     await store.put('evlog', newId('evl'), { userId: req.user.id, classId: req.user.classId, ts, events: list });
     const sum = (await store.get('stats', req.user.id)) || { userId: req.user.id, classId: req.user.classId, weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
+    // Reading seconds come from the browser, so they can only grow as fast as real time passes:
+    // all readings together can never gain more seconds than have passed on the server clock.
+    const nowMs = clock();
+    // A clock that only moves forward by what was accepted, and never banks more than 10 minutes.
+    // A first read event can claim up to a minute.
+    let readClock = Math.max(sum.readAt || nowMs - 60_000, nowMs - 600_000);
+    let readBudget = Math.max(0, (nowMs - readClock) / 1000);
     for (const e of list) {
       if ((e.verb === 'completed' || e.verb === 'submitted') && e.week) {
         const w = (sum.weeks[e.week] = sum.weeks[e.week] || []);
@@ -313,7 +322,12 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (e.verb === 'read' && Number.isInteger(e.week) && e.week >= 1 && e.week <= 20 && /^r-[1-9][a-e]$/.test(e.object) && e.score != null) {
         sum.read = sum.read || {};
         const r = (sum.read[e.week] = sum.read[e.week] || {});
-        if (r[e.object] !== undefined || Object.keys(r).length < 12) r[e.object] = Math.max(r[e.object] || 0, Math.min(7200, Math.round(e.score)));
+        if (r[e.object] !== undefined || Object.keys(r).length < 12) {
+          const old = r[e.object] || 0;
+          const grow = Math.max(0, Math.min(readBudget, Math.min(7200, Math.round(e.score)) - old));
+          r[e.object] = old + grow; readBudget -= grow;
+          readClock += grow * 1000; sum.readAt = readClock;
+        }
       }
       if (e.verb === 'completed' && /-practice$/.test(e.object) && e.score != null) sum.quiz[e.object] = e.score;
     }
@@ -327,6 +341,13 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const u = await store.get('users', req.user.id);
     u.promptConsent = req.body.prompts; u.promptConsentAt = new Date().toISOString();
     await store.put('users', u.id, u);
+    // Saying no also removes the prompts saved before, from the prompt log and from saved Studio progress.
+    if (u.promptConsent === false) {
+      for (const d of await store.find('prompts', { userId: u.id })) await store.del('prompts', d.id);
+      const st = await store.get('state', `${u.id}:studio`);
+      if (st?.data?.plog) { delete st.data.plog; await store.put('state', `${u.id}:studio`, st); }
+      dropSnap(u.classId);
+    }
     res.json({ user: publicUser(u) });
   });
   api.post('/me/prompts', auth('student'), async (req, res) => {
@@ -462,9 +483,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   }
   api.get('/students/:uid/state/:app', staff, async (req, res) => {
     if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
-    await sameClass(req, req.params.uid);
+    const who = await sameClass(req, req.params.uid);
     const s = await store.get('state', `${req.params.uid}:${req.params.app}`);
-    res.json({ data: s?.data ?? null, updatedAt: s?.updatedAt ?? null });
+    const data = s?.data && who.promptConsent === false && s.data.plog ? { ...s.data, plog: undefined } : s?.data ?? null;
+    res.json({ data, updatedAt: s?.updatedAt ?? null });
   });
   api.post('/students/:uid/reset-link', staff, async (req, res) => {
     const s = await sameClass(req, req.params.uid);
@@ -503,7 +525,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const s = await sameClass(req, req.params.uid);
     if (s.id === req.user.id) throw bad("You can't delete your own account here.");
     if (String(req.body.confirm || '') !== s.email) throw bad('Type the email address to confirm.');
-    for (const coll of ['state', 'evlog', 'prompts', 'subs', 'sessions']) for (const d of await store.find(coll, { userId: s.id })) await store.del(coll, d.id);
+    for (const coll of ['state', 'evlog', 'prompts', 'subs', 'sessions', 'checks', 'posts']) for (const d of await store.find(coll, { userId: s.id })) await store.del(coll, d.id);
     for (const id of [s.id]) { await store.del('stats', id); await store.del('resetreq', id); await store.del('users', id); }
     dropSnap(s.classId);
     res.json({ ok: true });
@@ -511,7 +533,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/class/export.json', auth('faculty'), async (req, res) => {
     const cid = req.user.classId;
     const out = { exportedAt: new Date().toISOString(), class: await store.get('classes', cid) };
-    for (const coll of ['users', 'state', 'stats', 'evlog', 'prompts', 'subs', 'reports']) {
+    for (const coll of ['users', 'state', 'stats', 'evlog', 'prompts', 'subs', 'reports', 'checks', 'posts']) {
       out[coll] = (await store.find(coll, { classId: cid })).map(({ pw, ...d }) => d);
     }
     res.set('Content-Disposition', `attachment; filename="cai3801-backup-${today()}.json"`);
@@ -645,9 +667,88 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.post('/me/check', auth('student'), async (req, res) => {
     if (!checkLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many checks. Wait a few minutes.');
     const cls = await classOf(req.user);
-    const chk = cls.acts?.[str(req.body?.key, 40)]?.check;
+    const key = str(req.body?.key, 40), act = cls.acts?.[key], chk = act?.check;
     if (!chk) throw bad('This activity has no answer check.');
-    res.json({ ok: answerOK(str(req.body.answer, 200), chk.a, chk.tol) });
+    // Tries are counted here, not in the browser. A right answer stays right; after that, no more guessing.
+    const max = Number.isInteger(act.attempts) && act.attempts > 0 ? act.attempts : 10;
+    const id = `${req.user.id}:${key}`;
+    const rec = (await store.get('checks', id)) || { userId: req.user.id, classId: req.user.classId, key, tries: 0, ok: false };
+    if (rec.ok) return res.json({ ok: true, tries: rec.tries, left: Math.max(0, max - rec.tries) });
+    if (rec.tries >= max) throw new HttpError(403, 'no_tries', `You have used all ${max} tries on this check. Ask your TA if you need another.`);
+    rec.tries += 1; rec.ok = answerOK(str(req.body.answer, 200), chk.a, chk.tol); rec.at = new Date().toISOString();
+    await store.put('checks', id, rec);
+    res.json({ ok: rec.ok, tries: rec.tries, left: Math.max(0, max - rec.tries) });
+  });
+  // ---------- small-group discussion ----------
+  // Hundreds of students on one board doesn't work, so each section is split into groups of up to 7.
+  // A student posts their own answer first (no AI), then sees the group and replies to 2 classmates.
+  const DGROUP = 7, dLimit = rateLimiter({ max: 30, windowMs: 10 * 60_000 });
+  const DEFAULT_PROMPT = 'In your own words: what was the most useful idea this week, and where could a business use it? Give one example.';
+  const dWeek = (v) => { const w = Number(v); if (!Number.isInteger(w) || w < 1 || w > 20) throw bad('Unknown week.'); return w; };
+  const dPrompt = (cls, w) => (cls.discuss && cls.discuss[w]) || DEFAULT_PROMPT;
+  async function dGroupOf(u) {
+    if (u.dgroup) return u.dgroup;
+    const mates = (await store.find('users', { classId: u.classId })).filter((x) => x.role === 'student' && (x.section || null) === (u.section || null) && x.dgroup);
+    const n = {}; for (const m of mates) n[m.dgroup] = (n[m.dgroup] || 0) + 1;
+    const pre = `${u.section || 'all'}-`;
+    let i = 1; while ((n[pre + i] || 0) >= DGROUP) i += 1;
+    const fresh = await store.get('users', u.id); fresh.dgroup = pre + i; await store.put('users', u.id, fresh);
+    return fresh.dgroup;
+  }
+  const postView = (p, me) => ({ id: p.id, name: p.name, text: p.text, replyTo: p.replyTo || null, ts: p.ts, mine: p.userId === me });
+  api.get('/me/discuss/:week', auth('student'), async (req, res) => {
+    const w = dWeek(req.params.week), cls = await classOf(req.user), group = await dGroupOf(req.user);
+    const posts = await store.find('posts', { classId: req.user.classId, week: w, group });
+    const mine = posts.filter((p) => p.userId === req.user.id);
+    const posted = mine.some((p) => !p.replyTo);
+    const members = new Set(posts.map((p) => p.userId)).size;
+    res.json({ week: w, prompt: dPrompt(cls, w), group, posted, replies: mine.filter((p) => p.replyTo).length, members,
+      posts: posted ? posts.sort((a, b) => a.ts.localeCompare(b.ts)).map((p) => postView(p, req.user.id)) : [] });
+  });
+  api.post('/me/discuss/:week', auth('student'), async (req, res) => {
+    if (!dLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many posts. Wait a few minutes.');
+    const w = dWeek(req.params.week), group = await dGroupOf(req.user);
+    const text = str(req.body?.text, 1200), replyTo = req.body?.replyTo ? str(req.body.replyTo, 40) : null;
+    const posts = await store.find('posts', { classId: req.user.classId, week: w, group });
+    const mine = posts.filter((p) => p.userId === req.user.id);
+    if (replyTo) {
+      const to = posts.find((p) => p.id === replyTo && !p.replyTo);
+      if (!to) throw bad('That post is not in your group.');
+      if (to.userId === req.user.id) throw bad('Reply to a classmate, not to yourself.');
+      if (!mine.some((p) => !p.replyTo)) throw bad('Post your own answer first.');
+      if (text.split(/\s+/).filter(Boolean).length < 15) throw bad('Write at least 15 words in your reply.');
+    } else {
+      if (mine.some((p) => !p.replyTo)) throw bad('You already posted this week. Reply to classmates instead.');
+      if (text.split(/\s+/).filter(Boolean).length < 40) throw bad('Write at least 40 words.');
+    }
+    const p = { id: newId('pst'), classId: req.user.classId, userId: req.user.id, name: req.user.name, section: req.user.section || null, week: w, group, text, replyTo, ts: new Date().toISOString() };
+    await store.put('posts', p.id, p);
+    res.status(201).json({ post: postView(p, req.user.id) });
+  });
+  api.get('/class/discuss/:week', staff, async (req, res) => {
+    const w = dWeek(req.params.week), cls = await classOf(req.user);
+    let posts = await store.find('posts', { classId: cls.id, week: w });
+    if (req.user.role === 'ta' && (req.user.sections || []).length) posts = posts.filter((p) => req.user.sections.includes(p.section));
+    const groups = {};
+    for (const p of posts.sort((a, b) => a.ts.localeCompare(b.ts))) (groups[p.group] = groups[p.group] || []).push({ ...postView(p, ''), userId: p.userId });
+    const people = {};
+    for (const p of posts) { const o = (people[p.userId] = people[p.userId] || { name: p.name, group: p.group, posted: false, replies: 0 }); if (p.replyTo) o.replies += 1; else o.posted = true; }
+    res.json({ week: w, prompt: dPrompt(cls, w), groups, people: Object.values(people) });
+  });
+  api.post('/class/discuss', auth('faculty'), async (req, res) => {
+    const w = dWeek(req.body?.week), prompt = str(req.body?.prompt, 600);
+    const cls = await classOf(req.user); cls.discuss = cls.discuss || {};
+    if (prompt) cls.discuss[w] = prompt; else delete cls.discuss[w];
+    await store.put('classes', cls.id, cls); dropSnap(cls.id);
+    res.json({ week: w, prompt: dPrompt(cls, w) });
+  });
+  api.post('/class/discuss/remove', staff, async (req, res) => {
+    const p = await store.get('posts', str(req.body?.id, 40));
+    if (!p || p.classId !== req.user.classId) throw bad('Post not found.');
+    // TAs with assigned sections can only remove posts in those sections, same as what they can see.
+    if (req.user.role === 'ta' && (req.user.sections || []).length && !req.user.sections.includes(p.section)) throw bad('Post not found.');
+    await store.del('posts', p.id);
+    res.json({ ok: true });
   });
   api.get('/me/grades', auth('student'), async (req, res) => {
     const subs = await store.find('subs', { userId: req.user.id });

@@ -24,6 +24,10 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | Grades into Canvas | "Canvas import file" on Roster & access, matched on SIS Login ID. Direct Canvas integration still needs USF IT approval. |
 | AI grading help for TAs | Works with whichever AI key the TA connected. TAs approve every score. |
 | Course sequence (Dr. Uddin) | 14 weeks in the new order; 5 new draft readings marked "Draft". See `CONTENT-GUIDE.md`. |
+| A look that is less "AI template", more memorable for students | Graph-paper notebook theme in USF green with a lime highlighter. Dot, a data point with eyes, is the mascot. The home page shows each student's own progress line across the 14 weeks. The App Builder is a workbench: test lights, Dot as a coach, the app in a browser frame. Theme notes are at the top of the "Theme" block in `studio.src.html`. |
+| Discussion at 500+ students (Sasank) | New Discussion page: groups of up to 7 per section, post first in your own words, then reply to 2 classmates. Text only, so it stays inside the free database. Staff see who took part; faculty set the weekly question. |
+| Faculty can't change content without code (Azimjon) | Lesson planner: "Edit the wording students see" changes any activity's title, task text and the quick-check question. New weeks and new readings still need code (see CONTENT-GUIDE.md). |
+| Security review fixes | Reading time can't grow faster than the clock; answer-check tries are counted on the server; saying no to saved prompts deletes the ones saved before. |
 | Systems thinking as a skill | Added to the skills map and to the weeks that build it. |
 
 ## Open: pick one, put your name on it
@@ -33,8 +37,8 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | Write the content for your 2 topics | everyone | See `CONTENT-GUIDE.md`. Replace demo assignments with real ones. |
 | Hint ladder improvements | | Make hints more step-by-step for weak students. |
 | Stanford-style build lab: worked example first, then students build, with a test checklist | | Start from the App Builder. Points by checks passed. |
-| Discussion that works at 500+ students | | Small peer groups (6 to 8) instead of one class board; students reply to 2 peers in their own words. |
-| Instructor content editor | | Today readings and assignments are edited in code. A simple editor for assignment text and questions would help the professor. Big job. |
+| Full content editor | | Add or reorder weeks and write readings in the browser. Wording edits already work in the Lesson planner. Big job. |
+| Discussion points | | Count "posted + 2 replies" toward participation if Dr. Uddin wants it. The data is already there. |
 | Class standing extras | | Weekly badges or streaks tied to participation. Keep it kind: no public leaderboard. |
 | Agentic AI for one business function (marketing, operations, supply chain, management) | | A second agent lab in week 13. |
 | Canvas integration (LTI) | | Only if USF IT approves. Ask Dr. Uddin. |

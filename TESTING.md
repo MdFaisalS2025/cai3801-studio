@@ -43,7 +43,7 @@ Use test accounts and made-up work only on option A. No real student data on a l
 | Everyone else | Students | Class code from Dr. Uddin, on `/join` |
 
 Each person uses their own browser. To play two roles on one computer, open a private window for
-the second one. Everyone makes their own free Gemini key (Account & AI key, about 2 minutes).
+the second one. Everyone connects their own AI key under Account & AI key: Gemini, OpenAI, Claude, OpenRouter, Groq or Grok. Gemini and Groq are free and take about 2 minutes.
 
 ## 3. Script
 
@@ -53,7 +53,7 @@ the second one. Everyone makes their own free Gemini key (Account & AI key, abou
 3. Copy invite message and share the class code with the students.
 
 **Students, 20 minutes**
-1. Join with the code. Pick a section. Connect your Gemini key.
+1. Join with the code. Pick a section. Connect your AI key (any provider).
 2. This week: do the reading (answer the check inside it, write the reflection), the quick check,
    submit the build, write the reflection step.
 3. Ask the AI tutor something from the reading. Try asking it for the lab answer: it should give
@@ -63,7 +63,7 @@ the second one. Everyone makes their own free Gemini key (Account & AI key, abou
 6. Use Report a problem for anything odd, even small things.
 
 **TA, 15 minutes**
-1. Accept the invite. Connect your Gemini key.
+1. Accept the invite. Connect your AI key (any provider).
 2. Grading queue opens on your sections. Pick a submission, Get AI first pass, change at least one
    score, tap feedback chips, Approve & next.
 3. Roster & access: one student uses Forgot your password on the sign-in page; make the reset
@@ -88,3 +88,18 @@ Write findings in Report a problem so they're all in one list.
 
 Delete the test accounts from Roster & access (or delete `platform/backend/data/classroom.db`
 while the server is stopped) before the real class.
+
+## New since the 28 November meeting: please also test
+
+- **Any AI key.** Account & AI key: pick a provider (Gemini, OpenAI, Claude, OpenRouter, Groq or
+  Grok), paste the key, then pick a model.
+- **Join page.** It asks for your name as it appears in Canvas, and whether to save your AI prompts.
+  Change that choice later on Account & AI key.
+- **Lesson planner (professor).** Change an activity's AI rule, points, tries, tutor prompt limit or
+  answer check. The student sees the change after a page reload.
+- **Week page (student).** Learn, Practice and Assignment filters; each activity shows its AI rule.
+- **Reading timer.** Green while you scroll or move, red after a minute idle. Each section shows
+  its time. Home shows participation points and, with 5+ students, class standing.
+- **Week 8 Tableau lab.** Steps, an answer check (set one in the Lesson planner first) and a link
+  to your work. The TA sees all of it with the submission.
+- **Canvas import file** on Roster & access (professor).

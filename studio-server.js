@@ -94,10 +94,10 @@ SUBMISSION:
 """${String(text).slice(0,12000)}"""`;}
   async function aiPass(btn){const sel=ST.queue.find(s=>s.id===ST.sel);btn.disabled=true;const m=$("#aiMsg");
     let body={};
-    if(AI.provider==="gemini"){if(m)m.textContent="Asking your Gemini key for a first pass…";
+    if(AI.provider==="byok"){if(m)m.textContent="Asking "+AI.label+" for a first pass…";
       try{const s=await getSample();body={json:await s.json(firstPassPrompt(sel.rubric,sel.text),{modelTier:"quick"})};}
       catch(err){btn.disabled=false;if(m)m.textContent=(err&&err.message)||"The AI didn't answer. You can grade without it.";return;}}
-    else if(!SRV.ai){btn.disabled=false;toast("Add your Gemini key on the AI key page first.");go("aikey");return;}
+    else if(!SRV.ai){btn.disabled=false;toast("Add your AI key on the AI key page first.");go("aikey");return;}
     else if(m)m.textContent="Asking the course AI for a first pass…";
     const r=await post(`/subs/${encodeURIComponent(sel.id)}/ai`,body);btn.disabled=false;if(!r){if(m)m.textContent="The AI didn't answer. You can grade without it.";return;}
     Object.assign(sel,subToQ(r.sub));sel.comment=$("#fb")?$("#fb").value:sel.comment;render();toast("AI first pass ready. Check every score.");}
@@ -152,14 +152,14 @@ SUBMISSION:
       <div class="row"><button class="btn sm" data-rcopy>Copy invite message</button>${isFac?`<button class="btn sm alt" data-rset='{"joinOpen":${!C.joinOpen}}'>${C.joinOpen?"Close joining":"Open joining"}</button><button class="btn sm alt" data-rset='{"newCode":true}'>New code</button>`:""}</div>
       <textarea id="rinvite" class="small" rows="3" readonly style="width:100%;margin-top:10px">${esc(invite)}</textarea>
       <p class="tiny soft">Post this in Canvas or email it. Each student makes their own account. Close joining after week 2.</p></section>
-    <section class="card"><h3>Grades and data</h3><p class="small">Export released scores as a CSV, then import it into the Canvas gradebook.</p><div class="row"><a class="btn sm" href="/api/c/class/export.csv" download>Export grades (CSV)</a>${isFac?`<a class="btn sm alt" href="/api/c/class/export.json" download>Full backup (JSON)</a>`:""}<button class="btn sm alt" data-srefresh>Refresh</button></div>
+    <section class="card"><h3>Grades and data</h3><p class="small">Export released scores as a CSV, then import it into the Canvas gradebook.</p><div class="row"><a class="btn sm" href="/api/c/class/export.csv" download>Export grades (CSV)</a>${isFac?`<a class="btn sm alt" href="/api/c/class/export-canvas.csv" download title="Matches students on SIS Login ID (the part of their email before the @). Check Canvas's preview before importing.">Canvas import file</a><a class="btn sm alt" href="/api/c/class/export.json" download>Full backup (JSON)</a>`:""}<button class="btn sm alt" data-srefresh>Refresh</button></div>
       <p class="tiny soft">Class data updated ${new Date(snapAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. Pages refresh it every minute or two.</p>
-      ${isFac?`<h3 style="margin-top:14px">Settings</h3>${SRV.ai?`<label class="small">Course AI requests per student per day <input type="number" id="rlimit" min="0" max="1000" value="${C.aiDailyLimit}" style="width:90px"></label><br>`:`<p class="tiny soft">AI runs on each person's own free Gemini key, so there is no AI bill or limit to set.</p>`}
+      ${isFac?`<h3 style="margin-top:14px">Settings</h3>${SRV.ai?`<label class="small">Course AI requests per student per day <input type="number" id="rlimit" min="0" max="1000" value="${C.aiDailyLimit}" style="width:90px"></label><br>`:`<p class="tiny soft">AI runs on each person's own AI key, so there is no AI bill or limit to set.</p>`}
         <label class="small">Sections (comma separated) <input type="text" id="rsecs" value="${esc(secs.join(", "))}" style="width:180px"></label><br><label class="small">Week 1 starts <input type="date" id="rstart" value="${esc(C.termStart)}"></label> <button class="btn sm alt" data-rsave>Save</button>`:""}</section></div>
     <section class="card"><div class="hd"><h3>Students (${list.length})</h3><label class="small">Show <select id="rfilter"><option value="all" ${rf==="all"?"selected":""}>All sections</option>${mine?`<option value="mine" ${rf==="mine"?"selected":""}>My sections</option>`:""}${secs.map(x=>`<option value="${esc(x)}" ${rf===x?"selected":""}>Section ${esc(x)}</option>`).join("")}</select></label></div>
-      ${list.length?`<div class="tw"><table class="t"><tr><th>Name</th><th>Email</th><th>Section</th><th>Joined</th><th>Last active</th><th class="n">Weeks with work</th><th></th></tr>${list.map(s=>`<tr class="${s.disabled?"soft":""}"><td><b>${esc(s.name)}</b>${s.disabled?' <span class="chip">Off</span>':""}</td><td class="small">${esc(s.email)}</td>
+      ${list.length?`<div class="tw"><table class="t"><tr><th>Name</th><th>Email</th><th>Section</th><th>Joined</th><th>Last active</th><th class="n">Weeks with work</th><th class="n" title="Participation points so far, and active reading minutes this week">Participation</th><th></th></tr>${list.map(s=>`<tr class="${s.disabled?"soft":""}"><td><b>${esc(s.name)}</b>${s.disabled?' <span class="chip">Off</span>':""}</td><td class="small">${esc(s.email)}</td>
         <td><select data-rsec="${esc(s.id)}" aria-label="Section for ${esc(s.name)}">${secs.map(x=>`<option ${x===s.section?"selected":""}>${esc(x)}</option>`).join("")}${s.section&&!secs.includes(s.section)?`<option selected>${esc(s.section)}</option>`:""}</select></td>
-        <td class="small">${esc(String(s.createdAt).slice(0,10))}</td><td class="small">${ago(s.lastActive)}</td><td class="n">${s.weeks.filter(x=>x>0).length}</td>
+        <td class="small">${esc(String(s.createdAt).slice(0,10))}</td><td class="small">${ago(s.lastActive)}</td><td class="n">${s.weeks.filter(x=>x>0).length}</td><td class="n small">${s.part?`<b>${s.part.total}</b>/${s.part.max}<div class="tiny soft">${s.part.readMin[C.now-1]||0} min read this wk</div>`:"–"}</td>
         <td class="n"><button class="link small" data-rreset="${esc(s.id)}">Reset link</button>${isFac?` · <button class="link small" data-ractive='${JSON.stringify({id:s.id,active:!!s.disabled})}'>${s.disabled?"Turn on":"Turn off"}</button> · <button class="link small" data-rdel="${esc(s.id)}">Delete</button>`:""}</td></tr>`).join("")}</table></div>`:`<p class="soft">No students here yet. Share the class code.</p>`}
       <div id="rout"></div></section>
     ${isFac?`<section class="card"><h3>Teaching team</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Role</th><th>Email</th><th>Sections</th></tr>${S.staff.map(s=>`<tr><td>${esc(s.name)}${s.disabled?" (off)":""}</td><td>${s.role==="faculty"?"Faculty":"TA"}</td><td class="small">${esc(s.email)}</td><td>${s.role==="ta"?secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-tasec="${esc(s.id)}" value="${esc(x)}" ${(s.sections||[]).includes(x)?"checked":""}> ${esc(x)}</label>`).join(""):'<span class="soft small">All</span>'}</td></tr>`).join("")}</table></div>
@@ -182,8 +182,8 @@ SUBMISSION:
     if(t.closest('[data-act="signout"]')){stop();await push();await post("/logout");location.href="/login";return;}
     if(t.closest('[data-act="switch"],[data-tour],[data-persona]')){stop();return;}
     const sv=t.closest("[data-savetxt]");
-    if(sv&&ROLE==="student"){const id=sv.dataset.savetxt;const txt=(($("#txt")||{}).value||"").trim();
-      if(/-build$/.test(id)&&txt.length>=15){const aiuse=(document.querySelector('input[name="aiuse"]:checked')||{}).value||"None";
+    if(sv&&ROLE==="student"){const id=sv.dataset.savetxt;const raw=(($("#txt")||{}).value||"").trim();const txt=/-build$/.test(id)?composeSubmission(id):raw;
+      if(/-build$/.test(id)&&raw.length>=15&&!guidedProblem(id)){const aiuse=(document.querySelector('input[name="aiuse"]:checked')||{}).value||"None";
         post("/me/submissions",{key:id,text:txt,aiuse}).then(r=>{if(r){toast("Submitted. Your TA will review it.");gradesAt=0;}});}
       return;}
     if(t.closest("[data-srefresh]")){stop();refreshSnap();return;}
@@ -202,39 +202,59 @@ SUBMISSION:
     if(t.closest("[data-rta]")){stop();const r=await post("/class/ta-invite");if(r)showLink($("#rtaout"),r.link,"TA invite link (7 days)");return;}
   },true);
 
-  /* ---- AI key: everyone brings their own free Gemini key ---- */
+  /* ---- AI key: everyone brings their own key, from the provider they choose ---- */
   PERSONAS[ROLE].nav.push(["aikey","AI key","settings"]);VIEWS.add("aikey");TITLES.aikey="AI key";
-  let keyModels=[];
-  function vAIKey(){const has=!!getKey(),on=AI.provider==="gemini";
-    return `<div class="page"><h2>Your AI key</h2><p class="soft lede">The tutor, Prompt Lab, App Builder and client meeting use Google's Gemini through your own free API key.${ROLE!=="student"?" TAs use it for the AI first pass too.":""}</p>
-    <section class="card"><div class="hd"><h3>${on?"Connected":"Not connected yet"}</h3>${on?`<span class="pill g">${esc(AI.model)}</span>`:""}</div>
-      ${on?`<p class="small">Your key is saved ${keyRemembered()?"on this device":"for this browser tab only"}. It never goes to the course server.</p>`:`<p class="small">Takes about 2 minutes. It's free; no credit card.</p>`}
-      <ol class="small"><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> and sign in with a Google account.</li><li>Choose <b>Create API key</b>. Copy it.</li><li>Paste it here and press <b>Save and test</b>.</li></ol>
-      <label class="small" for="gkey"><b>Gemini API key</b></label><input type="password" id="gkey" autocomplete="off" spellcheck="false" placeholder="${has?"•••••••• saved. Paste a new key to replace it.":"Paste your key"}" style="width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:inherit">
-      <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="gremember" ${keyRemembered()?"checked":""}> Remember on this device (only on your own computer, never a lab PC)</label>
-      <div class="row" style="margin-top:10px"><button class="btn sm" data-kset>Save and test</button>${has?`<button class="btn sm alt" data-kdel>Remove key</button>`:""}</div>
-      <p class="small" id="kmsg" role="status"></p>
-      ${keyModels.length?`<label class="small"><b>Model</b> <select id="gmodel">${keyModels.map(m=>`<option ${m===AI.model?"selected":""}>${esc(m)}</option>`).join("")}</select></label> <span class="tiny soft">Flash-Lite is fastest and has the most free requests.</span>`:""}</section>
+  let keyModels=[],keyProv=null,modelsLoading=false;
+  const inputCss="width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:inherit";
+  function vAIKey(){const cur=getProvider(),p=keyProv||cur,P=PROVIDERS[p],has=!!getKey(p),on=AI.provider==="byok"&&AI.vendor===p;
+    /* Load the model list for a saved key once, so the picker shows without retyping the key. */
+    if(has&&!keyModels.length&&!modelsLoading){modelsLoading=true;listModels(p,getKey(p)).then(n=>{keyModels=n;}).catch(()=>{}).finally(()=>{modelsLoading=false;if(ST.view==="aikey"&&keyModels.length)render();});}
+    const models=keyModels.length?keyModels:(on&&AI.model?[AI.model]:[]);
+    return `<div class="page"><h2>Your AI key</h2><p class="soft lede">The tutor, Prompt Lab, App Builder and client meeting use an AI model through your own API key.${ROLE!=="student"?" TAs use it for the AI first pass too.":""} Pick any provider below.</p>
+    <section class="card"><div class="hd"><h3>${AI.provider==="byok"?"Connected to "+esc(PROVIDERS[AI.vendor].short):"Not connected yet"}</h3>${AI.provider==="byok"?`<span class="pill g">${esc(AI.model)}</span>`:""}</div>
+      <label class="small" for="gprov"><b>1. Provider</b></label>
+      <select id="gprov" style="${inputCss}">${Object.entries(PROVIDERS).map(([k,v])=>`<option value="${k}" ${k===p?"selected":""}>${esc(v.name)}${getKey(k)?" · key saved":""}</option>`).join("")}</select>
+      <p class="tiny soft" style="margin:6px 0 12px">${esc(P.cost)}</p>
+      <label class="small" for="gkey"><b>2. ${esc(P.short)} API key</b></label>
+      <ol class="small" style="margin:4px 0 8px"><li>Open <a href="${P.keyUrl}" target="_blank" rel="noopener">${esc(P.site)}</a> and sign in.</li><li>Create an API key and copy it.</li><li>Paste it here and press <b>Save and test</b>.</li></ol>
+      <input type="password" id="gkey" autocomplete="off" spellcheck="false" placeholder="${has?"•••••••• saved. Paste a new key to replace it.":"Paste your key"}" style="${inputCss}">
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="gremember" ${keyRemembered(p)?"checked":""}> Remember on this device (only on your own computer, never a lab PC)</label>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-kset>${has&&p!==cur?"Use this provider":"Save and test"}</button>${has?`<button class="btn sm alt" data-kdel>Remove ${esc(P.short)} key</button>`:""}</div>
+      <p class="small" id="kmsg" role="status">${has?`Your key is saved ${keyRemembered(p)?"on this device":"for this browser tab only"}. It goes only to ${esc(P.short)}, never to the course server.`:""}</p>
+      ${has?(models.length?`<label class="small" for="gmodel"><b>3. Model</b></label><select id="gmodel" style="${inputCss}">${models.map(m=>`<option ${m===(on?AI.model:getModelPref(p))?"selected":""}>${esc(m)}</option>`).join("")}</select>
+        <p class="tiny soft">${p==="gemini"?"Flash-Lite is fastest and has the most free requests.":p==="openrouter"?"Models ending in :free cost nothing but have daily limits.":"Smaller, faster models (mini, haiku, instant) are cheapest and plenty for this course."}</p>`:`<p class="tiny soft">${modelsLoading?"Loading the models your key can use…":""}</p>`):""}</section>
     <section class="card"><h3>Good to know</h3><ul class="small">
-      <li><b>Free limits.</b> Google sets a daily number of free requests per key. If you hit it, AI features pause until midnight Pacific time; everything else keeps working.</li>
-      <li><b>Privacy.</b> On the free tier, Google may use what you send to improve its products. Don't paste personal or sensitive information into AI tools.</li>
-      <li><b>Keep it secret.</b> Anyone with your key can use your quota. Never post it or submit it; for the week 3 checkpoint you submit only the last four characters. <button class="link small" onclick="openReading('r-3a')">Read 3.1 on API keys</button></li>
-      <li><b>Can't use Google AI Studio?</b> Google requires users to meet its age and region rules. Tell your instructor; the practice tools still run with built-in examples.</li></ul></section></div>`;}
-  async function saveKey(){const v=($("#gkey").value||"").trim(),rem=$("#gremember").checked,m=$("#kmsg");
-    if(!v&&getKey()){setKey(getKey(),rem);m.textContent="Saved.";await reconnectAI();return;}
-    if(!/^[A-Za-z0-9_\-]{20,120}$/.test(v)){m.textContent="That doesn't look like an API key. Copy the whole key from AI Studio.";return;}
-    m.textContent="Checking your key with Google…";
-    try{const names=await geminiModels(v);if(!names.length)throw {message:"Your key works, but no Gemini text models are available to it."};
-      keyModels=names;setKey(v,rem);const pick=pickGemini(names);setModelPref(pick);await reconnectAI();
-      const s=await getSample();const r=await s("Reply with exactly: ready",{});toast("AI connected: "+AI.model);
-      const mm=$("#kmsg");if(mm)mm.textContent="Works. The model replied: "+String(r.text||"").trim().slice(0,40);}
-    catch(err){m.textContent=(err&&err.message)||"That key didn't work.";}}
-  const _vHome2=vHome;vHome=()=>{const h=_vHome2();if(AI.provider)return h;return h.replace(/(<h2>[^<]*<\/h2>)/,`$1<section class="card" style="border-color:var(--gold)"><div class="hd"><h3>Connect your free AI key</h3><button class="btn sm" data-v="aikey">Set it up</button></div><p class="small">The tutor and practice tools use your own free Gemini key. About 2 minutes.</p></section>`);};
+      <li><b>Free options.</b> Google Gemini and Groq have free tiers with no credit card. OpenRouter has free models too. OpenAI, Claude and Grok usually need credit on the account.</li>
+      <li><b>A chat subscription is not an API key.</b> ChatGPT Plus, Claude Pro and SuperGrok are for their own apps. API keys are made and billed separately on the provider's developer site.</li>
+      <li><b>Limits.</b> Each provider caps how many requests a key can make. If you hit the cap, AI features pause; everything else keeps working.</li>
+      <li><b>Privacy.</b> Free tiers may use what you send to improve the provider's products. Don't paste personal or sensitive information into AI tools.</li>
+      <li><b>Keep it secret.</b> Anyone with your key can use your quota or credit. Never post it or submit it; for the week 2 checkpoint you submit only the last four characters. <button class="link small" onclick="openReading('r-3a')">Read 2.2 on API keys</button></li></ul></section></div>`;}
+  async function useProvider(p,key,rem,m){m.textContent="Checking your key with "+PROVIDERS[p].short+"…";
+    const names=await listModels(p,key);if(!names.length)throw {message:"Your key works, but "+PROVIDERS[p].short+" offers it no text models."};
+    /* Keep the key only if a real reply works (OpenRouter lists models even for a bad key). */
+    const prev={p:getProvider(),key:getKey(p),rem:keyRemembered(p),model:getModelPref(p)};
+    keyModels=names;keyProv=p;setKey(key,rem,p);setProvider(p);setModelPref(pickModel(p,names),p);await reconnectAI();
+    let r;try{const s=await getSample();r=await s("Reply with exactly: ready",{});}
+    catch(err){setKey(prev.key,prev.rem,p);setModelPref(prev.model,p);setProvider(prev.p);if(!prev.key)keyModels=[];await reconnectAI();throw err;}
+    toast("AI connected: "+AI.label);
+    const mm=$("#kmsg");if(mm)mm.textContent="Works. "+PROVIDERS[p].short+" replied: "+String(r.text||"").trim().slice(0,40);}
+  async function saveKey(){let p=$("#gprov").value;const v=($("#gkey").value||"").trim(),rem=$("#gremember").checked,m=$("#kmsg");
+    try{
+      if(!v){if(getKey(p)){await useProvider(p,getKey(p),rem,m);return;}m.textContent="Paste your key first.";return;}
+      if(/\s/.test(v)||v.length<20||v.length>400){m.textContent="That doesn't look like an API key. Copy the whole key, with nothing before or after it.";return;}
+      const g=guessProvider(v);if(g&&g!==p){p=g;keyProv=g;$("#gprov").value=g;toast("That's a "+PROVIDERS[g].short+" key, so I switched the provider.");}
+      await useProvider(p,v,rem,m);}
+    catch(err){const mm=$("#kmsg")||m;mm.textContent=(err&&err.message)||"That key didn't work.";}}
+  const _vHome2=vHome;vHome=()=>{const h=_vHome2();if(AI.provider)return h;return h.replace(/(<h2>[^<]*<\/h2>)/,`$1<section class="card" style="border-color:var(--gold)"><div class="hd"><h3>Connect your AI key</h3><button class="btn sm" data-v="aikey">Set it up</button></div><p class="small">The tutor and practice tools use your own AI key: Gemini, OpenAI, Claude, OpenRouter, Groq or Grok. Gemini and Groq are free and take about 2 minutes.</p></section>`);};
   const _top=topBar;topBar=function(t){const h=_top(t);return AI.provider?h:h.replace('<span class="end">','<span class="end"><button class="btn sm" data-v="aikey">Connect AI</button>');};
   document.addEventListener("click",async e=>{const t=e.target;
     if(t.closest("[data-kset]")){e.preventDefault();e.stopImmediatePropagation();await saveKey();return;}
-    if(t.closest("[data-kdel]")){e.preventDefault();e.stopImmediatePropagation();setKey("");setModelPref("");keyModels=[];await reconnectAI();toast("Key removed from this browser");return;}},true);
-  document.addEventListener("change",async e=>{if(e.target&&e.target.id==="gmodel"){setModelPref(e.target.value);await reconnectAI();toast("Model: "+AI.model);}});
+    if(t.closest("[data-kdel]")){e.preventDefault();e.stopImmediatePropagation();const p=keyProv||getProvider();setKey("",false,p);setModelPref("",p);keyModels=[];
+      /* If another provider still has a saved key, use that one. */
+      if(p===getProvider()){const other=Object.keys(PROVIDERS).find(k=>k!==p&&getKey(k)&&getModelPref(k));if(other){setProvider(other);keyProv=other;}}await reconnectAI();toast(PROVIDERS[p].short+" key removed from this browser");return;}},true);
+  document.addEventListener("change",async e=>{const t=e.target;if(!t)return;
+    if(t.id==="gprov"){keyProv=t.value;keyModels=[];render();return;}
+    if(t.id==="gmodel"){const p=keyProv||getProvider();setModelPref(t.value,p);if(p!==getProvider())return;await reconnectAI();toast("Model: "+AI.model);}});
 
   /* ---- sections in the grading queue: each TA starts on their own sections ---- */
   function syncQueueFilters(){const C=SRV.class||{};const secs=C.sections||["001"];Q_SECTIONS.length=0;Q_SECTIONS.push(...secs);
@@ -261,10 +281,73 @@ SUBMISSION:
       <div class="row" style="margin-top:10px"><a class="btn sm alt" href="/api/c/me/export" download>Download my data</a><a class="link small" href="/privacy" target="_blank">Privacy</a></div></section></div>`);
 
   /* ---- help for each role ---- */
-  const HELP={student:[["Start","Connect your free AI key on Account & AI key. Then open This week and do the four steps in order: read, quick check, build, reflect."],["Submitting","Your weekly build and the Discount Desk memo go to your TA when you save them. You can edit until a TA grades it."],["Grades","Grades & feedback shows scores once your TA releases them. Ask for a human review on any grade; no penalty."],["AI rules","The tutor gives hints, not answers. Your prompts are visible to your instructor and TAs; prompt scores never count toward your grade."],["Problems","Use Report a problem in the menu. Forgot your password? Use the link on the sign-in page."]],
+  const HELP={student:[["Start","Connect your AI key on Account & AI key (Gemini and Groq are free). Then open This week and do the four steps in order: read, quick check, build, reflect."],["Submitting","Your weekly build and the Discount Desk memo go to your TA when you save them. You can edit until a TA grades it."],["Grades","Grades & feedback shows scores once your TA releases them. Ask for a human review on any grade; no penalty."],["AI rules","The tutor gives hints, not answers. Your prompts are visible to your instructor and TAs; prompt scores never count toward your grade."],["Problems","Use Report a problem in the menu. Forgot your password? Use the link on the sign-in page."]],
     ta:[["Your queue","Grading queue opens on your sections, oldest work first. Get AI first pass (with your own key), check every score, add feedback with the chips, then Approve & next."],["Routing","Low AI confidence, flags or a 2+ point gap send the work to the instructor. That's expected, not an error."],["Students","Roster & access shows reset requests at the top. Make a link and send it privately."],["Coaching","Prompt insights and Students to check on show who needs help. A flag is a reason to talk, never an automatic action."]],
-    faculty:[["Set up","Roster & access: set your sections, copy the invite message to Canvas, invite TAs and tick their sections. Close joining after week 2."],["Grading","Sign off on work routed to you in Grading calibration. Export grades (CSV) for the Canvas gradebook."],["Data","Full backup (JSON) downloads everything except passwords. Delete accounts at the end of term."],["Testing","Problem reports from anyone land on Roster & access. Mark them fixed as you go."]]};
+    faculty:[["Set up","Roster & access: set your sections, copy the invite message to Canvas, invite TAs and tick their sections. Close joining after week 2."],["Grading","Sign off on work routed to you in Grading calibration. Export grades (CSV), or the Canvas import file from Roster & access. Set AI rules, points, tries and tutor prompt limits for each activity in the Lesson planner."],["Data","Full backup (JSON) downloads everything except passwords. Delete accounts at the end of term."],["Testing","Problem reports from anyone land on Roster & access. Mark them fixed as you go."]]};
   function vHelp(){const h=HELP[ROLE]||HELP.student;return `<div class="page"><h2>Help</h2><p class="soft lede">The short version for ${ROLE==="faculty"?"faculty":ROLE==="ta"?"TAs":"students"}.</p>${h.map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("")}<section class="card"><h3>Still stuck?</h3><button class="btn sm" data-report>Report a problem</button></section></div>`;}
+
+
+  /* ---- participation points, reading time and class standing ---- */
+  const PR=()=>SRV.class.participation||{readMin:5,read:4,check:3,reflect:3};
+  const perWeek=()=>{const P=PR();return P.read+P.check+P.reflect;};
+  if(ROLE==="student"){
+    SRV.part=null;
+    async function loadPart(){SRV.partAt=Date.now();const r=await fetch("/api/c/me/participation",{headers:H}).then(x=>x.ok?x.json():null).catch(()=>null);if(r){SRV.part=r;if(ST.view==="home")render();}}
+    loadPart();setInterval(()=>{if(document.visibilityState==="visible")loadPart();},120000);
+    /* reading time from the reader, at most every 15 seconds per reading */
+    const rtq={};let tRt=null;
+    LS.readTime=(rid,secs)=>{const l=LESSONS.find(x=>x.acts[0][4].read===rid||(x.acts[0][4].more||[]).includes(rid));if(!l)return;rtq[rid]={verb:"read",object:"r-"+rid,week:l.w,score:Math.round(secs)};
+      clearTimeout(tRt);tRt=setTimeout(()=>{const ev=Object.values(rtq);for(const k in rtq)delete rtq[k];if(ev.length)post("/me/events",{events:ev});},3000);};
+    LS.standing=()=>SRV.part&&SRV.part.standing&&SRV.part.standing.band||null;
+    LS.promptsSaved=()=>U.promptConsent!==false;
+    function partCard(){const p=SRV.part;if(!p)return "";const P=p.rules,wk=p.weeks[Math.min(NOW,p.weeks.length)-1]||{pts:0,readMin:0},st=p.standing||{};
+      const tick=(ok,t)=>`<li class="${ok?"ok":""}">${ok?"✓":"○"} ${t}</li>`;
+      return `<section class="card"><div class="hd"><h3>Participation this week</h3><span class="pill g">${wk.pts} of ${p.perWeek}</span></div>
+        <ul class="small plist" style="list-style:none;padding:0;margin:6px 0">${tick(wk.readMin>=P.readMin,`Reading: ${wk.readMin} of ${P.readMin} active minutes on this week's readings (up to ${P.read} points)`)}${tick(wk.checked,`Quick check answered (${P.check} points, right or wrong)`)}${tick(wk.reflected,`Reflection saved (${P.reflect} points)`)}</ul>
+        <p class="small">Term so far: <b>${p.total}</b> of ${p.max} points.${st.band?` Class standing: <b>${esc(st.band)}</b> of ${st.n} students.`:""}</p>
+        <button class="link small" data-v="help">How points work</button></section>`;}
+    const _vHomeP=vHome;vHome=()=>{if(Date.now()-(SRV.partAt||0)>30000)loadPart();const h=_vHomeP();const c=partCard();return c?h.replace(/(<div class="grid2">)/,c+"$1"):h;};
+    const _topP=topBar;topBar=function(t){const h=_topP(t);const b=LS.standing();return b?h.replace('<span class="end">',`<span class="end"><span class="pill" title="Where your participation points sit in your class">${esc(b)}</span>`):h;};
+  }
+  const POINTS_HELP=()=>{const P=PR();return [["How participation points work",`Each week is worth ${perWeek()} participation points. Reading: up to ${P.read} points for ${P.readMin} active minutes on that week's readings, counted pro rata. Quick check: ${P.check} points for answering it, right or wrong. Reflection: ${P.reflect} points for saving it. The timer on each reading counts only while the page is open and you scrolled, moved or typed in the last minute, and it pauses otherwise.`],
+    ["XP, levels and standing","XP and levels are for fun and never count toward your grade. Participation points are what your instructor may use. Class standing shows where your participation total sits among your classmates (Top 10%, Top 25%, Top half, Lower half or Bottom 20%). It appears once your class has at least 5 students and never shows anyone else's points."],
+    ["AI rules for each activity","Every activity shows what AI use is allowed: AI OK, AI tutor OK, AI OK but disclose it, or No AI. Some assignments limit how many tutor prompts you can use; the reader shows how many you have left."]];};
+  const _vHelpP=vHelp;vHelp=()=>{const extra=POINTS_HELP().map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("");return _vHelpP().replace(/(<section class="card"><h3>Still stuck\?)/,extra+"$1");};
+
+  /* ---- consent for saving AI prompts (students) ---- */
+  if(ROLE==="student"){
+    const _lpC=logPrompt;logPrompt=function(tool,text,meta){if(U.promptConsent===false)return _logPrompt(tool,text,meta);return _lpC(tool,text,meta);};
+    const _vkC=vAIKey;vAIKey=()=>_vkC().replace(/<\/div>$/,`<section class="card"><h3>Your AI prompts</h3><p class="small">Prompts you write in the AI tutor and practice tools ${U.promptConsent===false?"<b>are not saved</b> for the teaching team":"<b>are saved</b> for the teaching team, so they can help you prompt better and grade assignments about prompting"}. Use the tutor for course questions only.</p>
+      <div class="row"><button class="btn sm ${U.promptConsent===false?"":"alt"}" data-pc="yes">Save my prompts</button><button class="btn sm ${U.promptConsent===false?"alt":""}" data-pc="no">Don't save them</button></div></section></div>`);
+    document.addEventListener("click",async e=>{const b=e.target.closest("[data-pc]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();const r=await post("/me/consent",{prompts:b.dataset.pc==="yes"});if(r){U.promptConsent=r.user.promptConsent;toast(U.promptConsent?"Your prompts will be saved for your teaching team":"Your prompts won't be saved from now on");render();}},true);
+  }
+
+  /* ---- lesson planner: what each activity allows (faculty) ---- */
+  if(ROLE==="faculty"){
+    const RULES=[["","Default"],["ok","AI OK"],["tutor","AI tutor OK"],["disclose","AI OK, disclose it"],["no","No AI"]];
+    const num=(id,f,v,min,max,ph)=>`<input type="number" data-pl="${id}|${f}" value="${v??""}" min="${min}" max="${max}" placeholder="${ph}" style="width:70px">`;
+    const _vPl=vPlanner;vPlanner=function(){const C=SRV.class,A=C.acts||{},P=PR();
+      return `<div class="page"><h2>Lesson planner</h2><p class="soft lede">Set what each activity allows. Students see these rules on every activity. Leave a box empty to keep the default.</p>
+      <section class="card"><h3>Participation points</h3><p class="small">Each week: reading up to <input type="number" id="pp-read" value="${P.read}" min="0" max="50" style="width:60px"> points for <input type="number" id="pp-min" value="${P.readMin}" min="1" max="60" style="width:60px"> active minutes, quick check <input type="number" id="pp-check" value="${P.check}" min="0" max="50" style="width:60px">, reflection <input type="number" id="pp-ref" value="${P.reflect}" min="0" max="50" style="width:60px">. <button class="btn sm" data-ppsave>Save</button></p><p class="tiny soft">Students see these exact rules under Help. Totals are in the grades export and the Canvas import file.</p></section>
+      ${LESSONS.map(l=>`<details class="card"${l.w===NOW?" open":""}><summary><b>Week ${l.w}: ${esc(l.t)}</b> <span class="small soft">· due ${esc(l.due)}</span></summary><div class="tw"><table class="t"><tr><th>Activity</th><th>AI use</th><th>Points</th><th>Tries</th><th>Tutor prompts</th><th>Note to students</th></tr>
+        ${l.acts.map(a=>{const id=a[0],t=a[1],S=A[id]||{};return `<tr><td class="small"><b>${esc(a[2])}</b><div class="tiny soft">${esc(id)}</div></td>
+          <td><select data-pl="${id}|ai">${RULES.map(([v,n])=>`<option value="${v}" ${(S.ai||"")===v?"selected":""}>${n}${v===""?" ("+AI_LABEL[actRule("x",t)]+")":""}</option>`).join("")}</select></td>
+          <td>${num(id,"points",S.points,0,500,a[3])}</td><td>${t==="practice"?num(id,"attempts",S.attempts,1,5,2):t==="build"||t==="lab"?num(id,"attempts",S.attempts,1,5,3):""}</td>
+          <td>${t==="build"||t==="lab"?num(id,"maxPrompts",S.maxPrompts,0,50,"none"):""}</td><td><input type="text" data-pl="${id}|note" value="${esc(S.note||"")}" maxlength="400" style="width:100%" placeholder="Optional"></td></tr>
+          ${t==="build"?`<tr><td colspan="6"><div class="small" style="display:grid;gap:6px;grid-template-columns:1fr 1fr"><label>Steps in the outside tool (one per line)<textarea data-pl="${id}|steps" rows="3" style="width:100%">${esc((S.steps||ACT_DEFAULT[id]&&ACT_DEFAULT[id].steps||[]).join("\n"))}</textarea></label>
+            <div><label>Answer check question<input type="text" data-pl="${id}|cq" value="${esc(S.check&&S.check.q||"")}" maxlength="300" style="width:100%" placeholder="e.g. Which state has the highest profit?"></label>
+            <label>Expected answer <input type="text" data-pl="${id}|ca" value="${esc(S.check&&S.check.a||"")}" maxlength="120" style="width:140px"></label> <label>± <input type="number" data-pl="${id}|ct" value="${S.check&&S.check.tol||""}" min="0" style="width:80px"></label>
+            <label style="display:block"><input type="checkbox" data-pl="${id}|evidence" ${(S.evidence??(ACT_DEFAULT[id]&&ACT_DEFAULT[id].evidence))?"checked":""}> Ask for a link to the work</label></div></div></td></tr>`:""}`;}).join("")}</table></div></details>`).join("")}
+      <div class="row" style="position:sticky;bottom:12px"><button class="btn" data-plsave>Save all activity settings</button><span class="small" id="plmsg" role="status"></span></div>
+      ${_vPl().replace(/^<div class="page"><h2>Lesson planner<\/h2>/,"<div><h3>Skills by week</h3>")}</div>`;};
+    function readPlanner(){const out={};document.querySelectorAll("[data-pl]").forEach(el=>{const [id,f]=el.dataset.pl.split("|");const o=out[id]=out[id]||{};
+        if(f==="evidence"){o.evidence=el.checked;return;}const v=el.value.trim();if(v==="")return;
+        if(f==="cq")(o.check=o.check||{}).q=v;else if(f==="ca")(o.check=o.check||{}).a=v;else if(f==="ct")(o.check=o.check||{}).tol=+v;else if(f==="steps")o.steps=v;else o[f]=v;});
+      return out;}
+    document.addEventListener("click",async e=>{const t=e.target;
+      if(t.closest("[data-plsave]")){e.preventDefault();e.stopImmediatePropagation();const r=await post("/class/activities",{acts:readPlanner()});if(r){SRV.class=r.class;if(SRV.snapshot)SRV.snapshot.class=r.class;toast("Activity settings saved. Students see them on their next page load.");render();}return;}
+      if(t.closest("[data-ppsave]")){e.preventDefault();e.stopImmediatePropagation();const v=k=>+(($("#"+k)||{}).value);const r=await post("/class/settings",{participation:{read:v("pp-read"),readMin:v("pp-min"),check:v("pp-check"),reflect:v("pp-ref")}});if(r){SRV.class=r.class;if(SRV.snapshot)SRV.snapshot.class=r.class;toast("Participation rules saved");render();}return;}},true);
+  }
 
   /* ---- report a problem (everyone) ---- */
   function openReport(){let d=$("#repDlg");if(!d){d=document.createElement("dialog");d.id="repDlg";d.style.cssText="max-width:460px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--sheet);color:inherit";document.body.appendChild(d);}

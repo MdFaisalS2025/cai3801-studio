@@ -22,6 +22,7 @@ import {
   normEmail, validEmail, parseCookies, sessionCookie, rateLimiter,
 } from './security.js';
 import { rubricFor, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
+import { PART_DEFAULT, cleanParticipation, participation, standing, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
 
 const COOKIE = 'cai_s';
 const SESSION_DAYS = 14;
@@ -90,11 +91,14 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (!u.lastSeen || Date.now() - Date.parse(u.lastSeen) > 10 * 60_000) { u.lastSeen = new Date().toISOString(); await store.put('users', u.id, u); }
     return u;
   }
-  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, classId: u.classId, section: u.section || null, sections: u.sections || [] });
+  // promptConsent: true or false once the student has chosen; null for accounts made before the choice existed
+  // (their sign-up consent already covered prompts, so their prompts are kept until they turn it off).
+  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, classId: u.classId, section: u.section || null, sections: u.sections || [], promptConsent: typeof u.promptConsent === 'boolean' ? u.promptConsent : null });
   async function classOf(u) { return u.classId ? store.get('classes', u.classId) : null; }
   const publicClass = (c, staff) => c && ({
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, now: weekOf(c.termStart),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
+    acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT,
     ...(staff ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
   });
 
@@ -199,7 +203,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const secs = c.sections && c.sections.length ? c.sections : ['001'];
     const section = secs.includes(String(req.body.section || '')) ? String(req.body.section) : (secs.length === 1 ? secs[0] : null);
     if (!section) throw bad('Choose your section.');
-    const u = { id: newId('usr'), email, name, role: 'student', classId: c.id, section, pw: await hashPassword(req.body.password), createdAt: new Date().toISOString(), consentAt: req.body.consent ? new Date().toISOString() : null };
+    const promptConsent = typeof req.body.promptConsent === 'boolean' ? req.body.promptConsent : null;
+    const u = { id: newId('usr'), email, name, role: 'student', classId: c.id, section, pw: await hashPassword(req.body.password), createdAt: new Date().toISOString(), consentAt: req.body.consent ? new Date().toISOString() : null, ...(promptConsent === null ? {} : { promptConsent, promptConsentAt: new Date().toISOString() }) };
     if (!u.consentAt) throw bad('Please confirm you have read how your data is used.');
     await store.put('users', u.id, u);
     dropSnap(c.id);
@@ -303,13 +308,29 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
         if (!w.includes(e.object) && w.length < 12) w.push(e.object);
       }
       if (e.verb === 'asked') sum.tutorQ += 1;
+      // "read": active seconds on one reading (the companion's running total), kept per week.
+      // Keys come from the client, so only reading ids (r-4a) and weeks 1 to 20 are accepted.
+      if (e.verb === 'read' && Number.isInteger(e.week) && e.week >= 1 && e.week <= 20 && /^r-[1-9][a-e]$/.test(e.object) && e.score != null) {
+        sum.read = sum.read || {};
+        const r = (sum.read[e.week] = sum.read[e.week] || {});
+        if (r[e.object] !== undefined || Object.keys(r).length < 12) r[e.object] = Math.max(r[e.object] || 0, Math.min(7200, Math.round(e.score)));
+      }
       if (e.verb === 'completed' && /-practice$/.test(e.object) && e.score != null) sum.quiz[e.object] = e.score;
     }
     sum.lastTs = ts; sum.classId = req.user.classId;
     await store.put('stats', req.user.id, sum);
     res.json({ ok: true, n: list.length });
   });
+  // Students choose whether the prompts they write in the Studio's AI tools are saved for the teaching team.
+  api.post('/me/consent', auth('student'), async (req, res) => {
+    if (typeof req.body?.prompts !== 'boolean') throw bad('Say yes or no.');
+    const u = await store.get('users', req.user.id);
+    u.promptConsent = req.body.prompts; u.promptConsentAt = new Date().toISOString();
+    await store.put('users', u.id, u);
+    res.json({ user: publicUser(u) });
+  });
   api.post('/me/prompts', auth('student'), async (req, res) => {
+    if (req.user.promptConsent === false) return res.json({ ok: true, stored: 0 });
     const list = Array.isArray(req.body?.prompts) ? req.body.prompts.slice(0, 20) : [];
     for (const p of list) {
       const text = str(p.text, 4000); if (!text) continue;
@@ -399,7 +420,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // Staff pages share one snapshot per class for up to 60 seconds, so ten TAs refreshing don't
   // multiply database reads. Any grading action clears it.
   const snapCache = new Map();
-  const dropSnap = (cid) => snapCache.delete(cid);
+  const dropSnap = (cid) => { snapCache.delete(cid); totalsCache.delete(cid); };
   api.get('/class/snapshot', staff, async (req, res) => res.json(await snapshot(req.user)));
   async function snapshot(user) {
     const cid = user.classId;
@@ -410,6 +431,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       store.find('subs', { classId: cid }), store.get('classes', cid), store.find('resetreq', { classId: cid }), store.find('reports', { classId: cid }, { newest: 200 }),
     ]);
     const now = weekOf(cls.termStart);
+    const P = cls.participation || PART_DEFAULT;
     const byUser = new Map(stats.map((x) => [x.userId, x]));
     const students = users.filter((u) => u.role === 'student').map((u) => {
       const st = byUser.get(u.id) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
@@ -418,6 +440,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       return {
         id: u.id, name: u.name, email: u.email, section: u.section || null, disabled: !!u.disabled, createdAt: u.createdAt, lastSeen: u.lastSeen || null,
         weeks, lastActive: Math.floor((Date.now() - Date.parse(last)) / DAY), tutorQ: st.tutorQ || 0, quiz: st.quiz || {},
+        part: (() => { const p = participation(st, now, P); return { weeks: p.weeks.map((x) => x.pts), readMin: p.weeks.map((x) => x.readMin), total: p.total, max: p.max }; })(),
       };
     });
     const staffList = users.filter((u) => u.role !== 'student').map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, sections: u.sections || [], disabled: !!u.disabled }));
@@ -505,6 +528,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (/^\d{4}-\d{2}-\d{2}$/.test(req.body.termStart || '')) c.termStart = req.body.termStart;
     if (req.body.name) c.name = str(req.body.name, 120);
     if (req.body.sections !== undefined) { const secs = cleanSections(req.body.sections); if (!secs) throw bad('Add at least one section.'); c.sections = secs; }
+    if (req.body.participation !== undefined) { c.participation = cleanParticipation(req.body.participation, c.participation || PART_DEFAULT); totalsCache.delete(c.id); }
+    await store.put('classes', c.id, c);
+    dropSnap(c.id);
+    res.json({ class: publicClass(c, true) });
+  });
+
+  // What each activity allows (AI use, attempts, points, prompt limit, steps and an answer check).
+  api.post('/class/activities', auth('faculty'), async (req, res) => {
+    const c = await classOf(req.user);
+    c.acts = cleanActivities(req.body?.acts);
+    if (JSON.stringify(c.acts).length > 60_000) throw new HttpError(413, 'too_big', 'Too many settings.');
     await store.put('classes', c.id, c);
     dropSnap(c.id);
     res.json({ class: publicClass(c, true) });
@@ -536,7 +570,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       // and cleanFirstPass still checks every quote against the submission.
       json = req.body.json;
     } else {
-      if (!llm) throw new HttpError(503, 'no_ai', 'This server has no AI. Add your own Gemini key on the AI key page.');
+      if (!llm) throw new HttpError(503, 'no_ai', 'This server has no AI. Add your own AI key on the AI key page.');
       try { json = (await llm.complete({ messages: [{ role: 'user', content: firstPassPrompt(rubric, s.text) }], json: true })).json; }
       catch (err) { logger.error('first pass', err?.message || err); throw new HttpError(502, 'ai_error', 'The AI did not answer. Try again.'); }
     }
@@ -587,6 +621,34 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     await store.put('subs', s.id, s);
     res.json({ ok: true });
   });
+  const totalsCache = new Map();
+  async function classTotals(cls) {
+    const hit = totalsCache.get(cls.id);
+    if (hit && Date.now() - hit.at < 60_000) return hit.data;
+    const now = weekOf(cls.termStart), P = cls.participation || PART_DEFAULT;
+    const [users, stats] = await Promise.all([store.find('users', { classId: cls.id }), store.find('stats', { classId: cls.id })]);
+    const byUser = new Map(stats.map((x) => [x.userId, x]));
+    const data = new Map(users.filter((u) => u.role === 'student' && !u.disabled).map((u) => [u.id, participation(byUser.get(u.id), now, P).total]));
+    totalsCache.set(cls.id, { at: Date.now(), data });
+    return data;
+  }
+  api.get('/me/participation', auth('student'), async (req, res) => {
+    const cls = await classOf(req.user);
+    const P = cls.participation || PART_DEFAULT;
+    const mine = participation(await store.get('stats', req.user.id), weekOf(cls.termStart), P);
+    const totals = await classTotals(cls);
+    const others = [...totals.entries()].filter(([id]) => id !== req.user.id).map(([, t]) => t);
+    res.json({ ...mine, rules: P, perWeek: partMax(P), standing: standing(mine.total, others) });
+  });
+  // Checks a lab answer without sending the expected answer to the browser.
+  const checkLimit = rateLimiter({ max: 40, windowMs: 10 * 60_000 });
+  api.post('/me/check', auth('student'), async (req, res) => {
+    if (!checkLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many checks. Wait a few minutes.');
+    const cls = await classOf(req.user);
+    const chk = cls.acts?.[str(req.body?.key, 40)]?.check;
+    if (!chk) throw bad('This activity has no answer check.');
+    res.json({ ok: answerOK(str(req.body.answer, 200), chk.a, chk.tol) });
+  });
   api.get('/me/grades', auth('student'), async (req, res) => {
     const subs = await store.find('subs', { userId: req.user.id });
     res.json({ subs: subs.map(gradeView) });
@@ -596,20 +658,35 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s.key), reviewedBy: s.reviewedBy } : {}), appeal: s.appeal || null,
   });
 
+  const csvCell = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };
+  const sendCsv = (res, name, rows) => {
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Content-Disposition', `attachment; filename="${name}-${today()}.csv"`);
+    res.send(rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n');
+  };
+  const pct = (s) => { const max = s.rubric.reduce((a, c) => a + c.max, 0), got = s.rubric.reduce((a, c) => a + (s.ta?.[c.id] || 0), 0); return Math.round((got / max) * 100); };
+  const gradedKeys = (snap) => [...new Set(snap.subs.map((s) => s.key))].sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)));
+  const released = (snap, st, k) => snap.subs.find((x) => x.userId === st.id && x.key === k && x.status === 'released');
   api.get('/class/export.csv', staff, async (req, res) => {
     const snap = await snapshot(req.user);
-    const keys = [...new Set(snap.subs.map((s) => s.key))].sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)));
-    const q = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };
-    const head = ['Student', 'Email', 'Section', ...keys.map((k) => `${k} (out of 100)`), 'Last active (days ago)'];
-    const rows = snap.students.map((st) => [st.name, st.email, st.section || '', ...keys.map((k) => {
-      const s = snap.subs.find((x) => x.userId === st.id && x.key === k && x.status === 'released');
-      if (!s) return '';
-      const max = s.rubric.reduce((a, c) => a + c.max, 0), got = s.rubric.reduce((a, c) => a + (s.ta?.[c.id] || 0), 0);
-      return Math.round((got / max) * 100);
-    }), st.lastActive]);
-    res.set('Content-Type', 'text/csv; charset=utf-8');
-    res.set('Content-Disposition', `attachment; filename="cai3801-grades-${today()}.csv"`);
-    res.send([head, ...rows].map((r) => r.map(q).join(',')).join('\r\n') + '\r\n');
+    const keys = gradedKeys(snap);
+    const nWeeks = snap.students[0]?.part?.weeks.length || 0;
+    const head = ['Student', 'Email', 'Section', ...keys.map((k) => `${k} (out of 100)`), 'Participation total', 'Participation possible', ...Array.from({ length: nWeeks }, (_, i) => `Participation week ${i + 1}`), 'Last active (days ago)'];
+    const rows = snap.students.map((st) => [st.name, st.email, st.section || '', ...keys.map((k) => { const s = released(snap, st, k); return s ? pct(s) : ''; }),
+      st.part?.total ?? '', st.part?.max ?? '', ...(st.part?.weeks || []), st.lastActive]);
+    sendCsv(res, 'cai3801-grades', [head, ...rows]);
+  });
+  // Canvas gradebook import. Canvas matches rows on SIS Login ID; at USF that is usually the NetID,
+  // the part of the USF email before the @. Check a few rows in Canvas's preview before you import.
+  api.get('/class/export-canvas.csv', auth('faculty'), async (req, res) => {
+    const snap = await snapshot(req.user);
+    const keys = gradedKeys(snap);
+    const label = (k) => { const m = /^w(\d+)-(\w+)$/.exec(k); return m ? `Studio W${m[1]} ${m[2] === 'lab' ? 'lab' : m[2] === 'build' ? 'assignment' : m[2]}` : k; };
+    const head = ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', 'Studio participation', ...keys.map(label)];
+    const possible = ['    Points Possible', '', '', '', '', snap.students[0]?.part?.max ?? '', ...keys.map(() => 100)];
+    const rows = snap.students.filter((st) => !st.disabled).map((st) => [st.name, '', '', String(st.email).split('@')[0], st.section || '', st.part?.total ?? '',
+      ...keys.map((k) => { const s = released(snap, st, k); return s ? pct(s) : ''; })]);
+    sendCsv(res, 'cai3801-canvas-import', [head, possible, ...rows]);
   });
 
   app.use('/api/c', api);

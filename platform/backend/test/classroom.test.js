@@ -340,3 +340,89 @@ test('login is rate limited', async () => {
   for (let i = 0; i < 9; i++) last = await c.post('/api/c/login', { email: 'nobody@example.edu', password: 'wrong wrong wrong' });
   assert.equal(last.status, 429);
 });
+
+// ---- consent, activity settings, participation, Canvas export ----
+async function newStudent(name, email, extra = {}) {
+  const cls = (await fac.get('/api/c/class/snapshot')).data.class;
+  const c = client();
+  const r = await c.post('/api/c/join', { code: cls.joinCode, name, email, password: 'a fine long password here', consent: true, section: cls.sections[0], ...extra });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  return { c, user: r.data.user };
+}
+
+test('students choose whether their prompts are saved, and can change their mind', async () => {
+  const { c, user } = await newStudent('Nora Diaz', 'nora@example.edu', { promptConsent: false });
+  assert.equal(user.promptConsent, false);
+  await c.post('/api/c/me/prompts', { prompts: [{ tool: 'tutor', text: 'private question one' }] });
+  assert.equal((await c.post('/api/c/me/consent', {})).status, 400);
+  assert.equal((await c.post('/api/c/me/consent', { prompts: true })).data.user.promptConsent, true);
+  await c.post('/api/c/me/prompts', { prompts: [{ tool: 'tutor', text: 'shared question two' }] });
+  const texts = (await fac.get('/api/c/class/snapshot')).data.prompts.filter((p) => p.name === 'Nora Diaz').map((p) => p.text);
+  assert.deepEqual(texts, ['shared question two']);
+  assert.equal((await ta.post('/api/c/me/consent', { prompts: true })).status, 403);
+});
+
+test('faculty sets what each activity allows; values are checked; everyone sees them', async () => {
+  const acts = { 'w8-build': { ai: 'disclose', maxPrompts: 3, points: 120, steps: 'Open Tableau\nAdd the Profit filter\n', check: { q: 'Which state has the highest profit?', a: 'Ohio' }, evidence: true },
+    'w8-practice': { attempts: 9, ai: 'robots' }, 'bad-key': { ai: 'ok' }, 'w2-reflect': { note: '<b>x</b>'.repeat(200) } };
+  assert.equal((await ta.post('/api/c/class/activities', { acts })).status, 403);
+  const r = await fac.post('/api/c/class/activities', { acts });
+  assert.equal(r.status, 200);
+  const got = r.data.class.acts;
+  assert.deepEqual(got['w8-build'], { ai: 'disclose', points: 120, maxPrompts: 3, check: { q: 'Which state has the highest profit?', a: 'Ohio', tol: 0 }, steps: ['Open Tableau', 'Add the Profit filter'], evidence: true });
+  assert.deepEqual(got['w8-practice'], { attempts: 5 });
+  assert.equal(got['bad-key'], undefined);
+  assert.equal(got['w2-reflect'].note.length, 400);
+  const page = await (await newStudent('Pia Rao', 'pia@example.edu')).c.get('/');
+  assert.match(page.data, /Which state has the highest profit/);
+});
+
+test('participation: reading time, quick check and reflection; standing needs 5 students', async () => {
+  const { c } = await newStudent('Omar Hale', 'omar@example.edu');
+  await c.post('/api/c/me/events', { events: [{ verb: 'read', object: 'r-1a', week: 1, score: 200 }, { verb: 'read', object: 'r-1a', week: 1, score: 150 }, { verb: 'read', object: 'r-1b', week: 1, score: 100 },
+    { verb: 'completed', object: 'w1-practice', week: 1, score: 1 }, { verb: 'completed', object: 'w1-reflect', week: 1 }, { verb: 'read', object: 'r-2a', week: 2, score: 150 }] });
+  let p = (await c.get('/api/c/me/participation')).data;
+  assert.equal(p.weeks[0].pts, 10);
+  assert.equal(p.weeks[0].readMin, 5);
+  assert.equal(p.weeks[1].pts, 2);
+  assert.equal(p.perWeek, 10);
+  assert.equal(p.total, 12);
+  const snapPart = (await fac.get('/api/c/class/snapshot')).data.students.find((s) => s.name === 'Omar Hale').part;
+  assert.equal(snapPart.weeks[0], 10);
+  for (let i = 0; i < 4; i++) await newStudent('Filler ' + i, `filler${i}@example.edu`);
+  p = (await c.get('/api/c/me/participation')).data;
+  assert.ok(p.standing.n >= 5);
+  assert.equal(p.standing.band, 'Top 10%');
+  assert.equal((await fac.post('/api/c/class/settings', { participation: { readMin: 10, read: 6, check: 2, reflect: 2 } })).status, 200);
+});
+
+test('Canvas import file: points row, SIS login from email, participation column', async () => {
+  assert.equal((await ta.get('/api/c/class/export-canvas.csv')).status, 403);
+  const r = await fac.get('/api/c/class/export-canvas.csv');
+  assert.equal(r.status, 200);
+  const lines = r.data.trim().split('\r\n');
+  assert.match(lines[0], /^Student,ID,SIS User ID,SIS Login ID,Section,Studio participation/);
+  assert.match(lines[1], /^ {4}Points Possible,/);
+  assert.ok(lines.some((l) => /^Omar Hale,,,omar,/.test(l)));
+  const full = await fac.get('/api/c/class/export.csv');
+  assert.match(full.data.split('\r\n')[0], /Participation total,Participation possible,Participation week 1/);
+});
+
+test('lab answer checks run on the server; students never see the answer', async () => {
+  const { c } = await newStudent('Quin Ash', 'quin@example.edu');
+  const page = await c.get('/');
+  assert.doesNotMatch(page.data, /"a":"Ohio"/);
+  assert.equal((await c.post('/api/c/me/check', { key: 'w8-build', answer: ' ohio. ' })).data.ok, true);
+  assert.equal((await c.post('/api/c/me/check', { key: 'w8-build', answer: 'Texas' })).data.ok, false);
+  assert.equal((await c.post('/api/c/me/check', { key: 'w3-build', answer: 'x' })).status, 400);
+  const staffPage = await fac.get('/api/c/class/snapshot');
+  assert.equal(staffPage.data.class.acts['w8-build'].check.a, 'Ohio');
+});
+
+test('reading time ignores odd names and weeks', async () => {
+  const { c } = await newStudent('Rae Fox', 'rae@example.edu');
+  await c.post('/api/c/me/events', { events: [{ verb: 'read', object: '__proto__', week: 1, score: 300 }, { verb: 'read', object: 'r-1a', week: 99, score: 300 }, { verb: 'read', object: 'r-1a', week: 1, score: 60 }] });
+  const p = (await c.get('/api/c/me/participation')).data;
+  assert.equal(p.weeks[0].readMin, 1);
+  assert.equal({}.polluted, undefined);
+});

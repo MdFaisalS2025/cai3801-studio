@@ -44,3 +44,12 @@ The step-by-step test plan is in `TESTING.md`, and a printable version is
 After editing any page, run `node build-site.js` (the start scripts do this for you).
 
 Never commit student data, `.env` files or anything under `platform/backend/data/`.
+
+## Working on it as a team
+
+- `CONTRIBUTING.md`: branches, pull requests, staying up to date.
+- `ROADMAP.md`: what is done and which features are open to pick.
+- `CONTENT-GUIDE.md`: the 14-week sequence, topic owners and how to write a topic.
+
+AI features use each person's own API key (Gemini, OpenAI, Claude, OpenRouter, Groq or Grok),
+kept in their browser. Gemini and Groq have free tiers.

@@ -11,7 +11,7 @@
   --usf:#006747; --usf-d:#00543a; --usf-dd:#003d2a; --gold:#cfc493; --gold-l:#f3f0dd; --gold-t:#6f6527; --link:#006747;
   --h:"Archivo",ui-sans-serif,system-ui,sans-serif; --b:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
   --r:10px; --side:232px; --barh:60px;
-  --c-critical:#006747; --c-design:#2b6cb0; --c-computational:#6b46c1; --c-creativity:#c05621; --c-communication:#b83280; --c-aiconcepts:#2c7a7b; --c-agentic:#975a16; --c-responsible:#4a5568;
+  --c-critical:#006747; --c-design:#2b6cb0; --c-computational:#6b46c1;--c-systems:#1a5f8a; --c-creativity:#c05621; --c-communication:#b83280; --c-aiconcepts:#2c7a7b; --c-agentic:#975a16; --c-responsible:#4a5568;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--link:#7fd1a8;--gold-l:#2b2a1d;--gold-t:#cfc493}}
 :root[data-theme="dark"]{--link:#7fd1a8;--gold-l:#2b2a1d;--gold-t:#cfc493}
@@ -284,6 +284,9 @@ details.strong p{margin-top:6px;background:var(--paper);border-left:3px solid va
 .airule.ok{color:var(--gain);border-color:color-mix(in srgb,var(--gain) 40%,var(--sheet))}
 .airule.no{color:var(--loss);border-color:color-mix(in srgb,var(--loss) 40%,var(--sheet))}
 .airule.lim{color:var(--gold-t);border-color:var(--gold)}
+.phase{font-weight:600}.actnote{display:block;margin-top:2px;color:var(--muted)}
+.wfil{margin-bottom:10px}.wfil .chip{cursor:pointer;font:inherit}.wfil .chip.on{background:var(--usf);color:#fff;border-color:var(--usf)}
+.guided{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:var(--soft,transparent)}.gsteps{margin:6px 0 0 18px;padding:0}.gsteps li{margin:4px 0}.gsteps label{display:flex;gap:8px;align-items:flex-start}
 .fst{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
 .fst.live{color:var(--gain);border-color:color-mix(in srgb,var(--gain) 45%,var(--sheet))}
 .fst.simulated{color:var(--gold-t);border-color:var(--gold)}
@@ -338,33 +341,59 @@ function bootDesk(R,CTX){
 </script>
 <script>
 /* =================== course model =================== */
-const COMPS=[["critical","Critical thinking"],["design","Design thinking"],["computational","Computational thinking"],["creativity","Creativity"],["communication","Communication"],["aiconcepts","AI & analytics concepts"],["agentic","Agentic AI skills"],["responsible","Responsible AI"]];
+const COMPS=[["critical","Critical thinking"],["design","Design thinking"],["computational","Computational thinking"],["systems","Systems thinking"],["creativity","Creativity"],["communication","Communication"],["aiconcepts","AI & analytics concepts"],["agentic","Agentic AI skills"],["responsible","Responsible AI"]];
 const CN=Object.fromEntries(COMPS);
 const AGENTIC=[["ag-tools","Design a tool an agent can call"],["ag-instructions","Write agent instructions and policy"],["ag-guardrails","Guardrails against injected instructions"],["ag-hitl","Human approval before consequential actions"],["ag-eval","Test sets: normal, edge, adversarial, refusal"],["ag-trace","Audit trails and reading traces"],["ag-cost","Measure cost and latency"],["ag-mcp","Connect an agent to data through MCP"]];
 const AGN=Object.fromEntries(AGENTIC);
 const NOW=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.now)||12;
 /* activities: [id, type, title, xp, extra] type: read | practice | build | lab | reflect */
 const L=(w,t,comps,ag,read,build,reflect,due)=>({w,t,comps,ag,due,acts:[
-  [`w${w}-read`,"read",`Reading ${read.n}: ${read.t}`,10,{read:read.id}],
+  [`w${w}-read`,"read",`Reading ${read.n}: ${read.t}`,10,{read:read.id,more:read.more||[]}],
   [`w${w}-practice`,"practice","Quick check",15,{practice:read.id}],
   [w===12?"w12-lab":`w${w}-build`,w===12?"lab":"build",build,w===12?150:100,{}],
   [`w${w}-reflect`,"reflect",reflect,20,{}]]});
 const LESSONS=[
- L(1,"Check the number first",["critical","aiconcepts"],[],{id:"1a",n:"1.1",t:"Check the Number First"},"Spot the lie: two totals from one file","What would you check before trusting a number?","Aug 24"),
- L(2,"Judging AI output",["critical","responsible"],[],{id:"2c",n:"2.3",t:"Evaluation and Human Responsibility"},"Lab 1: AI Simulation Lab portfolio","When should a person overrule a model?","Sep 27"),
- L(3,"Tools and keys",["computational","responsible"],[],{id:"3a",n:"3.1",t:"Your AI Key, Kept Safe"},"Tool installation checkpoint","What could go wrong if a key leaked?","Sep 22"),
- L(4,"Tableau to Make",["computational","design"],["ag-tools"],{id:"3b",n:"3.2",t:"Tableau and Make: Who Does What"},"Practice lab: chart to AI report","Where in the pipeline would you add a check?","Oct 15"),
- L(5,"Reconcile before you chart",["critical","computational"],[],{id:"4a",n:"4.1",t:"Reconcile Before You Chart"},"Control totals for your state","Describe a time a total fooled you.","Oct 19"),
- L(6,"Descriptive and diagnostic",["aiconcepts","critical"],[],{id:"4b",n:"4.2",t:"Why Furniture Loses Money"},"Lab: descriptive and diagnostic analytics","Which 'why' question surprised you?","Oct 21"),
- L(7,"Captions that say something",["communication","creativity"],[],{id:"4c",n:"4.3",t:"Captions That Say Something"},"Rewrite three AI captions","What makes a caption useful to a VP?","Oct 26"),
- L(8,"Forecasting",["aiconcepts","critical"],[],{id:"5a",n:"5.1",t:"Reading a Forecast"},"Forecast your state against its target","How confident should a VP be in your forecast?","Nov 2"),
- L(9,"What-if and prescriptive",["computational","design"],[],{id:"5b",n:"5.2",t:"What-If: The Discount Cap"},"Lab: predictive and prescriptive","Which assumption worries you most?","Nov 10"),
- L(10,"Dashboard design",["design","communication","creativity"],[],{id:"6a",n:"6.1",t:"Design Before You Build"},"Design and present your dashboard","Who is your dashboard for, and what do they decide?","Nov 13"),
- L(11,"Workflows vs agents",["agentic","aiconcepts","design"],["ag-tools","ag-instructions"],{id:"7a",n:"7.1",t:"Workflow or Agent?"},"Design brief: workflow or agent?","Where does your design need a person?","Nov 16"),
- L(12,"Guardrails and the human gate",["agentic","critical","responsible"],["ag-guardrails","ag-hitl"],{id:"7b",n:"7.2",t:"Guardrails and the Human Gate"},"Discount Desk lab","Where did your judgment change the outcome?","Nov 23"),
- L(13,"Evaluating agents",["agentic","computational","critical"],["ag-eval","ag-trace","ag-cost","ag-mcp"],{id:"2c",n:"2.3",t:"Evaluation and Human Responsibility"},"Build a test set for your agent","Which failure would hurt the business most?","Nov 30"),
- L(14,"Final project demo",["communication","creativity","agentic"],["ag-hitl","ag-eval"],{id:"8a",n:"8.1",t:"What a Strong Project Proves"},"Final project: agent with a human gate","What would you build next?","Dec 7")];
+ L(1,"AI and analytics for business",["critical","aiconcepts","systems"],[],{id:"1d",n:"1.1",t:"AI and Analytics: The Map",more:["1a","1b","1c"]},"Classify five business systems: analytics, AI, automation or agent?","Where have you already met AI at work or in school?","Aug 30"),
+ L(2,"Generative AI and prompting",["creativity","communication","aiconcepts"],[],{id:"2d",n:"2.1",t:"Prompting Basics: System and User Prompts",more:["3a"]},"Prompt Lab: improve one business prompt three times","Which change to your prompt made the biggest difference?","Sep 6"),
+ L(3,"Inside large language models",["critical","computational","aiconcepts","responsible"],[],{id:"2a",n:"3.1",t:"Tokens, Context and Temperature",more:["2b","2e","2c"]},"Same task, two settings: compare and explain the difference","When would a company not want an LLM in the loop?","Sep 13"),
+ L(4,"Descriptive analytics with an LLM",["critical","computational"],[],{id:"4a",n:"4.1",t:"Reconcile Before You Chart",more:["4c"]},"Control totals for your state, then an AI summary you checked","Describe a time a total fooled you.","Sep 20"),
+ L(5,"Diagnostic analytics: asking why",["critical","systems","aiconcepts"],[],{id:"4b",n:"4.2",t:"Why Furniture Loses Money"},"Lab: descriptive and diagnostic analytics","Which 'why' question surprised you?","Sep 27"),
+ L(6,"Predictive analytics: forecasting",["aiconcepts","critical","computational"],[],{id:"5a",n:"5.1",t:"Reading a Forecast"},"Forecast your state against its target","How confident should a VP be in your forecast?","Oct 4"),
+ L(7,"Prescriptive analytics: what-if",["computational","design","systems"],[],{id:"5b",n:"5.2",t:"What-If: The Discount Cap",more:["5c"]},"Lab: predictive and prescriptive","Which assumption worries you most?","Oct 11"),
+ L(8,"Building the dashboard",["design","computational","creativity"],[],{id:"6a",n:"6.1",t:"Design Before You Build",more:["6b","6c"]},"Tableau lab: build the dashboard and check its numbers","Who is your dashboard for, and what do they decide?","Oct 18"),
+ L(9,"Storytelling for leadership",["communication","creativity","critical"],[],{id:"6d",n:"6.4",t:"Telling the Story to Leadership",more:["4c"]},"Write the one-page brief for your VP","What did you leave out of the story, and why?","Oct 25"),
+ L(10,"Automating the workflow",["computational","systems","design"],["ag-tools"],{id:"3b",n:"7.1",t:"Tableau and Make: Who Does What",more:["3c"]},"Make lab: chart to AI report, with a check step","Where in the pipeline would you add a check?","Nov 1"),
+ L(11,"Workflows vs agents",["agentic","aiconcepts","design"],["ag-tools","ag-instructions"],{id:"7a",n:"7.3",t:"Workflow or Agent?"},"Design brief: workflow or agent?","Where does your design need a person?","Nov 8"),
+ L(12,"Guardrails and the human gate",["agentic","critical","responsible"],["ag-guardrails","ag-hitl"],{id:"7b",n:"7.4",t:"Guardrails and the Human Gate",more:["7c"]},"Discount Desk lab","Where did your judgment change the outcome?","Nov 15"),
+ L(13,"Agents across the business",["agentic","systems","critical"],["ag-eval","ag-trace","ag-cost","ag-mcp"],{id:"9a",n:"8.1",t:"Agents Across the Business",more:["2c"]},"Pick a business function and build a test set for its agent","Which failure would hurt that function most?","Nov 22"),
+ L(14,"Final project demo",["communication","creativity","agentic"],["ag-hitl","ag-eval"],{id:"8a",n:"9.1",t:"What a Strong Project Proves"},"Final project: agent with a human gate","What would you build next?","Dec 6")];
 const LV=w=>LESSONS[w-1];
+/* What each activity allows. Defaults here; the instructor changes them in the Lesson planner (classroom server). */
+const AI_LABEL={ok:"AI OK",tutor:"AI tutor OK",disclose:"AI OK, disclose it",no:"No AI"},AI_CLS={ok:"ok",tutor:"ok",disclose:"lim",no:"no"};
+const ACT_DEFAULT={
+ "w8-build":{steps:["Open the course workbook in Tableau Desktop.","Build the views your dashboard needs (Reading 6.3 lists them).","Add the filters and check the totals still match your control totals.","Publish to Tableau Public, or save the .twbx to OneDrive, and copy the link."],evidence:true},
+ "w10-build":{steps:["Export the Tableau crosstab to Google Sheets.","In Make, build the scenario: Sheets to the AI model to a Google Doc.","Add a check step that stops the run if a total is missing.","Run it once and copy the link to the report it made."],evidence:true}};
+function actSet(id){const c=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.acts)||{};return Object.assign({},ACT_DEFAULT[id]||{},c[id]||{});}
+function actRule(id,type){return actSet(id).ai||(type==="read"?"tutor":type==="practice"||type==="reflect"?"no":"disclose");}
+function actPoints(a){const p=actSet(a[0]).points;return p!=null?p:a[3];}
+function partRules(){return (window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.participation)||{readMin:5,read:4,check:3,reflect:3};}
+/* Answer checks for outside-tool work: numbers within a tolerance, words ignoring case and punctuation. */
+function answerOK(given,want,tol){const n=x=>{const t=String(x).replace(/[$,%\s]/g,"");return /^-?\d+(\.\d+)?$/.test(t)?parseFloat(t):null;};const g=n(given),w=n(want);
+  if(g!==null&&w!==null)return Math.abs(g-w)<=(+tol||0);const norm=x=>String(x).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();return !!norm(given)&&norm(given)===norm(want);}
+/* In the classroom the answer stays on the server; students only learn right or wrong. */
+async function checkAnswer(k,v){const S=actSet(k);if(!window.CAI_BOOT)return answerOK(v,S.check.a,S.check.tol);
+  try{const r=await fetch("/api/c/me/check",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({key:k,answer:v})});const j=await r.json().catch(()=>({}));if(!r.ok){toast(j.message||"Couldn't check that. Try again.");return null;}return !!j.ok;}catch(e){toast("You seem to be offline. Try again.");return null;}}
+function guidedProblem(id){const S=actSet(id);if(!S.evidence)return "";const v=(($("#gev")||{}).value||"").trim();
+  return /^https:\/\/\S+\.\S+/.test(v)?"":"Add the link to your work first (Tableau Public, OneDrive or Google Drive, starting with https://).";}
+function composeSubmission(id){const t=(($("#txt")||{}).value||"").trim(),S=actSet(id),x=[];
+  const ev=(($("#gev")||{}).value||((ST.gev||{})[id])||"").trim();if(S.evidence&&ev)x.push("Evidence link: "+ev);
+  const c=(ST.gc||{})[id];if(S.check&&c)x.push(`Answer check: "${S.check.q}" Answered "${c.v}" (${c.ok?"correct":"not correct"}, ${c.tries} ${c.tries===1?"try":"tries"})`);
+  if(S.steps){const n=S.steps.filter((_,k)=>((ST.gs||{})[id]||{})[k]).length;x.push(`Steps ticked: ${n} of ${S.steps.length}`);}
+  return t+(x.length?"\n\n---\n"+x.join("\n"):"");}
+/* A tutor prompt limit set on this week's assignment. */
+function promptLimit(w){w=w||(ST.readFrom&&ST.readFrom.week)||ST.week||NOW;const l=LV(w);if(!l)return null;const bid=l.acts[2][0],S=actSet(bid);
+  if(!S.maxPrompts||ST.done[bid])return null;return {w,max:S.maxPrompts,used:((ST.tutorN||{})[w])||0,title:l.acts[2][2]};}
+
 
 /* rubrics for hybrid grading (criteria map to competencies) */
 const RUBRIC_W11=[{id:"c1",name:"Problem framing",comp:"critical",max:5,d:"States the business decision, the users and what counts as success."},
@@ -439,7 +468,7 @@ if(!ST.seeded&&!window.CAI_BOOT){const r=rng(3);LESSONS.forEach(l=>{if(l.w>=NOW)
 function logEvent(verb,object,week,result){ST.events.push({verb,object,week,ts:new Date().toISOString(),result});save();}
 
 /* =================== gamification =================== */
-function actXP(id){for(const l of LESSONS)for(const a of l.acts)if(a[0]===id)return a[3];return 0;}
+function actXP(id){for(const l of LESSONS)for(const a of l.acts)if(a[0]===id)return actPoints(a);return 0;}
 function myXP(){return Object.keys(ST.done).reduce((s,id)=>s+actXP(id),0)+Object.values(ST.quiz).filter(q=>q.ok).length*25+(ST.bonus||0);}
 function level(xp){return {n:Math.floor(xp/500)+1,into:xp%500,next:500};}
 function weekProgress(w){const l=LV(w);return l.acts.filter(a=>ST.done[a[0]]).length/l.acts.length;}
@@ -452,9 +481,9 @@ function myComps(){const me=COHORT.find(s=>s.id===ME_ID);const out={};COMPS.forE
 const band=v=>v>=90?"Advanced":v>=70?"Proficient":v>=40?"Developing":"Emerging";
 const BADGES=[
  {id:"first",n:"First week done",t:"W1",test:()=>weekProgress(1)===1},
- {id:"builder",n:"App builder",t:"</>",test:()=>!!(ST.build&&PROJECTS.some(p=>ST.build[p.id]&&ST.build[p.id].done))}, {id:"reconciler",n:"Reconciler",t:"Σ",test:()=>!!ST.done["w5-build"]},
- {id:"forecaster",n:"Forecaster",t:"↗",test:()=>!!ST.done["w8-build"]},
- {id:"storyteller",n:"Storyteller",t:"“",test:()=>!!ST.done["w7-build"]&&!!ST.done["w10-build"]},
+ {id:"builder",n:"App builder",t:"</>",test:()=>!!(ST.build&&PROJECTS.some(p=>ST.build[p.id]&&ST.build[p.id].done))}, {id:"reconciler",n:"Reconciler",t:"Σ",test:()=>!!ST.done["w4-build"]},
+ {id:"forecaster",n:"Forecaster",t:"↗",test:()=>!!ST.done["w6-build"]},
+ {id:"storyteller",n:"Storyteller",t:"“",test:()=>!!ST.done["w8-build"]&&!!ST.done["w9-build"]},
  {id:"guardrail",n:"Guardrail Builder",t:"⛨",test:()=>!!ST.done["w12-lab"]},
  {id:"evaluator",n:"Evaluator",t:"✓",test:()=>!!ST.done["w13-build"]},
  {id:"streak",n:"4-week streak",t:"4",test:()=>weekStreak()>=4},
@@ -515,7 +544,7 @@ function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";
    <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>
    <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;}
 function topBar(title){const p=ST.persona;const xp=myXP(),lv=level(xp);
-  return `<button class="menu" data-act="nav" aria-label="Open menu">${ICON.menu}</button><h1>${esc(title)}</h1><span class="end">${CMT?`<button class="btn sm fbk" data-act="feedback" title="Comment on this page for the course team">Leave feedback</button>`:""}${AI.provider?`<span class="pill g" title="${esc(AI.label)}">${AI.provider==="ollama"?"AI: local Llama":AI.provider==="server"?"AI: on":AI.provider==="gemini"?"AI: your Gemini":"AI: Claude"}</span>`:""}${p==="student"?`<span class="pill keep" title="Experience points">${xp} XP · Level ${lv.n}</span><span class="pill g">Week ${NOW} of 14</span>`:`<span class="pill g">Week ${NOW} of 14</span>`}</span>`;}
+  return `<button class="menu" data-act="nav" aria-label="Open menu">${ICON.menu}</button><h1>${esc(title)}</h1><span class="end">${CMT?`<button class="btn sm fbk" data-act="feedback" title="Comment on this page for the course team">Leave feedback</button>`:""}${AI.provider?`<span class="pill g" title="${esc(AI.label)}">${AI.provider==="ollama"?"AI: local Llama":AI.provider==="server"?"AI: on":AI.provider==="byok"?"AI: "+esc(PROVIDERS[AI.vendor].short):"AI: Claude"}</span>`:""}${p==="student"?`<span class="pill keep" title="Experience points">${xp} XP · Level ${lv.n}</span><span class="pill g">Week ${NOW} of 14</span>`:`<span class="pill g">Week ${NOW} of 14</span>`}</span>`;}
 
 /* =================== sign in =================== */
 function vSignin(){return `<div class="signin"><div class="scard">
@@ -550,11 +579,11 @@ function vHome(){const xp=myXP(),lv=level(xp),cur=LV(NOW),p=weekProgress(NOW),co
    ${reviewCard()}
    <section class="card"><div class="hd"><h3>Skills snapshot</h3><button class="link small" data-v="skills">All skills</button></div><div class="radar">${radar(comps,300)}</div></section>
   </div></div></div>`;}
-function actRow(l,a,i,next){const [id,type,t,xp,ex]=a;const done=!!ST.done[id];const isOpen=ST.opened[l.w]===id;
+function actRow(l,a,i,next){let [id,type,t,xp,ex]=a;const done=!!ST.done[id];const isOpen=ST.opened[l.w]===id;
   const sub=type==="read"?"Read":type==="practice"?"1 question":type==="lab"?"Lab":type==="build"?"Submit your work":"2–3 sentences";
-  const ai=type==="read"?["ok","AI tutor OK"]:type==="practice"?["no","No AI"]:type==="reflect"?["no","Your own words"]:["lim","AI OK, disclose it"];
+  const S=actSet(id),rule=actRule(id,type),ai=[AI_CLS[rule],type==="reflect"&&rule==="no"?"Your own words":AI_LABEL[rule]],phase=type==="read"?"Learn":type==="practice"?"Test yourself":type==="reflect"?"Reflect":"Assignment";xp=actPoints(a);
   const label=done?(isOpen?"Close":"Review"):type==="read"?"Read":type==="practice"?"Answer":type==="lab"?"Open lab":type==="build"?"Submit":"Write";
-  return `<div class="act ${done?"done":""} ${next?"next":""} ${isOpen?"open":""}"><span class="ic">${done?ICON_OK:`<span class="num">${i+1}</span>`}</span><span class="t"><b>${esc(t)}${next?' <span class="nextpill">Next</span>':""}</b><small>${sub}${done?" · done":""} <span class="airule ${ai[0]}">${ai[1]}</span></small></span><span class="xp">+${xp} XP</span>
+  return `<div class="act ${done?"done":""} ${next?"next":""} ${isOpen?"open":""}"><span class="ic">${done?ICON_OK:`<span class="num">${i+1}</span>`}</span><span class="t"><b>${esc(t)}${next?' <span class="nextpill">Next</span>':""}</b><small><span class="phase">${phase}</span> · ${sub}${type==="read"&&ex.more&&ex.more.length?` + ${ex.more.length} more in the reader`:""}${done?" · done":""} <span class="airule ${ai[0]}">${ai[1]}</span>${S.maxPrompts?` <span class="airule lim" title="Tutor prompts allowed while you work on this">Tutor: ${S.maxPrompts} prompts</span>`:""}${S.note?`<span class="actnote">${esc(S.note)}</span>`:""}</small></span><span class="xp">+${xp} XP</span>
    <button class="btn sm ${done||!next?"alt":""}" data-open="${id}" aria-expanded="${isOpen}">${isOpen&&!done?"Close":label}</button></div>${isOpen?actPanel(l,a):""}`;}
 const ICON_OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 /* starters and live checks for written work: instant feedback, no grade */
@@ -565,13 +594,15 @@ function words(t){return (String(t).trim().match(/\S+/g)||[]).length;}
 function runChecks(kind,t){return WCHECKS[kind].map(([n,r])=>({n,ok:typeof r==="function"?r(t):r.test(t)}));}
 function checksHTML(kind,t){return runChecks(kind,t).map(c=>`<li class="${c.ok?"ok":""}">${c.ok?"✓":"○"} ${esc(c.n)}</li>`).join("");}
 function actPanel(l,a){const w=l.w;
-  if(a[1]==="practice"){const P=PRACTICE[a[4].practice];if(!P)return "";const q=ST.quiz["w"+w];const tries=q?q.tries||1:0;const final=q&&(q.ok||tries>=2);
+  if(a[1]==="practice"){const P=PRACTICE[a[4].practice];if(!P)return "";const q=ST.quiz["w"+w];const tries=q?q.tries||1:0;const att=actSet(`w${w}-practice`).attempts||2;const final=q&&(q.ok||tries>=att);
     const cls=j=>!q?"":final?(j===P.a?"right":j===q.pick&&!q.ok?"wrong":""):(j===q.pick?"wrong":"");
     return `<div class="panel inl"><p><b>${esc(P.q)}</b></p><div class="opts">${P.o.map((o,j)=>`<button data-ans="${w}|${j}" ${final||(q&&j===q.pick)?"disabled":""} class="${cls(j)}">${esc(o)}</button>`).join("")}</div>
-     ${!q?'<p class="tiny soft">From memory first. You get a second try.</p>':final?`<p class="small">${q.ok?`<b class="ok">${tries>1?"Got it on the second try.":"Correct."}</b>`:'<b class="bad">Not this time.</b>'} ${esc(P.w)}</p>`:`<p class="small"><b class="bad">Not quite.</b> Think about it once more, then pick again.</p>`}
+     ${!q?`<p class="tiny soft">From memory first. ${att>1?"You get "+att+" tries.":"One try."}</p>`:final?`<p class="small">${q.ok?`<b class="ok">${tries>1?"Got it on the second try.":"Correct."}</b>`:'<b class="bad">Not this time.</b>'} ${esc(P.w)}</p>`:`<p class="small"><b class="bad">Not quite.</b> Think about it once more, then pick again.</p>`}
      <div class="row">${q&&!q.ok?`<button class="btn sm alt" data-hint="${w}">Ask the tutor for a hint</button>`:""}${final?`<button class="btn sm" data-open="${l.acts[2][0]}">Next step</button>`:""}</div></div>`;}
   if(a[1]==="reflect"||a[1]==="build"){const k=a[0],kind=a[1],txt=ST.reflect[k]||"";
-    return `<div class="panel inl"><p class="small soft">${kind==="build"?"Paste a link and say what you did.":"Two or three sentences in your own words."} Tap a starter to begin.</p>
+    const S=actSet(k),gs=(ST.gs||{})[k]||{},gc=(ST.gc||{})[k],gAtt=S.attempts||3;
+    const guided=kind==="build"&&(S.steps||S.check||S.evidence)?`<div class="guided">${S.steps?`<p class="small"><b>Steps</b> <span class="soft">· do these in the tool, then come back</span></p><ol class="gsteps">${S.steps.map((x,j)=>`<li><label><input type="checkbox" data-gstep="${k}|${j}" ${gs[j]?"checked":""}> ${esc(x)}</label></li>`).join("")}</ol>`:""}${S.check?`<p class="small" style="margin-top:8px"><b>Check your result:</b> ${esc(S.check.q)}</p><div class="row"><input type="text" id="gans" aria-label="${esc(S.check.q)}" value="${gc?esc(gc.v):""}" ${gc&&(gc.ok||gc.tries>=gAtt)?"disabled":""} style="max-width:240px"><button class="btn sm alt" data-gcheck="${k}" ${gc&&(gc.ok||gc.tries>=gAtt)?"disabled":""}>Check</button></div><p class="small" aria-live="polite">${gc?(gc.ok?'<b class="ok">Correct.</b> That matches a finished worksheet.':gc.tries>=gAtt?'<b class="bad">Not this time.</b> Your TA will see your answer; explain what you found in your write-up.':`<b class="bad">Not quite.</b> Recheck the steps. ${gAtt-gc.tries} ${gAtt-gc.tries===1?"try":"tries"} left.`):""}</p>`:""}${S.evidence?`<label class="small" for="gev" style="display:block;margin-top:8px"><b>Link to your work</b> (Tableau Public, OneDrive or Google Drive). Links instead of uploads keep the course free.</label><input type="url" id="gev" placeholder="https://" value="${esc((ST.gev||{})[k]||"")}" style="width:100%">`:""}</div>`:"";
+    return `<div class="panel inl">${guided}<p class="small soft">${kind==="build"?(guided?"Then say what you did and what you checked.":"Paste a link and say what you did."):"Two or three sentences in your own words."} Tap a starter to begin.</p>
      <div class="starters">${STARTERS[kind].map(s=>`<button class="chip" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div>
      <textarea id="txt" data-kind="${kind}" aria-label="${esc(a[2])}">${esc(txt)}</textarea>
      <div class="wcheck"><span class="tiny soft" id="wc">${words(txt)} words</span><ul id="wchecks" aria-live="polite">${checksHTML(kind,txt)}</ul></div>
@@ -586,8 +617,10 @@ function vWeek(){const w=ST.week||NOW,l=LV(w);const nextI=l.acts.findIndex(a=>!S
    <div class="chips">${l.comps.map(compChip).join("")}${l.ag.map(a=>`<span class="chip">${esc(AGN[a])}</span>`).join("")}</div></div>
    <div class="xpbar" aria-label="${Math.round(weekProgress(w)*100)}% of this week's quest"><i style="width:${weekProgress(w)*100}%"></i></div>
    ${weekDone(w)}
-   <section><h3 style="font-size:18px;margin-bottom:10px">Weekly quest <span class="small soft" style="font-weight:400">· 4 steps, in order</span></h3><div class="acts">${l.acts.map((a,i)=>actRow(l,a,i,i===nextI)).join("")}</div></section>
-   ${weekPractice(w)}
+   <section><h3 style="font-size:18px;margin-bottom:6px">Weekly quest <span class="small soft" style="font-weight:400">· 4 steps, in order</span></h3><p class="small soft" style="margin:0 0 10px">Read first and check yourself, then do the assignment. Practice tools below help you prepare.</p>
+   <div class="chips wfil" role="group" aria-label="Show">${[["all","All"],["learn","Learn"],["practice","Practice"],["do","Assignment"]].map(([k,n])=>`<button class="chip ${(ST.wfilter||"all")===k?"on":""}" data-wf="${k}" aria-pressed="${(ST.wfilter||"all")===k}">${n}</button>`).join("")}</div>
+   <div class="acts">${l.acts.map((a,i)=>[a,i]).filter(([a])=>{const f=ST.wfilter||"all";return f==="all"||f===(a[1]==="read"?"learn":a[1]==="practice"?"practice":"do");}).map(([a,i])=>actRow(l,a,i,i===nextI)).join("")||'<p class="small soft">Nothing in this group this week.</p>'}</div></section>
+   ${["all","practice"].includes(ST.wfilter||"all")?weekPractice(w):""}
    <div style="display:flex;gap:10px;flex-wrap:wrap">${w>1?`<button class="btn alt" data-go='{"view":"week","week":${w-1}}'>← Week ${w-1}</button>`:""}${w<14?`<button class="btn alt" data-go='{"view":"week","week":${w+1}}'>Week ${w+1} →</button>`:""}</div></div>`;}
 function weekPractice(w){const items=[...PROMPT_TASKS.filter(t=>t.week===w).map(t=>["prompt","Prompt Lab: "+t.title,{ptask:t.id}]),...TRAINERS.filter(t=>t.week===w).map(t=>["trainer","Tool Trainer: "+t.title,{tr:t.id}]),...(w>=11&&w<=13?[["agent","Agent Builder",{}]]:[])];
   if(!items.length)return "";return `<div class="tryit"><b>Try it</b>${items.map(([v,l,x])=>`<button class="link" data-try='${esc(JSON.stringify({v,...x}))}'>${esc(l)}</button>`).join("")}</div>`;}
@@ -738,7 +771,7 @@ let compReady=false,compPending=null;
 function openReading(hash){if(ST.view!=="tutor")ST.readFrom=hash?{view:ST.view,week:ST.week}:null;ST.view="tutor";ST.readHash=hash||null;save();render();}
 function readBar(){const f=ST.readFrom;const b=$("#readBack");if(!b)return;if(!f||ST.persona!=="student"){b.innerHTML="";b.classList.add("hidden");return;}b.classList.remove("hidden");
   const w=f.week||NOW,l=LV(w);const nxt=f.view==="week"?l.acts.slice(1).find(a=>!ST.done[a[0]]):null;/* the reading is the page you're on, so point past it */
-  b.innerHTML=`<button class="btn sm alt" data-back="1">← Back to ${f.view==="lab"?"the lab":f.view==="week"?"week "+w:esc(TITLES[f.view]||"Home")}</button><span class="tiny soft">Stuck? Ask the Desk Tutor. It cites the readings and gives hints, not answers.</span>${nxt?`<button class="btn sm" data-nextact="${nxt[0]}">Next: ${esc(nxt[2])}</button>`:""}`;}
+  b.innerHTML=`<button class="btn sm alt" data-back="1">← Back to ${f.view==="lab"?"the lab":f.view==="week"?"week "+w:esc(TITLES[f.view]||"Home")}</button><span class="tiny soft">Stuck? Ask the Desk Tutor. It cites the readings and gives hints, not answers.</span>${(()=>{const lim=promptLimit(w);return lim?`<span class="tiny"><b>Tutor prompts for this assignment: ${lim.used} of ${lim.max}</b></span>`:"";})()}${nxt?`<button class="btn sm" data-nextact="${nxt[0]}">Next: ${esc(nxt[2])}</button>`:""}`;}
 function loadComp(hash){const f=$("#compFrame");if(!f.dataset.loaded){f.dataset.loaded="1";compPending=hash;f.addEventListener("load",()=>{compReady=true;if(compPending)sendReading(compPending);compPending=null;},{once:true});f.srcdoc=COMP_HTML;}else if(compReady&&hash)sendReading(hash);else compPending=hash;}
 function sendReading(h){try{const cw=$("#compFrame").contentWindow;cw&&cw.CompanionAPI&&cw.CompanionAPI.open(h);}catch(e){}}
 async function useCap(n){try{return window.claude&&window.claude.use?await window.claude.use(n):null}catch(e){return null}}
@@ -748,8 +781,13 @@ let sampleOK=false;aiReady.then(()=>{sampleOK=!!AI.provider;if(ST.persona)render
 window.LS={sampleReady:async()=>!!(await getSample()),
   sample:async(input,opts)=>{const s=await getSample();if(!s)throw {code:"not_granted",message:"Claude is not available here."};
     const i=typeof input==="string"?String(input):JSON.parse(JSON.stringify(input));const o={};if(opts){if(opts.modelTier)o.modelTier=String(opts.modelTier);if(opts.cache===false)o.cache=false;if(typeof opts.onText==="function"){const f=opts.onText;o.onText=u=>{try{f({text:u.text,delta:u.delta});}catch(e){}};}}
-    if(ST.persona==="student"){logEvent("asked","tutor",NOW);try{const lastU=Array.isArray(i)?[...i].reverse().find(m=>m.role==="user"):null;const mm=lastU&&/\nSTUDENT: ([\s\S]+)$/.exec(String(lastU.content));if(mm)logPrompt("tutor",mm[1].trim());}catch(_){}const note=learnerNote();if(note&&Array.isArray(i)&&i[0]&&i[0].role==="user")i[0]={role:"user",content:i[0].content+"\n\nSTUDENT NOTE (use it to choose hints; never mention it): "+note};}return s(i,o);},
+    if(ST.persona==="student"){const lim=promptLimit();if(lim&&lim.used>=lim.max)throw {code:"prompt_limit",message:`This week's assignment (${lim.title}) allows ${lim.max} tutor prompts, and you have used them. You can still search the readings.`};logEvent("asked","tutor",NOW);try{const lastU=Array.isArray(i)?[...i].reverse().find(m=>m.role==="user"):null;const mm=lastU&&/\nSTUDENT: ([\s\S]+)$/.exec(String(lastU.content));if(mm)logPrompt("tutor",mm[1].trim());}catch(_){}const note=learnerNote();if(note&&Array.isArray(i)&&i[0]&&i[0].role==="user")i[0]={role:"user",content:i[0].content+"\n\nSTUDENT NOTE (use it to choose hints; never mention it): "+note};}
+    /* only answered prompts count toward an assignment's tutor limit */
+    const out=await s(i,o);if(ST.persona==="student"){const l2=promptLimit();if(l2){(ST.tutorN=ST.tutorN||{})[l2.w]=l2.used+1;save();}}return out;},
   openLab:()=>{if(ST.persona==="student")openLab();},openReading:h=>openReading(h),
+  weekReads:id=>{const l=LESSONS.find(x=>x.acts[0][4].read===id||(x.acts[0][4].more||[]).includes(id));if(!l)return null;const r=l.acts[0][4];return {w:l.w,ids:[r.read,...(r.more||[])],goalMin:partRules().readMin};},
+  week:()=>{const w=(ST.readFrom&&ST.readFrom.week)||ST.week||NOW,l=LV(w);return {w,t:l.t,due:l.due,reads:[l.acts[0][4].read,...(l.acts[0][4].more||[])],acts:l.acts.map(a=>({t:a[2],type:a[1],rule:AI_LABEL[actRule(a[0],a[1])],note:actSet(a[0]).note||""})),limit:promptLimit(w)};},
+  readTime:()=>{},standing:()=>null,promptsSaved:()=>null,
   user:()=>{const p=PERSONAS[ST.persona];if(!p)return null;const n=p.name.split(" ");return {first:n[0],last:n.slice(1).join(" ")};}};
 
 /* =================== router =================== */
@@ -790,9 +828,13 @@ document.addEventListener("click",e=>{
     if(act[1]==="read"){if(!ST.done[id]){ST.done[id]=true;logEvent("completed",id,w);toast(`+${act[3]} XP`);}openReading("r-"+act[4].read);return;}
     if(act[1]==="lab"){logEvent("started",id,w);openLab();return;}
     ST.opened[w]=ST.opened[w]===id?null:id;ST.week=w;save();render();setTimeout(()=>{const pn=$(".panel.inl");if(pn)pn.scrollIntoView({block:"nearest",behavior:"smooth"});const ta=$("#txt");if(ta&&!ta.value)ta.focus({preventScroll:true});},30);return;}
-  const an=e.target.closest("[data-ans]");if(an){const [w,j]=an.dataset.ans.split("|").map(Number);const P=PRACTICE[LV(w).acts[1][4].practice];const ok=j===P.a;const prev=ST.quiz["w"+w];const tries=(prev?prev.tries||1:0)+1;ST.quiz["w"+w]={pick:j,ok,tries};
+  const wfl=e.target.closest("[data-wf]");if(wfl){ST.wfilter=wfl.dataset.wf;save();render();return;}
+  const gst=e.target.closest("[data-gstep]");if(gst){const [k,j]=gst.dataset.gstep.split("|");((ST.gs=ST.gs||{})[k]=ST.gs[k]||{})[j]=gst.checked;save();return;}
+  const gck=e.target.closest("[data-gcheck]");if(gck){const k=gck.dataset.gcheck,S=actSet(k),v=(($("#gans")||{}).value||"").trim();if(!v){toast("Type your answer first");return;}const prev=(ST.gc||{})[k];const tries=(prev?prev.tries:0)+1;gck.disabled=true;checkAnswer(k,v).then(ok=>{if(ok===null){gck.disabled=false;return;}
+    (ST.gc=ST.gc||{})[k]={v,ok,tries};const ev=$("#gev");if(ev)(ST.gev=ST.gev||{})[k]=ev.value.trim();const ta=$("#txt");if(ta)ST.reflect[k]=ta.value;logEvent("checked",k,+k.split("-")[0].slice(1),{score:ok?1:0});save();render();});return;}
+  const an=e.target.closest("[data-ans]");if(an){const [w,j]=an.dataset.ans.split("|").map(Number);const P=PRACTICE[LV(w).acts[1][4].practice];const ok=j===P.a;const prev=ST.quiz["w"+w];const tries=(prev?prev.tries||1:0)+1;const att=actSet(`w${w}-practice`).attempts||2;if(prev&&(prev.ok||(prev.tries||1)>=att))return;ST.quiz["w"+w]={pick:j,ok,tries};
     const id=`w${w}-practice`;if(!ST.done[id]){ST.done[id]=true;logEvent("completed",id,w,{score:ok?1:0});}
-    toast(ok?(tries>1?"Second try · +40 XP":"Correct · +40 XP"):tries>1?"+15 XP. Read why below.":"Not quite. One more try.");save();render();return;}
+    toast(ok?(tries>1?"Got it on try "+tries+" · +40 XP":"Correct · +40 XP"):tries>=att?"+15 XP. Read why below.":"Not quite. Try again.");save();render();return;}
   const bk=e.target.closest("[data-back]");if(bk){const f=ST.readFrom||{view:"home"};ST.readFrom=null;if(f.view==="lab"){openLab();return;}go(f.view,{week:f.week||NOW});return;}
   const na=e.target.closest("[data-nextact]");if(na){const id=na.dataset.nextact;const w=+id.split("-")[0].slice(1);ST.readFrom=null;if(id==="w12-lab"){openLab();return;}ST.opened[w]=id;go("week",{week:w});setTimeout(()=>{const pn=$(".panel.inl");if(pn)pn.scrollIntoView({block:"center"});},40);return;}
   const sk=e.target.closest("[data-skill]");if(sk){ST.skillOpen=ST.skillOpen===sk.dataset.skill?null:sk.dataset.skill;save();render();return;}
@@ -805,7 +847,7 @@ document.addEventListener("click",e=>{
 REFLECTION: """${txt}"""
 Give ONE short, friendly tip (max 2 sentences) that would make it more specific or more honest. Do not rewrite it for them, do not grade it, do not praise generically. Plain text only.`,{modelTier:"quick"})).then(r=>{const t=String(r&&r.text||r||"").trim().replace(/—/g,", ");(ST.wfb=ST.wfb||{})[k]=t;save();out.textContent=t;wf.disabled=false;})
     .catch(()=>{out.textContent="The AI didn't answer. Use the checklist above.";wf.disabled=false;});return;}
-  const sv=e.target.closest("[data-savetxt]");if(sv){const id=sv.dataset.savetxt;const txt=$("#txt").value.trim();if(txt.length<15){toast("Write a little more first");return;}ST.reflect[id]=txt;(ST.aiuse=ST.aiuse||{})[id]=(document.querySelector('input[name="aiuse"]:checked')||{}).value||"None";const w=+id.split("-")[0].slice(1);
+  const sv=e.target.closest("[data-savetxt]");if(sv){const id=sv.dataset.savetxt;const txt=$("#txt").value.trim();if(txt.length<15){toast("Write a little more first");return;}const gp=id.endsWith("build")?guidedProblem(id):"";if(gp){toast(gp);const ge=$("#gev");if(ge)ge.focus();return;}if($("#gev"))(ST.gev=ST.gev||{})[id]=$("#gev").value.trim();ST.reflect[id]=txt;(ST.aiuse=ST.aiuse||{})[id]=(document.querySelector('input[name="aiuse"]:checked')||{}).value||"None";const w=+id.split("-")[0].slice(1);
     const miss=runChecks(id.endsWith("build")?"build":"reflect",txt).filter(c=>!c.ok).length;
     if(!ST.done[id]){ST.done[id]=true;logEvent(id.endsWith("build")?"submitted":"completed",id,w);toast(`+${actXP(id)} XP`+(miss?` · ${miss} checklist item${miss>1?"s":""} open, you can still edit`:""));}else toast("Saved");ST.opened[w]=null;save();render();return;}
   const ty=e.target.closest("[data-try]");if(ty){const x=JSON.parse(ty.dataset.try);if(x.ptask)(ST.prompt=ST.prompt||{}).cur=x.ptask;if(x.tr)(ST.trainer=ST.trainer||{}).cur=x.tr;go(x.v);return;}

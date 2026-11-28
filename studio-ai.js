@@ -5,7 +5,8 @@ const OLLAMA="http://localhost:11434";
 const AI={provider:null,model:null,label:"",models:[],sample:null};
 function pickLocalModel(names){const want=(ST.settings&&ST.settings.localModel)||"";if(want&&names.includes(want))return want;return names.find(n=>/llama3\.1|llama3|llama/i.test(n))||names[0]||null;}
 async function detectAI(){
-  if(window.CAI_BOOT){const k=getKey();if(k){AI.provider="gemini";AI.model=getModelPref()||"gemini-2.5-flash-lite";AI.label="Your Gemini key ("+AI.model+")";return;}
+  if(window.CAI_BOOT){const p=getProvider(),k=getKey(p);if(k){AI.provider="byok";AI.vendor=p;AI.model=getModelPref(p)||(p==="gemini"?"gemini-2.5-flash-lite":"");AI.label=PROVIDERS[p].short+(AI.model?" ("+AI.model+")":"");window.CAI_AI_LABEL=PROVIDERS[p].short;if(AI.model)return;}
+    AI.vendor=null;window.CAI_AI_LABEL="";
     if(window.CAI_BOOT.ai){AI.provider="server";AI.label="Course AI";}else{AI.provider=null;AI.label="";}return;}
   try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),1800);
     const r=await fetch(OLLAMA+"/api/tags",{signal:ctl.signal});clearTimeout(t);
@@ -28,40 +29,92 @@ async function ollamaChat(input,opts){const json=!!opts.json,onText=typeof opts.
 function parseLooseJSON(t){try{return JSON.parse(t);}catch(e){}const m=/```(?:json)?\s*([\s\S]*?)```/.exec(t);if(m){try{return JSON.parse(m[1]);}catch(e){}}
   const a=t.search(/[\[{]/),b=Math.max(t.lastIndexOf("}"),t.lastIndexOf("]"));if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1));}catch(e){}}throw {code:"invalid_json",message:"Reply was not JSON",text:t};}
 /* One function with the same shape the pages already use: fn(input, opts) -> {text}; fn.json(input, opts) -> value */
-/* Bring your own key: each person's free Gemini API key, kept only in their own browser.
-   Calls go straight from this page to Google; the course server never sees or stores the key.
-   Week 3 of the course already has students make a key (Reading 3.1, the API key guide). */
+/* Bring your own key: each person's own API key, from the provider they choose, kept only in their own browser.
+   Calls go straight from this page to that provider; the course server never sees or stores the key.
+   All six providers below allow direct browser calls (CORS checked 2026-11-28). */
 const GEM="https://generativelanguage.googleapis.com/v1beta";
-const keySlot=()=>"cai-gemini-key:"+((window.CAI_BOOT&&window.CAI_BOOT.user&&window.CAI_BOOT.user.id)||"demo");
-const modelSlot=()=>"cai-gemini-model:"+((window.CAI_BOOT&&window.CAI_BOOT.user&&window.CAI_BOOT.user.id)||"demo");
-function getKey(){try{return sessionStorage.getItem(keySlot())||localStorage.getItem(keySlot())||"";}catch(e){return "";}}
-function keyRemembered(){try{return !!localStorage.getItem(keySlot());}catch(e){return false;}}
-function setKey(k,remember){try{sessionStorage.removeItem(keySlot());localStorage.removeItem(keySlot());if(k)(remember?localStorage:sessionStorage).setItem(keySlot(),k);}catch(e){}}
-function getModelPref(){try{return localStorage.getItem(modelSlot())||"";}catch(e){return "";}}
-function setModelPref(m){try{if(m)localStorage.setItem(modelSlot(),m);else localStorage.removeItem(modelSlot());}catch(e){}}
-function gemError(status,j){const msg=(j&&j.error&&j.error.message)||"";
-  if(status===429)return {code:"rate_limited",message:"Your free Gemini limit is used up for now. It resets daily at midnight Pacific time."};
-  if(status===400&&/api key/i.test(msg)||status===401||status===403)return {code:"bad_key",message:"Google didn't accept that key. Check it on the AI key page."};
-  return {code:"upstream_error",message:msg||("Gemini error "+status)};}
-async function geminiModels(key){let r;try{r=await fetch(GEM+"/models?pageSize=200",{headers:{"x-goog-api-key":key}});}catch(e){throw {code:"upstream_error",message:"Couldn't reach Google. Check your connection."};}
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw gemError(r.status,j);
-  return (j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>String(m.name).replace(/^models\//,"")).filter(n=>/^gemini/.test(n)&&!/(image|tts|live|audio|embedding|vision|learnlm)/.test(n));}
-function pickGemini(names){const pref=getModelPref();if(pref&&names.includes(pref))return pref;
-  const order=[/^gemini-2\.5-flash-lite$/,/^gemini-[\d.]+-flash-lite$/,/^gemini-2\.5-flash$/,/^gemini-[\d.]+-flash$/,/flash-lite/,/flash/];
-  for(const re of order){const m=names.find(n=>re.test(n)&&!/(preview|exp)/.test(n))||names.find(n=>re.test(n));if(m)return m;}return names[0]||null;}
-async function geminiChat(input,opts){opts=opts||{};const key=getKey();if(!key)throw {code:"no_key",message:"Add your free Gemini key on the AI key page."};
-  const msgs=toMessages(input);const body={contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{temperature:opts.json?0:0.4}};
-  if(opts.json)body.generationConfig.responseMimeType="application/json";
-  let r;try{r=await fetch(`${GEM}/models/${encodeURIComponent(AI.model||"gemini-2.5-flash-lite")}:generateContent`,{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify(body),signal:opts.signal});}
-  catch(e){throw {code:"upstream_error",message:"Couldn't reach Gemini. Check your connection."};}
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw gemError(r.status,j);
-  const c=j.candidates&&j.candidates[0];const text=((c&&c.content&&c.content.parts)||[]).map(p=>p.text||"").join("");
-  if(!text.trim())throw {code:"empty_completion",message:j.promptFeedback&&j.promptFeedback.blockReason?"Gemini declined this request.":"Gemini sent an empty reply."};
+const PROVIDERS={
+  gemini:{name:"Google Gemini",short:"Gemini",kind:"gemini",keyUrl:"https://aistudio.google.com/apikey",site:"Google AI Studio",cost:"Free tier, no credit card.",
+    prefer:[/^gemini-2\.5-flash-lite$/,/^gemini-[\d.]+-flash-lite$/,/^gemini-2\.5-flash$/,/^gemini-[\d.]+-flash$/,/flash-lite/,/flash/]},
+  openai:{name:"OpenAI (ChatGPT models)",short:"OpenAI",kind:"openai",base:"https://api.openai.com/v1",keyUrl:"https://platform.openai.com/api-keys",site:"the OpenAI platform",cost:"Pay as you go. A ChatGPT Plus plan does not include API use.",
+    keep:/^(gpt-|o\d|chatgpt-)/,drop:/(audio|realtime|tts|transcribe|image|search|embedding|instruct|moderation|dall-e|whisper|codex|computer-use)/,prefer:[/^gpt-[\d.]+-mini$/,/mini$/,/mini/,/^gpt-/]},
+  anthropic:{name:"Anthropic (Claude)",short:"Claude",kind:"anthropic",base:"https://api.anthropic.com/v1",keyUrl:"https://console.anthropic.com/settings/keys",site:"the Claude Console",cost:"Pay as you go. A Claude Pro plan does not include API use.",
+    keep:/^claude-/,prefer:[/haiku/,/sonnet/]},
+  openrouter:{name:"OpenRouter (many models, some free)",short:"OpenRouter",kind:"openai",base:"https://openrouter.ai/api/v1",keyUrl:"https://openrouter.ai/keys",site:"OpenRouter",cost:"Models marked :free cost nothing; others use your credits.",
+    drop:/(image|audio|tts|embedding)/,prefer:[/llama.*:free$/,/gemma.*:free$/,/:free$/]},
+  groq:{name:"Groq (fast open models)",short:"Groq",kind:"openai",base:"https://api.groq.com/openai/v1",keyUrl:"https://console.groq.com/keys",site:"GroqCloud",cost:"Free tier, no credit card.",
+    drop:/(whisper|guard|tts|playai|orpheus|distil|prompt-guard)/,prefer:[/llama-3\.3-70b/,/llama.*instant/,/llama/]},
+  xai:{name:"xAI (Grok)",short:"Grok",kind:"openai",base:"https://api.x.ai/v1",keyUrl:"https://console.x.ai",site:"the xAI Console",cost:"Pay as you go, with occasional free credits.",
+    keep:/^grok/,drop:/(image|imagine|vision)/,prefer:[/mini.*fast|fast.*mini/,/mini/,/fast/,/^grok/]}};
+/* A pasted key usually says where it came from. Order matters: sk-ant and sk-or before plain sk-. */
+function guessProvider(k){k=String(k||"");if(/^AIza/.test(k))return "gemini";if(/^sk-ant-/.test(k))return "anthropic";if(/^sk-or-/.test(k))return "openrouter";
+  if(/^gsk_/.test(k))return "groq";if(/^xai-/.test(k))return "xai";if(/^sk-/.test(k))return "openai";return "";}
+const uidPart=()=>((window.CAI_BOOT&&window.CAI_BOOT.user&&window.CAI_BOOT.user.id)||"demo");
+const provSlot=()=>"cai-ai-provider:"+uidPart();
+function getProvider(){try{const p=localStorage.getItem(provSlot());return PROVIDERS[p]?p:"gemini";}catch(e){return "gemini";}}
+function setProvider(p){try{if(PROVIDERS[p])localStorage.setItem(provSlot(),p);}catch(e){}}
+/* Gemini keeps its original slot names so keys saved before this change still work. */
+const keySlot=p=>{p=p||getProvider();return (p==="gemini"?"cai-gemini-key:":"cai-"+p+"-key:")+uidPart();};
+const modelSlot=p=>{p=p||getProvider();return (p==="gemini"?"cai-gemini-model:":"cai-"+p+"-model:")+uidPart();};
+function getKey(p){try{return sessionStorage.getItem(keySlot(p))||localStorage.getItem(keySlot(p))||"";}catch(e){return "";}}
+function keyRemembered(p){try{return !!localStorage.getItem(keySlot(p));}catch(e){return false;}}
+function setKey(k,remember,p){try{sessionStorage.removeItem(keySlot(p));localStorage.removeItem(keySlot(p));if(k)(remember?localStorage:sessionStorage).setItem(keySlot(p),k);}catch(e){}}
+function getModelPref(p){try{return localStorage.getItem(modelSlot(p))||"";}catch(e){return "";}}
+function setModelPref(m,p){try{if(m)localStorage.setItem(modelSlot(p),m);else localStorage.removeItem(modelSlot(p));}catch(e){}}
+function aiError(p,status,j){const P=PROVIDERS[p]||{short:"The AI"};const e=j&&j.error;const msg=(typeof e==="string"?e:(e&&e.message))||(j&&j.message)||"";
+  if(status===429)return {code:"rate_limited",message:p==="gemini"?"Your free Gemini limit is used up for now. It resets daily at midnight Pacific time.":"You've hit "+P.short+"'s rate limit. Wait a minute and try again."};
+  if(status===401||status===403||(status===400&&/api[ _-]?key/i.test(msg)))return {code:"bad_key",message:P.short+" didn't accept that key. Check it on the AI key page."};
+  if(status===402||/credit|balance|billing|quota/i.test(msg))return {code:"no_credit",message:P.short+" says this account has no credit left. Add credit there, or pick a free option such as Gemini, Groq or an OpenRouter :free model."};
+  if(status===404||/model/i.test(msg)&&status===400)return {code:"bad_model",message:P.short+" couldn't use that model. Pick another one on the AI key page."};
+  return {code:"upstream_error",message:msg||(P.short+" error "+status)};}
+function authHeaders(p,key){if(p==="gemini")return {"x-goog-api-key":key};
+  if(p==="anthropic")return {"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"};
+  return {authorization:"Bearer "+key};}
+async function listModels(p,key){const P=PROVIDERS[p];if(!P)throw {code:"bad_provider",message:"Pick a provider first."};
+  const url=p==="gemini"?GEM+"/models?pageSize=200":P.base+"/models"+(p==="anthropic"?"?limit=100":"");
+  let r;try{r=await fetch(url,{headers:authHeaders(p,key)});}catch(e){throw {code:"upstream_error",message:"Couldn't reach "+P.short+". Check your connection."};}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw aiError(p,r.status,j);
+  if(p==="gemini")return (j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>String(m.name).replace(/^models\//,"")).filter(n=>/^gemini/.test(n)&&!/(image|tts|live|audio|embedding|vision|learnlm)/.test(n));
+  let names=(j.data||[]).filter(m=>!(m.architecture&&m.architecture.output_modalities&&!m.architecture.output_modalities.includes("text"))).map(m=>String(m.id));
+  if(P.keep)names=names.filter(n=>P.keep.test(n));if(P.drop)names=names.filter(n=>!P.drop.test(n));
+  if(p==="openrouter")names.sort((a,b)=>(/:free$/.test(b)-/:free$/.test(a))||a.localeCompare(b));else if(p!=="anthropic")names.sort();
+  return names;}
+function pickModel(p,names){const pref=getModelPref(p);if(pref&&names.includes(pref))return pref;const P=PROVIDERS[p]||{prefer:[]};
+  for(const re of P.prefer||[]){const m=names.find(n=>re.test(n)&&!/(preview|exp|beta)/.test(n))||names.find(n=>re.test(n));if(m)return m;}return names[0]||null;}
+/* Older code paths call these Gemini names. */
+const geminiModels=key=>listModels("gemini",key);const pickGemini=names=>pickModel("gemini",names);
+function splitSystem(msgs){const sys=msgs.filter(m=>m.role==="system").map(m=>m.content).join("\n\n");const rest=[];
+  msgs.filter(m=>m.role!=="system").forEach(m=>{const role=m.role==="assistant"?"assistant":"user";const last=rest[rest.length-1];if(last&&last.role===role)last.content+="\n\n"+m.content;else rest.push({role,content:m.content});});
+  if(!rest.length||rest[0].role!=="user")rest.unshift({role:"user",content:"(start)"});return {sys,rest};}
+async function postJSON(p,url,key,body,signal){const P=PROVIDERS[p];let r;
+  try{r=await fetch(url,{method:"POST",headers:Object.assign({"content-type":"application/json"},authHeaders(p,key)),body:JSON.stringify(body),signal});}
+  catch(e){if(e&&e.name==="AbortError")throw e;throw {code:"upstream_error",message:"Couldn't reach "+P.short+". Check your connection."};}
+  const j=await r.json().catch(()=>({}));return {r,j};}
+async function byokChat(input,opts){opts=opts||{};const p=AI.vendor||getProvider(),P=PROVIDERS[p],key=getKey(p);
+  if(!key)throw {code:"no_key",message:"Add your AI key on the AI key page."};
+  const msgs=toMessages(input),temp=opts.json?0:0.4;let text="",truncated=false,blocked=false;
+  if(P.kind==="gemini"){const body={contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{temperature:temp}};
+    if(opts.json)body.generationConfig.responseMimeType="application/json";
+    const {r,j}=await postJSON(p,`${GEM}/models/${encodeURIComponent(AI.model||"gemini-2.5-flash-lite")}:generateContent`,key,body,opts.signal);if(!r.ok)throw aiError(p,r.status,j);
+    const c=j.candidates&&j.candidates[0];text=((c&&c.content&&c.content.parts)||[]).map(x=>x.text||"").join("");truncated=!!(c&&c.finishReason==="MAX_TOKENS");blocked=!!(j.promptFeedback&&j.promptFeedback.blockReason);}
+  else if(P.kind==="anthropic"){const {sys,rest}=splitSystem(msgs);const body={model:AI.model,max_tokens:4096,temperature:temp,messages:rest};
+    if(opts.json)body.system=(sys?sys+"\n\n":"")+"Reply with JSON only, no other text.";else if(sys)body.system=sys;
+    const {r,j}=await postJSON(p,P.base+"/messages",key,body,opts.signal);if(!r.ok)throw aiError(p,r.status,j);
+    text=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");truncated=j.stop_reason==="max_tokens";blocked=j.stop_reason==="refusal";}
+  else{/* OpenAI-style: OpenAI, OpenRouter, Groq, xAI */
+    const body={model:AI.model,messages:msgs.map(m=>({role:m.role==="assistant"?"assistant":m.role==="system"?"system":"user",content:m.content})),temperature:temp};
+    if(opts.json)body.response_format={type:"json_object"};
+    let {r,j}=await postJSON(p,P.base+"/chat/completions",key,body,opts.signal);
+    /* Some models (reasoning models, some open models) refuse temperature or JSON mode. Retry once without them. */
+    if(!r.ok&&r.status===400&&/temperature|response_format|json/i.test(JSON.stringify(j))){delete body.temperature;delete body.response_format;({r,j}=await postJSON(p,P.base+"/chat/completions",key,body,opts.signal));}
+    if(!r.ok)throw aiError(p,r.status,j);
+    const c=j.choices&&j.choices[0];text=(c&&c.message&&c.message.content)||"";truncated=!!(c&&c.finish_reason==="length");blocked=!!(c&&c.finish_reason==="content_filter");}
+  if(!String(text).trim())throw {code:"empty_completion",message:blocked?P.short+" declined this request.":P.short+" sent an empty reply."};
   if(typeof opts.onText==="function"){try{opts.onText({text,delta:text});}catch(e){}}
-  return {text,truncated:c&&c.finishReason==="MAX_TOKENS"};}
+  return {text,truncated};}
 /* Re-check which AI to use, e.g. after someone adds or removes their key. */
 async function reconnectAI(){await detectAI();sampleOK=!!AI.provider;
-  if((AI.provider==="gemini"||AI.provider==="server"||AI.provider==="ollama")){const shim=makeAI();window.claude={use:async n=>n==="sample"?shim:null};}
+  if((AI.provider==="byok"||AI.provider==="server"||AI.provider==="ollama")){const shim=makeAI();window.claude={use:async n=>n==="sample"?shim:null};}
   else if(window.CAI_BOOT)window.claude={use:async()=>null};
   /* The open reading pane and lab pick up the new key without a reload. */
   document.querySelectorAll("iframe").forEach(f=>{try{const w=f.contentWindow;if(w&&typeof w.initAI==="function")w.initAI();}catch(e){}});
@@ -75,10 +128,10 @@ async function serverChat(input,opts){opts=opts||{};let r;
   const text=String(j.text||"");if(typeof opts.onText==="function"&&text){try{opts.onText({text,delta:text});}catch(e){}}
   if(opts.json)return j.json!=null?j.json:parseLooseJSON(text);if(!text.trim())throw {code:"empty_completion",message:"No text"};return {text,truncated:false};}
 function makeAI(){if(AI.provider==="claude")return AI.sample;
-  if(AI.provider==="gemini"){const f=(input,opts)=>geminiChat(input,Object.assign({},opts||{},{json:false}));f.json=async(input,opts)=>parseLooseJSON((await geminiChat(input,Object.assign({},opts||{},{json:true,onText:null}))).text);return f;}
+  if(AI.provider==="byok"){const f=(input,opts)=>byokChat(input,Object.assign({},opts||{},{json:false}));f.json=async(input,opts)=>parseLooseJSON((await byokChat(input,Object.assign({},opts||{},{json:true,onText:null}))).text);return f;}
   if(AI.provider==="server"){const f=(input,opts)=>serverChat(input,Object.assign({},opts||{},{json:false}));f.json=(input,opts)=>serverChat(input,Object.assign({},opts||{},{json:true,onText:null}));return f;}if(AI.provider!=="ollama")return null;
   const f=(input,opts)=>ollamaChat(input,opts||{});f.json=async(input,opts)=>{const r=await ollamaChat(input,Object.assign({},opts||{},{json:true,onText:null}));return parseLooseJSON(r.text);};return f;}
 const aiReady=detectAI().then(()=>{
   /* Let the embedded lab and companion use the same model: give them a window.claude-shaped hook when only the local model is present. */
-  if((AI.provider==="ollama"||AI.provider==="server"||AI.provider==="gemini")&&!(window.claude&&window.claude.use)){const shim=makeAI();window.claude={use:async n=>n==="sample"?shim:null};}
+  if((AI.provider==="ollama"||AI.provider==="server"||AI.provider==="byok")&&!(window.claude&&window.claude.use)){const shim=makeAI();window.claude={use:async n=>n==="sample"?shim:null};}
   return AI;});

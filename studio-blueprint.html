@@ -14,7 +14,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.62 var(--b);-webkit-font-smoothing:antialiased}
 .wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header.mast{background:#006747;color:#fff;margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 44px);padding-bottom:40px}
-header.mast .k{color:#cfc493;font-weight:600;font-size:14px}
+header.mast .k{color:#dbe442;font-weight:600;font-size:14px}
 header.mast h1{font:800 clamp(30px,4.6vw,48px)/1.08 var(--h);margin:10px 0 14px;color:#fff;text-wrap:balance}
 header.mast p{max-width:62ch;margin:0;font-size:17px;opacity:.93}
 .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
@@ -22,7 +22,10 @@ header.mast p{max-width:62ch;margin:0;font-size:17px;opacity:.93}
 .links a.alt{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
 nav.toc{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--sheet);border-bottom:1px solid var(--line)}
 nav.toc .wrap{display:flex;gap:4px 18px;overflow-x:auto;padding-block:10px;font-size:14px;white-space:nowrap}
-nav.toc a{color:var(--muted);text-decoration:none}nav.toc a:hover{color:var(--usf)}
+nav.toc a{color:var(--muted);text-decoration:none;padding:6px 0;display:inline-block}
+/* wide tables scroll inside their own box on phones instead of widening the page */
+@media (max-width:700px){table{display:block;overflow-x:auto;max-width:100%}}
+ol.src li{overflow-wrap:anywhere}nav.toc a:hover{color:var(--usf)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sheet)}
 main.wrap{padding-block:30px 80px;display:flex;flex-direction:column;gap:44px}
 section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:60px}
@@ -233,7 +236,7 @@ ol.src a{word-break:break-all}
 <tr><td>gpt-oss 120B / 20B</td><td>Apache 2.0</td><td>Open option, managed on Agent Platform<sup><a href="#s42">42</a></sup></td></tr>
 <tr><td>Llama 4</td><td>Llama 4 Community License (attribution and naming rules)</td><td>Possible, but the licence is not open source<sup><a href="#s43">43</a></sup></td></tr>
 <tr><td>USF-provided or self-hosted model</td><td>Varies</td><td>Any OpenAI-compatible endpoint (vLLM on GKE or a USF GPU cluster)</td></tr></table></div>
-<p class="callout"><b>Running locally now:</b> Llama 3.1 8B through Ollama on a laptop powers the Studio's tutor, Prompt Lab, client meeting and grading suggestions, and the backend API. Student work never leaves the machine. Small local models hallucinate more (Llama 3.1 8B: 54% on a hard summarization benchmark, vs 39% for GPT-4o) and grade overconfidently, so the human checks stay.<sup><a href="#s70">70</a></sup></p>
+<p class="callout"><b>Running locally now:</b> Llama 3.1 8B through Ollama on a laptop powers the Studio's tutor, Prompt Lab, client meeting and grading suggestions, and the backend API. Student work never leaves the machine. Small local models hallucinate more (Llama 3.1 8B: 54% on a hard summarization benchmark, vs 39% for GPT-4o) and grade overconfidently, so the human checks stay.<sup><a href="#s93">93</a></sup></p>
 <p class="callout"><b>What USF provides today:</b> Microsoft Copilot Chat for all students and staff, which USF calls data-protected.<sup><a href="#s44">44</a></sup> No USF licence for Gemini, ChatGPT Edu or Claude for Education was found. Research Computing lists about 170 GPUs available for instruction by reservation.<sup><a href="#s45">45</a></sup></p></section>
 
 <section id="mcp"><h2><span class="n">Ask 6</span>MCP: course data for agents</h2>
@@ -341,7 +344,6 @@ ol.src a{word-break:break-all}
 <li id="s66">Anthropic, Building effective agents. https://www.anthropic.com/engineering/building-effective-agents</li>
 <li id="s67">Anthropic, Demystifying evals for AI agents. https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents</li>
 <li id="s68">Nielsen Norman Group, Concise, scannable and objective. https://www.nngroup.com/articles/concise-scannable-and-objective-how-to-write-for-the-web/</li>
-<li id="s70">FaithBench: hallucinations in summarization by modern LLMs. https://arxiv.org/html/2410.13210v1 ; Ollama structured outputs https://docs.ollama.com/capabilities/structured-outputs</li>
 <li id="s69">GOV.UK, Writing clearly. https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/clear-language/</li>
 <li id="s70">Stanford, Probability for Artificial Intelligence (PAI), course homepage, accessed Nov 25, 2026. https://pai.stanford.edu/</li>
 <li id="s71">Stanford Daily (Sep 28, 2026), Creators of Code in Place champion human connection in two new courses. https://stanforddaily.com/2026/09/28/creators-of-code-in-place-champion-human-connection-in-two-new-courses/</li>
@@ -351,7 +353,7 @@ ol.src a{word-break:break-all}
 <li id="s75">Designing Prompt Analytics Dashboards to Analyze Student-ChatGPT Interactions in EFL Writing (2024). https://arxiv.org/abs/2405.19691</li>
 <li id="s76">Xiao et al. (2025), Learning to Use AI for Learning: teaching and measuring prompting literacy. https://arxiv.org/abs/2508.13962</li>
 <li id="s77">Ognibene et al. (2025), assessing students' prompting skills with LLM-based methods. https://arxiv.org/abs/2503.02532</li>
-<li id="s78">Texas State University, 2026 AI Symposium session abstracts (Critical Prompt Literacy; non-punitive analytics). https://doit.txst.edu/txstai/symposium/agenda2026/2026sessionabstracts.html</li>
+<li id="s78">Texas State University, 2026 AI in Teaching and Learning Symposium (Critical Prompt Literacy; non-punitive analytics). The session abstracts page has since been taken down; event announcement: https://news.txst.edu/university-statements/2026/texas-state-to-host-ai-in-teaching-and-learning-symposium.html</li>
 <li id="s79">Harvard Gazette (Sep 2026), Taming the duck (CS50's AI tutor). https://news.harvard.edu/gazette/story/2026/09/taming-the-duck-for-starters/</li>
 <li id="s80">Robertson &amp; Zaragoza (2009), The Probabilistic Relevance Framework: BM25 and Beyond, Foundations and Trends in Information Retrieval.</li>
 <li id="s81">Cormack, Clarke &amp; Buettcher (2009), Reciprocal Rank Fusion outperforms Condorcet and individual rank learning methods, SIGIR.</li>
@@ -366,5 +368,6 @@ ol.src a{word-break:break-all}
 <li id="s90">Baillifard, Gabella, Banta Lavenex and Martarelli, Effective learning with a personal AI tutor: a case study. Education and Information Technologies 30(1), 2025 (spaced retrieval; 51 students; not randomized). https://arxiv.org/abs/2309.13060</li>
 <li id="s91">Educational Psychology Review (2025), randomized studies of practice with correct-answer, explanatory and AI-generated feedback versus lecture; practice improved calibration. https://link.springer.com/article/10.1007/s10648-025-10103-6</li>
 <li id="s92">Butterfield and Metcalfe (2001), Errors committed with high confidence are hypercorrected. Journal of Experimental Psychology: Learning, Memory, and Cognition, 27(6), 1491–1494.</li>
+<li id="s93">FaithBench: hallucinations in summarization by modern LLMs. https://arxiv.org/html/2410.13210v1 ; Ollama structured outputs https://docs.ollama.com/capabilities/structured-outputs</li>
 </ol></section>
 </main>

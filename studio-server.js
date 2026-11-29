@@ -15,7 +15,7 @@ if(SRV)(function(){
 
   /* ---- who you are, and a clean state for this account ---- */
   PERSONAS[ROLE].name=U.name;PERSONAS[ROLE].ini=U.name.split(/\s+/).map(w=>w[0]||"").join("").slice(0,2).toUpperCase();
-  if(ROLE!=="student")PERSONAS[ROLE].nav.splice(1,0,["roster","Roster & access","risk"]);
+  if(ROLE!=="student")PERSONAS[ROLE].nav.splice(1,0,["roster","Roster & access","cohort"]);
   TITLES.roster="Roster & access";
   const VIEWS=new Set(PERSONAS[ROLE].nav.map(n=>n[0]).concat(ROLE==="student"?["prompt","trainer","agent","role","verify","lab","week","build","myprompts"]:[]));
   ST=Object.assign({view:PERSONAS[ROLE].nav[0][0],week:NOW,done:{},quiz:{},reflect:{},events:[],queue:[],settings:{llm:"server",mcp:{}},opened:{},sel:null,seenStart:false},SRV.state.studio||{},{persona:ROLE,seeded:true,queueV2:1,queue:[]});
@@ -168,7 +168,7 @@ SUBMISSION:
     if(ST.persona&&ST.view==="roster"&&ROLE!=="student"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Roster & access");showPane("view");$("#view").innerHTML=vRoster();bindView();return;}
     if(ST.persona&&ST.view==="help"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Help");showPane("view");$("#view").innerHTML=vHelp();bindView();return;}
     if(ROLE!=="student"&&ST.view==="queue")syncQueueFilters();
-    if(ST.persona&&ST.view==="aikey"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("AI key");showPane("view");$("#view").innerHTML=vAIKey();bindView();return;}
+    if(ST.persona&&ST.view==="aikey"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(TITLES.aikey);showPane("view");$("#view").innerHTML=vAIKey();bindView();return;}
     _render();
     if(ROLE!=="student"&&Date.now()-snapAt>90000&&["queue","roster","tahome","fhome","pinsights","risk","activity","cohort","calib"].includes(ST.view)){snapAt=Date.now();refreshSnap(true);}
     if(ROLE==="student"&&ST.view==="grades"&&Date.now()-gradesAt>30000){gradesAt=Date.now();call("GET","/me/grades").then(r=>{if(r){SRV.grades=r.subs;render();}});}};
@@ -273,7 +273,7 @@ SUBMISSION:
   if(ROLE==="faculty")PERSONAS.faculty.nav=PERSONAS.faculty.nav.filter(n=>n[0]!=="settings");
   PERSONAS[ROLE].nav.push(["help","Help","info"]);VIEWS.add("help");TITLES.help="Help";
   /* ---- small-group discussion: groups of up to 7, post first in your own words, then reply to 2 classmates ---- */
-  PERSONAS[ROLE].nav.splice(Math.min(3,PERSONAS[ROLE].nav.length),0,["discuss","Discussion","cohort"]);VIEWS.add("discuss");TITLES.discuss="Discussion";
+  PERSONAS[ROLE].nav.splice(Math.min(3,PERSONAS[ROLE].nav.length),0,["discuss","Discussion","discuss"]);VIEWS.add("discuss");TITLES.discuss="Discussion";
   const DS={w:NOW,data:null,loading:false,open:null,at:0};
   function loadDiscuss(){if(DS.loading)return;DS.loading=true;call("GET",(ROLE==="student"?"/me/discuss/":"/class/discuss/")+DS.w).then(r=>{DS.loading=false;DS.data=r;DS.at=Date.now();if(ST.view==="discuss")render();});}
   const wc=t=>(String(t).trim().match(/\S+/g)||[]).length;

@@ -17,12 +17,12 @@
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --ground:#0d1c16; --sheet:#13261e; --ink:#e6efe9; --muted:#a3b5ac; --line:#2a4136; --soft:#22211e;
-  --bar:#003d2a; --bar-ink:#ecebe6; --yellow:#2f9e6f; --yellow-ink:#ffffff; --yellow-soft:#173a2b;
+  --bar:#003d2a; --bar-ink:#ecebe6; --yellow:#1f7a54; --yellow-ink:#ffffff; --yellow-soft:#173a2b;
   --def:#f5c400; --def-soft:#2a2410; --gold:#f5c400;
   --gain:#62c98a; --loss:#ef7d70; --gain-soft:#163222; --loss-soft:#3b1e1a; color-scheme:dark}}
 :root[data-theme="dark"]{
   --ground:#0d1c16; --sheet:#13261e; --ink:#e6efe9; --muted:#a3b5ac; --line:#2a4136; --soft:#22211e;
-  --bar:#003d2a; --bar-ink:#ecebe6; --yellow:#2f9e6f; --yellow-ink:#ffffff; --yellow-soft:#173a2b;
+  --bar:#003d2a; --bar-ink:#ecebe6; --yellow:#1f7a54; --yellow-ink:#ffffff; --yellow-soft:#173a2b;
   --def:#f5c400; --def-soft:#2a2410; --gold:#f5c400;
   --gain:#62c98a; --loss:#ef7d70; --gain-soft:#163222; --loss-soft:#3b1e1a; color-scheme:dark}
 *{box-sizing:border-box}
@@ -30,6 +30,7 @@ html,body{height:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.55 var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.top :focus-visible{outline-color:#dbe442}
 h1,h2,h3,h4{margin:0;font-family:"Bricolage Grotesque",var(--ui);text-wrap:balance;letter-spacing:-.005em}
 p{margin:0}
 a{color:inherit}
@@ -42,7 +43,7 @@ a{color:inherit}
 .app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
 .top{background:var(--bar);color:var(--bar-ink);display:flex;align-items:center;gap:10px;min-height:56px;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:calc(8px + env(safe-area-inset-top,0px));border-bottom:3px solid var(--yellow)}
 .top .course{font:600 15px/1.2 var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
-.top .course b{color:#cfc493;font-weight:700}
+.top .course b{color:#dbe442;font-weight:700}
 html.embedded .top .course{display:none}
 html.embedded .top .wk{display:none}
 .pill.stats .streak{display:inline-flex;align-items:center;gap:6px}
@@ -154,6 +155,8 @@ html.embedded .top .wk{display:none}
 .boxes h4{font:600 14px/1.3 var(--ui);margin-bottom:6px}
 .boxes p{font:400 15.5px/1.6 var(--read)}
 .tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+/* long reading titles: the timer drops under the title on phones instead of being pushed off the card */
+@media (max-width:600px){.ch{flex-wrap:wrap}.ch .timer{margin-left:0}}
 .tbl table{border-collapse:collapse;width:100%;font-size:14.5px}
 .tbl th,.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .tbl th{background:var(--soft);font-weight:600;font-size:13.5px}
@@ -222,7 +225,7 @@ input[type=text]{background:var(--sheet);border:1px solid var(--line);border-rad
 .tutor .th{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .tutor .th b{font:700 16px/1.2 var(--ui);color:var(--gold)}
 .tutor .th small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
-.tutor .th button{background:none;border:0;cursor:pointer;font-size:20px;line-height:1;color:var(--muted)}
+.tutor .th button{background:none;border:0;cursor:pointer;font-size:20px;line-height:1;color:var(--muted);min-width:34px;min-height:34px;border-radius:8px}
 .msgs{overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .msg{padding:10px 13px;border-radius:10px;font-size:14.5px;line-height:1.55;max-width:92%;white-space:pre-wrap}
 .msg.bot{background:var(--soft);align-self:flex-start}
@@ -920,7 +923,7 @@ function looseJSON(t){if(t&&typeof t==="object")return t;t=String(t||"");try{ret
 async function askJSON(prompt){if(sample.json){try{return looseJSON(await sample.json(prompt,{modelTier:"quick"}));}catch(e){}}const {text}=await sample([{role:"user",content:prompt}],{modelTier:"quick",cache:false});return looseJSON(text);}
 
 /* output: clean, cite, check numbers */
-const clean=t=>String(t||"").replace(/\s*—\s*/g,", ").replace(/–/g,"-").trim();
+const clean=t=>String(t||"").replace(/\s*\u2014\s*/g,", ").replace(/–/g,"-").trim();
 const srcName=c=>c.id?`${numOf(c.id)}${c.k!=null?"."+(c.k+1):""} ${c.h}`:c.week?c.h:`Glossary: ${c.h}`;
 const jump=c=>c.id?`${c.id}/${c.k??""}`:"";
 function render(t,hits){const used=new Set();let h=esc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/^\s*[-*]\s+/gm,"• ");

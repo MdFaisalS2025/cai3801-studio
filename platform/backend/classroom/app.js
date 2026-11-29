@@ -294,6 +294,18 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     await store.put('state', id, { userId: req.user.id, classId: req.user.classId, app: req.params.app, data, rev, updatedAt: new Date().toISOString() });
     res.json({ rev });
   });
+  // One request at a time per key (a student's stats, a student's answer check), so two requests sent
+  // together can't both read the old record and each save their own copy. This works for one server
+  // process, which is how the free hosting runs; several instances would need a database-level check.
+  const locks = new Map();
+  async function withLock(key, fn) {
+    const prev = locks.get(key) || Promise.resolve();
+    let release; const mine = new Promise((r) => { release = r; });
+    const chain = prev.then(() => mine); locks.set(key, chain);
+    await prev;
+    try { return await fn(); } finally { release(); if (locks.get(key) === chain) locks.delete(key); }
+  }
+  const checkLimit = rateLimiter({ max: 40, windowMs: 10 * 60_000 });
   // Two writes per batch, whatever its size: the raw batch (kept for export and research) and the
   // student's running summary, which is all the staff pages need. Keeps us inside free database quotas.
   api.post('/me/events', auth(), async (req, res) => {
@@ -303,6 +315,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     })).filter((e) => e.verb && e.object);
     if (!list.length) return res.json({ ok: true, n: 0 });
     await store.put('evlog', newId('evl'), { userId: req.user.id, classId: req.user.classId, ts, events: list });
+    await withLock('stats:' + req.user.id, async () => {
     const sum = (await store.get('stats', req.user.id)) || { userId: req.user.id, classId: req.user.classId, weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
     // Reading seconds come from the browser, so they can only grow as fast as real time passes:
     // all readings together can never gain more seconds than have passed on the server clock.
@@ -333,6 +346,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     }
     sum.lastTs = ts; sum.classId = req.user.classId;
     await store.put('stats', req.user.id, sum);
+    });
     res.json({ ok: true, n: list.length });
   });
   // Students choose whether the prompts they write in the Studio's AI tools are saved for the teaching team.
@@ -663,7 +677,6 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ ...mine, rules: P, perWeek: partMax(P), standing: standing(mine.total, others) });
   });
   // Checks a lab answer without sending the expected answer to the browser.
-  const checkLimit = rateLimiter({ max: 40, windowMs: 10 * 60_000 });
   api.post('/me/check', auth('student'), async (req, res) => {
     if (!checkLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many checks. Wait a few minutes.');
     const cls = await classOf(req.user);
@@ -672,12 +685,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     // Tries are counted here, not in the browser. A right answer stays right; after that, no more guessing.
     const max = Number.isInteger(act.attempts) && act.attempts > 0 ? act.attempts : 10;
     const id = `${req.user.id}:${key}`;
+    const out = await withLock('check:' + id, async () => {
     const rec = (await store.get('checks', id)) || { userId: req.user.id, classId: req.user.classId, key, tries: 0, ok: false };
-    if (rec.ok) return res.json({ ok: true, tries: rec.tries, left: Math.max(0, max - rec.tries) });
+    if (rec.ok) return { ok: true, tries: rec.tries, left: Math.max(0, max - rec.tries) };
     if (rec.tries >= max) throw new HttpError(403, 'no_tries', `You have used all ${max} tries on this check. Ask your TA if you need another.`);
     rec.tries += 1; rec.ok = answerOK(str(req.body.answer, 200), chk.a, chk.tol); rec.at = new Date().toISOString();
     await store.put('checks', id, rec);
-    res.json({ ok: rec.ok, tries: rec.tries, left: Math.max(0, max - rec.tries) });
+    return { ok: rec.ok, tries: rec.tries, left: Math.max(0, max - rec.tries) };
+    });
+    res.json(out);
   });
   // ---------- small-group discussion ----------
   // Hundreds of students on one board doesn't work, so each section is split into groups of up to 7.

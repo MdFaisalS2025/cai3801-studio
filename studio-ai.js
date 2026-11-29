@@ -127,7 +127,14 @@ async function serverChat(input,opts){opts=opts||{};let r;
   const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:j.error||"upstream_error",message:j.message||"AI error"};
   const text=String(j.text||"");if(typeof opts.onText==="function"&&text){try{opts.onText({text,delta:text});}catch(e){}}
   if(opts.json)return j.json!=null?j.json:parseLooseJSON(text);if(!text.trim())throw {code:"empty_completion",message:"No text"};return {text,truncated:false};}
-function makeAI(){if(AI.provider==="claude")return AI.sample;
+/* Every AI reply shown in the Studio goes through here, so em dashes never reach the page.
+   JSON replies (grading evidence) are left exactly as the model quoted them. */
+const noDash=t=>String(t).replace(/\s*\u2014\s*/g,", ");
+function makeAI(){const f=makeAIRaw();if(!f)return f;
+  const g=async(input,opts)=>{const o=Object.assign({},opts||{});const on=o.onText;if(typeof on==="function")o.onText=x=>on(Object.assign({},x,{text:noDash(x.text||""),delta:noDash(x.delta||"")}));
+    const r=await f(input,o);if(r&&typeof r.text==="string")r.text=noDash(r.text);return r;};
+  g.json=f.json;return g;}
+function makeAIRaw(){if(AI.provider==="claude")return AI.sample;
   if(AI.provider==="byok"){const f=(input,opts)=>byokChat(input,Object.assign({},opts||{},{json:false}));f.json=async(input,opts)=>parseLooseJSON((await byokChat(input,Object.assign({},opts||{},{json:true,onText:null}))).text);return f;}
   if(AI.provider==="server"){const f=(input,opts)=>serverChat(input,Object.assign({},opts||{},{json:false}));f.json=(input,opts)=>serverChat(input,Object.assign({},opts||{},{json:true,onText:null}));return f;}if(AI.provider!=="ollama")return null;
   const f=(input,opts)=>ollamaChat(input,opts||{});f.json=async(input,opts)=>{const r=await ollamaChat(input,Object.assign({},opts||{},{json:true,onText:null}));return parseLooseJSON(r.text);};return f;}

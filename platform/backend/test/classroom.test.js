@@ -498,3 +498,14 @@ test('faculty can change activity wording and the quick-check question', async (
   assert.deepEqual(r.data.class.acts['w3-practice'], { title: 'Check: temperature', quiz: { q: 'Which setting makes answers vary more?', o: ['Low temperature', 'High temperature'], a: 1, w: 'Higher means more random.' } });
   assert.deepEqual(r.data.class.acts['w3-reflect'], { task: 'Use one number from your test.' });
 });
+
+test('answer tries and reading time hold when requests arrive together', async () => {
+  await fac.post('/api/c/class/activities', { acts: { 'w8-build': { attempts: 3, check: { q: 'Top state?', a: 'Ohio' } } } });
+  const { c } = await newStudent('Race Case', 'race@example.edu');
+  const all = await Promise.all(Array.from({ length: 15 }, () => c.post('/api/c/me/check', { key: 'w8-build', answer: 'Texas' })));
+  assert.equal(all.filter((r) => r.status === 200).length, 3);
+  later(5);
+  await Promise.all(Array.from({ length: 6 }, () => c.post('/api/c/me/events', { events: [{ verb: 'read', object: 'r-5a', week: 5, score: 7000 }] })));
+  const p = (await c.get('/api/c/me/participation')).data;
+  assert.ok(p.weeks[4].readMin <= 6, 'read ' + p.weeks[4].readMin);
+});

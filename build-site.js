@@ -21,7 +21,8 @@ function page(body) {
 // Every AI feature on the local site runs on Ollama (Llama on this laptop) when it is running.
 fs.copyFileSync(path.join(dir, "ollama-shim.js"), path.join(out, "ollama-shim.js"));
 fs.copyFileSync(path.join(dir, "login.html"), path.join(out, "login.html"));
-fs.copyFileSync(path.join(dir, "studio-blueprint.html"), path.join(out, "blueprint.html"));
+// The blueprint is a page fragment like the others: give it a charset and a phone viewport, or "·" shows as "Â·"
+fs.writeFileSync(path.join(out, "blueprint.html"), '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n</head>\n<body>\n' + fs.readFileSync(path.join(dir, "studio-blueprint.html"), "utf8") + "\n</body>\n</html>\n");
 fs.writeFileSync(path.join(out, "index.html"), page(fs.readFileSync(path.join(dir, "waypoint.html"), "utf8")));
 fs.writeFileSync(path.join(out, "lab.html"), page(fs.readFileSync(path.join(dir, "discount-desk.html"), "utf8")));
 fs.writeFileSync(path.join(out, "studio.html"), page(fs.readFileSync(path.join(dir, "studio.html"), "utf8")));

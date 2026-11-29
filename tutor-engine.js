@@ -83,7 +83,7 @@ function looseJSON(t){if(t&&typeof t==="object")return t;t=String(t||"");try{ret
 async function askJSON(prompt){if(sample.json){try{return looseJSON(await sample.json(prompt,{modelTier:"quick"}));}catch(e){}}const {text}=await sample([{role:"user",content:prompt}],{modelTier:"quick",cache:false});return looseJSON(text);}
 
 /* output: clean, cite, check numbers */
-const clean=t=>String(t||"").replace(/\s*—\s*/g,", ").replace(/–/g,"-").trim();
+const clean=t=>String(t||"").replace(/\s*\u2014\s*/g,", ").replace(/–/g,"-").trim();
 const srcName=c=>c.id?`${numOf(c.id)}${c.k!=null?"."+(c.k+1):""} ${c.h}`:c.week?c.h:`Glossary: ${c.h}`;
 const jump=c=>c.id?`${c.id}/${c.k??""}`:"";
 function render(t,hits){const used=new Set();let h=esc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/^\s*[-*]\s+/gm,"• ");

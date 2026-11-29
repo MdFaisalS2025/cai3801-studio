@@ -165,6 +165,7 @@ test('TA sees the class, runs the AI first pass and grades; student sees the gra
   const g = (await stu.get('/api/c/me/grades')).data.subs[0];
   assert.equal(g.status, 'released');
   assert.equal(g.scores.c1, 4);
+  assert.ok(g.releasedAt, 'released grades show when');
   assert.equal((await stu.post('/api/c/me/submissions/w11-build/appeal', { note: 'Please look again' })).status, 200);
 });
 
@@ -508,4 +509,14 @@ test('answer tries and reading time hold when requests arrive together', async (
   await Promise.all(Array.from({ length: 6 }, () => c.post('/api/c/me/events', { events: [{ verb: 'read', object: 'r-5a', week: 5, score: 7000 }] })));
   const p = (await c.get('/api/c/me/participation')).data;
   assert.ok(p.weeks[4].readMin <= 6, 'read ' + p.weeks[4].readMin);
+});
+
+test('submitting returns the time, and the TA can see the submission', async () => {
+  const { c } = await newStudent('Sub Time', 'subtime@example.edu');
+  const r = await c.post('/api/c/me/submissions', { key: 'w12-lab', text: 'My memo: cap Binders at 45% and Appliances at 20%, with evidence.' });
+  assert.equal(r.status, 201);
+  assert.ok(r.data.submittedAt);
+  assert.equal(r.data.status, 'submitted');
+  const queue = (await ta.get('/api/c/class/snapshot')).data.queue || (await ta.get('/api/c/class/snapshot')).data.subs;
+  assert.ok(JSON.stringify(queue).includes('Sub Time'), 'the TA can see it');
 });

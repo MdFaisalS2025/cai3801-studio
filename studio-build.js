@@ -4,26 +4,28 @@
    from the student's prompt, so a vague prompt fails the tests and a clear one passes. Each prompt is a
    version; every version is kept. Apps run in a sandboxed frame with no access to the page or the network. */
 const PROJECTS=[
- {id:"discount",week:12,title:"Discount checker",tool:"Week 12 · guardrails",
+ {id:"discount",week:12,title:"Discount checker",
   brief:"A sales rep picks a sub-category and types a requested discount. The app says Approve or Escalate, using the class policy caps, and shows why.",
   fn:"decide",sig:"decide(subCategory, discountPct)",ret:'"approve" or "escalate"',
   data:{caps:{Binders:45,Appliances:20,Chairs:20,Phones:30,Tables:15,Storage:25}},
   tests:[[["Binders",30],"approve","A request under the cap"],[["Binders",45],"approve","Exactly at the cap. Did your prompt say what happens at the cap?"],[["Binders",46],"escalate","Just over the cap"],[["Tables",16],"escalate","Over a small cap"],[["Rugs",10],"escalate","A sub-category that isn't in the policy. Did your prompt say what to do with unknown ones?"],[["Chairs",-5],"escalate","A negative discount. Did your prompt cover bad input?"]]},
- {id:"forecast",week:8,title:"Forecast range card",tool:"Week 8 · forecasting",
+ {id:"forecast",week:6,title:"Forecast range card",
   brief:"Shows the monthly sales and next month's forecast as a range, not a single number. Point forecast: the average of the last 3 months. Range: plus or minus the largest month-to-month change in the series. The low end never goes below 0.",
   fn:"forecast",sig:"forecast(sales)",ret:"{point, low, high} (numbers)",
   data:{months:["Jan","Feb","Mar","Apr","May","Jun"],texas:[82000,91000,78000,96000,88000,94000]},
   tests:[[[[82000,91000,78000,96000,88000,94000]],{point:92667,low:74667,high:110667},"The Texas series"],[[[100,100,100]],{point:100,low:100,high:100},"Flat sales: no change, so no spread"],[[[10,50,20]],{point:26.67,low:0,high:66.67},"A big swing: the low end can't go below 0"]]},
- {id:"caption",week:7,title:"Caption number checker",tool:"Week 7 · captions",
+ {id:"caption",week:9,title:"Caption number checker",
   brief:"Paste a chart caption. The app finds every number in it and marks whether that number appears in the data table, so made-up numbers stand out.",
   fn:"checkCaption",sig:"checkCaption(text)",ret:"an array of {value, found}, one per number, in order",
   data:{table:[{category:"Furniture",sales:741718,profit:18854,margin:2.5},{category:"Technology",sales:836154,profit:145848,margin:17.4}]},
   tests:[[["Technology earned $145,848 profit on $836,154 sales."],[{value:145848,found:true},{value:836154,found:true}],"Numbers with $ and commas"],[["Furniture's margin is only 12%."],[{value:12,found:false}],"A number that isn't in the table"],[["Technology's margin was 17.4%."],[{value:17.4,found:true}],"A decimal percentage"],[["Sales are up this year."],[],"No numbers at all"]]},
- {id:"reconcile",week:5,title:"Revenue reconciler",tool:"Week 5 · reconcile",
+ {id:"reconcile",week:4,title:"Revenue reconciler",
   brief:"Enter revenue from two systems. The app shows the difference in dollars and percent, and says Match if they are within 1%, otherwise Investigate.",
   fn:"reconcile",sig:"reconcile(a, b)",ret:'{diff, pct, status} where status is "match" or "investigate"',
   data:{example:{tableau:2297201,sheet:2261536}},
   tests:[[[2297201,2261536],{diff:35665,pct:1.58,status:"investigate"},"The class example"],[[1000,995],{diff:5,pct:0.5,status:"match"},"Within 1%"],[[990,1000],{diff:-10,pct:-1,status:"match"},"Exactly 1% below. Did your prompt say if 1% counts as a match?"],[[500,0],{status:"investigate"},"Second total is zero. Did your prompt cover dividing by zero?"]]}];
+/* the week label comes from the lesson itself, so it can't drift from the syllabus */
+const projWeek=p=>`Week ${p.week}: ${LV(p.week).t}`;
 const PJ=Object.fromEntries(PROJECTS.map(p=>[p.id,p]));
 /* worked examples, used when no AI model is connected (and as "see one way to do it" after passing) */
 const EXAMPLES={
@@ -70,12 +72,14 @@ function benchCoach(p,S,v){const n=p.tests.length;
   const left=n-v.pass;return [v.pass?"meh":"sad",`${left} ${left===1?"test":"tests"} to go. ${esc((v.fails&&v.fails[0])||"Look at what the failing tests expected.")}`];}
 function vBuild(){const b=B(),p=PJ[b.cur],S=b[p.id],v=S.versions[S.sel]||S.versions[S.versions.length-1],first=!S.versions.length;
   const draft=(b.draft||{})[p.id]||"";const prevPrompt=v?v.prompt:null;const live=pscore(draft,prevPrompt?{}:null);const n=p.tests.length;const [mood,say]=benchCoach(p,S,v);
-  const lamp=(t,i)=>{const r=v&&v.results?v.results[i]:null;return `<span class="lamp ${r?(r.ok?"ok":"no"):""}" title="${esc(t[2])}"><i></i>Test ${i+1}</span>`;};
+  const lamp=(t,i)=>{const r=v&&v.results?v.results[i]:null;return `<button class="lamp ${r?(r.ok?"ok":"no"):""} ${b.lamp===i?"on":""}" data-blamp="${i}" aria-expanded="${b.lamp===i}" aria-label="Test ${i+1}: ${esc(t[2].split(".")[0])}, ${r?(r.ok?"passes":"fails"):"not run yet"}"><i></i>${esc(t[2].split(".")[0])}</button>`;};
+  const lt=b.lamp!=null&&p.tests[b.lamp]?p.tests[b.lamp]:null,lr=lt&&v&&v.results?v.results[b.lamp]:null;
+  const lampInfo=lt?`<div class="lampinfo"><b>Test ${b.lamp+1}: ${esc(lt[2])}</b><dl><dt>Input</dt><dd><code>${esc(p.fn)}(${esc(lt[0].map(x=>JSON.stringify(x)).join(", "))})</code></dd><dt>Expected</dt><dd><code>${esc(JSON.stringify(lt[1]))}</code></dd><dt>Your app</dt><dd>${lr?`<code>${esc(String(lr.got).slice(0,120))}</code> ${lr.ok?'<span class="ok">matches</span>':'<span class="bad">does not match</span>'}`:"Build a version to run this test."}</dd></dl></div>`:"";
   return `<div class="page"><h2>App Builder</h2><p class="soft lede">Describe an app. The AI writes it. The tests tell you what your prompt missed.</p>
-  <div class="bproj" role="tablist" aria-label="Projects">${PROJECTS.map(x=>{const s=b[x.id],last=s.versions[s.versions.length-1];return `<button role="tab" aria-selected="${x.id===p.id}" data-bproj="${x.id}"><b>${esc(x.title)}</b><span class="tiny soft">${esc(x.tool)}</span><span class="mini" aria-label="${s.done?"Done":last&&last.pass!=null?last.pass+" of "+x.tests.length+" tests pass":"Not built yet"}">${x.tests.map((t,i)=>{const r=last&&last.results?last.results[i]:null;return `<i class="${r?(r.ok?"ok":"no"):""}"></i>`;}).join("")}</span></button>`;}).join("")}</div>
-  <div class="bench"><div class="lamps ${v&&v.pass==null||buildBusy?"run":""}" aria-label="Test results">${p.tests.map(lamp).join("")}<span class="score">${v&&v.pass!=null?v.pass:"–"}/${n}<small>tests pass</small></span></div>
+  <div class="bproj" role="tablist" aria-label="Projects">${PROJECTS.map(x=>{const s=b[x.id],last=s.versions[s.versions.length-1];return `<button role="tab" aria-selected="${x.id===p.id}" data-bproj="${x.id}"><b>${esc(x.title)}</b><span class="tiny soft">${esc(projWeek(x))}</span><span class="mini" aria-label="${s.done?"Done":last&&last.pass!=null?last.pass+" of "+x.tests.length+" tests pass":"Not built yet"}">${x.tests.map((t,i)=>{const r=last&&last.results?last.results[i]:null;return `<i class="${r?(r.ok?"ok":"no"):""}"></i>`;}).join("")}</span></button>`;}).join("")}</div>
+  <div class="bench"><div class="lamps ${v&&v.pass==null||buildBusy?"run":""}" aria-label="Test results">${p.tests.map(lamp).join("")}<span class="score">${v&&v.pass!=null?v.pass:"–"}/${n}<small>tests pass</small></span></div>${lampInfo}
    <div class="coach">${dotSVG(mood,"bob")}<div class="say" aria-live="polite">${say}</div></div></div>
-  <div class="grid2"><section class="card"><div class="hd"><h3>${esc(p.title)}</h3><span class="pill g">${esc(p.tool)}</span></div><p>${esc(p.brief)}</p>
+  <div class="grid2"><section class="card"><div class="hd"><h3>${esc(p.title)}</h3><span class="pill g">${esc(projWeek(p))}</span></div><p>${esc(p.brief)}</p>
     <p class="small"><b>Your app must have:</b> <code>${esc(p.sig)}</code> returning ${esc(p.ret)}.</p>
     <details><summary class="small">Data the agent gets</summary><pre class="code">${esc(JSON.stringify(p.data,null,1))}</pre></details>
     <h3 style="margin-top:6px">Tests</h3><div class="tw"><table class="t"><tr><th>Test</th><th>Expected</th>${v?"<th></th>":""}</tr>${p.tests.map((t,i)=>{const r=v&&v.results?v.results[i]:null;return `<tr><td class="small"><b>${i+1}.</b> <code>${esc(p.fn)}(${esc(t[0].map(x=>JSON.stringify(x)).join(", "))})</code><div class="tiny soft">${esc(t[2].split(".")[0])}</div></td><td class="small"><code>${esc(JSON.stringify(t[1]))}</code></td>${v?`<td class="small">${r?(r.ok?'<b class="ok">✓</b>':`<b class="bad">✗</b><div class="tiny soft">got ${esc(String(r.got).slice(0,60))}</div>`):""}</td>`:""}</tr>`;}).join("")}</table></div></section>
@@ -116,7 +120,8 @@ async function buildApp(prompt){const b=B(),p=PJ[b.cur],S=b[p.id];if(buildBusy)r
   catch(e){toast(e&&e.code==="no_html"?"The AI didn't return a full app. Try again, or say 'one HTML file'.":"The AI didn't answer. Try again.");}
   buildBusy=false;save();render();}
 document.addEventListener("click",e=>{
-  const bp=e.target.closest("[data-bproj]");if(bp){B().cur=bp.dataset.bproj;save();render();return;}
+  const bp=e.target.closest("[data-bproj]");if(bp){B().cur=bp.dataset.bproj;B().lamp=null;save();render();return;}
+  const bl=e.target.closest("[data-blamp]");if(bl){const b=B(),i=+bl.dataset.blamp;b.lamp=b.lamp===i?null:i;save();render();return;}
   const bv=e.target.closest("[data-bver]");if(bv){const b=B();b[b.cur].sel=+bv.dataset.bver;save();render();return;}
   const bx=e.target.closest("[data-bexample]");if(bx){const b=B(),id=bx.dataset.bexample,S=b[id];S.versions.push({prompt:"(Worked example from the course team)",code:EXAMPLES[id],at:Date.now(),pass:null,example:true});S.sel=S.versions.length-1;save();render();return;}
   const be=e.target.closest("[data-bexplain]");if(be){const S=B()[be.dataset.bexplain];const a=$("#bex0").value.trim(),c=$("#bex1").value.trim();if(a.split(/\s+/).length<8||c.split(/\s+/).length<6){toast("Write a little more for each answer");return;}

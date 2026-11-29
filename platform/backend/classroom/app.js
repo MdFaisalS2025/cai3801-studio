@@ -390,7 +390,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     };
     await store.put('subs', id, sub);
     dropSnap(req.user.classId);
-    res.status(201).json({ ok: true });
+    res.status(201).json({ ok: true, submittedAt: sub.submittedAt, status: sub.status });
   });
   api.post('/me/submissions/:key/appeal', auth('student'), async (req, res) => {
     const sub = await store.get('subs', `${req.user.id}:${str(req.params.key, 40)}`);
@@ -637,14 +637,14 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const flagged = (s.ai?.flags?.length || 0) > 0 || !!graderInjection(s.text);
     const why = req.user.role === 'faculty' ? null : (flagged ? 'flagged' : lowConf ? 'low AI confidence' : gap ? 'TA and AI differ by 2+' : null);
     dropSnap(s.classId);
-    s.status = why ? 'faculty' : 'released'; s.why = why;
+    s.status = why ? 'faculty' : 'released'; s.why = why; if (!why) s.releasedAt = new Date().toISOString();
     await store.put('subs', s.id, s);
     res.json({ sub: { ...s, rubric } });
   });
   api.post('/subs/:id/signoff', auth('faculty'), async (req, res) => {
     const s = await subInClass(req);
     dropSnap(s.classId);
-    s.status = 'released'; s.signedOffBy = req.user.name;
+    s.status = 'released'; s.signedOffBy = req.user.name; s.releasedAt = new Date().toISOString();
     await store.put('subs', s.id, s);
     res.json({ ok: true });
   });
@@ -772,7 +772,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   const gradeView = (s) => ({
     key: s.key, week: s.week, submittedAt: s.submittedAt, status: s.status === 'released' ? 'released' : 'pending',
-    ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s.key), reviewedBy: s.reviewedBy } : {}), appeal: s.appeal || null,
+    ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s.key), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null } : {}), appeal: s.appeal || null,
   });
 
   const csvCell = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };

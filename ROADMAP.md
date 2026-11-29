@@ -28,12 +28,26 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | Discussion at 500+ students (Sasank) | New Discussion page: groups of up to 7 per section, post first in your own words, then reply to 2 classmates. Text only, so it stays inside the free database. Staff see who took part; faculty set the weekly question. |
 | Faculty can't change content without code (Azimjon) | Lesson planner: "Edit the wording students see" changes any activity's title, task text and the quick-check question. New weeks and new readings still need code (see CONTENT-GUIDE.md). |
 | Security review fixes | Reading time can't grow faster than the clock; answer-check tries are counted on the server; saying no to saved prompts deletes the ones saved before. |
+| Audit of 29 November: Discount Desk said "done" before the TA had it | The lab's last step has Submit to TA, with Draft saved, Submitting and Submitted to TA. The lab counts as done only once the server has it, and it shows in the TA queue. The download stays for the standalone lab. |
+| Audit: dashboards claimed trends with no data | Faculty prompt trend shows how many prompts each side has and says rose, fell or stayed flat; with no prompts it says so. Skills with no work say "Not assessed yet" and name the weeks they come from. |
+| Audit: prompt wording ignored the student's choice | My prompting and Help follow the student's save-prompts choice, and say separately what the AI provider receives. "Prompt score" is now "prompt checklist". |
+| Audit: week labels disagreed | App Builder labels come from the lesson (Forecast week 6, Reconciler week 4, Captions week 9). The reader takes the week from the Studio; on its own it shows the unit you're reading. Checks and reflections are counted separately. |
+| Audit: lab details | The policy line uses the same rule that decides the outcome (near-match names escalate). Both charts have a "See the numbers" table for keyboard and touch. Phones show "All 7 steps" instead of a rail running off screen. Same fonts as the Studio. |
+| Audit: copy and layout | Join page explains name and email separately; distinct page titles; Practice grouped by Check evidence, Test an AI workflow, Explain a decision; App Builder test lights named and openable; Grades show Draft, Waiting for review, Released with times; Discussion shows your week and group; Lesson planner rows are compact with labelled participation fields; Features is staff-only; blueprint contents fold on phones. |
+| Audit: one interaction that explains the course | The demo opens with "Make one call": three discount requests, a policy, a confident AI suggestion. You decide, then see the profit and why. No AI key needed. |
 | Systems thinking as a skill | Added to the skills map and to the weeks that build it. |
 
 ## Open: pick one, put your name on it
 
 | Feature | Owner | Notes |
 |---|---|---|
+| Discount Decision Replay (from Google's ML Crash Course threshold exercise) | | Predict, move the cap and a labelled retention assumption, compare profit and requests sent to review, pin two scenarios and explain which to recommend. |
+| One playable example inside each key reading (Elements of AI style) | | Reconciliation: toggle a duplicated export and see which totals change. Forecasting: pick between two VP statements and check which the range supports. |
+| Desk Tutor coaching flow (CS50 style) | | Commit to an answer, get a hint tied to the reading, then a fresh example to check transfer. Prewritten questions when there's no AI key. |
+| App Builder regression lab (Hugging Face Agents Course style) | | Run version 1 of a workflow, change one rule, rerun the same cases, show what improved and what regressed. Feeds the capstone evidence summary. |
+| Grading queue as one work surface | | Submission, rubric and feedback visible together; what needs attention today before long-term trends. |
+| Bring "Make one call" into three weeks | | Reconcile a number (week 4), interpret a forecast (week 6), supervise an agent (week 12), same format each time. |
+| Resolve content flags before the pilot | Dr. Uddin + topic owners | Five Draft readings, source checks, forecast tolerances, and products that already break even at the maximum cap (see PROFESSOR-REVIEW.md). |
 | Write the content for your 2 topics | everyone | See `CONTENT-GUIDE.md`. Replace demo assignments with real ones. |
 | Hint ladder improvements | | Make hints more step-by-step for weak students. |
 | Stanford-style build lab: worked example first, then students build, with a test checklist | | Start from the App Builder. Points by checks passed. |

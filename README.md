@@ -30,6 +30,19 @@ check AI-suggested scores before anything reaches a student.
 The step-by-step test plan is in `TESTING.md`, and a printable version is
 `CAI3801-Studio-Testing-Guide.docx`. Going live for a real class (free hosting) is in `LAUNCH.md`.
 
+## Which link is which
+
+Everything comes from one build (`node build-site.js` writes `site/`). There are three ways in,
+one per audience:
+
+| Name | Where | For |
+|---|---|---|
+| **Classroom** | `http://localhost:8080/` from the start scripts (or the hosted address) | Real students, TAs and the professor. Accounts, saved work, submissions to TAs. |
+| **Interactive demo** | `site/studio.html` | Showing the course. Opens with a one-minute Discount Desk decision, then pick Student, TA or Faculty. Nothing is saved to a server. |
+| **Standalone lab** | `site/lab.html` | The Discount Desk lab on its own (for Canvas). Students download the case file and upload it. |
+
+Anything under `sites/` on your computer is an old export and isn't part of the repository.
+
 ## Where things are
 
 | Folder or file | What it is |

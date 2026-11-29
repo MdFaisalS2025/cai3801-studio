@@ -305,7 +305,7 @@ mark.note{background:var(--yellow-soft);color:inherit}
     <span class="pill pts" id="ptsPill"></span>
     <button class="pill tpill" id="tutorBtn" aria-pressed="true"><i></i><span>Tutor: On</span></button>
     <button class="pill" id="notesBtn">✎ Notes</button>
-    <span class="pill wk" style="cursor:default">Week 12 of 14</span>
+    <span class="pill wk" id="wkPill" style="cursor:default"></span>
   </header>
   <div class="progbar hidden" id="progbar" aria-live="polite"></div>
   <div class="body" id="body">
@@ -666,12 +666,15 @@ let dirty=false;function save(){if(PARENT_SAVE){PARENT_SAVE.saveComp(JSON.parse(
 const $=s=>document.querySelector(s);
 const view=$("#view"),main=$("#main"),body=$("#body");
 
+/* the course calendar comes from the Studio; the reader on its own doesn't pretend to know the week */
+function courseWeek(){try{if(EMBED&&window.parent.LS.now&&window.parent.LS.week){const n=window.parent.LS.now();const w=window.parent.LS.week();return w?Object.assign({},w,{now:n}):{now:n,w:n,t:'',reads:[]};}}catch(e){}return null;}
 function stats(){const mins=Object.values(ST.time).reduce((a,b)=>a+b,0)/60;const fbN=Object.keys(ST.fb).length;
-  const exT=ORDER.reduce((a,id)=>a+(R[id].ex||[]).length+1,0);const refN=Object.values(ST.fb).filter(refOK).length;let exC=0,exD=0;Object.values(ST.ex).forEach(v=>{exD++;if(v.ok)exC++;});
+  const exT=ORDER.reduce((a,id)=>a+(R[id].ex||[]).length,0);const refN=Object.values(ST.fb).filter(refOK).length;let exC=0,exD=0;Object.values(ST.ex).forEach(v=>{exD++;if(v.ok)exC++;});
   const read=ORDER.filter(id=>(ST.time[id]||0)>=120).length;const pts=read*5+(fbN-refN)*5+refN*15+exC*10;return {mins,fbN,refN,exT,exC,exD,read,pts};}
 function renderTop(){const s=stats();$("#hello").textContent=ST.name?"Welcome, "+ST.name:"";
   const sk=streakInfo(),bl=badgeList();const DN="MTWTFSS";
-  $("#statsBtn").innerHTML=`<span class="streak" title="${sk.weeks}-week streak. Any study day keeps the week. This week: ${sk.thisWeek} day${sk.thisWeek===1?"":"s"}."><span aria-hidden="true">🔥</span><b>${sk.weeks}</b> wk</span><span class="toptime" id="topTime" title="Active time on this reading"></span>${(()=>{let b=null;try{b=EMBED&&window.parent.LS.standing?window.parent.LS.standing():null;}catch(e){}return b?`<span title="Where your participation points sit in your class">${esc(b)}</span>`:"";})()}<span class="badges" aria-label="${bl.filter(b=>b[3]).length} of ${bl.length} badges">${bl.map(b=>`<b class="${b[3]?"on":""}" title="${esc(b[1])}: ${esc(b[2])}${b[3]?" (earned)":""}">${b[0]}</b>`).join("")}</span><span>✓ ${s.exC}/${s.exT} checks</span>`;
+  $("#statsBtn").innerHTML=`<span class="streak" title="Any study day keeps the week going. This week: ${sk.thisWeek} day${sk.thisWeek===1?"":"s"}."><span aria-hidden="true">🔥</span><b>${sk.weeks}-week streak</b></span><span class="toptime" id="topTime" title="Active time on this reading"></span>${(()=>{let b=null;try{b=EMBED&&window.parent.LS.standing?window.parent.LS.standing():null;}catch(e){}return b?`<span title="Where your participation points sit in your class">${esc(b)}</span>`:"";})()}<span title="${esc(bl.map(b=>(b[3]?"✓ ":"○ ")+b[1]+": "+b[2]).join("\n"))}">${bl.filter(b=>b[3]).length} of ${bl.length} badges</span><span>${s.exC} of ${s.exT} checks right</span><span>${s.refN} of ${ORDER.length} reflections</span>`;
+  const wp=$("#wkPill");if(wp){const cw=courseWeek();wp.textContent=cw?`Week ${cw.now} of 14`:ST.rid?`Unit ${unitOf(ST.rid).n}: ${unitOf(ST.rid).t}`:"";wp.classList.toggle("hidden",!wp.textContent);}
   const pb=$("#progBtn");pb.setAttribute("aria-pressed",String(ST.prog));renderProg();
   $("#ptsPill").textContent=s.pts+" activity pts";$("#ptsPill").title="5 per reading open 2+ minutes, 15 per reflection on the material, 10 per correct check. "+(PARENT_SAVE?"Saved to your account.":"Saved in this browser only.");const tb=$("#tutorBtn");tb.setAttribute("aria-pressed",String(ST.tutorOn));tb.querySelector("span").textContent="Tutor: "+(ST.tutorOn?"On":"Off");
   body.classList.toggle("notutor",!ST.tutorOn);$("#tutor").classList.toggle("hidden",!ST.tutorOn&&innerWidth>1180);}
@@ -714,7 +717,8 @@ function figure(k){const f=FIGS[k];return `<figure class="fig" id="fig-${k}"><di
 /* views */
 function home(){const s=stats();const nextId=ORDER.find(id=>!ST.fb[id])||ORDER[0];
   return `<div class="uhead"><span class="eyebrow">Fall 2026 · Dr. Nasir Uddin</span><h1>${ST.name?"Welcome back, "+esc(ST.name):"Welcome to the CAI 3801 companion"}</h1><p>Read the concept, check yourself, then do the lab.</p></div>
-  <div class="lab"><div><span class="eyebrow">This week · Week 12</span><b style="display:block;margin-top:4px">${ST.fb["7a"]?"Continue":"Start"} Unit 7: Automation &amp; Agents</b><span class="muted">Then open the Discount Desk lab.</span></div><button class="btn" data-read="${ST.fb["7a"]?"7b":"7a"}">Open reading</button></div>
+  ${(()=>{const cw=courseWeek();const ids=cw&&cw.reads.length?cw.reads.filter(id=>R[id]):ORDER;const next=ids.find(id=>!refOK(ST.fb[id]))||ids[0];if(!next)return "";
+    return `<div class="lab"><div><span class="eyebrow">${cw?`This week · Week ${cw.w}`:"Pick up where you left off"}</span><b style="display:block;margin-top:4px">${refOK(ST.fb[next])?"Review":"Read"} ${numOf(next)} ${esc(R[next].t)}</b>${cw?`<span class="muted">${esc(cw.t)}</span>`:""}</div><button class="btn" data-read="${next}">Open reading</button></div>`;})()}
   <p class="muted" style="font-size:14px">${s.refN} of ${ORDER.length} readings reflected on · ${s.exC} of ${s.exT} checks correct · ${fmtT(s.mins*60)} reading · ${s.pts} activity points</p>
   <div class="pager"><button class="btn ghost" data-read="${nextId}"><span>Pick up where you left off</span>${numOf(nextId)} ${esc(R[nextId].t)}</button></div>
   <h2 style="font-size:20px;margin-top:8px">Units</h2><div class="plist">${UNITS.map(u=>{const ids=u.sessions.flatMap(x=>x.r);const d=ids.filter(id=>ST.fb[id]).length;return `<div class="it"><span class="m">Unit ${u.n} · ${esc(u.wk)} · ${d} of ${ids.length} done</span><h4><button class="linkish" data-read="${ids[0]}">${esc(u.t)}</button></h4></div>`;}).join("")}</div>

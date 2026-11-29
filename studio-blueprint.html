@@ -25,7 +25,10 @@ nav.toc .wrap{display:flex;gap:4px 18px;overflow-x:auto;padding-block:10px;font-
 nav.toc a{color:var(--muted);text-decoration:none;padding:6px 0;display:inline-block}
 /* wide tables scroll inside their own box on phones instead of widening the page */
 @media (max-width:700px){table{display:block;overflow-x:auto;max-width:100%}}
-ol.src li{overflow-wrap:anywhere}nav.toc a:hover{color:var(--usf)}
+ol.src li{overflow-wrap:anywhere}
+/* phones: the long contents list folds into one Contents control */
+.tocm{display:none}
+@media (max-width:700px){.tocm{display:block;padding:10px 0;font-weight:600}.tocm summary{cursor:pointer}nav.toc .wrap{display:none}nav.toc.open .wrap{display:flex;flex-direction:column;white-space:normal;padding-bottom:12px}}nav.toc a:hover{color:var(--usf)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--sheet)}
 main.wrap{padding-block:30px 80px;display:flex;flex-direction:column;gap:44px}
 section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:60px}
@@ -65,7 +68,7 @@ ol.src a{word-break:break-all}
   <p>A research-backed plan for a course platform outside Canvas. Weekly lessons build named competencies, an AI tutor supports learning without doing the work, and grading pairs an AI first pass with a human decision. Built on Google Cloud.</p>
   <div class="links"><a href="https://claude.ai/artifact/KY8E8gV3uaAYUtuY6oshvR" target="_blank" rel="noopener">Open the working prototype ↗</a><a class="alt" href="#plan">Jump to the build plan</a></div>
 </div></header>
-<nav class="toc" aria-label="Sections"><div class="wrap">
+<nav class="toc" aria-label="Sections"><details class="tocm" ontoggle="this.parentNode.classList.toggle('open',this.open)"><summary>Contents</summary></details><div class="wrap">
   <a href="#decisions">Decisions</a><a href="#peers">Top schools</a><a href="#lessons">Weekly lessons</a><a href="#game">Gamification</a><a href="#personas">Personas</a><a href="#tracking">Tracking</a><a href="#tutor">AI tutor</a><a href="#prompting">Prompting</a><a href="#grading">Hybrid grading</a><a href="#agentic">Agentic skills</a><a href="#arch">Architecture</a><a href="#models">Models</a><a href="#mcp">MCP</a><a href="#privacy">Privacy</a><a href="#plan">Build plan</a><a href="#open">Open questions</a><a href="#sources">Sources</a>
 </div></nav>
 

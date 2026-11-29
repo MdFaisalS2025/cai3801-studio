@@ -57,6 +57,7 @@ function bind(fn){$("#f").onsubmit=async e=>{e.preventDefault();const b=$("#go")
 const val=id=>($("#"+id)||{}).value||"";
 async function main(){
   const p=location.pathname.split("/").filter(Boolean);
+  const T={join:"Join your class",forgot:"Forgot your password",privacy:"Privacy",reset:"Set a new password",invite:"Join the teaching team",setup:"Set up the class"};if(T[p[0]])document.title=T[p[0]]+" · CAI 3801 Studio";
   try{const s=await fetch("/api/c/session");
     if(s.ok&&p[0]==="join"&&p[1]){const me=await s.json();return signedInAs(me.user);}
     if(s.ok&&p[0]!=="reset"&&p[0]!=="invite"&&p[0]!=="privacy"){location.href="/";return;}}catch(e){}
@@ -73,7 +74,7 @@ async function join(code){
   if(!code){form("Join your class","Enter the class code your instructor gave you.",`<label for="code">Class code</label><input type="text" id="code" autocomplete="off" placeholder="ABCD-EFGH" required>`,"Continue",`<div class="links"><a href="/login">I already have an account</a></div>`);
     $("#f").onsubmit=e=>{e.preventDefault();const c=val("code").trim();if(c)location.href="/join/"+encodeURIComponent(c);};$("#code").focus();return;}
   let info;try{info=await api("/join/"+encodeURIComponent(code));}catch(e){$("#card").innerHTML=`<h1>Code not found</h1><p class="sub">${esc(e.message)}</p><div class="links"><a href="/join">Try another code</a><a href="/login">Sign in</a></div>`;return;}
-  form("Join "+esc(info.className),`${esc(info.term)} · ${esc(info.instructor)}. Create your account.`,F.name().replace("</label>","</label><div class=\"hint\" style=\"margin:-2px 0 6px\">Use your name exactly as it appears in Canvas, so your grades match.</div>")+F.email()+F.pw(true)+`<label class="chk"><input type="checkbox" id="consent"> <span>I understand my instructor and TAs can see my work, my progress and my reading time.</span></label>
+  form("Join "+esc(info.className),`${esc(info.term)} · ${esc(info.instructor)}. Create your account.`,F.name().replace("</label>","</label><div class=\"hint\" style=\"margin:-2px 0 6px\">Use your name as it appears in Canvas, so your instructor and TA recognize you.</div>")+F.email().replace(/(<input[^>]*>)$/,"$1<div class=\"hint\">Use your USF email. Grades go into Canvas by the part before @usf.edu, so it has to be the email Canvas knows.</div>")+F.pw(true)+`<label class="chk"><input type="checkbox" id="consent"> <span>I understand my instructor and TAs can see my work, my progress and my reading time.</span></label>
   <fieldset class="pc" style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0"><legend style="font-weight:600;padding:0 4px">Save my AI prompts for the teaching team?</legend>
    <p class="hint" style="margin:0 0 6px">The prompts you write in the Studio's AI tutor and practice tools. Some assignments look at how you prompt. Use the tutor for course questions only.</p>
    <label class="chk"><input type="radio" name="pc" value="yes"> <span>Yes, save them</span></label><label class="chk"><input type="radio" name="pc" value="no"> <span>No, don't save them</span></label></fieldset>`+PRIVACY,"Create account",`<div class="links"><a href="/login">I already have an account</a><a href="/privacy" target="_blank">Privacy</a></div>`);

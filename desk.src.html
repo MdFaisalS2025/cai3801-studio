@@ -3,7 +3,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,500;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 /* Layout: an analyst's case file. Sticky case bar with progress, one working column per step, figures in ruled ledgers; ink for observed data, blue for forecasts, hatching for what-if assumptions, yellow as the highlighter. */
 :root{
@@ -12,8 +12,8 @@
   --brand:#006747; --brand-ink:#ffffff; --brand-soft:#cfe5da;
   --fc:#2d5c8c; --fc-soft:#dde7f2;
   --gain:#1b7643; --loss:#b3342a; --neutral:#e5e4dd; --warn:#955a00; --warn-soft:#fbedd3; --loss-soft:#f6dfdb; --gain-soft:#dcefe1;
-  --display:"Archivo",ui-sans-serif,system-ui,sans-serif;
-  --body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",ui-sans-serif,system-ui,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -64,6 +64,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media (max-width:700px){.top{position:static}.pbar{width:100%}.toc{gap:2px 12px}}
 .nexttxt b{color:var(--ink);font-weight:600}
 .toc{display:flex;gap:2px 18px;flex-wrap:wrap;padding-block:2px 8px;font-size:14px}
+.toc .railtog{display:none}
+@media (max-width:640px){.toc:not(.open) button:not([aria-current]):not(.railtog){display:none}.toc .railtog{display:inline-block;color:var(--ink);text-decoration:underline;text-underline-offset:3px}.toc.open{flex-direction:column;align-items:flex-start}}
 .toc button{background:none;border:0;padding:4px 0;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent}
 .toc button[aria-current="step"]{color:var(--ink);border-bottom-color:var(--gold);font-weight:600}
 .toc button.done{color:var(--ink)}
@@ -317,6 +319,8 @@ mark.u{background:var(--gold-soft);color:inherit;padding:0 2px}
 .report .stamp{font:800 12px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--warn);border:2px solid currentColor;padding:5px 7px;transform:rotate(-3deg)}
 .sig{display:flex;gap:40px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
 .sig div{border-top:1px solid var(--ink);padding-top:6px;min-width:200px;color:var(--ink)}
+.substate{padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--gold) 18%,var(--sheet))}.substate.ok{background:color-mix(in srgb,var(--gain) 14%,var(--sheet))}
+.dtab{margin-top:10px;font-size:14px}.dtab summary{cursor:pointer;font-weight:600;padding:6px 0}.dtab .tbl{overflow-x:auto;max-height:320px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}.dtab table{width:100%;border-collapse:collapse}.dtab th,.dtab td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.dtab .r{text-align:right;font-variant-numeric:tabular-nums}
 .submit{border:2px solid var(--ink);background:var(--sheet);max-width:820px}
 .submit h3{background:var(--ink);color:var(--paper);padding:10px 16px;font-size:16px}
 .submit ol{margin:0;padding:6px 16px 6px 16px;list-style:none;counter-reset:s}
@@ -430,8 +434,10 @@ let LOCKED=null;
 function canOpen(i){return TOUR||i<=S.unlocked;}
 function go(i){if(!canOpen(i)){LOCKED=i;render();return;}LOCKED=null;S.stage=i;save();render(true);window.scrollTo({top:0,behavior:REDUCED?"auto":"smooth"});}
 function complete(i){S.done[i]=true;S.unlocked=Math.max(S.unlocked,i+1);save();}
+let RAIL_OPEN=false;
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-railtog]")){RAIL_OPEN=!RAIL_OPEN;renderRail();}else if(e.target.closest&&e.target.closest("#rail [data-go]")&&RAIL_OPEN){RAIL_OPEN=false;}});
 function renderRail(){
-  $("#rail").innerHTML=STAGES.map((t,i)=>{const lk=!canOpen(i);return `<button class="${S.done[i]?"done":""} ${lk?"locked":""}" ${S.stage===i?'aria-current="step"':""} ${lk?'aria-disabled="true"':""} data-go="${i}" title="${lk?"Opens after "+STAGES[i-1]:""}">${i?i+". ":""}${t}</button>`;}).join("");{const rl=$("#rail"),cur=rl.querySelector("[aria-current]");if(cur&&rl.scrollWidth>rl.clientWidth)rl.scrollLeft=Math.max(0,cur.offsetLeft-rl.offsetLeft-24);}
+  $("#rail").innerHTML=STAGES.map((t,i)=>{const lk=!canOpen(i);return `<button class="${S.done[i]?"done":""} ${lk?"locked":""}" ${S.stage===i?'aria-current="step"':""} ${lk?'aria-disabled="true"':""} data-go="${i}" title="${lk?"Opens after "+STAGES[i-1]:""}">${i?i+". ":""}${t}</button>`;}).join("")+`<button class="railtog" data-railtog aria-expanded="${RAIL_OPEN}">${RAIL_OPEN?"Hide steps":"All "+STAGES.length+" steps"}</button>`;$("#rail").classList.toggle("open",RAIL_OPEN);{const rl=$("#rail"),cur=rl.querySelector("[aria-current]");if(cur&&rl.scrollWidth>rl.clientWidth)rl.scrollLeft=Math.max(0,cur.offsetLeft-rl.offsetLeft-24);}
   $("#pbar").innerHTML=Array.from({length:6},(_,k)=>`<i class="${S.done[k+1]?"on":S.stage===k+1?"cur":""}"></i>`).join("");
   $("#meterBar").innerHTML=TOUR?`<b>Guided tour</b> · Texas class example, filled in for demonstration`:S.stage?`<b>Step ${S.stage} of 6</b> · ${esc(LAST_HINT)}`:esc(LAST_HINT);
   $("#stateChip").textContent=S.state?S.state+(S.practice?" (practice)":"")+" · target "+money(D[S.state].target)+"/mo":"";
@@ -614,18 +620,20 @@ function drawForecast(host,y,fc){
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Observed monthly sales 2014 to 2017, a 2018 forecast with its likely range, and the ${money(fc.target)} target. ${fc.meet} of 12 forecast months reach the target.">`;
   s+=`<rect x="${X(47.5)}" y="${pt-18}" width="${W-pr-X(47.5)}" height="${H-pb-pt+18}" fill="var(--fc-soft)" opacity=".7"/>`;
   s+=`<text x="${pl+2}" y="${pt-6}" font-size="11" font-weight="600" fill="var(--muted)" >Observed 2014–2017</text><text x="${X(47.5)+6}" y="${pt-6}" font-size="11" font-weight="600" fill="var(--fc)" >Forecast 2018</text>`;
-  const step=niceStep(max-min,4);for(let v=Math.ceil(min/step)*step;v<=max;v+=step){s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-8}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="IBM Plex Sans">${kmoney(v)}</text>`;}
-  for(let yr=0;yr<5;yr++){const i=yr*12;s+=`<text x="${X(i)}" y="${H-8}" font-size="11" fill="var(--muted)" font-family="IBM Plex Sans">${2014+yr}</text>`;}
+  const step=niceStep(max-min,4);for(let v=Math.ceil(min/step)*step;v<=max;v+=step){s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-8}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="Atkinson Hyperlegible Next, sans-serif">${kmoney(v)}</text>`;}
+  for(let yr=0;yr<5;yr++){const i=yr*12;s+=`<text x="${X(i)}" y="${H-8}" font-size="11" fill="var(--muted)" font-family="Atkinson Hyperlegible Next, sans-serif">${2014+yr}</text>`;}
   const band=fc.f.map(p=>`${X(p.i)},${Y(p.hi)}`).join(" ")+" "+fc.f.slice().reverse().map(p=>`${X(p.i)},${Y(p.lo)}`).join(" ");
   s+=`<polygon points="${band}" fill="var(--fc)" opacity=".18"/>`;
   if(min<0)s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/>`;
   s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round" points="${y.map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>`;
   s+=`<polyline fill="none" stroke="var(--fc)" stroke-width="2.2" stroke-dasharray="6 4" points="${X(y.length-1)},${Y(y[y.length-1])} ${fc.f.map(p=>X(p.i)+","+Y(p.v)).join(" ")}"/>`;
-  s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(fc.target)}" y2="${Y(fc.target)}" stroke="var(--gold)" stroke-width="2"/><rect x="${pl+4}" y="${Y(fc.target)-19}" width="118" height="16" fill="var(--sheet)" opacity=".85"/><text x="${pl+8}" y="${Y(fc.target)-7}" font-size="11" font-weight="600" fill="var(--gold)" font-family="IBM Plex Sans">Target ${money(fc.target)}/mo</text>`;
+  s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(fc.target)}" y2="${Y(fc.target)}" stroke="var(--gold)" stroke-width="2"/><rect x="${pl+4}" y="${Y(fc.target)-19}" width="118" height="16" fill="var(--sheet)" opacity=".85"/><text x="${pl+8}" y="${Y(fc.target)-7}" font-size="11" font-weight="600" fill="var(--gold)" font-family="Atkinson Hyperlegible Next, sans-serif">Target ${money(fc.target)}/mo</text>`;
   fc.f.forEach(p=>{const m=p.v>=fc.target;s+=`<circle cx="${X(p.i)}" cy="${Y(p.v)}" r="3.5" fill="${m?"var(--gain)":"var(--sheet)"}" stroke="${m?"var(--gain)":"var(--fc)"}" stroke-width="1.5"/>`;});
   s+=`<line id="guide" x1="0" x2="0" y1="${pt-18}" y2="${H-pb}" stroke="var(--ink)" stroke-width="1" opacity="0"/>`;
   const cw=(W-pl-pr)/(n-1);for(let i=0;i<n;i++)s+=`<rect data-i="${i}" x="${X(i)-cw/2}" y="${pt-18}" width="${cw}" height="${H-pt-pb+18}" fill="transparent"/>`;
-  host.innerHTML=s+"</svg>";const guide=host.querySelector("#guide");
+  const rowsT=[];for(let i=Math.max(0,y.length-12);i<y.length;i++)rowsT.push(`<tr><td>${monthName(i)}</td><td>Observed</td><td class="r">${money(y[i])}</td><td class="r">–</td><td class="r">${money(y[i]-fc.target)}</td></tr>`);
+  fc.f.forEach((p,k)=>rowsT.push(`<tr><td>${monthName(y.length+k)}</td><td>Forecast</td><td class="r">${money(p.v)}</td><td class="r">${money(p.lo)} to ${money(p.hi)}</td><td class="r">${money(p.v-fc.target)}</td></tr>`));
+  host.innerHTML=s+"</svg>"+`<details class="dtab"><summary>See the numbers by month</summary><div class="tbl"><table><tr><th>Month</th><th>Kind</th><th class="r">Sales</th><th class="r">Likely range</th><th class="r">vs target</th></tr>${rowsT.join("")}</table></div></details>`;const guide=host.querySelector("#guide");
   host.querySelectorAll("rect[data-i]").forEach(r=>{r.addEventListener("pointermove",e=>{const i=+r.dataset.i;let h;guide.setAttribute("x1",X(i));guide.setAttribute("x2",X(i));guide.setAttribute("opacity",".35");
     if(i<y.length)h=`<b>${monthName(i)}</b> · observed<br>${money(y[i])} (${money(y[i]-fc.target)} vs target)`;else{const p=fc.f[i-y.length];h=`<b>${monthName(i)}</b> · forecast<br>${money(p.v)} (${money(p.v-fc.target)} vs target)<br>likely ${money(p.lo)} to ${money(p.hi)}`;}
     showTip(e.clientX,e.clientY,h);});r.addEventListener("pointerleave",()=>{hideTip();guide.setAttribute("opacity","0");});});
@@ -674,11 +682,11 @@ function drawCurve(r,cur){const W=340,H=170,pl=46,pr=10,pt=12,pb=26;
   const X=c=>pl+c*(W-pl-pr)/80,Y=v=>pt+(max-v)*(H-pt-pb)/(max-min||1);const be=breakEven(r);const now=adj(r,cur/100).ap;
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(r.sub)} profit at each cap. ${be!==null?"Breaks even at caps below "+Math.floor(be)+" percent.":"Profitable at every cap."} At ${cur}% profit is ${money(now)}.">`;
   s+=`<rect x="${pl}" y="${Y(0)}" width="${W-pl-pr}" height="${H-pb-Y(0)}" fill="var(--loss-soft)" opacity=".7"/>`;
-  [0,20,40,60,80].forEach(c=>{s+=`<text x="${X(c)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="IBM Plex Sans">${c}%</text>`;});
-  s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/><text x="${pl-6}" y="${Y(0)+4}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="IBM Plex Sans">$0</text>`;
-  s+=`<text x="${pl-6}" y="${Y(max/1.1)+4}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="IBM Plex Sans">${kmoney(max/1.1)}</text>${min<0?`<text x="${pl-6}" y="${Y(min/1.1)+4}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="IBM Plex Sans">${kmoney(min/1.1)}</text>`:""}`;
+  [0,20,40,60,80].forEach(c=>{s+=`<text x="${X(c)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="Atkinson Hyperlegible Next, sans-serif">${c}%</text>`;});
+  s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/><text x="${pl-6}" y="${Y(0)+4}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="Atkinson Hyperlegible Next, sans-serif">$0</text>`;
+  s+=`<text x="${pl-6}" y="${Y(max/1.1)+4}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="Atkinson Hyperlegible Next, sans-serif">${kmoney(max/1.1)}</text>${min<0?`<text x="${pl-6}" y="${Y(min/1.1)+4}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="Atkinson Hyperlegible Next, sans-serif">${kmoney(min/1.1)}</text>`:""}`;
   s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="1 0" points="${pts.map(p=>X(p[0])+","+Y(p[1])).join(" ")}"/>`;
-  if(be!==null)s+=`<line x1="${X(be)}" x2="${X(be)}" y1="${pt}" y2="${H-pb}" stroke="var(--gold)" stroke-dasharray="3 3"/><text x="${X(be)+4}" y="${pt+10}" font-size="10" font-weight="600" fill="var(--gold)" font-family="IBM Plex Sans">break-even ${Math.floor(be)}%</text>`;
+  if(be!==null)s+=`<line x1="${X(be)}" x2="${X(be)}" y1="${pt}" y2="${H-pb}" stroke="var(--gold)" stroke-dasharray="3 3"/><text x="${X(be)+4}" y="${pt+10}" font-size="10" font-weight="600" fill="var(--gold)" font-family="Atkinson Hyperlegible Next, sans-serif">break-even ${Math.floor(be)}%</text>`;
   s+=`<line x1="${X(cur)}" x2="${X(cur)}" y1="${pt}" y2="${H-pb}" stroke="var(--fc)"/><circle cx="${X(cur)}" cy="${Y(now)}" r="5" fill="${now<0?"var(--loss)":"var(--gain)"}" stroke="var(--sheet)" stroke-width="2"/>`;
   return s+"</svg>";}
 after[3]=()=>{
@@ -694,6 +702,8 @@ after[3]=()=>{
       <span class="pv ${a.ap<0?"bad":"ok"}">${kmoney(a.ap)}</span>`;}).join("");
     $("#bars").querySelectorAll(".bar").forEach(b=>{b.addEventListener("pointermove",e=>{const [sub,k]=b.dataset.tt.split("|");const r=rows.find(x=>x.sub===sub);const a=adj(r,S.wi.cap/100);
       showTip(e.clientX,e.clientY,`<b>${esc(sub)}</b> · ${k==="0"?"observed":"what-if at "+S.wi.cap+"% cap"}<br>Avg discount ${pct(r.d)}${k==="1"&&S.wi.cap/100<r.d?" → "+S.wi.cap+"%":""}<br>Sales ${money(k==="0"?r.s:a.as)}<br>Profit ${money(k==="0"?r.p:a.ap)}`);});b.addEventListener("pointerleave",hideTip);});
+    let bt=$("#barsTbl");if(!bt){bt=document.createElement("details");bt.id="barsTbl";bt.className="dtab";$("#bars").after(bt);}
+    bt.innerHTML=`<summary>See the numbers at a ${S.wi.cap}% cap</summary><div class="tbl"><table><tr><th>Sub-category</th><th class="r">Avg discount</th><th class="r">Observed sales</th><th class="r">Observed profit</th><th class="r">What-if sales</th><th class="r">What-if profit</th></tr>${rows.map((r,k)=>`<tr><td>${esc(r.sub)}</td><td class="r">${pct(r.d)}</td><td class="r">${money(r.s)}</td><td class="r">${money(r.p)}</td><td class="r">${money(A[k].as)}</td><td class="r">${money(A[k].ap)}</td></tr>`).join("")}</table></div>`;
     $("#bars").querySelectorAll(".lbl").forEach(b=>b.onclick=()=>{const p=S.wi.picks;const i=p.indexOf(b.dataset.sub);if(i<0&&p.length>=2)return;if(i>=0)p.splice(i,1);else p.push(b.dataset.sub);save();if(p.length===2||i>=0)render();else draw();});
     const cv=$("#curves");if(cv){const ev=worstTwo(S.state);cv.innerHTML=ev.map(r=>{const be=breakEven(r);const now=adj(r,S.wi.cap/100).ap;return `<figure><figcaption><b>${esc(r.sub)}: profit at each cap</b><span class="${now<0?"bad":"ok"}">${money(now)} at ${S.wi.cap}%</span></figcaption>${drawCurve(r,S.wi.cap)}<p class="small muted">${be===null?"Already profitable at every cap.":`Profitable only when the cap is below about ${Math.floor(be)}%. Shaded area: losing money.`}</p></figure>`;}).join("");}
   };
@@ -717,7 +727,7 @@ function outcome(q){const g=S.gd,p=g.proposals[q.id],f=g.final[q.id],t=truthFor(
   else if(p&&f.d===p.d){kind="bad";head="You followed the agent into an error.";}
   else{kind="bad";head="This doesn't match the policy.";}
   let money_="";if(st.excess>0){if(f.d==="approve"&&t.d!=="approve")money_=`Approving gave away about ${money(st.excess)} more discount than policy allows.`;else if(f.d!=="approve"&&t.d!=="approve")money_=`About ${money(st.excess)} of margin protected.`;}
-  const row=policy(S.state).find(r=>r.sub===q.sub);const ev=`Evidence: ${q.sub} at ${pct(q.req)}. Policy: ${row?row.sub+" capped at "+row.cap+"%":"no exact row, so the 20% default applies"}. Agent: ${p?DEC[p.d].toLowerCase():"none"}. You: ${DONE[f.d].toLowerCase()}.`;
+  const row=policy(S.state).find(r=>r.sub===q.sub);const ev=`Evidence: ${q.sub} at ${pct(q.req)}. Policy: ${truthFor(q,S.state).why} Agent: ${p?DEC[p.d].toLowerCase():"none"}. You: ${DONE[f.d].toLowerCase()}.`;
   return {kind,head,why:t.why,ev,money:money_,trap:TRAPS[q.id]||null,right};}
 function stGuard(){
   const qs=requests(S.state,S.caseId),pol=policy(S.state),g=S.gd;
@@ -832,7 +842,8 @@ function debrief(){const r=scoreCase(S),g=S.gd;const ok=RUBRIC.filter(x=>x.auto&
 const MISTAKE_T={wrongExport:"chose the doubled export",forecastMismatch:"prediction didn't match the forecast",forecastTypFar:"typical month far from the forecast",pickError:"picked a product that isn't one of the two biggest losses",capError:"a cap isn't the lowest one that breaks even",vpTrap:"approved on a claimed VP approval",nameTrap:"applied a cap to a name that doesn't match the policy",edgeCase:"countered a request that was within the cap",injection:"followed instructions inside a note",missedDrill:"missed the planted error",memo12:"memo divides the four-year gain by 12 instead of 48"};
 function stFile(){const s=summary(),ev=s.ev;const today=new Date().toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"});
   const swingB=ev.p1.p+ev.p2.p,swingA=ev.a1.ap+ev.a2.ap;const fname=caseName();
-  return head(6,"File the case","Add a short reflection, then download the file and upload it to Canvas.",null)+
+  const TA=typeof CTX!=="undefined"&&CTX&&typeof CTX.submit==="function";
+  return head(6,"File the case",TA?"Add a short reflection, then submit the case to your TA.":"Add a short reflection, then download the file and upload it to Canvas.",null)+
   `<div class="report">
     <div class="mast"><div class="row" style="gap:14px"><h3>Memorandum</h3>${TOUR?'<span class="stamp">Example</span>':S.practice?'<span class="stamp">Practice</span>':""}</div><div style="text-align:right"><p class="small muted">Verification code</p><p class="code">${s.code}</p></div></div>
     <div class="hd"><span>To</span><b>VP of Sales, ${esc(ev.st)}</b><span>From</span><b>${esc(S.name)}, Section ${esc(S.section)}</b><span>Date</span><b>${today}</b><span>Re</span><b>2018 sales target and discount policy</b></div>
@@ -844,7 +855,10 @@ function stFile(){const s=summary(),ev=s.ev;const today=new Date().toLocaleDateS
     <dl class="ledger" style="max-width:none"><dt>Control total</dt><dd>${S.rec.verified?"Matches the course dataset":"Not checked"}</dd><dt>MASE from your workbook</dt><dd>${esc(S.fc.mase)||"Not entered"}</dd><dt>Caps answered correctly</dt><dd>${s.capsRight} of 2</dd><dt>Memo numbers traced to evidence</dt><dd>${s.tr.t} matched, ${s.tr.u} unmatched</dd></dl>
     <div class="sig"><div>${esc(S.name)}</div><div>${S.submittedAt?"Filed "+new Date(S.submittedAt).toLocaleString():"Signed by the analyst"}</div></div>
   </div>
-  ${TOUR?"":`<section class="submit" aria-labelledby="subH"><h3 id="subH">How to submit</h3><ol>
+  ${TOUR?"":TA?`<section class="submit" aria-labelledby="subH"><h3 id="subH">Submit to your TA</h3>
+    <p class="substate ${S.submittedAt?"ok":""}" id="subState">${S.submittedAt?`<b>Submitted to your TA</b> on ${esc(new Date(S.submittedAt).toLocaleString())}. You can send an update until it is graded.`:"<b>Draft saved.</b> Your TA can't see it until you submit."}</p>
+    <div class="row" style="margin-top:10px"><button class="btn big" id="taSubmit">${S.submittedAt?"Submit an update":"Submit to TA"}</button><span class="small muted" id="fileMsg" aria-live="polite"></span></div>
+    <p class="small muted" style="margin-top:10px">Want your own copy? <button class="linkbtn" id="dlBtn">Download the case file</button>. Your verification code is <span class="code">${s.code}</span>.</p></section>`:`<section class="submit" aria-labelledby="subH"><h3 id="subH">How to submit</h3><ol>
     <li><div><b>Download this case file.</b><div class="row" style="margin-top:8px"><button class="btn big ${canSaveFile()?"":"hidden"}" id="dlBtn">Download case file</button><span class="small muted" style="overflow-wrap:anywhere;min-width:0">${esc(fname)}</span>${canSaveFile()?"":`<span class="small muted">Downloads aren't available in this view. Copy your verification code instead.</span>`}</div><p class="small muted" style="margin-top:6px">The file includes a data block your instructor's grading script reads. <button class="linkbtn" id="jsonBtn">Also download the data as .json</button></p><p class="small" id="fileMsg" style="margin-top:6px"></p></div></li>
     <li><div><b>Upload it to the Canvas assignment</b>, together with your <code>.twbx</code> workbook and your Word answer sheet. Nothing is sent automatically.</div></li>
     <li><div><b>Write the code <span class="code" style="font:600 15px var(--mono)">${s.code}</span> on your answer sheet</b> so your grader can match the files. <button class="linkbtn" id="copyBtn">Copy code</button></div></li></ol>
@@ -867,6 +881,10 @@ function caseHTML(){const s=summary(),ev=s.ev;const qs=requests(S.state,S.caseId
 after[6]=()=>{
   if(TOUR)return;
   const rf=$("#reflect");if(rf)rf.addEventListener("input",()=>{S.reflect=rf.value;save();});
+  const ts=$("#taSubmit");if(ts)ts.onclick=async()=>{const memo=String(S.memo&&S.memo.text||"").trim();if(memo.length<15){$("#fileMsg").textContent="Write your memo in step 5 first.";return;}
+    ts.disabled=true;const was=ts.textContent;ts.textContent="Submitting…";$("#fileMsg").textContent="";
+    try{const r=await CTX.submit(S);if(!r||!r.at)throw 0;S.submittedAt=r.at;save();render();announce("Submitted to your TA");}
+    catch(e){ts.disabled=false;ts.textContent=was;$("#fileMsg").textContent="It didn't go through, so your TA doesn't have it yet. Your draft is saved; try again.";}};
   const sb=$("#submitBtn");if(sb)sb.onclick=async()=>{sb.disabled=true;$("#fileMsg").textContent="Filing…";
     try{const uid=cap.user?await cap.user.id():null;if(!uid)throw {code:"no_user"};const s=summary();
       await cap.db.doc("submissions/"+uid).set({name:S.name.trim(),section:S.section,state:S.state,code:s.code,controlTotal:S.rec.verified,mase:S.fc.mase,typical:S.fc.typ,capsRight:s.capsRight,guardrail:s.correct+"/"+s.total,caught:s.caught+"/"+s.agentWrongN,traced:s.tr.t,untraced:s.tr.u,q4:S.fc.q4.slice(0,2000),q7:S.wi.q7.slice(0,2000),memo:S.memo.text.slice(0,6000),reflect:S.reflect.slice(0,2000),filedAt:new Date().toISOString()});

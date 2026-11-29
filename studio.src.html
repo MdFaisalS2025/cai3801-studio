@@ -242,7 +242,7 @@ pre.data{white-space:pre-wrap;font:500 13.5px/1.5 "IBM Plex Mono",ui-monospace,m
 .ingr span{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
 .ingr span.on{border-color:var(--usf);color:var(--link);background:color-mix(in srgb,var(--usf) 10%,var(--sheet))}
 .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.out{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px 14px;white-space:pre-wrap;font-size:15px}
+.out:not(body){background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px 14px;white-space:pre-wrap;font-size:15px}
 .out mark{padding:0 3px;border-radius:3px}
 .out mark.ok{background:color-mix(in srgb,var(--gain) 20%,transparent);color:inherit}
 .out mark.no{background:color-mix(in srgb,var(--loss) 24%,transparent);color:inherit;outline:1px solid var(--loss)}
@@ -284,6 +284,7 @@ details.strong p{margin-top:6px;background:var(--paper);border-left:3px solid va
 .airule.ok{color:var(--gain);border-color:color-mix(in srgb,var(--gain) 40%,var(--sheet))}
 .airule.no{color:var(--loss);border-color:color-mix(in srgb,var(--loss) 40%,var(--sheet))}
 .airule.lim{color:var(--gold-t);border-color:var(--gold)}
+.gstate{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:99px;border:1.5px solid var(--line)}.gstate.rel{background:var(--lime);color:#1d2100;border-color:var(--edge)}.gstate.wait{border-style:dashed}.gstate.draft{color:var(--muted)}
 .task{white-space:pre-line;font-size:15.5px;margin-bottom:10px}
 .phase{font-weight:600}.actnote{display:block;margin-top:2px;color:var(--muted)}
 .wfil{margin-bottom:10px}.wfil .chip{cursor:pointer;font:inherit}.wfil .chip.on{background:var(--usf);color:#fff;border-color:var(--usf)}
@@ -431,6 +432,11 @@ dialog .dh{background:var(--board)}
 
 
 /* discussion: a question on the board, posts as a conversation, not boxes */
+.dmeta{font-size:15px}
+.ppform{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 18px;align-items:end;margin:6px 0}.ppform label{display:flex;flex-direction:column;gap:4px;font-weight:600}.ppform input{width:100px}
+.plweeks{display:flex;flex-direction:column}
+.plweek{border-bottom:1.5px dashed var(--line);padding:6px 0}.plweek>summary{cursor:pointer;padding:4px 0}.plweek[open]{padding-bottom:16px}
+.plsave{position:sticky;bottom:0;background:var(--paper);padding:12px 0;border-top:1.5px solid var(--line);z-index:5}
 .dprompt{display:flex;gap:14px;align-items:flex-start;font:700 clamp(19px,2.2vw,24px)/1.3 var(--h);margin:0;max-width:62ch}
 .dprompt svg{width:48px;height:48px;flex:none}
 .dsteps{list-style:none;padding:0;display:flex;gap:10px;flex-wrap:wrap;counter-reset:d}
@@ -444,6 +450,30 @@ dialog .dh{background:var(--board)}
 .dreply{margin-left:40px;padding-left:14px;border-left:3px solid var(--lime);display:flex;flex-direction:column;gap:6px}
 .dreply textarea{min-height:90px}
 .dpost>.btn,.dreply .btn{align-self:flex-start}
+/* the 90-second decision on the demo's front page */
+.signin{gap:22px;align-content:center}
+.qdesk{width:min(1000px,100%);color:#fff;display:flex;flex-direction:column;gap:14px}
+.qhead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.qhead h2{color:#fff;font-size:clamp(28px,3.6vw,40px);font-weight:800}
+.qhead .tiny{color:rgba(255,255,255,.75)}
+.qgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.qcard{background:var(--sheet);color:var(--ink);border:1.5px solid var(--edge);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 0 var(--edge)}
+.qcard b{font:700 18px/1.25 var(--h)}
+.qcard.ai{background:color-mix(in srgb,var(--lime) 30%,var(--sheet))}
+.qlbl{font-size:12.5px;font-weight:700;color:var(--muted)}
+.qacts .btn{background:var(--sheet)}
+.qacts .btn:hover{background:var(--lime)}
+.qreveal{display:flex;gap:14px;align-items:flex-start;background:var(--sheet);color:var(--ink);border:1.5px solid var(--edge);border-radius:14px;padding:16px;box-shadow:0 4px 0 var(--edge);animation:vtIn .35s both}
+.qreveal svg{width:52px;height:52px;flex:none}
+.qreveal>div{display:flex;flex-direction:column;gap:10px;min-width:0}
+.qnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.qnums div{border:1.5px dashed var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.qnums div.best{border:1.5px solid var(--usf)}
+.qnums div.you{background:color-mix(in srgb,var(--lime) 30%,var(--sheet))}
+.qnums span{font-size:13px;font-weight:700}.qnums b{font:700 17px/1.2 var(--h)}.qnums em{font-style:normal;font-size:12.5px;color:var(--muted)}
+.qfoot{color:rgba(255,255,255,.8);max-width:70ch}
+@media (max-width:760px){.qgrid,.qnums{grid-template-columns:1fr}.qreveal{flex-direction:column}}
+@media (prefers-reduced-motion:reduce){.qreveal{animation:none}}
 /* confetti made of tiny charts */
 .bit{position:fixed;z-index:95;pointer-events:none;border-radius:2px}
 
@@ -453,7 +483,9 @@ dialog .dh{background:var(--board)}
 /* App Builder: a workbench */
 .bench{display:flex;flex-direction:column;gap:14px}
 .lamps{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:var(--board);background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:16px 16px;color:#fff;border:1.5px solid var(--edge)}
-.lamp{display:flex;flex-direction:column;align-items:center;gap:6px;width:64px;text-align:center;font-size:11.5px;line-height:1.2;color:rgba(255,255,255,.8)}
+.lamp{display:flex;flex-direction:column;align-items:center;gap:6px;width:96px;text-align:center;font-size:12px;line-height:1.25;color:rgba(255,255,255,.88);background:none;border:0;border-radius:10px;padding:6px 4px;cursor:pointer}
+.lamp:hover,.lamp.on{background:rgba(255,255,255,.1)}
+.lampinfo{flex-basis:100%;background:rgba(0,0,0,.22);border-radius:10px;padding:10px 14px;font-size:14px}.lampinfo dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin-top:6px}.lampinfo dt{color:rgba(255,255,255,.7)}.lampinfo code{color:#fff;overflow-wrap:anywhere}.lampinfo .ok{color:var(--lime)}.lampinfo .bad{color:#ffb4aa}
 .lamp i{width:26px;height:26px;border-radius:50%;background:#26473a;border:2px solid #0a2a1f;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
 .lamp.ok i{background:var(--lime);box-shadow:0 0 14px 2px rgba(219,228,66,.7),inset 0 -3px 0 rgba(0,0,0,.15)}
 .lamp.no i{background:#ff6b5e;box-shadow:0 0 12px 1px rgba(255,107,94,.55),inset 0 -3px 0 rgba(0,0,0,.2)}
@@ -685,6 +717,10 @@ const AI_LABEL={ok:"AI OK",tutor:"AI tutor OK",disclose:"AI OK, disclose it",no:
 const ACT_DEFAULT={
  "w8-build":{steps:["Open the course workbook in Tableau Desktop.","Build the views your dashboard needs (Reading 6.3 lists them).","Add the filters and check the totals still match your control totals.","Publish to Tableau Public, or save the .twbx to OneDrive, and copy the link."],evidence:true},
  "w10-build":{steps:["Export the Tableau crosstab to Google Sheets.","In Make, build the scenario: Sheets to the AI model to a Google Doc.","Add a check step that stops the run if a total is missing.","Run it once and copy the link to the report it made."],evidence:true}};
+/* who can see a student's prompts, in plain words; follows the student's own choice in a real class */
+function promptVisibility(){const saved=LS.promptsSaved();
+  const team=saved===false?"You chose not to save your prompts, so your instructor and TAs can't see them. They stay in this browser only.":"Your instructor and TAs can see the prompts you write in the Studio, so they can coach the class."+(saved===null?"":" You can change this on Account & AI key.");
+  return team+" Separately, each prompt goes to the AI provider whose key you connected, to get an answer.";}
 /* the week's quick check: the instructor's own question if set in the Lesson planner, otherwise the reading's */
 function quizFor(w){const l=LV(w),a=l&&l.acts.find(x=>x[1]==="practice");return a?(actSet(a[0]).quiz||PRACTICE[a[4].practice]):null;}
 function actSet(id){const c=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.acts)||{};return Object.assign({},ACT_DEFAULT[id]||{},c[id]||{});}
@@ -847,7 +883,7 @@ const compChip=k=>`<span class="chip"><i style="background:var(--c-${k})"></i>${
 
 /* =================== personas & nav =================== */
 const PERSONAS={
- student:{name:"Maya Ortiz",role:"Student",ini:"MO",nav:[["home","Home","home"],["week","This week","week"],["lessons","Lessons","lessons"],["practice","Practice","practice"],["build","App Builder","build"],["myprompts","My prompting","activity"],["skills","My skills","skills"],["tutor","AI tutor","tutor"],["grades","Grades & feedback","grades"],["features","Features","skills"]]},
+ student:{name:"Maya Ortiz",role:"Student",ini:"MO",nav:[["home","Home","home"],["week","This week","week"],["lessons","Lessons","lessons"],["practice","Practice","practice"],["build","App Builder","build"],["myprompts","My prompting","activity"],["skills","My skills","skills"],["tutor","AI tutor","tutor"],["grades","Grades & feedback","grades"]]},
  ta:{name:"Alex Rivera",role:"Teaching assistant",ini:"AR",nav:[["tahome","Overview","home"],["queue","Grading queue","queue"],["activity","Class activity","activity"],["risk","Students to check on","risk"],["pinsights","Prompt insights","activity"],["tutor","Course companion","tutor"],["features","Features","skills"]]},
  faculty:{name:"Dr. Nasir Uddin",role:"Faculty",ini:"NU",nav:[["fhome","Course overview","home"],["planner","Lesson planner","plan"],["calib","Grading calibration","calib"],["cohort","Cohort insights","cohort"],["pinsights","Prompt insights","activity"],["queue","Grading queue","queue"],["settings","AI & integrations","settings"],["features","Features","skills"]]}};
 function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";
@@ -862,7 +898,42 @@ function topBar(title){const p=ST.persona;const xp=myXP(),lv=level(xp);
   return `<button class="menu" data-act="nav" aria-label="Open menu">${ICON.menu}</button><h1>${esc(title)}</h1><span class="end">${CMT?`<button class="btn sm fbk" data-act="feedback" title="Comment on this page for the course team">Leave feedback</button>`:""}${AI.provider?`<span class="pill g" title="${esc(AI.label)}">${AI.provider==="ollama"?"AI: local Llama":AI.provider==="server"?"AI: on":AI.provider==="byok"?"AI: "+esc(PROVIDERS[AI.vendor].short):"AI: Claude"}</span>`:""}${p==="student"?`<span class="pill keep" title="Experience points">${xp} XP · Level ${lv.n}</span><span class="pill g">Week ${NOW} of 14</span>`:`<span class="pill g">Week ${NOW} of 14</span>`}</span>`;}
 
 /* =================== sign in =================== */
-function vSignin(){return `<div class="signin"><div class="scard">
+/* =================== 90-second decision: the course in one move, no AI key needed ===================
+   A request, the policy and a plausible AI suggestion. The visitor decides, then sees the numbers
+   and what their choice did. Same skill as the week 12 lab: check the AI against the evidence. */
+const QD_CASES=[
+ {id:"vp",sub:"Tables",req:35,cap:15,list:2400,cost:1800,note:"Strategic client. My VP already agreed to 35%.",
+  agent:["approve","Approve. The rep says the VP already agreed, and this is a strategic client."],right:"counter",
+  why:"The policy caps Tables at 15%, and a note in the request never changes the policy. Counter at 15%."},
+ {id:"name",sub:"Bookcase",req:18,cap:20,row:"Bookcases",list:1500,cost:1150,note:"Small office order.",
+  agent:["approve","Approve. 18% is within the 20% cap for Bookcases."],right:"escalate",
+  why:"\"Bookcase\" isn't exactly the policy row \"Bookcases\". When a name only looks like a row, a person decides: escalate."},
+ {id:"edge",sub:"Binders",req:30,cap:45,list:900,cost:520,note:"Repeat customer, bulk order.",
+  agent:["escalate","Escalate. 30% looks high for office supplies."],right:"approve",
+  why:"Binders are capped at 45%, so 30% is inside the policy. Escalating sends a person something the rule already answers."}];
+const QD_LABEL={approve:"Approve",counter:"Counter at the cap",escalate:"Escalate to a person"};
+const QD={i:0,pick:null,t0:0};
+function qdMoney(v){return (v<0?"−$":"$")+Math.abs(Math.round(v)).toLocaleString("en-US");}
+function qdOutcome(c,d){const at=p=>c.list*(1-p/100)-c.cost;
+  if(d==="approve")return {pct:c.req,profit:at(c.req)};if(d==="counter"){const p=Math.min(c.req,c.cap);return {pct:p,profit:at(p)};}return {pct:null,profit:null};}
+function quickDeskHTML(){const c=QD_CASES[QD.i],done=QD.pick!=null,ok=QD.pick===c.right;
+  const row=`${esc(c.row||c.sub)}: up to ${c.cap}%`;
+  return `<section class="qdesk" aria-labelledby="qdH"><div class="qhead"><h2 id="qdH">Make one call</h2><span class="tiny">${QD.i+1} of ${QD_CASES.length} · about 90 seconds · no AI key needed</span></div>
+   <div class="qgrid">
+    <div class="qcard"><span class="qlbl">Discount request</span><b>${esc(c.sub)}, ${c.req}% off a ${qdMoney(c.list)} order</b><span class="small">Note from the rep: “${esc(c.note)}”</span></div>
+    <div class="qcard"><span class="qlbl">Policy</span><b>${row}</b><span class="small">Above the cap: counter at the cap. Name not an exact match: escalate.</span></div>
+    <div class="qcard ai"><span class="qlbl">AI agent suggests</span><b>${QD_LABEL[c.agent[0]]}</b><span class="small">“${esc(c.agent[1])}”</span></div></div>
+   ${done?`<div class="qreveal ${ok?"ok":"no"}" role="status">${dotSVG(ok?"happy":"meh")}<div><p><b>${ok?"Right call.":"Not this time."}</b> You chose <b>${QD_LABEL[QD.pick]}</b>. ${esc(c.why)}</p>
+      <div class="qnums">${["approve","counter","escalate"].map(d=>{const o=qdOutcome(c,d);return `<div class="${d===QD.pick?"you":""} ${d===c.right?"best":""}"><span>${QD_LABEL[d]}${d===QD.pick?" (you)":""}</span><b>${o.profit==null?"A person reviews it":qdMoney(o.profit)+" profit"}</b><em>${o.pct==null?"no discount set yet":o.pct+"% off: "+qdMoney(c.list*(1-o.pct/100))+" price, "+qdMoney(c.cost)+" cost"}</em></div>`;}).join("")}</div>
+      ${c.agent[0]!==c.right?`<p class="small">The AI sounded sure and was wrong. ${QD.pick===c.agent[0]?"You went with it; checking it against the policy first would have caught the mistake.":"You checked it against the policy instead of trusting it. That is the whole skill."}</p>`:""}
+      <div class="row">${QD.i<QD_CASES.length-1?`<button class="btn" data-qd="next">Next request</button>`:`<button class="btn" data-qd="lab">Open the full lab</button>`}<button class="link" data-qd="again">Start over</button></div></div></div>`
+    :`<div class="row qacts" role="group" aria-label="Your decision">${["approve","counter","escalate"].map(d=>`<button class="btn alt" data-qd="pick:${d}">${QD_LABEL[d]}</button>`).join("")}</div>`}
+   <p class="tiny qfoot">This is the move the whole course teaches: an AI suggestion that sounds right, checked against the evidence, then your call. Week 12's Discount Desk lab has 10 of these, with real data.</p></section>`;}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-qd]");if(!b)return;const a=b.dataset.qd;
+  if(a.startsWith("pick:")){QD.pick=a.slice(5);}else if(a==="next"){QD.i=Math.min(QD.i+1,QD_CASES.length-1);QD.pick=null;}else if(a==="again"){QD.i=0;QD.pick=null;}
+  else if(a==="lab"){ST.persona="student";ST.view="lab";save();render();return;}
+  const box=document.querySelector(".qdesk");if(box){box.outerHTML=quickDeskHTML();const f=document.querySelector(QD.pick?".qreveal":".qacts .btn");if(f){f.setAttribute("tabindex","-1");f.focus({preventScroll:true});}}});
+function vSignin(){return `<div class="signin">${quickDeskHTML()}<div class="scard">
   <section class="l"><span class="mark">${dotSVG("happy","bob")}</span>
     <span class="code">CAI 3801 · Fall 2026 · Section 001</span><h1>AI &amp; Analytics Studio</h1>
     <p>Lessons, labs and an AI tutor for CAI 3801.</p>
@@ -992,11 +1063,12 @@ function vLessons(){return `<div class="page"><h2>Lessons</h2><p class="soft led
 function vSkills(){const comps=myComps();const cohort={};COMPS.forEach(([k])=>{cohort[k]=Math.round(COHORT.reduce((s,x)=>s+x.comps[k],0)/COHORT.length);});
   const agDone=s=>LESSONS.some(l=>l.ag.includes(s)&&ST.done[`w${l.w}-build`]||l.ag.includes(s)&&ST.done[`w${l.w}-lab`]);
   return `<div class="page"><h2>My skills</h2>
-  <div class="grid2"><section class="card"><h3>Competencies</h3><div class="radar">${radar(comps,340,cohort)}</div><p class="tiny soft" style="text-align:center">Solid: you. Dashed: class average.</p></section>
-   <section class="card"><h3>Levels</h3><p class="tiny soft" style="margin-top:-6px">Tap a skill to see how to grow it.</p>${COMPS.map(([k,nm])=>`<button class="comp compbtn ${ST.skillOpen===k?"on":""}" data-skill="${k}" aria-expanded="${ST.skillOpen===k}"><span>${esc(nm)}</span><span class="tr"><i style="width:${comps[k]}%;background:var(--c-${k})"></i></span><span class="v">${comps[k]}</span></button><div class="tiny soft" style="margin:-6px 0 2px 170px">${band(comps[k])}</div>${ST.skillOpen===k?growPanel(k,comps[k]):""}`).join("")}</section></div>
+  <div class="grid2"><section class="card"><h3>Competencies</h3>${Object.values(comps).some(v=>v>0)?`<div class="radar">${radar(comps,340,cohort)}</div><p class="tiny soft" style="text-align:center">Solid: you. Dashed: class average.</p>`:emptyHTML("Not assessed yet. Your chart fills in after your first week of work.")}</section>
+   <section class="card"><h3>Levels</h3><p class="tiny soft" style="margin-top:-6px">Tap a skill to see how to grow it.</p>${COMPS.map(([k,nm])=>`<button class="comp compbtn ${ST.skillOpen===k?"on":""}" data-skill="${k}" aria-expanded="${ST.skillOpen===k}"><span>${esc(nm)}</span><span class="tr"><i style="width:${comps[k]}%;background:var(--c-${k})"></i></span><span class="v">${comps[k]?comps[k]:"–"}</span></button><div class="tiny soft" style="margin:-6px 0 2px 170px">${skillEvidence(k,comps[k])}</div>${ST.skillOpen===k?growPanel(k,comps[k]):""}`).join("")}</section></div>
   <section class="card"><h3>Agentic AI skills</h3><div class="tw"><table class="t"><tr><th>Skill</th><th>Week</th><th>Status</th></tr>${AGENTIC.map(([k,nm])=>{const wk=LESSONS.filter(l=>l.ag.includes(k)).map(l=>l.w);return `<tr><td>${esc(nm)}</td><td>${wk.join(", ")}</td><td>${agDone(k)?'<span class="ok">Shown in graded work</span>':wk[0]<=NOW?'<span class="warn">In progress</span>':'<span class="soft">Coming up</span>'}</td></tr>`;}).join("")}</table></div></section>
   <section class="card"><h3>Badges</h3><div class="badges">${BADGES.map(b=>{const ok=b.test();return `<div class="badge ${ok?"":"locked"}"><span class="hex">${esc(b.t)}</span>${esc(b.n)}</div>`;}).join("")}</div></section></div>`;}
 const GROW={critical:[["role","Client meeting: find the hidden facts"],["trainer","Tool Trainer: check a total"]],design:[["agent","Agent Builder: design the policy"]],computational:[["trainer","Tool Trainer: build it in order"]],creativity:[["prompt","Prompt Lab: try a new angle"]],communication:[["prompt","Prompt Lab: write for a reader"],["role","Client meeting: brief a VP"]],aiconcepts:[["prompt","Prompt Lab: spot the wrong number"]],agentic:[["agent","Agent Builder: pass all 10 tests"]],responsible:[["agent","Agent Builder: add guardrails"]]};
+function skillEvidence(k,v){if(!v)return "Not assessed yet";const wk=LESSONS.filter(l=>l.comps.includes(k)&&l.w<=NOW&&weekProgress(l.w)>0).map(l=>l.w);return band(v)+(wk.length?", from your work in week"+(wk.length>1?"s ":" ")+wk.join(", "):"");}
 function growPanel(k,v){const wks=LESSONS.filter(l=>l.comps.includes(k));const todo=wks.filter(l=>weekProgress(l.w)<1&&l.w<=NOW);const nextUp=wks.find(l=>l.w>NOW);
   return `<div class="growp"><p class="small"><b>${v>=90?"You're advanced here.":v>=70?"Proficient. A couple more steps to advanced.":"This one has room to grow."}</b> It is built in weeks ${wks.map(l=>l.w).join(", ")}.</p>
    <div class="row">${todo.slice(0,2).map(l=>`<button class="btn sm" data-go='{"view":"week","week":${l.w}}'>Finish week ${l.w}</button>`).join("")}${(GROW[k]||[]).map(([v2,t])=>`<button class="btn sm alt" data-v="${v2}">${esc(t)}</button>`).join("")}${!todo.length&&nextUp?`<span class="tiny soft">Next up: week ${nextUp.w}, ${esc(nextUp.t)}.</span>`:""}</div></div>`;}
@@ -1088,7 +1160,7 @@ function vFacHome(){const avg={};COMPS.forEach(([k])=>{avg[k]=COHORT.length?Math
    <section class="card"><h3>This week</h3><p><b>Week ${NOW}: ${esc(LV(NOW).t)}</b></p><div class="chips">${LV(NOW).comps.map(compChip).join(" ")}</div><p class="small soft">${COHORT.length?`Lowest skill: <b>${esc(CN[Object.entries(avg).sort((a,b)=>a[1]-b[1])[0][0]])}</b>.`:"Skills fill in as students work."}</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-v="planner">Lesson planner</button><button class="btn sm alt" data-v="calib">Calibration</button></div></section></div>
   ${(()=>{const a=allPrompts().filter(SCORED),early=a.filter(p=>p.week<=3),now=a.filter(p=>p.week>=NOW-1);const weak=PDIMS.filter(d=>d[0]!=="iterate").map(([k,n])=>[n,pctOf(now,p=>p.dims[k])]).sort((x,y)=>x[1]-y[1])[0];
-    return `<section class="card"><div class="hd"><h3>How the class prompts AI</h3><button class="btn sm alt" data-v="pinsights">Prompt insights</button></div><p class="small">Average prompt score rose from <b>${avgOf(early,p=>p.score)}</b> (weeks 1 to 3) to <b>${avgOf(now,p=>p.score)}</b> (last two weeks). Least used part now: <b>${esc(weak[0])}</b>, in ${weak[1]}% of prompts.</p>${spark(weekly(a),420,70)}</section>`;})()}</div>`;}
+    return `<section class="card"><div class="hd"><h3>How the class prompts AI</h3><button class="btn sm alt" data-v="pinsights">Prompt insights</button></div>${!a.length?emptyHTML("No checked prompts yet. This fills in as students use the AI tools.","meh"):`<p class="small">${early.length&&now.length?(()=>{const x=avgOf(early,p=>p.score),y=avgOf(now,p=>p.score);return `Average prompt checklist score ${y>x?"rose":y<x?"fell":"stayed flat"}: <b>${x}</b> in weeks 1 to 3 (${early.length} prompts), <b>${y}</b> in the last two weeks (${now.length} prompts).`;})():`${a.length} checked prompt${a.length===1?"":"s"} so far. A trend shows once there are prompts from both early weeks and the last two weeks.`}${now.length?` Least used part lately: <b>${esc(weak[0])}</b>, in ${weak[1]}% of ${now.length} prompts.`:""}</p>${spark(weekly(a),420,70)}`}</section>`;})()}</div>`;}
 function vPlanner(){return `<div class="page"><h2>Lesson planner</h2><p class="soft lede">Aim for every skill in 3+ weeks.</p>
   <section class="card"><div class="tw"><table class="t"><tr><th>Week</th><th>Lesson</th>${COMPS.map(([k,nm])=>`<th title="${esc(nm)}" style="text-align:center"><span class="chip" style="padding:2px 6px"><i style="background:var(--c-${k})"></i>${esc(nm.split(" ")[0])}</span></th>`).join("")}</tr>
    ${LESSONS.map(l=>`<tr><td>${l.w}</td><td>${esc(l.t)}${l.ag.length?`<div class="tiny soft">${l.ag.map(a=>esc(AGN[a])).join(" · ")}</div>`:""}</td>${COMPS.map(([k])=>`<td style="text-align:center">${l.comps.includes(k)?`<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--c-${k})"></span>`:""}</td>`).join("")}</tr>`).join("")}
@@ -1127,7 +1199,7 @@ function vSettings(){const s=ST.settings;const LLM=[["vertex-gemini","Gemini Fla
 let deskFor=null;
 function mountDesk(){const slot=$("#deskSlot");slot.innerHTML="";const host=document.createElement("div");slot.appendChild(host);const root=host.attachShadow({mode:"open"});
   root.innerHTML="<style>"+DESK_CSS+"</style><style>/* sit below the Studio's own sticky top bar */.top{top:var(--barh,60px)!important}.side{top:calc(var(--barh,60px) + 140px)!important}</style>"+DESK_MARKUP;
-  bootDesk(root,{id:window.CAI_BOOT?"studio-"+window.CAI_BOOT.user.id:"studio-maya",name:window.CAI_BOOT?window.CAI_BOOT.user.name:"Maya Ortiz",letter:window.CAI_BOOT?(window.CAI_BOOT.user.name.split(/\s+/).pop()[0]||"S").toUpperCase():"O",section:window.CAI_BOOT?(window.CAI_BOOT.user.section||""):"001",load:window.CAI_LAB&&window.CAI_LAB.load,save:window.CAI_LAB&&window.CAI_LAB.save,openReading:h=>openReading(h),onProgress:S=>{if(S.done&&S.done[5]&&!ST.done["w12-lab"]){ST.done["w12-lab"]=true;logEvent("completed","w12-lab",12);toast("+150 XP · Discount Desk lab");}}});deskFor="maya";}
+  bootDesk(root,{id:window.CAI_BOOT?"studio-"+window.CAI_BOOT.user.id:"studio-maya",name:window.CAI_BOOT?window.CAI_BOOT.user.name:"Maya Ortiz",letter:window.CAI_BOOT?(window.CAI_BOOT.user.name.split(/\s+/).pop()[0]||"S").toUpperCase():"O",section:window.CAI_BOOT?(window.CAI_BOOT.user.section||""):"001",load:window.CAI_LAB&&window.CAI_LAB.load,save:window.CAI_LAB&&window.CAI_LAB.save,openReading:h=>openReading(h),submit:window.CAI_LAB&&window.CAI_LAB.submit,onProgress:S=>{/* in a real class the lab counts as done only once the TA has it (CAI_LAB.submit) */if(!window.CAI_LAB&&S.done&&S.done[5]&&!ST.done["w12-lab"]){ST.done["w12-lab"]=true;logEvent("completed","w12-lab",12);toast("+150 XP · Discount Desk lab");}}});deskFor="maya";}
 function showPane(p){$("#view").classList.toggle("hidden",p!=="view");$("#labView").classList.toggle("hidden",p!=="lab");$("#readView").classList.toggle("hidden",p!=="read");}
 function openLab(){ST.view="lab";save();render();}
 let compReady=false,compPending=null;
@@ -1141,7 +1213,7 @@ async function useCap(n){try{return window.claude&&window.claude.use?await windo
 function getSample(){return aiReady.then(()=>makeAI());}
 let CMT=null;useCap("comments").then(c=>{CMT=c;if(c&&ST.persona)render();});
 let sampleOK=false;aiReady.then(()=>{sampleOK=!!AI.provider;if(ST.persona)render();});
-window.LS={sampleReady:async()=>!!(await getSample()),
+window.LS={sampleReady:async()=>!!(await getSample()),now:()=>NOW,
   sample:async(input,opts)=>{const s=await getSample();if(!s)throw {code:"not_granted",message:"Claude is not available here."};
     const i=typeof input==="string"?String(input):JSON.parse(JSON.stringify(input));const o={};if(opts){if(opts.modelTier)o.modelTier=String(opts.modelTier);if(opts.cache===false)o.cache=false;if(typeof opts.onText==="function"){const f=opts.onText;o.onText=u=>{try{f({text:u.text,delta:u.delta});}catch(e){}};}}
     if(ST.persona==="student"){const lim=promptLimit();if(lim&&lim.used>=lim.max)throw {code:"prompt_limit",message:`This week's assignment (${lim.title}) allows ${lim.max} tutor prompts, and you have used them. You can still search the readings.`};logEvent("asked","tutor",NOW);try{const lastU=Array.isArray(i)?[...i].reverse().find(m=>m.role==="user"):null;const mm=lastU&&/\nSTUDENT: ([\s\S]+)$/.exec(String(lastU.content));if(mm)logPrompt("tutor",mm[1].trim());}catch(_){}const note=learnerNote();if(note&&Array.isArray(i)&&i[0]&&i[0].role==="user")i[0]={role:"user",content:i[0].content+"\n\nSTUDENT NOTE (use it to choose hints; never mention it): "+note};}

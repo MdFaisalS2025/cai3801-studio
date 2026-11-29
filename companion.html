@@ -56,6 +56,19 @@ html.embedded .top .wk{display:none}
 .icheck{margin:18px 0;border-left:3px solid #cfc493}.icheck .lbl{font:600 12px/1 var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .rlist{display:flex;flex-direction:column;gap:4px;font-size:14px;margin:0;padding:0;list-style:none}.rlist li::before{content:"○ ";color:var(--muted)}.rlist li.ok::before{content:"✓ ";color:var(--gain)}
 .kchips{display:flex;flex-wrap:wrap;gap:6px}.kchips span{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px;background:var(--sheet)}.kchips span.hit{border-color:var(--gain);background:var(--gain-soft)}
+.actdlg{border:0;border-radius:14px;width:min(820px,calc(100% - 24px));max-height:88vh;overflow:auto;padding:24px 26px;background:var(--sheet);color:var(--ink);box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
+.actdlg::backdrop{background:rgba(0,0,0,.45)}
+.actdlg .adh{display:flex;align-items:center;justify-content:space-between;gap:12px}.actdlg .x{font-size:26px;line-height:1;background:none;border:0;cursor:pointer;color:inherit;padding:4px 8px}
+.anow{border:1.5px solid var(--ink);border-radius:10px;padding:14px 16px;margin:12px 0 18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.anow h3{margin:0;font-size:19px}.ah{font-size:16px;margin:14px 0 6px}
+.alist{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14.5px}
+.alist li{display:grid;grid-template-columns:minmax(120px,auto) minmax(0,1fr);gap:10px;align-items:baseline}
+.ast{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--ink);justify-self:start;white-space:nowrap}
+.ast.done{background:var(--gain-soft,#dff1e6)}.ast.prog{background:var(--yellow-soft,#fbf3c9)}
+.aunit{border-top:1px solid var(--line);padding:10px 0}.aunit summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.aunit summary .eyebrow{width:100%}
+.wcrumb{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:14px;background:var(--sheet)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:560px){.alist li{grid-template-columns:1fr;gap:2px}.actdlg{padding:18px 16px}}
 .mbadges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 16px}.mbadges div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px}.mbadges div.on{border-color:#cfc493;background:color-mix(in srgb,#cfc493 18%,transparent)}.mbadges small{display:block;color:var(--muted)}
 .top .hi{font-size:14px;opacity:.8;white-space:nowrap;margin-left:6px}
 .top .grow{flex:1}
@@ -626,6 +639,8 @@ const LABUSE={"4a":[1,"Check the data"],"5a":[2,"Forecast"],"5b":[3,"Set the cap
 const labHref=n=>LAB_URL+(n!=null?"#step-"+n:"");
 let FROM_LAB=null;
 function labUse(id){const u=LABUSE[id];if(!u)return "";return `<div class="lab"><div><span class="eyebrow">Use this in the lab</span><b style="display:block;margin-top:4px">Discount Desk, step ${u[0]}: ${esc(u[1])}</b><span class="muted">Your answers stay saved when you switch.</span></div><a class="btn ghost" href="${labHref(u[0])}">Go to step ${u[0]}</a></div>`;}
+function weekCrumb(id){const wi=weekInfo(id);if(!wi||(FROM_LAB&&FROM_LAB.id===id))return "";
+  return `<nav class="wcrumb" aria-label="Where this reading sits"><span><button class="linkish" data-wkback="${wi.w}">Course schedule</button> › <button class="linkish" data-wkback="${wi.w}">Week ${wi.w}</button> › Read</span><button class="btn" data-wkback="${wi.w}" data-wknext="1">Next: Check, Week ${wi.w}</button></nav>`;}
 function fromLab(id){if(!FROM_LAB||FROM_LAB.id!==id)return "";const n=FROM_LAB.stage;
   return `<div class="fromlab" role="note"><span>${EMBED?`Opened from the Discount Desk, step ${n}.`:`Opened from the Discount Desk, step ${n}. Your lab is still open in the other tab.`}</span><a class="btn" href="${labHref(n)}" data-backlab>Back to step ${n}</a></div>`;}
 
@@ -719,7 +734,7 @@ const view=$("#view"),main=$("#main"),body=$("#body");
 /* the course calendar comes from the Studio; the reader on its own doesn't pretend to know the week */
 function courseWeek(){try{if(EMBED&&window.parent.LS.now&&window.parent.LS.week){const n=window.parent.LS.now();const w=window.parent.LS.week();return w?Object.assign({},w,{now:n}):{now:n,w:n,t:'',reads:[]};}}catch(e){}return null;}
 function stats(){const mins=Object.values(ST.time).reduce((a,b)=>a+b,0)/60;const fbN=Object.keys(ST.fb).length;
-  const exT=ORDER.reduce((a,id)=>a+(R[id].ex||[]).length,0);const refN=Object.values(ST.fb).filter(refOK).length;let exC=0,exD=0;Object.values(ST.ex).forEach(v=>{exD++;if(v.ok)exC++;});
+  const exT=ORDER.reduce((a,id)=>a+(R[id].ex||[]).length+1,0);const refN=Object.values(ST.fb).filter(refOK).length;let exC=0,exD=0;Object.values(ST.ex).forEach(v=>{exD++;if(v.ok)exC++;});
   const read=ORDER.filter(id=>(ST.time[id]||0)>=120).length;const pts=read*5+(fbN-refN)*5+refN*15+exC*10;return {mins,fbN,refN,exT,exC,exD,read,pts};}
 function renderTop(){const s=stats();$("#hello").textContent=ST.name?"Welcome, "+ST.name:"";
   const sk=streakInfo(),bl=badgeList();const DN="MTWTFSS";
@@ -739,9 +754,9 @@ function renderNav(){const cu=ST.rid?unitOf(ST.rid):null;
   let h=`<button class="nitem ${ST.view==="home"?"cur":""}" data-go="home"><span class="n">⌂</span><span><b>Course Home</b><small>Overview &amp; progress</small></span><span></span></button><div class="grp">Course units</div>`;
   UNITS.forEach(u=>{const open=ST.open[u.n]??(cu&&cu.n===u.n);const cur=cu&&cu.n===u.n;
     h+=`<button class="nitem ${cur?"cur":""}" data-unit="${u.n}" aria-expanded="${!!open}"><span class="n">${u.n}</span><span><b>${esc(u.t)}</b><small>${esc(u.s)}</small></span><span class="chev">›</span></button>`;
-    if(open)h+=`<div class="sess">${u.sessions.map(s=>`<div class="sh">${esc(s.h)}</div>${s.r.map(id=>{const done=ST.fb[id];const t=ST.time[id]||0;return `<button class="ritem ${ST.rid===id&&ST.view==="read"?"cur":""}" data-read="${id}"><span class="l">${letterOf(id)}</span><span>${esc(R[id].t)}</span><span class="st ${done?"ok":"muted"}">${done?"✓":t>=60?"…":""}</span></button>`;}).join("")}`).join("")}</div>`;});
+    if(open)h+=`<div class="sess">${u.sessions.map(s=>`<div class="sh">${esc(s.h)}</div>${s.r.map(id=>{const done=refOK(ST.fb[id]);const t=ST.time[id]||0;return `<button class="ritem ${ST.rid===id&&ST.view==="read"?"cur":""}" data-read="${id}"><span class="l">${letterOf(id)}</span><span>${esc(R[id].t)}</span><span class="st ${done?"ok":"muted"}">${done?"✓":t>=60?"…":""}</span><span class="sr-only">${done?", done":t>=60?", started":""}</span></button>`;}).join("")}`).join("")}</div>`;});
   const refs=[["glossary","A–Z","Glossary","All defined terms"],["refs","¶","References","All cited sources"],["claims","§","Source Notes","How each claim was checked"],["materials","▶","Course Materials","Recordings and files from Canvas"],["figs","▤","List of Figures","Charts, with sources"],["examples","★","Memorable Examples","Named cases, all units"],["practice","✓","Practice Exercises","Every check, all units"],["map","≡","Reading Map","Time per reading and section"],["notes","✎","My Notes","Highlights and notes"]];
-  h+=`<div class="grp">Reference</div>`+refs.map(([v,i,t,s])=>`<button class="refitem ${ST.view===v?"cur":""}" data-go="${v}"><i>${i}</i><span><b>${t}</b><small>${s}</small></span></button>`).join("");
+  h+=`<div class="grp">Course library</div>`+refs.map(([v,i,t,s])=>`<button class="refitem ${ST.view===v?"cur":""}" data-go="${v}"><i>${i}</i><span><b>${t}</b><small>${s}</small></span></button>`).join("");
   $("#nav").innerHTML=h;}
 
 /* figures */
@@ -801,7 +816,7 @@ function reading(id){const r=R[id],u=unitOf(id);const ids=u.sessions.flatMap(s=>
   const exs=(r.ex||[]).slice(1).map((e,k0)=>{const k=k0+1;const a=ST.ex[id+"/"+k];return `<div class="ex"><p class="q">${k+1}. ${esc(e.q)}</p><div class="opts">${e.o.map((o,j)=>`<button data-ans="${id}/${k}/${j}" ${a?"disabled":""} class="${a?(j===e.a?"right":j===a.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${a?`<p class="why"><b class="${a.ok?"ok":"bad"}">${a.ok?"Correct.":"Not quite."}</b> ${esc(e.w)}</p>`:""}</div>`;}).join("");
   const fb=ST.fb[id];
   return `<div class="uhead"><span class="eyebrow">Unit ${u.n} · ${esc(u.wk)}</span><h1>${esc(u.t)}</h1>${i===0?`<p>${esc(u.intro)}</p>`:""}</div>
-  ${fromLab(id)}<div class="pagebar"><span class="eyebrow">${esc(sess.h)}</span><b>Page ${i+1} of ${ids.length}</b></div>
+  ${fromLab(id)}${weekCrumb(id)}<div class="pagebar"><span class="eyebrow">${esc(sess.h)}</span><b>Page ${i+1} of ${ids.length}</b></div>
   <article class="card" id="rcard"><div class="ch"><span class="ic" aria-hidden="true">${esc(r.ic)}</span><h2>${esc(r.t)}</h2>${r.draft?'<span class="draftb" title="New reading, waiting for the course team to review it">Draft</span>':""}<span class="timer" id="timer" role="timer" aria-live="off" title="Active reading time on this page"><i class="dot" aria-hidden="true"></i><b id="tval">${fmtT(ST.time[id]||0)}</b> <span id="tstate">reading</span></span></div><p class="tnote" id="tnote">${timerNote(id)}</p><div class="cb">
     ${r.quote?`<blockquote class="quote">“${esc(r.quote.q)}”<footer>${esc(r.quote.who)} <span>· ${esc(r.quote.src)}</span></footer></blockquote>`:""}
     ${r.def?`<div class="def"><span class="k">Definition</span><h3>${esc(r.def.term)}</h3><span class="sub">${esc(r.def.sub)}</span><p>${esc(r.def.body)}</p><p class="why"><b>Why it matters:</b> ${esc(r.def.why)}</p></div>`:""}
@@ -857,6 +872,7 @@ document.addEventListener("click",e=>{
   const c1=e.target.closest("[data-call1],[data-callf],[data-callr]");if(c1){if(!ST.call)ST.call={};const v=c1.dataset.call1||c1.dataset.callf||c1.dataset.callr;const p=v.split("/");const key=p[0]+"/"+p[1];
     if(c1.dataset.callr)delete ST.call[key];else if(c1.dataset.call1)ST.call[key]={first:+p[2]};else{ST.call[key].fin=+p[2];markDay();}
     save();show(false);setTimeout(()=>{const el=document.getElementById("s-"+p[0]+"-"+p[1]);if(el)el.querySelector(".call").scrollIntoView({block:"nearest"});},30);return;}
+  const wb=e.target.closest("[data-wkback]");if(wb){try{window.parent.LS.goWeek(+wb.dataset.wkback,!!wb.dataset.wknext);}catch(_){}return;}
   const fe=e.target.closest("[data-fbedit]");if(fe){const f=ST.fb[fe.dataset.fbedit];ST.fb[fe.dataset.fbedit]={...f,v:1};show(false);return;}
 });
 
@@ -895,18 +911,27 @@ document.addEventListener("mouseup",()=>setTimeout(()=>{const s=getSelection();c
   document.body.appendChild(selBtn);},10));
 
 /* My Activity */
-function labStatus(){try{const k=Object.keys(localStorage).filter(x=>/^discount-desk-v1/.test(x));for(const key of k){const s=JSON.parse(localStorage.getItem(key));if(s&&s.done){const n=Object.keys(s.done).length;return s.submittedAt?"filed":n+" of 7 steps";}}}catch(e){}return null;}
-function activity(){const ls=labStatus();
-  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="actH"><button class="x" id="actX" aria-label="Close">×</button><h2 id="actH">My Activity</h2><p class="muted">Recorded in this browser: what you've done and what's still missing.</p>
-  ${(()=>{const sk=streakInfo();return `<p><b>🔥 ${sk.weeks}-week streak.</b> <span class="muted">Any study day keeps the week going; ${sk.thisWeek} so far this week.</span></p>`;})()}
-  <div class="mbadges">${badgeList().map(b=>`<div class="${b[3]?"on":""}"><b>${esc(b[0])} ${esc(b[1])}</b><small>${esc(b[2])}${b[3]?" · earned":""}</small></div>`).join("")}</div>
-  ${UNITS.map(u=>{const ids=u.sessions.flatMap(s=>s.r);let exT=0,exC=0;ids.forEach(id=>{(R[id].ex||[]).forEach((e,k)=>{exT++;if(ST.ex[id+"/"+k]&&ST.ex[id+"/"+k].ok)exC++;});exT++;if(ST.ex["tc/"+id]&&ST.ex["tc/"+id].ok)exC++;});
-    return `<div class="acard"><span class="eyebrow">Unit ${u.n} · ${esc(u.wk)}</span><h4>${esc(u.t)}</h4><ul>${ids.map(id=>{const f=refOK(ST.fb[id]),t=ST.time[id]||0;return `<li class="${f?"":"no"}"><span>${f?"✓":"○"}</span><span>${f?"Reflected":t?"Read, no reflection yet":"Not started"}: ${numOf(id)} ${esc(R[id].t)}${t?" ("+fmtT(t)+")":""}</span></li>`;}).join("")}
-    ${exT?`<li class="${exC===exT?"":"no"}"><span>${exC===exT?"✓":"○"}</span><span>Exercises: ${exC} of ${exT} correct</span></li>`:""}
-    ${PREVIEW?`<li class="${ST.practice[u.n]?"":"no"}"><span>${ST.practice[u.n]?"✓":"○"}</span><span>Tutor practice: ${ST.practice[u.n]?"done":"not started yet"}</span></li>`:""}
-    ${u.n===7?`<li class="${ls==="filed"?"":"no"}"><span>${ls==="filed"?"✓":"○"}</span><span>Discount Desk lab: ${ls?ls:"no progress found in this browser"}</span></li>`:""}</ul></div>`;}).join("")}</div></div>`;
-  const close=()=>{$("#layer").innerHTML="";$("#statsBtn").focus();};$("#actX").onclick=close;$("#scrim").onclick=e=>{if(e.target.id==="scrim")close();};$("#actX").focus();
-  document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k);}});}
+function labStatus(){if(EMBED){try{const r=window.parent.LS.labStatus&&window.parent.LS.labStatus();if(r!==undefined)return r?r.txt:null;}catch(e){}}try{const k=Object.keys(localStorage).filter(x=>/^discount-desk-v1/.test(x));for(const key of k){const s=JSON.parse(localStorage.getItem(key));if(s&&s.done){const n=Object.keys(s.done).length;return s.submittedAt?"Finished":n+" of 7 steps, saved in this browser";}}}catch(e){}return null;}
+function activity(){const ls=labStatus(),cw=courseWeek(),sk=streakInfo(),bl=badgeList(),stt=stats();
+  const stOf=id=>refOK(ST.fb[id])?["done","Reflected"]:(ST.time[id]||0)?["prog","Read, reflection not written"]:["todo","Not started"];
+  const row=id=>{const [c,t]=stOf(id);return `<li><span class="ast ${c}">${t}</span><button class="linkish" data-read="${id}">${numOf(id)} ${esc(R[id].t)}</button>${ST.time[id]?` <span class="muted">${fmtT(ST.time[id])}</span>`:""}</li>`;};
+  const wk=cw&&cw.reads&&cw.reads.length?cw.reads.filter(id=>R[id]):null;const next=(wk||ORDER).find(id=>!refOK(ST.fb[id]));
+  let d=document.getElementById("actDlg");if(d)d.remove();d=document.createElement("dialog");d.id="actDlg";d.className="actdlg";d.setAttribute("aria-labelledby","actH");
+  d.innerHTML=`<div class="adh"><h2 id="actH">My Activity</h2><button class="x" id="actX" aria-label="Close My Activity">×</button></div>
+  <p class="muted">${PARENT_SAVE?"Saved to your account.":"Saved in this browser only."} A reading counts as done once you write its reflection.</p>
+  <section class="anow">${wk?`<span class="eyebrow">This week · Week ${cw.w}</span><h3>${esc(cw.t)}</h3><ul class="alist">${wk.map(row).join("")}</ul>`:`<span class="eyebrow">Pick up where you left off</span>`}
+   ${next?`<button class="btn" data-read="${next}">Continue: ${numOf(next)} ${esc(R[next].t)}</button>`:'<p><b class="ok">Everything here is done.</b></p>'}</section>
+  <h3 class="ah">All units</h3>
+  ${UNITS.map(u=>{const ids=u.sessions.flatMap(x=>x.r),dn=ids.filter(id=>refOK(ST.fb[id])).length;let exT=0,exC=0;ids.forEach(id=>{(R[id].ex||[]).forEach((e,k)=>{exT++;if(ST.ex[id+"/"+k]&&ST.ex[id+"/"+k].ok)exC++;});exT++;if(ST.ex["tc/"+id]&&ST.ex["tc/"+id].ok)exC++;});
+    return `<details class="aunit"><summary><span class="eyebrow">Unit ${u.n} · ${esc(u.wk)}</span><b>${esc(u.t)}</b><span class="ast ${dn===ids.length?"done":dn?"prog":"todo"}">${dn} of ${ids.length} done</span></summary><ul class="alist">${ids.map(row).join("")}
+    <li><span class="ast ${exC===exT?"done":exC?"prog":"todo"}">${exC} of ${exT}</span>Checks answered correctly</li>
+    ${u.n===7?`<li><span class="ast ${ls&&/Submitted|Finished/.test(ls)?"done":ls?"prog":"todo"}">${ls?esc(ls):"Not started"}</span>Discount Desk lab</li>`:""}</ul></details>`;}).join("")}
+  <h3 class="ah">Study history</h3>
+  <p>${fmtT(stt.mins*60)} reading · ${stt.exC} of ${stt.exT} checks correct · <b>${sk.weeks}-week streak</b> <span class="muted">(${sk.thisWeek} study day${sk.thisWeek===1?"":"s"} this week)</span></p>
+  <div class="mbadges">${bl.map(b=>`<div class="${b[3]?"on":""}"><b>${esc(b[0])} ${esc(b[1])}</b><small>${esc(b[2])}${b[3]?" · earned":""}</small></div>`).join("")}</div>`;
+  document.body.appendChild(d);const opener=$("#statsBtn");let done=false;const fin=(back)=>{if(done)return;done=true;if(d.open)d.close();d.remove();if(back&&opener)opener.focus();};
+  d.addEventListener("cancel",e=>{e.preventDefault();fin(true);});d.addEventListener("close",()=>fin(true));
+  d.addEventListener("click",e=>{if(e.target===d||e.target.closest("#actX"))fin(true);else if(e.target.closest("[data-read]"))fin(false);});d.showModal();$("#actX").focus();}
 
 /* TUTOR-ENGINE:START */
 /* tutor: retrieval-augmented, grounded, Socratic.

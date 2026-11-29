@@ -57,6 +57,15 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | Agentic AI for one business function (marketing, operations, supply chain, management) | | A second agent lab in week 13. |
 | Canvas integration (LTI) | | Only if USF IT approves. Ask Dr. Uddin. |
 | Share Stanford course screenshots | Faisal | Reference for the build lab. |
+| UX: Account & AI key in sections | | Profile & password, AI connection (provider and model on top, which features work without a key, Checking / Connected / Couldn't connect states), Privacy & data. |
+| UX: Desk Tutor labels and context | | Open tutor / Close tutor; "Search course materials" in search mode; show the reading, its AI rule and prompts left; keep the place after a citation. |
+| UX: My Notes by week | | Group notes by week, "Jump to passage", a keyboard Add note button. |
+| UX: Discussion checklist | | Open on the current week; "Your post" and "Replies 0 of 2"; say when group replies become visible; moderation dialog shows the post and "Remove post". |
+| UX: Discount Desk contents panel | | "All 7 steps" opens Current / Complete / locked steps; preview a backup before restoring. |
+| UX: Lesson planner per week | | One week's four activities with student wording, AI rule, points, tries and tolerance together; Preview as student; unsaved-changes state; term-wide participation in its own section. |
+| UX: Roster in three tabs | | Students, Teaching team, Class settings; copy buttons with expiry on invites and reset links; explain each export; delete and disable in a row menu with named confirm dialogs. |
+| UX: TA review surface | | Evidence, rubric and feedback on one screen; Save draft / Send to faculty / Release kept separate; routed grades show why and who acts next. |
+| UX: Reviewer tour as a panel | | Back / Next / Exit instead of stacked overlays; demo-only controls out of classroom menus. |
 
 ## Ground rules for features
 

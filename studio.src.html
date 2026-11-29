@@ -44,6 +44,32 @@ body.out .side{display:none}
 .nv:hover{background:var(--usf-d)}
 .nv.on{background:#fff;color:var(--link);font-weight:600}
 .side .grp{font-size:12px;opacity:.7;padding:12px 10px 4px}
+.side .grp{text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.wtree{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px 8px;padding-left:8px;border-left:1px solid rgba(255,255,255,.22)}
+.wtw{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;color:#fff;padding:7px 8px;border-radius:8px}
+.wtw:hover{background:var(--usf-d)}.wtw.on{background:#fff;color:var(--link)}
+.wtw .wn{font-size:12.5px;font-weight:700;white-space:nowrap}.wtw .wl{font-size:13px;opacity:.92;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wtw .ws{margin-top:2px}
+.ws{display:inline-block;font-size:11.5px;font-weight:700;line-height:1;padding:3px 7px;border-radius:999px;background:var(--soft,#eef2ef);color:var(--ink)}
+.ws.done{background:var(--usf);color:#fff}.ws.now{background:var(--lime);color:var(--usf-dd)}.ws.inprog{background:color-mix(in srgb,var(--lime) 45%,#fff);color:var(--usf-dd)}.ws.todo,.ws.later{background:rgba(127,127,127,.16);color:inherit}
+.side .ws.todo,.side .ws.later{background:rgba(255,255,255,.16);color:#fff}
+.wsteps{list-style:none;margin:2px 0 6px;padding:0 0 0 6px;display:flex;flex-direction:column;gap:1px}
+.wsteps button{display:grid;grid-template-columns:16px 52px minmax(0,1fr);align-items:center;gap:6px;width:100%;text-align:left;color:#fff;padding:5px 6px;border-radius:6px;font-size:13px}
+.wsteps button:hover{background:var(--usf-d)}.wsteps .si{font-size:12px;opacity:.85}.wsteps .sn{font-weight:700}.wsteps .st{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
+.wsteps button.nx{background:rgba(255,255,255,.12)}.wsteps button.nx .si{color:var(--lime);opacity:1}.wsteps button.d .st{opacity:.65}
+.wall{color:#fff;font-size:12.5px;text-decoration:underline;text-underline-offset:3px;text-align:left;padding:4px 8px;opacity:.85}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pcset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}.pcset label{display:block;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}.pcset label:has(input:checked){border-color:var(--usf);background:color-mix(in srgb,var(--lime) 18%,var(--sheet))}
+.sched{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--sheet)}
+.srow{display:grid;grid-template-columns:80px minmax(0,1fr) auto auto;gap:12px;align-items:center;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);color:inherit}
+.srow:last-child{border-bottom:0}.srow:hover{background:color-mix(in srgb,var(--lime) 18%,var(--sheet))}.srow.now{background:color-mix(in srgb,var(--lime) 28%,var(--sheet))}
+.srow .sw{font-weight:700;font-size:14px}.srow .stt b{display:block;font-size:15.5px}.srow .stt small{color:var(--muted);font-size:13px}.srow .sdue{font-size:13px;color:var(--muted);white-space:nowrap}
+.oldgrid>summary{cursor:pointer;font-size:14px;color:var(--muted);margin-top:4px}
+.mynow h3{font-size:22px;margin:4px 0 6px}.mynow .btn{align-self:flex-start;margin-top:6px}
+.awk{border-top:1px solid var(--line);padding:8px 0}.awk:first-of-type{border-top:0}
+.awk summary{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;cursor:pointer}
+.awk .sw{font-weight:700;font-size:14px}.awk ul{margin:8px 0 6px;padding-left:82px;font-size:14px;line-height:1.7;list-style:none}.awk .sn{display:inline-block;width:58px;font-weight:700}
+@media (max-width:640px){.srow{grid-template-columns:62px minmax(0,1fr);}.srow .sdue,.srow .ws{grid-column:2}.awk ul{padding-left:0}.awk summary{grid-template-columns:62px minmax(0,1fr)}.awk summary .ws{grid-column:2;justify-self:start}}
 .side .grow{flex:1}
 .who{display:flex;align-items:center;gap:10px;padding:10px;border-top:1px solid rgba(255,255,255,.16);margin-top:8px}
 .av{width:34px;height:34px;border-radius:50%;background:var(--gold);color:var(--usf-dd);display:grid;place-items:center;font:700 12.5px/1 var(--b);flex:none}
@@ -891,10 +917,31 @@ const compChip=k=>`<span class="chip"><i style="background:var(--c-${k})"></i>${
 
 /* =================== personas & nav =================== */
 const PERSONAS={
- student:{name:"Maya Ortiz",role:"Student",ini:"MO",nav:[["home","Home","home"],["week","This week","week"],["lessons","Lessons","lessons"],["practice","Practice","practice"],["build","App Builder","build"],["myprompts","My prompting","activity"],["skills","My skills","skills"],["tutor","AI tutor","tutor"],["grades","Grades & feedback","grades"]]},
+ student:{name:"Maya Ortiz",role:"Student",ini:"MO",nav:[["home","Home","home"],["lessons","Course schedule","lessons"],["myactivity","My activity","activity"],["grades","Grades & feedback","grades"],["practice","Practice tools","practice"],["build","App Builder","build"],["myprompts","My prompting","activity"],["skills","My skills","skills"],["tutor","Readings & tutor","tutor"]]},
  ta:{name:"Alex Rivera",role:"Teaching assistant",ini:"AR",nav:[["tahome","Overview","home"],["queue","Grading queue","queue"],["activity","Class activity","activity"],["risk","Students to check on","risk"],["pinsights","Prompt insights","activity"],["tutor","Course companion","tutor"],["features","Features","skills"]]},
  faculty:{name:"Dr. Nasir Uddin",role:"Faculty",ini:"NU",nav:[["fhome","Course overview","home"],["planner","Lesson planner","plan"],["calib","Grading calibration","calib"],["cohort","Cohort insights","cohort"],["pinsights","Prompt insights","activity"],["queue","Grading queue","queue"],["settings","AI & integrations","settings"],["features","Features","skills"]]}};
-function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";
+/* One name per step everywhere: Read, Check, Apply, Reflect */
+const STEP_NAME={read:"Read",practice:"Check",build:"Apply",lab:"Apply",reflect:"Reflect"};
+function wkStatus(w){const p=weekProgress(w),n=Math.round(p*4);if(p===1)return ["done","Complete"];if(n)return ["inprog",n+" of 4 done"];if(w===NOW)return ["now","This week"];return w<NOW?["todo","Not started"]:["later","Coming up"];}
+function weekTree(){const focus=ST.view==="week"?(ST.week||NOW):NOW;const ws=[...new Set([NOW-1,NOW,NOW+1,focus])].filter(w=>w>=1&&w<=14).sort((a,b)=>a-b);
+  return `<div class="wtree">${ws.map(w=>{const l=LV(w),[cls,st]=wkStatus(w),open=w===focus,here=ST.view==="week"&&w===(ST.week||NOW);const nextI=l.acts.findIndex(a=>!ST.done[a[0]]);
+    return `<div class="wt ${open?"open":""}"><button class="wtw ${here?"on":""}" data-go='{"view":"week","week":${w}}' ${here?'aria-current="page"':""} aria-expanded="${open}"><span class="wn">Week ${w}${w===NOW?" · now":""}</span><span class="wl">${esc(l.t)}</span><span class="ws ${cls}">${st}</span></button>
+    ${open?`<ol class="wsteps" aria-label="Week ${w} steps">${l.acts.map((a,i)=>{const d=!!ST.done[a[0]],nx=i===nextI,t=actSet(a[0]).title||a[2];const attr=a[1]==="read"||a[1]==="lab"?`data-open="${a[0]}"`:`data-step="${a[0]}"`;
+      return `<li><button ${attr} class="${d?"d":""} ${nx?"nx":""}" title="${esc(t)}"><span class="si" aria-hidden="true">${d?"✓":nx?"●":"○"}</span><span class="sn">${STEP_NAME[a[1]]}</span><span class="st">${esc(t.replace(/^Reading [0-9.]+: /,""))}</span><span class="sr-only">${d?", done":nx?", next":""}</span></button></li>`;}).join("")}</ol>`:""}</div>`;}).join("")}
+    <button class="wall" data-v="lessons">View all 14 weeks</button></div>`;}
+function studentSide(p){const nv=([v,l,ic])=>{const on=ST.view===v||(v==="practice"&&["prompt","trainer","agent","role"].includes(ST.view));return `<button class="nv ${on?"on":""}" data-v="${v}" ${on?'aria-current="page"':""}>${ICON[ic]}<span>${l}</span></button>`;};
+  const by=id=>p.nav.find(n=>n[0]===id),used=new Set(),take=ids=>ids.map(by).filter(Boolean).map(n=>{used.add(n[0]);return nv(n);}).join("");
+  const course=take(["home","lessons"]),work=take(["myactivity","grades","discuss"]),acct=take(["aikey"]);const tools=p.nav.filter(n=>!used.has(n[0])).map(nv).join("");
+  return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · Fall 2026</small></span></div>
+   <div class="grp">Course</div>${course}${weekTree()}
+   <div class="grp">Work &amp; feedback</div>${work}
+   <div class="grp">Tools &amp; resources</div>${tools}
+   <span class="grow"></span>
+   <button class="nv" data-act="tour">${ICON.info}<span>Reviewer tour</span></button>
+   <button class="nv" data-act="about">${ICON.info}<span>About this prototype</span></button>
+   <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>${acct}
+   <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;}
+function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";if(ST.persona==="student")return studentSide(p);
   return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · Fall 2026</small></span></div>
    ${p.nav.map(([v,l,ic])=>{const on=ST.view===v||(v==="practice"&&["prompt","trainer","agent","role"].includes(ST.view));return `<button class="nv ${on?"on":""}" data-v="${v}" ${on?'aria-current="page"':""}>${ICON[ic]}<span>${l}</span></button>`;}).join("")}
    <span class="grow"></span>
@@ -1047,7 +1094,7 @@ function vHome(){const xp=myXP(),lv=level(xp),cur=LV(NOW),p=weekProgress(NOW),co
   </div></div></div>`;}
 function actRow(l,a,i,next){let [id,type,t,xp,ex]=a;t=actSet(id).title||t;const done=!!ST.done[id];const isOpen=ST.opened[l.w]===id;
   const sub=type==="read"?"Read":type==="practice"?"1 question":type==="lab"?"Lab":type==="build"?"Submit your work":"2–3 sentences";
-  const S=actSet(id),rule=actRule(id,type),ai=[AI_CLS[rule],type==="reflect"&&rule==="no"?"Your own words":AI_LABEL[rule]],phase=type==="read"?"Learn":type==="practice"?"Test yourself":type==="reflect"?"Reflect":"Assignment";xp=actPoints(a);
+  const S=actSet(id),rule=actRule(id,type),ai=[AI_CLS[rule],type==="reflect"&&rule==="no"?"Your own words":AI_LABEL[rule]],phase=STEP_NAME[type];xp=actPoints(a);
   const label=done?(isOpen?"Close":"Review"):type==="read"?"Read":type==="practice"?"Answer":type==="lab"?"Open lab":type==="build"?"Submit":"Write";
   return `<div class="act ${done?"done":""} ${next?"next":""} ${isOpen?"open":""}"><span class="ic">${done?ICON_OK:`<span class="num">${i+1}</span>`}</span><span class="t"><b>${esc(t)}${next?' <span class="nextpill">Next</span>':""}</b><small><span class="phase">${phase}</span> · ${sub}${type==="read"&&ex.more&&ex.more.length?` + ${ex.more.length} more in the reader`:""}${done?" · done":""} <span class="airule ${ai[0]}">${ai[1]}</span>${S.maxPrompts?` <span class="airule lim" title="Tutor prompts allowed while you work on this">Tutor: ${S.maxPrompts} prompts</span>`:""}${S.note?`<span class="actnote">${esc(S.note)}</span>`:""}</small></span><span class="xp">+${xp} XP</span>
    <button class="btn sm ${done||!next?"alt":""}" data-open="${id}" aria-expanded="${isOpen}">${isOpen&&!done?"Close":label}</button></div>${isOpen?actPanel(l,a):""}`;}
@@ -1083,15 +1130,29 @@ function vWeek(){const w=ST.week||NOW,l=LV(w);const nextI=l.acts.findIndex(a=>!S
    <div class="chips">${l.comps.map(compChip).join(" ")}${l.ag.map(a=>`<span class="chip">${esc(AGN[a])}</span>`).join("")}</div></div>
    <div class="xpbar" aria-label="${Math.round(weekProgress(w)*100)}% of this week's quest"><i style="width:${weekProgress(w)*100}%"></i></div>
    ${weekDone(w)}
-   <section><h3 style="font-size:18px;margin-bottom:6px">Weekly quest <span class="small soft" style="font-weight:400">· 4 steps, in order</span></h3><p class="small soft" style="margin:0 0 10px">Read first and check yourself, then do the assignment. Practice tools below help you prepare.</p>
-   <div class="chips wfil" role="group" aria-label="Show">${[["all","All"],["learn","Learn"],["practice","Practice"],["do","Assignment"]].map(([k,n])=>`<button class="chip ${(ST.wfilter||"all")===k?"on":""}" data-wf="${k}" aria-pressed="${(ST.wfilter||"all")===k}">${n}</button>`).join("")}</div>
-   <div class="acts">${l.acts.map((a,i)=>[a,i]).filter(([a])=>{const f=ST.wfilter||"all";return f==="all"||f===(a[1]==="read"?"learn":a[1]==="practice"?"practice":"do");}).map(([a,i])=>actRow(l,a,i,i===nextI)).join("")||'<p class="small soft">Nothing in this group this week.</p>'}</div></section>
-   ${["all","practice"].includes(ST.wfilter||"all")?weekPractice(w):""}
+   <section><h3 style="font-size:18px;margin-bottom:6px">This week's 4 steps <span class="small soft" style="font-weight:400">· in order</span></h3><p class="small soft" style="margin:0 0 10px">Read, check yourself, apply it in the assignment, then reflect. The practice tools below are optional.</p>
+   <div class="chips wfil" role="group" aria-label="Show">${[["all","All"],["read","Read"],["practice","Check"],["do","Apply"],["reflect","Reflect"]].map(([k,n])=>`<button class="chip ${(ST.wfilter||"all")===k?"on":""}" data-wf="${k}" aria-pressed="${(ST.wfilter||"all")===k}">${n}</button>`).join("")}</div>
+   <div class="acts">${l.acts.map((a,i)=>[a,i]).filter(([a])=>{const f=ST.wfilter||"all";return f==="all"||f===(a[1]==="read"?"read":a[1]==="practice"?"practice":a[1]==="reflect"?"reflect":"do");}).map(([a,i])=>actRow(l,a,i,i===nextI)).join("")||'<p class="small soft">Nothing in this group this week.</p>'}</div></section>
+   ${(ST.wfilter||"all")==="all"?weekPractice(w):""}
    <div style="display:flex;gap:10px;flex-wrap:wrap">${w>1?`<button class="btn alt" data-go='{"view":"week","week":${w-1}}'>← Week ${w-1}</button>`:""}${w<14?`<button class="btn alt" data-go='{"view":"week","week":${w+1}}'>Week ${w+1} →</button>`:""}</div></div>`;}
 function weekPractice(w){const items=[...PROMPT_TASKS.filter(t=>t.week===w).map(t=>["prompt","Prompt Lab: "+t.title,{ptask:t.id}]),...TRAINERS.filter(t=>t.week===w).map(t=>["trainer","Tool Trainer: "+t.title,{tr:t.id}]),...(w>=11&&w<=13?[["agent","Agent Builder",{}]]:[])];
-  if(!items.length)return "";return `<div class="tryit"><b>Try it</b>${items.map(([v,l,x])=>`<button class="link" data-try='${esc(JSON.stringify({v,...x}))}'>${esc(l)}</button>`).join("")}</div>`;}
-function vLessons(){return `<div class="page"><h2>Lessons</h2><p class="soft lede">Each week builds 2–3 skills.</p>
-  <div class="weeks">${LESSONS.map(l=>{const p=weekProgress(l.w);return `<button class="wk ${l.w===NOW?"now":""} ${p===1?"allok":""}" aria-label="Week ${l.w}: ${esc(l.t)}, ${Math.round(p*4)} of 4 done" data-go='{"view":"week","week":${l.w}}'><span class="num" aria-hidden="true">${l.w}</span><span class="body"><span class="top small soft"><span>${l.w===NOW?"This week, ":""}${Math.round(p*4)} of 4 done</span></span><h3>${esc(l.t)}</h3><span class="prog"><i style="width:${p*100}%"></i></span></span></button>`;}).join("")}</div></div>`;}
+  if(!items.length)return "";return `<div class="tryit"><b>Optional practice</b>${items.map(([v,l,x])=>`<button class="link" data-try='${esc(JSON.stringify({v,...x}))}'>${esc(l)}</button>`).join("")}</div>`;}
+function vLessons(){return `<div class="page"><h2>Course schedule</h2><p class="soft lede">All 14 weeks. Each has the same four steps: Read, Check, Apply, Reflect.</p>
+  <div class="sched" role="list">${LESSONS.map(l=>{const [cls,st]=wkStatus(l.w);return `<button role="listitem" class="srow ${l.w===NOW?"now":""}" data-go='{"view":"week","week":${l.w}}'><span class="sw">Week ${l.w}</span><span class="stt"><b>${esc(l.t)}</b><small>Apply: ${esc(actSet(l.acts[2][0]).title||l.acts[2][2])}</small></span><span class="sdue">Due ${esc(l.due)}</span><span class="ws ${cls}">${st}</span></button>`;}).join("")}</div>
+  <details class="oldgrid"><summary>Show as cards</summary>
+  <div class="weeks">${LESSONS.map(l=>{const p=weekProgress(l.w);return `<button class="wk ${l.w===NOW?"now":""} ${p===1?"allok":""}" aria-label="Week ${l.w}: ${esc(l.t)}, ${Math.round(p*4)} of 4 done" data-go='{"view":"week","week":${l.w}}'><span class="num" aria-hidden="true">${l.w}</span><span class="body"><span class="top small soft"><span>${l.w===NOW?"This week, ":""}${Math.round(p*4)} of 4 done</span></span><h3>${esc(l.t)}</h3><span class="prog"><i style="width:${p*100}%"></i></span></span></button>`;}).join("")}</div></details></div>`;}
+function vMyActivity(){const l=LV(NOW),nextI=l.acts.findIndex(a=>!ST.done[a[0]]),doneN=l.acts.filter(a=>ST.done[a[0]]).length;
+  const stepLine=a=>{const id=a[0],d=!!ST.done[id];if(d)return "Done";if(a[1]==="lab"){const ls=LS.labStatus&&LS.labStatus();return ls?ls.txt:"Not started";}if(a[1]==="practice"){const q=ST.quiz["w"+NOW];return q?(q.ok?"Answered correctly":"Tried, not correct yet"):"Not started";}if(a[1]==="reflect"||a[1]==="build"){return (ST.reflect[id]||"").trim()?"Draft saved, not submitted":"Not started";}return "Not started";};
+  const btnFor=a=>a[1]==="read"||a[1]==="lab"?`data-open="${a[0]}"`:`data-step="${a[0]}"`;const nx=nextI>=0?l.acts[nextI]:null;
+  let comp={};try{comp=(LS.compState&&LS.compState())||JSON.parse(localStorage.getItem("cai-companion-v1")||"{}")||{};}catch(e){}const mins=Math.round(Object.values(comp.time||{}).reduce((a,b)=>a+b,0)/60);const notes=(comp.notes||[]).length;const earned=BADGES.filter(b=>b.test());
+  return `<div class="page"><h2>My activity</h2>
+  <section class="card mynow"><span class="soft small">Week ${NOW} · due ${esc(l.due)}</span><h3>${esc(l.t)}</h3><p><b>${doneN} of 4 steps done.</b> ${l.acts.map(a=>`${STEP_NAME[a[1]]} ${ST.done[a[0]]?"✓":"○"}`).join(" · ")}</p>
+   ${nx?`<button class="btn" ${btnFor(nx)}>Continue: ${STEP_NAME[nx[1]]}, ${esc(actSet(nx[0]).title||nx[2])}</button>`:`<p class="ok"><b>This week is done.</b></p>${NOW<14?`<button class="btn alt" data-go='{"view":"week","week":${NOW+1}}'>Preview week ${NOW+1}</button>`:""}`}</section>
+  <section class="card"><h3>This week</h3><div class="tw"><table class="t"><tr><th>Step</th><th>Activity</th><th>Status</th><th>Points</th></tr>${l.acts.map(a=>`<tr><td><b>${STEP_NAME[a[1]]}</b></td><td><button class="link" ${btnFor(a)}>${esc(actSet(a[0]).title||a[2])}</button></td><td><span class="ws ${ST.done[a[0]]?"done":"todo"}">${esc(stepLine(a))}</span></td><td>${actPoints(a)}</td></tr>`).join("")}</table></div>
+   <p class="tiny soft">Done means it counts toward your weekly progress. Official grades and TA feedback are in <button class="link" data-v="grades">Grades &amp; feedback</button>.</p></section>
+  <section class="card"><h3>All weeks</h3>${LESSONS.map(w=>{const [cls,st]=wkStatus(w.w);return `<details class="awk"${w.w===NOW?" open":""}><summary><span class="sw">Week ${w.w}</span><span class="stt">${esc(w.t)}</span><span class="ws ${cls}">${st}</span></summary><ul>${w.acts.map(a=>`<li><span class="sn">${STEP_NAME[a[1]]}</span> ${esc(actSet(a[0]).title||a[2])} <span class="soft">· ${ST.done[a[0]]?"done":"not done"}</span></li>`).join("")}</ul><button class="link" data-go='{"view":"week","week":${w.w}}'>Open week ${w.w}</button></details>`;}).join("")}</section>
+  <section class="card"><h3>Study history</h3><div class="stats" style="grid-template-columns:repeat(4,1fr)"><div class="stat"><span>Reading time</span><b>${mins} min</b></div><div class="stat"><span>Notes</span><b>${notes}</b></div><div class="stat"><span>Week streak</span><b>${weekStreak()}</b></div><div class="stat"><span>Badges</span><b>${earned.length} of ${BADGES.length}</b></div></div>
+   ${earned.length?`<p class="small">Earned: ${earned.map(b=>esc(b.n)).join(", ")}.</p>`:'<p class="small soft">No badges yet. They come from finishing weeks and checks.</p>'}</section></div>`;}
 function vSkills(){const comps=myComps();const cohort={};COMPS.forEach(([k])=>{cohort[k]=Math.round(COHORT.reduce((s,x)=>s+x.comps[k],0)/COHORT.length);});
   const agDone=s=>LESSONS.some(l=>l.ag.includes(s)&&ST.done[`w${l.w}-build`]||l.ag.includes(s)&&ST.done[`w${l.w}-lab`]);
   return `<div class="page"><h2>My skills</h2>
@@ -1246,6 +1307,9 @@ function getSample(){return aiReady.then(()=>makeAI());}
 let CMT=null;useCap("comments").then(c=>{CMT=c;if(c&&ST.persona)render();});
 let sampleOK=false;aiReady.then(()=>{sampleOK=!!AI.provider;if(ST.persona)render();});
 window.LS={sampleReady:async()=>!!(await getSample()),now:()=>NOW,
+  goWeek:(w,next)=>{const l=LV(w);if(!l)return;const ex={week:w};if(next)ex.opened=Object.assign({},ST.opened,{[w]:l.acts[1][0]});go("week",ex);},
+  labStatus:()=>{let st=null;try{st=window.CAI_LAB?window.CAI_LAB.load():JSON.parse(localStorage.getItem("discount-desk-v1")||"null");}catch(e){}const n=st&&st.done?Object.keys(st.done).length:0;
+    if(ST.done["w12-lab"]||(st&&st.submittedAt))return {txt:window.CAI_LAB?"Submitted to your TA":"Finished",ok:true};return n?{txt:n+" of 7 steps, draft saved",ok:false}:null;},
   sample:async(input,opts)=>{const s=await getSample();if(!s)throw {code:"not_granted",message:"Claude is not available here."};
     const i=typeof input==="string"?String(input):JSON.parse(JSON.stringify(input));const o={};if(opts){if(opts.modelTier)o.modelTier=String(opts.modelTier);if(opts.cache===false)o.cache=false;if(typeof opts.onText==="function"){const f=opts.onText;o.onText=u=>{try{f({text:u.text,delta:u.delta});}catch(e){}};}}
     if(ST.persona==="student"){const lim=promptLimit();if(lim&&lim.used>=lim.max)throw {code:"prompt_limit",message:`This week's assignment (${lim.title}) allows ${lim.max} tutor prompts, and you have used them. You can still search the readings.`};logEvent("asked","tutor",NOW);try{const lastU=Array.isArray(i)?[...i].reverse().find(m=>m.role==="user"):null;const mm=lastU&&/\nSTUDENT: ([\s\S]+)$/.exec(String(lastU.content));if(mm)logPrompt("tutor",mm[1].trim());}catch(_){}const note=learnerNote();if(note&&Array.isArray(i)&&i[0]&&i[0].role==="user")i[0]={role:"user",content:i[0].content+"\n\nSTUDENT NOTE (use it to choose hints; never mention it): "+note};}
@@ -1258,13 +1322,13 @@ window.LS={sampleReady:async()=>!!(await getSample()),now:()=>NOW,
   user:()=>{const p=PERSONAS[ST.persona];if(!p)return null;const n=p.name.split(" ");return {first:n[0],last:n.slice(1).join(" ")};}};
 
 /* =================== router =================== */
-const TITLES={home:"Home",week:"This week",lessons:"Lessons",skills:"My skills",tutor:"AI tutor and readings",grades:"Grades & feedback",tahome:"Overview",queue:"Grading queue",activity:"Class activity",risk:"Students to check on",fhome:"Course overview",planner:"Lesson planner",calib:"Grading calibration",cohort:"Cohort insights",settings:"AI & integrations",lab:"Discount Desk lab",practice:"Practice",build:"App Builder",myprompts:"My prompting",pinsights:"Prompt insights",verify:"Fact-check the AI",prompt:"Prompt Lab",trainer:"Tool Trainer",agent:"Agent Builder",role:"Client meeting",features:"Features"};
+const TITLES={home:"Home",week:"This week",lessons:"Course schedule",myactivity:"My activity",skills:"My skills",tutor:"AI tutor and readings",grades:"Grades & feedback",tahome:"Overview",queue:"Grading queue",activity:"Class activity",risk:"Students to check on",fhome:"Course overview",planner:"Lesson planner",calib:"Grading calibration",cohort:"Cohort insights",settings:"AI & integrations",lab:"Discount Desk lab",practice:"Practice",build:"App Builder",myprompts:"My prompting",pinsights:"Prompt insights",verify:"Fact-check the AI",prompt:"Prompt Lab",trainer:"Tool Trainer",agent:"Agent Builder",role:"Client meeting",features:"Features"};
 function render(){const out=!ST.persona;document.body.classList.toggle("out",out);$("#signin").innerHTML=out?vSignin():"";$(".app").classList.toggle("hidden",out);if(out)return;
   $("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(ST.view==="week"?`Week ${ST.week||NOW}`:TITLES[ST.view]||"");
   if(ST.view==="lab"){showPane("lab");if(deskFor!=="maya")mountDesk();return;}
   if(ST.view==="tutor"){showPane("read");readBar();loadComp(ST.readHash);return;}
   showPane("view");const v=ST.view;
-  $("#view").innerHTML=v==="home"?vHome():v==="week"?vWeek():v==="lessons"?vLessons():v==="skills"?vSkills():v==="grades"?vGrades():v==="tahome"?vTaHome():v==="queue"?vQueue():v==="activity"?vActivity():v==="risk"?vRisk():v==="fhome"?vFacHome():v==="planner"?vPlanner():v==="calib"?vCalib():v==="cohort"?vCohort():v==="settings"?vSettings():v==="practice"?vPractice():v==="prompt"?vPrompt():v==="trainer"?vTrainer():v==="agent"?vAgent():v==="role"?vRole():v==="features"?vFeatures():v==="build"?vBuild():v==="myprompts"?vMyPrompts():v==="pinsights"?vPInsights():v==="verify"?vVerify():vHome();
+  $("#view").innerHTML=v==="home"?vHome():v==="week"?vWeek():v==="lessons"?vLessons():v==="myactivity"?vMyActivity():v==="skills"?vSkills():v==="grades"?vGrades():v==="tahome"?vTaHome():v==="queue"?vQueue():v==="activity"?vActivity():v==="risk"?vRisk():v==="fhome"?vFacHome():v==="planner"?vPlanner():v==="calib"?vCalib():v==="cohort"?vCohort():v==="settings"?vSettings():v==="practice"?vPractice():v==="prompt"?vPrompt():v==="trainer"?vTrainer():v==="agent"?vAgent():v==="role"?vRole():v==="features"?vFeatures():v==="build"?vBuild():v==="myprompts"?vMyPrompts():v==="pinsights"?vPInsights():v==="verify"?vVerify():vHome();
   bindView();}
 function go(v,extra){const changed=ST.view!==v||!!(extra&&extra.week&&extra.week!==ST.week);Object.assign(ST,{view:v},extra||{});save();document.body.classList.remove("navopen");
   const run=()=>{render();window.scrollTo(0,0);const vw=$("#view");if(changed&&vw){vw.classList.add("enter");clearTimeout(go.t);go.t=setTimeout(()=>vw.classList.remove("enter"),1300);}const h=$("#view h2");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}};
@@ -1300,6 +1364,7 @@ document.addEventListener("click",e=>{
     if(act[1]==="read"){if(!ST.done[id]){ST.done[id]=true;logEvent("completed",id,w);toast(`+${act[3]} XP`);}openReading("r-"+act[4].read);return;}
     if(act[1]==="lab"){logEvent("started",id,w);openLab();return;}
     ST.opened[w]=ST.opened[w]===id?null:id;ST.week=w;save();render();setTimeout(()=>{const pn=$(".panel.inl");if(pn)pn.scrollIntoView({block:"nearest",behavior:"smooth"});const ta=$("#txt");if(ta&&!ta.value)ta.focus({preventScroll:true});},30);return;}
+  const sp=e.target.closest("[data-step]");if(sp){const id=sp.dataset.step,w=+id.split("-")[0].slice(1);go("week",{week:w,opened:Object.assign({},ST.opened,{[w]:id})});setTimeout(()=>{const pn=$(".panel.inl");if(pn)pn.scrollIntoView({block:"nearest"});},350);return;}
   const wfl=e.target.closest("[data-wf]");if(wfl){ST.wfilter=wfl.dataset.wf;save();render();return;}
   const gst=e.target.closest("[data-gstep]");if(gst){const [k,j]=gst.dataset.gstep.split("|");((ST.gs=ST.gs||{})[k]=ST.gs[k]||{})[j]=gst.checked;save();return;}
   const gck=e.target.closest("[data-gcheck]");if(gck){const k=gck.dataset.gcheck,S=actSet(k),v=(($("#gans")||{}).value||"").trim();if(!v){toast("Type your answer first");return;}const prev=(ST.gc||{})[k];const tries=(prev?prev.tries:0)+1;gck.disabled=true;checkAnswer(k,v).then(ok=>{if(ok===null){gck.disabled=false;return;}

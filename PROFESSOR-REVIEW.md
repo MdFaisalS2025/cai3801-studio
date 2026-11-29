@@ -48,3 +48,14 @@ No citations or videos were invented. Every recording link points to an existing
 - [ ] Choose a section and a week (Week 12 fits the Agentic AI module).
 - [ ] Have a TA run one full case per state and grade it with the script.
 - [ ] After the pilot, compare the class report's mistake counts with what you saw in the Q4/Q7 answers.
+
+## 7. Canvas check, 29 November 2026
+
+The Studio readings were compared with every module, assignment, lab document and announcement in the Canvas course. Readings now follow Canvas, with these open questions:
+
+- [ ] **Lab states disagree in Canvas.** The Predictive and Prescriptive lab assigns M to R New York and S to Z California. The Discount Guardrail Agent lab document says M to R Illinois and S to Z Florida, and says it is "the same as Lab 2". The Studio and the Discount Desk use New York and California. Which is right?
+- [ ] **Dashboard filters.** Reading 6.2 said the State filter applies to the KPIs, Segments and What-If. The dashboard lab says the KPI cards only. The reading now follows the lab.
+- [ ] **Guardrail decisions.** Reading 7.4 said "approve, counter or escalate". The lab's rule book uses APPROVED, ESCALATE (offer the cap today) and NO POLICY. The reading now follows the rule book.
+- [ ] **Final project.** Reading 9.1 now describes Part 1 (regional dashboard, control total $2,297,201) and Part 2 (Pricing Desk agent, minimum price increase). The old "reconciliation checkpoint in Week 13" milestone isn't in Canvas. Confirm the milestones.
+- [ ] **New readings to review:** 4.4 Segments and KPI Cards (from the descriptive lab's Parts 3 and 4) and 7.5 Build the Guardrail Agent in Make (from the final weekly lab).
+- [ ] **"Make the call" cases.** Nine readings now include a short decision: the student commits, sees an AI suggestion, then makes a final call. Seven AI suggestions are wrong and two are right, on purpose. The cases use course numbers or are clearly hypothetical; check that each answer matches how you teach it.

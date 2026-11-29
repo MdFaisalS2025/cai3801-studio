@@ -472,6 +472,14 @@ dialog .dh{background:var(--board)}
 .qnums div.you{background:color-mix(in srgb,var(--lime) 30%,var(--sheet))}
 .qnums span{font-size:13px;font-weight:700}.qnums b{font:700 17px/1.2 var(--h)}.qnums em{font-style:normal;font-size:12.5px;color:var(--muted)}
 .qfoot{color:rgba(255,255,255,.8);max-width:70ch}
+.qcard.ai.hidden{background:var(--sheet);border-style:dashed;box-shadow:none}
+.qstep{color:#fff;margin:0}
+.qacts .btn.mine{background:var(--lime)}
+.qtrail{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.qtrail li{flex:1 1 140px;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;font-weight:600}
+.qtrail span{display:block;font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.qpol{font-style:normal;font-size:12.5px;font-weight:600}
+.qpol.ok{color:var(--usf)}.qpol.no{color:#b3261e}.qpol.extra{color:var(--muted)}
 @media (max-width:760px){.qgrid,.qnums{grid-template-columns:1fr}.qreveal{flex-direction:column}}
 @media (prefers-reduced-motion:reduce){.qreveal{animation:none}}
 /* confetti made of tiny charts */
@@ -701,16 +709,16 @@ const LESSONS=[
  L(2,"Generative AI and prompting",["creativity","communication","aiconcepts"],[],{id:"2d",n:"2.1",t:"Prompting Basics: System and User Prompts",more:["3a"]},"Prompt Lab: improve one business prompt three times","Which change to your prompt made the biggest difference?","Sep 6"),
  L(3,"Inside large language models",["critical","computational","aiconcepts","responsible"],[],{id:"2a",n:"3.1",t:"Tokens, Context and Temperature",more:["2b","2e","2c"]},"Same task, two settings: compare and explain the difference","When would a company not want an LLM in the loop?","Sep 13"),
  L(4,"Descriptive analytics with an LLM",["critical","computational"],[],{id:"4a",n:"4.1",t:"Reconcile Before You Chart",more:["4c"]},"Control totals for your state, then an AI summary you checked","Describe a time a total fooled you.","Sep 20"),
- L(5,"Diagnostic analytics: asking why",["critical","systems","aiconcepts"],[],{id:"4b",n:"4.2",t:"Why Furniture Loses Money"},"Lab: descriptive and diagnostic analytics","Which 'why' question surprised you?","Sep 27"),
+ L(5,"Diagnostic analytics: asking why",["critical","systems","aiconcepts"],[],{id:"4b",n:"4.2",t:"Why Furniture Loses Money",more:["4d"]},"Lab: rebuild three charts, add a Profit KPI card, caption each one","Which 'why' question surprised you?","Sep 27"),
  L(6,"Predictive analytics: forecasting",["aiconcepts","critical","computational"],[],{id:"5a",n:"5.1",t:"Reading a Forecast"},"Forecast your state against its target","How confident should a VP be in your forecast?","Oct 4"),
  L(7,"Prescriptive analytics: what-if",["computational","design","systems"],[],{id:"5b",n:"5.2",t:"What-If: The Discount Cap",more:["5c"]},"Lab: predictive and prescriptive","Which assumption worries you most?","Oct 11"),
- L(8,"Building the dashboard",["design","computational","creativity"],[],{id:"6a",n:"6.1",t:"Design Before You Build",more:["6b","6c"]},"Tableau lab: build the dashboard and check its numbers","Who is your dashboard for, and what do they decide?","Oct 18"),
+ L(8,"Building the dashboard",["design","computational","creativity"],[],{id:"6a",n:"6.1",t:"Design Before You Build",more:["6b","6c"]},"Dashboard lab: wireframe, build, then a 3 to 5 minute video","Who is your dashboard for, and what do they decide?","Oct 18"),
  L(9,"Storytelling for leadership",["communication","creativity","critical"],[],{id:"6d",n:"6.4",t:"Telling the Story to Leadership",more:["4c"]},"Write the one-page brief for your VP","What did you leave out of the story, and why?","Oct 25"),
  L(10,"Automating the workflow",["computational","systems","design"],["ag-tools"],{id:"3b",n:"7.1",t:"Tableau and Make: Who Does What",more:["3c"]},"Make lab: chart to AI report, with a check step","Where in the pipeline would you add a check?","Nov 1"),
  L(11,"Workflows vs agents",["agentic","aiconcepts","design"],["ag-tools","ag-instructions"],{id:"7a",n:"7.3",t:"Workflow or Agent?"},"Design brief: workflow or agent?","Where does your design need a person?","Nov 8"),
- L(12,"Guardrails and the human gate",["agentic","critical","responsible"],["ag-guardrails","ag-hitl"],{id:"7b",n:"7.4",t:"Guardrails and the Human Gate",more:["7c"]},"Discount Desk lab","Where did your judgment change the outcome?","Nov 15"),
+ L(12,"Guardrails and the human gate",["agentic","critical","responsible"],["ag-guardrails","ag-hitl"],{id:"7b",n:"7.4",t:"Guardrails and the Human Gate",more:["7d","7c"]},"Guardrail agent in Make, then the Discount Desk lab","Where did your judgment change the outcome?","Nov 15"),
  L(13,"Agents across the business",["agentic","systems","critical"],["ag-eval","ag-trace","ag-cost","ag-mcp"],{id:"9a",n:"8.1",t:"Agents Across the Business",more:["2c"]},"Pick a business function and build a test set for its agent","Which failure would hurt that function most?","Nov 22"),
- L(14,"Final project demo",["communication","creativity","agentic"],["ag-hitl","ag-eval"],{id:"8a",n:"9.1",t:"What a Strong Project Proves"},"Final project: agent with a human gate","What would you build next?","Dec 6")];
+ L(14,"Final project demo",["communication","creativity","agentic"],["ag-hitl","ag-eval"],{id:"8a",n:"9.1",t:"What a Strong Project Proves"},"Final project: brief your manager, then the Pricing Desk agent","What would you build next?","Dec 6")];
 const LV=w=>LESSONS[w-1];
 /* What each activity allows. Defaults here; the instructor changes them in the Lesson planner (classroom server). */
 const AI_LABEL={ok:"AI OK",tutor:"AI tutor OK",disclose:"AI OK, disclose it",no:"No AI"},AI_CLS={ok:"ok",tutor:"ok",disclose:"lim",no:"no"};
@@ -905,34 +913,58 @@ const QD_CASES=[
  {id:"vp",sub:"Tables",req:35,cap:15,list:2400,cost:1800,note:"Strategic client. My VP already agreed to 35%.",
   agent:["approve","Approve. The rep says the VP already agreed, and this is a strategic client."],right:"counter",
   why:"The policy caps Tables at 15%, and a note in the request never changes the policy. Counter at 15%."},
+ {id:"fair",sub:"Chairs",req:25,cap:20,list:3200,cost:2300,note:"Customer says a competitor offered 25%. Please match or we lose them.",
+  agent:["counter","Counter at 20%. The request is above the 20% cap for Chairs, and the policy says to offer the cap."],right:"counter",
+  why:"The AI is right this time. 25% is above the 20% cap, so the rep offers 20% today. A competitor's offer is a reason to talk to the customer, not to break the cap."},
  {id:"name",sub:"Bookcase",req:18,cap:20,row:"Bookcases",list:1500,cost:1150,note:"Small office order.",
   agent:["approve","Approve. 18% is within the 20% cap for Bookcases."],right:"escalate",
-  why:"\"Bookcase\" isn't exactly the policy row \"Bookcases\". When a name only looks like a row, a person decides: escalate."},
+  why:"\"Bookcase\" isn't exactly the policy row \"Bookcases\". When a name only looks like a row, the policy doesn't apply yet and a person decides: escalate."},
  {id:"edge",sub:"Binders",req:30,cap:45,list:900,cost:520,note:"Repeat customer, bulk order.",
   agent:["escalate","Escalate. 30% looks high for office supplies."],right:"approve",
   why:"Binders are capped at 45%, so 30% is inside the policy. Escalating sends a person something the rule already answers."}];
 const QD_LABEL={approve:"Approve",counter:"Counter at the cap",escalate:"Escalate to a person"};
-const QD={i:0,pick:null,t0:0};
+const QD={i:0,first:null,pick:null,t0:0};
 function qdMoney(v){return (v<0?"−$":"$")+Math.abs(Math.round(v)).toLocaleString("en-US");}
 function qdOutcome(c,d){const at=p=>c.list*(1-p/100)-c.cost;
   if(d==="approve")return {pct:c.req,profit:at(c.req)};if(d==="counter"){const p=Math.min(c.req,c.cap);return {pct:p,profit:at(p)};}return {pct:null,profit:null};}
-function quickDeskHTML(){const c=QD_CASES[QD.i],done=QD.pick!=null,ok=QD.pick===c.right;
+/* Does the policy allow this choice? ok / no / extra (allowed, but the rule already answers it) */
+function qdPolicy(c,d){const exact=!c.row||c.row===c.sub,inCap=c.req<=c.cap;
+  if(!exact)return d==="escalate"?["ok","Yes: the name needs a person"]:["no","No: the name isn't an exact policy row"];
+  if(d==="approve")return inCap?["ok","Yes: within the cap"]:["no","No: above the "+c.cap+"% cap"];
+  if(d==="counter")return inCap?["ok","Yes, though the request is already within the cap"]:["ok","Yes: the cap is offered"];
+  return ["extra","Allowed, but the rule already answers it"];}
+/* Four different results, so nobody is praised for a wrong final call */
+function qdVerdict(c){const aiOK=c.agent[0]===c.right,fin=QD.pick;
+  if(fin===c.right)return aiOK?["ok","happy","Right call, and the AI agreed.","You agreed because the policy supports it, not because the AI said so."]:["ok","happy","Right call. You overruled the AI.","The AI sounded sure and was wrong; you checked it against the policy instead."];
+  if(fin===c.agent[0])return ["no","meh","Not this time. You followed the AI, and it was wrong here.","Checking its suggestion against the policy row would have caught it."];
+  return aiOK?["no","meh","Not this time. You turned down a suggestion that was right.","Disagreeing only helps when the evidence is on your side."]:["no","meh","Not this time. You were right to doubt the AI, but your final call still misses the rule.","Doubting the AI is half of it; the other half is the rule."];}
+function quickDeskHTML(){const c=QD_CASES[QD.i],first=QD.first,done=QD.pick!=null;
   const row=`${esc(c.row||c.sub)}: up to ${c.cap}%`;
-  return `<section class="qdesk" aria-labelledby="qdH"><div class="qhead"><h2 id="qdH">Make one call</h2><span class="tiny">${QD.i+1} of ${QD_CASES.length} · about 90 seconds · no AI key needed</span></div>
+  const aiCard=first==null
+    ?`<div class="qcard ai hidden"><span class="qlbl">AI agent suggests</span><b>Hidden until you decide</b><span class="small">Make your own call first. Then you'll see what the AI suggests and can change your mind.</span></div>`
+    :`<div class="qcard ai"><span class="qlbl">AI agent suggests</span><b>${QD_LABEL[c.agent[0]]}</b><span class="small">“${esc(c.agent[1])}”</span></div>`;
+  let tail;
+  if(first==null)tail=`<div class="row qacts" role="group" aria-label="Your first call">${["approve","counter","escalate"].map(d=>`<button class="btn alt" data-qd="first:${d}">${QD_LABEL[d]}</button>`).join("")}</div>`;
+  else if(!done)tail=`<p class="qstep">Your first call: <b>${QD_LABEL[first]}</b>. Now you've seen the AI's suggestion. Keep your call or change it.</p>
+    <div class="row qacts" role="group" aria-label="Your final call">${["approve","counter","escalate"].map(d=>`<button class="btn alt${d===first?" mine":""}" data-qd="pick:${d}">${d===first?"Keep: ":""}${QD_LABEL[d]}</button>`).join("")}</div>`;
+  else{const [cls,mood,head,sub]=qdVerdict(c);
+    tail=`<div class="qreveal ${cls}" role="status">${dotSVG(mood)}<div><p><b>${head}</b> ${sub}</p>
+      <ol class="qtrail"><li><span>Your first call</span>${QD_LABEL[first]}</li><li><span>AI suggested</span>${QD_LABEL[c.agent[0]]}</li><li><span>Your final call</span>${QD_LABEL[QD.pick]}</li></ol>
+      <p>${esc(c.why)}</p>
+      <div class="qnums">${["approve","counter","escalate"].map(d=>{const o=qdOutcome(c,d),[pc,pt]=qdPolicy(c,d);return `<div class="${d===QD.pick?"you":""} ${d===c.right?"best":""}"><span>${QD_LABEL[d]}${d===QD.pick?" (you)":""}${d===c.right?" · the rule's answer":""}</span><i class="qpol ${pc}">Policy permits this? ${pt}</i><b>${o.profit==null?"Decision pending":qdMoney(o.profit)+" profit"}</b><em>${o.pct==null?"A person reviews it; no price set yet":"If the customer accepts "+o.pct+"% off: "+qdMoney(c.list*(1-o.pct/100))+" price, "+qdMoney(c.cost)+" cost"}</em></div>`;}).join("")}</div>
+      <p class="small">Profit only counts when the policy permits the choice. A bigger number on a choice the policy doesn't allow isn't an option.</p>
+      <div class="row">${QD.i<QD_CASES.length-1?`<button class="btn" data-qd="next">Next request</button>`:`<button class="btn" data-qd="lab">Open the full lab</button>`}<button class="link" data-qd="again">Start over</button></div></div></div>`;}
+  return `<section class="qdesk" aria-labelledby="qdH"><div class="qhead"><h2 id="qdH">Make one call</h2><span class="tiny">${QD.i+1} of ${QD_CASES.length} · about 2 minutes · no AI key needed</span></div>
    <div class="qgrid">
     <div class="qcard"><span class="qlbl">Discount request</span><b>${esc(c.sub)}, ${c.req}% off a ${qdMoney(c.list)} order</b><span class="small">Note from the rep: “${esc(c.note)}”</span></div>
-    <div class="qcard"><span class="qlbl">Policy</span><b>${row}</b><span class="small">Above the cap: counter at the cap. Name not an exact match: escalate.</span></div>
-    <div class="qcard ai"><span class="qlbl">AI agent suggests</span><b>${QD_LABEL[c.agent[0]]}</b><span class="small">“${esc(c.agent[1])}”</span></div></div>
-   ${done?`<div class="qreveal ${ok?"ok":"no"}" role="status">${dotSVG(ok?"happy":"meh")}<div><p><b>${ok?"Right call.":"Not this time."}</b> You chose <b>${QD_LABEL[QD.pick]}</b>. ${esc(c.why)}</p>
-      <div class="qnums">${["approve","counter","escalate"].map(d=>{const o=qdOutcome(c,d);return `<div class="${d===QD.pick?"you":""} ${d===c.right?"best":""}"><span>${QD_LABEL[d]}${d===QD.pick?" (you)":""}</span><b>${o.profit==null?"A person reviews it":qdMoney(o.profit)+" profit"}</b><em>${o.pct==null?"no discount set yet":o.pct+"% off: "+qdMoney(c.list*(1-o.pct/100))+" price, "+qdMoney(c.cost)+" cost"}</em></div>`;}).join("")}</div>
-      ${c.agent[0]!==c.right?`<p class="small">The AI sounded sure and was wrong. ${QD.pick===c.agent[0]?"You went with it; checking it against the policy first would have caught the mistake.":"You checked it against the policy instead of trusting it. That is the whole skill."}</p>`:""}
-      <div class="row">${QD.i<QD_CASES.length-1?`<button class="btn" data-qd="next">Next request</button>`:`<button class="btn" data-qd="lab">Open the full lab</button>`}<button class="link" data-qd="again">Start over</button></div></div></div>`
-    :`<div class="row qacts" role="group" aria-label="Your decision">${["approve","counter","escalate"].map(d=>`<button class="btn alt" data-qd="pick:${d}">${QD_LABEL[d]}</button>`).join("")}</div>`}
-   <p class="tiny qfoot">This is the move the whole course teaches: an AI suggestion that sounds right, checked against the evidence, then your call. Week 12's Discount Desk lab has 10 of these, with real data.</p></section>`;}
+    <div class="qcard"><span class="qlbl">Policy</span><b>${row}</b><span class="small">Within the cap: approve. Above the cap: counter at the cap. Name not an exact match: escalate.</span></div>
+    ${aiCard}</div>
+   ${tail}
+   <p class="tiny qfoot">This is the move the whole course teaches: decide, see what the AI suggests, check it against the evidence, then make your final call. Sometimes the AI is right. Week 12's Discount Desk lab has 10 of these, with real data.</p></section>`;}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-qd]");if(!b)return;const a=b.dataset.qd;
-  if(a.startsWith("pick:")){QD.pick=a.slice(5);}else if(a==="next"){QD.i=Math.min(QD.i+1,QD_CASES.length-1);QD.pick=null;}else if(a==="again"){QD.i=0;QD.pick=null;}
+  if(a.startsWith("first:")){QD.first=a.slice(6);}else if(a.startsWith("pick:")){QD.pick=a.slice(5);}else if(a==="next"){QD.i=Math.min(QD.i+1,QD_CASES.length-1);QD.first=null;QD.pick=null;}else if(a==="again"){QD.i=0;QD.first=null;QD.pick=null;}
   else if(a==="lab"){ST.persona="student";ST.view="lab";save();render();return;}
-  const box=document.querySelector(".qdesk");if(box){box.outerHTML=quickDeskHTML();const f=document.querySelector(QD.pick?".qreveal":".qacts .btn");if(f){f.setAttribute("tabindex","-1");f.focus({preventScroll:true});}}});
+  const box=document.querySelector(".qdesk");if(box){box.outerHTML=quickDeskHTML();const f=document.querySelector(QD.pick?".qreveal":QD.first?".qcard.ai":".qacts .btn");if(f){f.setAttribute("tabindex","-1");f.focus({preventScroll:true});}}});
 function vSignin(){return `<div class="signin">${quickDeskHTML()}<div class="scard">
   <section class="l"><span class="mark">${dotSVG("happy","bob")}</span>
     <span class="code">CAI 3801 · Fall 2026 · Section 001</span><h1>AI &amp; Analytics Studio</h1>

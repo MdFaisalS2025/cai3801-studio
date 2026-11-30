@@ -37,14 +37,27 @@ function loadCaseCore() {
 }
 export const CASE = loadCaseCore();
 const MAX_CASE_BYTES = 200_000;
-/** The objective checks for one submitted case, as the TA sees them. */
-export function caseChecks(x) {
+/** Points the lab's automatic checks are worth (69), so a lab grade is always out of 100. */
+export const LAB_AUTO_MAX = CASE ? CASE.RUBRIC.filter((r) => r.auto).reduce((a, r) => a + r.max, 0) : 69;
+/** The objective checks for one submitted case, as the TA sees them. The name and state inside the case come
+ *  from the student's browser, so they are compared with the signed-in account; mismatches go to faculty. */
+export function caseChecks(x, account) {
   if (!CASE) return { error: 'The lab scoring code is not on this server.' };
   const problems = CASE.validateExport(x);
   if (problems.length) return { error: problems.join('; ') };
   const S = CASE.stateFromExport(x), r = CASE.scoreCase(S);
+  const identity = [];
+  if (account) {
+    const norm = (v) => String(v || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (norm(x.student?.name) !== norm(account.name)) identity.push(`case is for "${String(x.student?.name || '').slice(0, 80)}", account is "${account.name}"`);
+    const last = (String(account.name).trim().split(/\s+/).pop() || '')[0];
+    const expected = CASE.stateForLetter(last);
+    if (x.state === 'Texas' || x.practice) identity.push('practice case on Texas, not an assigned state');
+    else if (expected && x.state !== expected) identity.push(`state ${x.state}; the account's last name gives ${expected}`);
+    if (x.caseId !== CASE.caseIdFor(account.name, x.state)) identity.push("case ID doesn't belong to this account");
+  }
   return {
-    core: CASE.CORE_VERSION, state: x.state, caseId: x.caseId || null, objective: r.objective, manualMax: r.manualMax, flags: r.flags,
+    core: CASE.CORE_VERSION, state: x.state, caseId: x.caseId || null, objective: r.objective, manualMax: r.manualMax, flags: [...identity, ...r.flags], identity,
     items: CASE.RUBRIC.map((it) => ({ k: it.k, step: it.step, label: it.label, max: it.max, auto: it.auto, pts: it.auto ? (r.items[it.k]?.pts ?? 0) : null, note: r.items[it.k]?.note || '' })),
     agent: r.agentDetail || [], evidence: { control: x.answers?.rec?.entry ?? null, mase: x.answers?.fc?.mase ?? null, typ: x.answers?.fc?.typ ?? null, picks: x.answers?.wi?.picks || [], caps: x.answers?.wi?.guess || {} },
   };
@@ -451,9 +464,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     // The lab sends its whole case (the same export as the downloaded case file). The server keeps it and
     // recomputes the objective checks from it.
     let kase = null, checks = null;
-    if (/-lab$/.test(key) && req.body.case != null) {
-      if (typeof req.body.case !== 'object' || JSON.stringify(req.body.case).length > MAX_CASE_BYTES) throw bad('The lab case is missing or too large.');
-      kase = req.body.case; checks = caseChecks(kase);
+    if (/-lab$/.test(key)) {
+      // A lab is graded from its case, so it can't be submitted without one that the server can read.
+      if (!req.body.case || typeof req.body.case !== 'object' || JSON.stringify(req.body.case).length > MAX_CASE_BYTES) throw bad('Submit the lab from the Discount Desk so its case goes with it.');
+      kase = req.body.case; checks = caseChecks(kase, req.user);
+      if (checks.error) throw bad('The lab case could not be read: ' + checks.error);
     }
     const sub = await withLock('sub:' + id, async () => {
       const prev = await store.get('subs', id);
@@ -746,7 +761,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const lowConf = (s.ai?.crit || []).some((c) => c.conf < 0.6);
     const gap = (s.ai?.crit || []).some((c) => Math.abs((scores[c.id] ?? c.ai) - c.ai) >= 2);
     const flagged = (s.ai?.flags?.length || 0) > 0 || !!graderInjection(s.text);
-    const why = req.user.role === 'faculty' ? null : (flagged ? 'flagged' : lowConf ? 'low AI confidence' : gap ? 'TA and AI differ by 2+' : null);
+    const idFlag = (s.checks?.identity?.length || 0) > 0;
+    const why = req.user.role === 'faculty' ? null : (idFlag ? 'lab case may not be this student\'s' : flagged ? 'flagged' : lowConf ? 'low AI confidence' : gap ? 'TA and AI differ by 2+' : null);
     dropSnap(s.classId);
     s.status = why ? 'faculty' : 'released'; s.why = why; if (!why) s.releasedAt = new Date().toISOString();
     s.rubricId = rubric.map((c) => c.id + ':' + c.name).join('|');
@@ -887,7 +903,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const gradeView = (s) => ({
     key: s.key, week: s.week, submittedAt: s.submittedAt, status: s.status === 'released' ? 'released' : 'pending',
     ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s.key), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null,
-      auto: s.checks?.items ? { pts: s.checks.objective.pts, max: s.checks.objective.max, items: s.checks.items.filter((i) => i.auto).map(({ label, pts, max, note }) => ({ label, pts, max, note })) } : null } : {}), appeal: s.appeal || null,
+      auto: /-lab$/.test(s.key) ? { pts: s.checks?.objective?.pts || 0, max: LAB_AUTO_MAX, items: (s.checks?.items || []).filter((i) => i.auto).map(({ label, pts, max, note }) => ({ label, pts, max, note })) } : null } : {}), appeal: s.appeal || null,
   });
 
   const csvCell = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };
@@ -897,7 +913,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.send(rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n');
   };
   // Out of 100. For the lab, the server's automatic points count with the TA's judgment points.
-  const pct = (s) => { const o = s.checks?.objective; const max = s.rubric.reduce((a, c) => a + c.max, 0) + (o ? o.max : 0), got = s.rubric.reduce((a, c) => a + (s.ta?.[c.id] || 0), 0) + (o ? o.pts : 0); return Math.round((got / max) * 100); };
+  const pct = (s) => { const lab = /-lab$/.test(s.key), o = s.checks?.objective; const max = s.rubric.reduce((a, c) => a + c.max, 0) + (lab ? LAB_AUTO_MAX : 0), got = s.rubric.reduce((a, c) => a + (s.ta?.[c.id] || 0), 0) + (lab && o ? o.pts : 0); return Math.round((got / max) * 100); };
   const gradedKeys = (snap) => [...new Set(snap.subs.map((s) => s.key))].sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)));
   const released = (snap, st, k) => snap.subs.find((x) => x.userId === st.id && x.key === k && x.status === 'released');
   api.get('/class/export.csv', staff, async (req, res) => {

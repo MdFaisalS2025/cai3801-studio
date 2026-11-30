@@ -516,7 +516,7 @@ test('answer tries and reading time hold when requests arrive together', async (
 test('submitting returns the time, and the TA can see the submission', async () => {
   // the test TA is assigned to section 002, so this student joins 002
   const { c } = await newStudent('Sub Time', 'subtime@example.edu', { section: '002' });
-  const r = await c.post('/api/c/me/submissions', { key: 'w12-lab', text: 'My memo: cap Binders at 45% and Appliances at 20%, with evidence.' });
+  const r = await c.post('/api/c/me/submissions', { key: 'w12-lab', text: 'My memo: cap Binders at 45% and Appliances at 20%, with evidence.', case: labCase('New York', 'Sub Time') });
   assert.equal(r.status, 201);
   assert.ok(r.data.submittedAt);
   assert.equal(r.data.status, 'submitted');
@@ -652,4 +652,20 @@ test('the lab grade is out of 100: the server\'s automatic points plus the TA\'s
   const csv = (await fac.get('/api/c/class/export-canvas.csv')).data;
   const line = csv.split(/\r?\n/).find((l) => l.startsWith('Lane Grade'));
   assert.ok(line.endsWith(String(full.checks.objective.pts + 19)), line);
+});
+
+test('a lab needs its case; a case made for someone else goes to faculty', async () => {
+  const { c } = await newStudent('Mia Morris', 'mia@example.edu', { section: '002' });
+  assert.equal((await c.post('/api/c/me/submissions', { key: 'w12-lab', text: 'Memo with no case attached to it at all.' })).status, 400, 'no case');
+  assert.equal((await c.post('/api/c/me/submissions', { key: 'w12-lab', text: 'Memo with a broken case attached.', case: { schema: 'nope' } })).status, 400, 'unreadable case');
+  // a classmate's case (another name, another case ID)
+  const r = await c.post('/api/c/me/submissions', { key: 'w12-lab', text: 'Memo copied with someone else\'s case.', case: labCase('New York', 'Someone Else') });
+  assert.equal(r.status, 201);
+  const row = (await ta.get('/api/c/class/snapshot')).data.subs.find((s) => s.name === 'Mia Morris');
+  const full = (await ta.get('/api/c/subs/' + encodeURIComponent(row.id))).data.sub;
+  assert.ok(full.checks.identity.some((f) => /Someone Else/.test(f)), JSON.stringify(full.checks.identity));
+  const scores = Object.fromEntries(full.rubric.map((k) => [k.id, k.max]));
+  const rv = await ta.post('/api/c/subs/' + encodeURIComponent(row.id) + '/review', { scores, comment: 'Scored, but the case name looks wrong.', rev: full.rev });
+  assert.equal(rv.data.sub.status, 'faculty', 'not released by the TA');
+  assert.match(rv.data.sub.why, /may not be/);
 });

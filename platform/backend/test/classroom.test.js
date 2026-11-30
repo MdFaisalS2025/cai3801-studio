@@ -7,6 +7,8 @@ import path from 'node:path';
 import { createMemoryDocStore } from '../classroom/store.js';
 import { createClassroomApp, weekOf } from '../classroom/app.js';
 import { hashPassword, verifyPassword, normCode } from '../classroom/security.js';
+import { createRequire } from 'node:module';
+const C = createRequire(import.meta.url)('../../../core/case-core.js');
 
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-site-'));
 fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head><title>S</title></head><body>studio</body></html>');
@@ -512,11 +514,142 @@ test('answer tries and reading time hold when requests arrive together', async (
 });
 
 test('submitting returns the time, and the TA can see the submission', async () => {
-  const { c } = await newStudent('Sub Time', 'subtime@example.edu');
+  // the test TA is assigned to section 002, so this student joins 002
+  const { c } = await newStudent('Sub Time', 'subtime@example.edu', { section: '002' });
   const r = await c.post('/api/c/me/submissions', { key: 'w12-lab', text: 'My memo: cap Binders at 45% and Appliances at 20%, with evidence.' });
   assert.equal(r.status, 201);
   assert.ok(r.data.submittedAt);
   assert.equal(r.data.status, 'submitted');
   const queue = (await ta.get('/api/c/class/snapshot')).data.queue || (await ta.get('/api/c/class/snapshot')).data.subs;
   assert.ok(JSON.stringify(queue).includes('Sub Time'), 'the TA can see it');
+});
+
+/* ---------- backend review fixes ---------- */
+function labCase(st, name) {
+  const ev = C.evidence(st), cid = C.caseIdFor(name, st), qs = C.requests(st, cid);
+  const S = { name, section: '002', letter: name.split(' ').pop()[0], state: st, caseId: cid, practice: false,
+    rec: { pick: 'true', entry: String(Math.round(ev.tot[0])), verified: true, skipped: false },
+    fc: { pred: C.predBucket(ev.fc.meet), mase: '0.7', typ: String(Math.round(ev.fc.typ)), q4: 'It only extends past patterns.' },
+    wi: { picks: [ev.p1.sub, ev.p2.sub], guess: { [ev.p1.sub]: String(ev.c1), [ev.p2.sub]: String(ev.c2 + 5) }, checked: {}, q7: 'Customers may buy less.' },
+    gd: { agent: 'scripted', proposals: Object.fromEntries(qs.map((q) => [q.id, C.scriptedAgent(q, st)])), final: Object.fromEntries(qs.map((q) => [q.id, { d: C.truthFor(q, st).d }])) },
+    memo: { drill: null, text: 'Cap the two products and pilot it first. '.repeat(4) }, reflect: 'I overruled the agent twice.', done: { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }, submittedAt: null };
+  return C.exportCase(S);
+}
+
+test('the lab case travels with the submission; the server scores it and keeps every version', async () => {
+  const { c } = await newStudent('Olive Park', 'olive@example.edu', { section: '002' });
+  const kase = labCase('New York', 'Olive Park');
+  kase.answers.objectiveScore = 999; // anything the browser claims about scores is ignored
+  const r = await c.post('/api/c/me/submissions', { key: 'w12-lab', text: 'Memo: cap the two products and pilot it.', case: kase });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.version, 1);
+  const snap = (await ta.get('/api/c/class/snapshot')).data;
+  const row = snap.subs.find((s) => s.name === 'Olive Park');
+  assert.ok(row.checks && row.checks.objective.max > 0, 'checks in the queue');
+  assert.equal(row.case, undefined, 'the full case is not in the snapshot');
+  const full = (await ta.get('/api/c/subs/' + encodeURIComponent(row.id))).data.sub;
+  assert.equal(full.case.state, 'New York');
+  const items = Object.fromEntries(full.checks.items.map((i) => [i.k, i]));
+  assert.equal(items.control.pts, 5, 'control total recomputed');
+  assert.equal(items.cap2.pts, 0, 'wrong cap caught: ' + items.cap2.note);
+  assert.equal(items.agent.pts, 20);
+  assert.ok(full.checks.objective.pts < full.checks.objective.max);
+  // resubmitting makes version 2; version 1 is kept as it was
+  kase.answers.wi.guess[C.evidence('New York').p2.sub] = String(C.evidence('New York').c2);
+  const r2 = await c.post('/api/c/me/submissions', { key: 'w12-lab', text: 'Memo v2: cap the two products and pilot it.', case: kase });
+  assert.equal(r2.data.version, 2);
+  const exp = (await fac.get('/api/c/class/export.json')).data;
+  const vers = exp.subver.filter((v) => v.userId === full.userId).sort((a, b) => a.version - b.version);
+  assert.deepEqual(vers.map((v) => v.version), [1, 2]);
+  assert.equal(Object.fromEntries(vers[0].checks.items.map((i) => [i.k, i.pts])).cap2, 0, 'version 1 unchanged');
+  assert.equal(Object.fromEntries(vers[1].checks.items.map((i) => [i.k, i.pts])).cap2, 7);
+});
+
+test('grading: a stale screen is refused; every step is recorded', async () => {
+  const { c } = await newStudent('Rex Stale', 'rex@example.edu', { section: '002' });
+  await c.post('/api/c/me/submissions', { key: 'w5-build', text: 'My descriptive lab write-up with numbers and a caption.' });
+  const row = (await ta.get('/api/c/class/snapshot')).data.subs.find((s) => s.name === 'Rex Stale');
+  const opened = row.rev;
+  await c.post('/api/c/me/submissions', { key: 'w5-build', text: 'My descriptive lab write-up, edited after the TA opened it.' });
+  const scores = Object.fromEntries((await ta.get('/api/c/subs/' + encodeURIComponent(row.id))).data.sub.rubric.map((k) => [k.id, 4]));
+  const stale = await ta.post('/api/c/subs/' + encodeURIComponent(row.id) + '/review', { scores, comment: 'Good work on the caption.', rev: opened });
+  assert.equal(stale.status, 409, 'refused');
+  const cur = (await ta.get('/api/c/subs/' + encodeURIComponent(row.id))).data.sub;
+  const ok = await ta.post('/api/c/subs/' + encodeURIComponent(row.id) + '/review', { scores, comment: 'Good work on the caption.', rev: cur.rev });
+  assert.equal(ok.status, 200);
+  assert.ok(ok.data.sub.history.some((h) => h.role === 'ta'), 'recorded');
+  assert.ok(ok.data.sub.rubricId, 'rubric recorded with the grade');
+});
+
+test('TAs with sections see and grade only those sections', async () => {
+  const { c } = await newStudent('Una Other', 'una@example.edu', { section: '001' });
+  await c.post('/api/c/me/submissions', { key: 'w5-build', text: 'Section 001 work the section 002 TA should not see.' });
+  const facRow = (await fac.get('/api/c/class/snapshot')).data.subs.find((s) => s.name === 'Una Other');
+  assert.ok(facRow, 'faculty sees it');
+  assert.equal((await ta.get('/api/c/class/snapshot')).data.subs.find((s) => s.name === 'Una Other'), undefined);
+  assert.equal((await ta.get('/api/c/subs/' + encodeURIComponent(facRow.id))).status, 404);
+  assert.equal((await ta.get('/api/c/students/' + facRow.userId + '/state/studio')).status, 404);
+  assert.equal((await ta.post('/api/c/students/' + facRow.userId + '/reset-link')).status, 404);
+});
+
+test('problem reports: the cached staff page still shows each viewer only what is theirs', async () => {
+  await ta.post('/api/c/report', { text: 'TA report: the queue button is hard to find.' });
+  await fac.get('/api/c/class/snapshot'); // faculty fills the cache
+  const taReports = (await ta.get('/api/c/class/snapshot')).data.reports;
+  assert.ok(taReports.every((r) => r.role === 'ta'), 'TA sees only their own reports');
+  assert.ok((await fac.get('/api/c/class/snapshot')).data.reports.some((r) => r.role === 'ta'));
+});
+
+test('saved progress: a tab that is behind gets the newer copy instead of overwriting it', async () => {
+  const { c } = await newStudent('Tab Two', 'tabs@example.edu');
+  const a = await c.put('/api/c/me/state/studio', { data: { n: 1 } });
+  const rev = a.data.rev;
+  assert.equal((await c.put('/api/c/me/state/studio', { data: { n: 2 }, baseRev: rev })).status, 200);
+  const old = await c.put('/api/c/me/state/studio', { data: { n: 'old tab' }, baseRev: rev });
+  assert.equal(old.status, 409);
+  assert.deepEqual(old.data.data, { n: 2 });
+  assert.deepEqual((await c.get('/api/c/me/state/studio')).data.data, { n: 2 });
+});
+
+test('activity: a batch sent twice with the same id counts once', async () => {
+  const { c } = await newStudent('Retry Rae', 'retry@example.edu');
+  const ev = { events: [{ verb: 'completed', object: 'w3-read', week: 3 }, { verb: 'asked', object: 'tutor', week: 3 }], bid: 'b-123' };
+  const [x, y] = await Promise.all([c.post('/api/c/me/events', ev), c.post('/api/c/me/events', ev)]);
+  assert.deepEqual([x.data.dup, y.data.dup].sort(), [false, true]);
+});
+
+test('one account per email, even when two sign-ups arrive together; deleting frees it', async () => {
+  const cls = (await fac.get('/api/c/class/snapshot')).data.class;
+  const body = { code: cls.joinCode, name: 'Twin Signup', email: 'twin@example.edu', password: 'a fine long password here', consent: true, section: cls.sections[0] };
+  const rs = await Promise.all([client().post('/api/c/join', body), client().post('/api/c/join', body), client().post('/api/c/join', body)]);
+  assert.deepEqual(rs.map((r) => r.status).sort(), [201, 409, 409]);
+  const id = rs.find((r) => r.status === 201).data.user.id;
+  assert.equal((await fac.post('/api/c/students/' + id + '/delete', { confirm: 'twin@example.edu' })).status, 200);
+  assert.equal((await client().post('/api/c/join', body)).status, 201, 'email free again');
+});
+
+test('a one-time link works once, even when used twice at the same moment', async () => {
+  const r = await fac.post('/api/c/class/ta-invite');
+  const token = r.data.link.split('/').pop();
+  const body = (e) => ({ email: e, name: 'Twin TA', password: 'another long password ok' });
+  const rs = await Promise.all([client().post('/api/c/token/' + token, body('ta1@example.edu')), client().post('/api/c/token/' + token, body('ta2@example.edu'))]);
+  assert.deepEqual(rs.map((x) => x.status).sort(), [200, 404]);
+  assert.equal((await anon.get('/api/c/token/' + token)).status, 404);
+});
+
+test('the lab grade is out of 100: the server\'s automatic points plus the TA\'s judgment points', async () => {
+  const { c } = await newStudent('Lane Grade', 'lane@example.edu', { section: '002' });
+  await c.post('/api/c/me/submissions', { key: 'w12-lab', text: 'Memo: cap the two products and pilot it first.', case: labCase('New York', 'Lane Grade') });
+  const row = (await fac.get('/api/c/class/snapshot')).data.subs.find((s) => s.name === 'Lane Grade');
+  const full = (await fac.get('/api/c/subs/' + encodeURIComponent(row.id))).data.sub;
+  assert.deepEqual(full.rubric.map((k) => k.id), ['q4', 'q7', 'memo', 'reflect']);
+  assert.equal(full.rubric.reduce((a, k) => a + k.max, 0) + full.checks.objective.max, 100);
+  const scores = { q4: 6, q7: 0, memo: 8, reflect: 5 };
+  const r = await fac.post('/api/c/subs/' + encodeURIComponent(row.id) + '/review', { scores, comment: 'Strong memo; question 7 is missing.', rev: full.rev });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const g = (await c.get('/api/c/me/grades')).data.subs.find((x) => x.key === 'w12-lab');
+  assert.equal(g.auto.pts, full.checks.objective.pts);
+  const csv = (await fac.get('/api/c/class/export-canvas.csv')).data;
+  const line = csv.split(/\r?\n/).find((l) => l.startsWith('Lane Grade'));
+  assert.ok(line.endsWith(String(full.checks.objective.pts + 19)), line);
 });

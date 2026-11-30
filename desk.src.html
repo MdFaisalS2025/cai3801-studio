@@ -883,7 +883,7 @@ after[6]=()=>{
   const rf=$("#reflect");if(rf)rf.addEventListener("input",()=>{S.reflect=rf.value;save();});
   const ts=$("#taSubmit");if(ts)ts.onclick=async()=>{const memo=String(S.memo&&S.memo.text||"").trim();if(memo.length<15){$("#fileMsg").textContent="Write your memo in step 5 first.";return;}
     ts.disabled=true;const was=ts.textContent;ts.textContent="Submitting…";$("#fileMsg").textContent="";
-    try{const r=await CTX.submit(S);if(!r||!r.at)throw 0;S.submittedAt=r.at;save();render();announce("Submitted to your TA");}
+    try{const r=await CTX.submit(S,exportCase(S));if(!r||!r.at)throw 0;S.submittedAt=r.at;save();render();announce("Submitted to your TA");}
     catch(e){ts.disabled=false;ts.textContent=was;$("#fileMsg").textContent="It didn't go through, so your TA doesn't have it yet. Your draft is saved; try again.";}};
   const sb=$("#submitBtn");if(sb)sb.onclick=async()=>{sb.disabled=true;$("#fileMsg").textContent="Filing…";
     try{const uid=cap.user?await cap.user.id():null;if(!uid)throw {code:"no_user"};const s=summary();

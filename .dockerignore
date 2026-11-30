@@ -1,4 +1,4 @@
-# Only platform/backend and site are copied into the classroom image.
+# Only platform/backend, core (the lab scoring code) and site are copied into the classroom image.
 **/node_modules
 **/.env
 **/.env.*
@@ -8,7 +8,6 @@
 grader
 sites
 tests
-core
 platform/backend/test
 platform/backend/data
 platform/backend/infra/terraform

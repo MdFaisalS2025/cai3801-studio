@@ -2,7 +2,10 @@
 //
 //   get(coll, id) -> doc | null        put(coll, id, doc) -> doc       del(coll, id)
 //   find(coll, where = {}, { newest }) -> [doc]   equality on top-level fields; newest=N keeps
-//                                     only the N most recently written docs (cheap on SQL stores)
+//                                     only the N most recently written docs (an update counts as a write)
+//   create(coll, id, doc) -> true | false   inserts only if the id is free, in one step. Used for
+//                                     anything that must happen once: one account per email, one use
+//                                     per one-time link, one count per activity batch.
 //
 // CLASS_STORE=sqlite (default, a single file, good for one server or a small VM)
 // CLASS_STORE=libsql (Turso: hosted SQLite with a free tier; use with Cloud Run, which is stateless)
@@ -20,6 +23,11 @@ function matches(doc, where) {
   return true;
 }
 
+/* Write order for "newest": a number that only grows, also across restarts (microseconds plus a counter). */
+let lastSeq = 0;
+const nextSeq = () => (lastSeq = Math.max(Date.now() * 1000, lastSeq + 1));
+const onlyIndexed = (where) => Object.keys(where).every((k) => k === 'userId' || k === 'classId') && !(where.userId && where.classId);
+
 export function createMemoryDocStore() {
   const colls = new Map();
   const c = (name) => { if (!colls.has(name)) colls.set(name, new Map()); return colls.get(name); };
@@ -27,7 +35,9 @@ export function createMemoryDocStore() {
   return {
     kind: 'memory',
     async get(coll, id) { return clone(c(coll).get(id)); },
-    async put(coll, id, doc) { c(coll).set(id, clone({ ...doc, id })); return { ...doc, id }; },
+    // delete first, so a Map's insertion order is write order and an update moves the doc to newest
+    async put(coll, id, doc) { c(coll).delete(id); c(coll).set(id, clone({ ...doc, id })); return { ...doc, id }; },
+    async create(coll, id, doc) { if (c(coll).has(id)) return false; c(coll).set(id, clone({ ...doc, id })); return true; },
     async del(coll, id) { c(coll).delete(id); },
     async find(coll, where = {}, opts = {}) { let a = [...c(coll).values()].filter((d) => matches(d, where)); if (opts.newest) a = a.slice(-opts.newest); return a.map(clone); },
     async close() {},
@@ -39,21 +49,30 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS docs_class ON docs (coll, class_id)',
   'CREATE INDEX IF NOT EXISTS docs_user ON docs (coll, user_id)',
 ];
+// Added later: seq is the write order. Older rows have none and sort by rowid behind newer ones.
+const MIGRATE = ['ALTER TABLE docs ADD COLUMN seq INTEGER', 'CREATE INDEX IF NOT EXISTS docs_seq ON docs (coll, seq)'];
 const SQL = {
   get: 'SELECT data FROM docs WHERE coll = ? AND id = ?',
-  put: 'INSERT INTO docs (coll, id, class_id, user_id, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT (coll, id) DO UPDATE SET class_id = excluded.class_id, user_id = excluded.user_id, data = excluded.data',
+  put: 'INSERT INTO docs (coll, id, class_id, user_id, data, seq) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (coll, id) DO UPDATE SET class_id = excluded.class_id, user_id = excluded.user_id, data = excluded.data, seq = excluded.seq',
+  create: 'INSERT INTO docs (coll, id, class_id, user_id, data, seq) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (coll, id) DO NOTHING',
   del: 'DELETE FROM docs WHERE coll = ? AND id = ?',
 };
+const putArgs = (coll, d) => [coll, d.id, d.classId ?? null, d.userId ?? null, JSON.stringify(d), nextSeq()];
 function selectFor(coll, where, opts) {
   let sql = 'SELECT data FROM docs WHERE coll = ?'; const args = [coll];
   if (where.userId) { sql += ' AND user_id = ?'; args.push(where.userId); }
   else if (where.classId) { sql += ' AND class_id = ?'; args.push(where.classId); }
-  if (opts.newest) { sql += ' ORDER BY rowid DESC LIMIT ?'; args.push(opts.newest); }
+  if (opts.newest) {
+    sql += ' ORDER BY COALESCE(seq, 0) DESC, rowid DESC';
+    // Other conditions are checked after the rows come back, so only limit here when there are none;
+    // otherwise the newest N rows could all fail the check and a real match would be missed.
+    if (onlyIndexed(where)) { sql += ' LIMIT ?'; args.push(opts.newest); }
+  }
   return { sql, args };
 }
 function finish(rows, where, opts) {
   let out = rows.map((r) => JSON.parse(r.data)).filter((d) => matches(d, where));
-  if (opts.newest) out = out.reverse();
+  if (opts.newest) out = out.slice(0, opts.newest).reverse();
   return out;
 }
 
@@ -63,11 +82,13 @@ export async function createSqliteDocStore(file) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;');
   for (const q of SCHEMA) db.exec(q);
-  const qGet = db.prepare(SQL.get), qPut = db.prepare(SQL.put), qDel = db.prepare(SQL.del);
+  for (const q of MIGRATE) { try { db.exec(q); } catch { /* already there */ } }
+  const qGet = db.prepare(SQL.get), qPut = db.prepare(SQL.put), qNew = db.prepare(SQL.create), qDel = db.prepare(SQL.del);
   return {
     kind: 'sqlite',
     async get(coll, id) { const r = qGet.get(coll, id); return r ? JSON.parse(r.data) : null; },
-    async put(coll, id, doc) { const d = { ...doc, id }; qPut.run(coll, id, d.classId ?? null, d.userId ?? null, JSON.stringify(d)); return d; },
+    async put(coll, id, doc) { const d = { ...doc, id }; qPut.run(...putArgs(coll, d)); return d; },
+    async create(coll, id, doc) { return qNew.run(...putArgs(coll, { ...doc, id })).changes === 1; },
     async del(coll, id) { qDel.run(coll, id); },
     async find(coll, where = {}, opts = {}) { const { sql, args } = selectFor(coll, where, opts); return finish(db.prepare(sql).all(...args), where, opts); },
     async close() { db.close(); },
@@ -77,14 +98,21 @@ export async function createSqliteDocStore(file) {
 /** Turso / libSQL: the same table over the network (or a local file for testing). */
 export async function createLibsqlDocStore(env) {
   const { createClient } = await import('@libsql/client');
+  // In production a missing URL is a mistake, not a reason to write to a local file that a stateless host
+  // (Cloud Run) throws away on the next deploy.
+  if (!env.TURSO_DATABASE_URL && env.NODE_ENV === 'production' && env.ALLOW_LOCAL_DB !== 'on') {
+    throw new Error('CLASS_STORE=libsql needs TURSO_DATABASE_URL in production. Set it (and TURSO_AUTH_TOKEN), or set ALLOW_LOCAL_DB=on for a server with a persistent disk.');
+  }
   const url = env.TURSO_DATABASE_URL || `file:${env.CLASS_DB || path.join(process.cwd(), 'data', 'classroom-libsql.db')}`;
   if (url.startsWith('file:')) fs.mkdirSync(path.dirname(path.resolve(url.slice(5))), { recursive: true });
   const db = createClient({ url, authToken: env.TURSO_AUTH_TOKEN });
   for (const q of SCHEMA) await db.execute(q);
+  for (const q of MIGRATE) { try { await db.execute(q); } catch { /* already there */ } }
   return {
     kind: 'libsql',
     async get(coll, id) { const r = await db.execute({ sql: SQL.get, args: [coll, id] }); return r.rows[0] ? JSON.parse(r.rows[0].data) : null; },
-    async put(coll, id, doc) { const d = { ...doc, id }; await db.execute({ sql: SQL.put, args: [coll, id, d.classId ?? null, d.userId ?? null, JSON.stringify(d)] }); return d; },
+    async put(coll, id, doc) { const d = { ...doc, id }; await db.execute({ sql: SQL.put, args: putArgs(coll, d) }); return d; },
+    async create(coll, id, doc) { const r = await db.execute({ sql: SQL.create, args: putArgs(coll, { ...doc, id }) }); return r.rowsAffected === 1; },
     async del(coll, id) { await db.execute({ sql: SQL.del, args: [coll, id] }); },
     async find(coll, where = {}, opts = {}) { const r = await db.execute(selectFor(coll, where, opts)); return finish(r.rows, where, opts); },
     async close() { db.close(); },
@@ -99,14 +127,15 @@ export async function createFirestoreDocStore(env) {
   return {
     kind: 'firestore',
     async get(coll, id) { const s = await col(coll).doc(id).get(); return s.exists ? s.data() : null; },
-    async put(coll, id, doc) { const d = JSON.parse(JSON.stringify({ ...doc, id })); await col(coll).doc(id).set(d); return d; },
+    async put(coll, id, doc) { const d = JSON.parse(JSON.stringify({ ...doc, id, _seq: nextSeq() })); await col(coll).doc(id).set(d); return d; },
+    async create(coll, id, doc) { try { await col(coll).doc(id).create(JSON.parse(JSON.stringify({ ...doc, id, _seq: nextSeq() }))); return true; } catch (e) { if (e && e.code === 6) return false; throw e; } },
     async del(coll, id) { await col(coll).doc(id).delete(); },
     async find(coll, where = {}, opts = {}) {
       let q = col(coll);
       for (const [k, v] of Object.entries(where)) q = q.where(k, '==', v);
       const snap = await q.get();
       const all = snap.docs.map((d) => d.data());
-      return opts.newest ? all.sort((a, b) => String(a.ts || '').localeCompare(String(b.ts || ''))).slice(-opts.newest) : all;
+      return opts.newest ? all.sort((a, b) => (a._seq || 0) - (b._seq || 0)).slice(-opts.newest) : all;
     },
     async close() {},
   };

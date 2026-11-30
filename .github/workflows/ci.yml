@@ -1,0 +1,45 @@
+# Builds the site from a clean checkout, runs every test, then builds the classroom container and
+# rehearses Week 12 against it (join, save, submit the lab case, review, release, Canvas export).
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: platform/backend/package-lock.json
+      - name: Build the site (site/ is not in git)
+        run: node build-site.js
+      - name: Site and grader tests
+        run: node --test tests/core.test.js tests/grader.test.js
+      - name: Server packages
+        working-directory: platform/backend
+        run: npm ci
+      - name: Server tests
+        working-directory: platform/backend
+        run: npm test
+      - name: Build the classroom container
+        run: docker build -t cai3801-classroom .
+      - name: Start it (throwaway, in-memory)
+        run: |
+          docker run -d --name cls -p 8080:8080 -e CLASS_STORE=memory -e COOKIE_SECURE=off -e SETUP_TOKEN=ci-setup-code cai3801-classroom
+          for i in $(seq 1 30); do curl -fs localhost:8080/healthz && break; sleep 1; done
+      - name: Smoke checks
+        working-directory: platform/backend
+        run: node scripts/smoke.mjs http://localhost:8080
+      - name: Week 12 rehearsal
+        working-directory: platform/backend
+        run: node scripts/rehearse.mjs http://localhost:8080 ci-setup-code
+      - name: Container log
+        if: always()
+        run: docker logs cls || true

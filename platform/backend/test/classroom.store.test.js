@@ -33,4 +33,19 @@ for (const [name, make] of Object.entries(makers)) {
     assert.equal(await s.get('users', 'u3'), null);
     await s.close();
   });
+
+  test(`${name}: newest counts updates, filters before limiting, create is insert-once`, async () => {
+    const s = await make();
+    await s.put('reports', 'r1', { classId: 'k', done: false, n: 1 });
+    for (let i = 2; i <= 6; i++) await s.put('reports', 'r' + i, { classId: 'k', done: true, n: i });
+    // the only open report is the oldest; a limited query must still find it
+    assert.deepEqual((await s.find('reports', { classId: 'k', done: false }, { newest: 2 })).map((r) => r.n), [1]);
+    // updating r1 makes it the newest write
+    await s.put('reports', 'r1', { classId: 'k', done: false, n: 1 });
+    assert.deepEqual((await s.find('reports', { classId: 'k' }, { newest: 1 })).map((r) => r.n), [1]);
+    assert.equal(await s.create('emails', 'a@x.edu', { userId: 'u1' }), true);
+    assert.equal(await s.create('emails', 'a@x.edu', { userId: 'u2' }), false, 'second create loses');
+    assert.equal((await s.get('emails', 'a@x.edu')).userId, 'u1');
+    await s.close();
+  });
 }

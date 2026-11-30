@@ -59,3 +59,8 @@ The Studio readings were compared with every module, assignment, lab document an
 - [ ] **Final project.** Reading 9.1 now describes Part 1 (regional dashboard, control total $2,297,201) and Part 2 (Pricing Desk agent, minimum price increase). The old "reconciliation checkpoint in Week 13" milestone isn't in Canvas. Confirm the milestones.
 - [ ] **New readings to review:** 4.4 Segments and KPI Cards (from the descriptive lab's Parts 3 and 4) and 7.5 Build the Guardrail Agent in Make (from the final weekly lab).
 - [ ] **"Make the call" cases.** Nine readings now include a short decision: the student commits, sees an AI suggestion, then makes a final call. Seven AI suggestions are wrong and two are right, on purpose. The cases use course numbers or are clearly hypothetical; check that each answer matches how you teach it.
+
+## 8. Grading changes, 30 November 2026
+
+- [ ] **Discount Desk grade in the classroom.** It now uses the lab's own 100-point rubric, the same one the bulk grader uses: 69 automatic points recomputed on the server, plus 31 judgment points the TA scores (question 4: 8, question 7: 10, memo quality: 8, reflection: 5). Confirm these weights.
+- [ ] **TA sections.** A TA with assigned sections now sees and grades only those sections; a TA with none covers the whole class. Confirm this is the rule you want.

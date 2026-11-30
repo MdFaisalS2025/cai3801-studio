@@ -17,12 +17,38 @@ import express from 'express';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import {
   hashPassword, verifyPassword, passwordProblem, newToken, sha256, newId, newJoinCode, normCode,
   normEmail, validEmail, parseCookies, sessionCookie, rateLimiter,
 } from './security.js';
 import { rubricFor, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
 import { PART_DEFAULT, cleanParticipation, participation, standing, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
+
+// The Discount Desk's scoring code (core/case-core.js) is the same file the lab page and the bulk grader
+// use. The server recomputes every objective check from the submitted case, so a student can't send scores.
+const here = path.dirname(fileURLToPath(import.meta.url));
+function loadCaseCore() {
+  for (const p of [process.env.CASE_CORE, path.join(here, '..', 'core', 'case-core.js'), path.join(here, '..', '..', '..', 'core', 'case-core.js')]) {
+    if (p && fs.existsSync(p)) return createRequire(import.meta.url)(p);
+  }
+  return null;
+}
+export const CASE = loadCaseCore();
+const MAX_CASE_BYTES = 200_000;
+/** The objective checks for one submitted case, as the TA sees them. */
+export function caseChecks(x) {
+  if (!CASE) return { error: 'The lab scoring code is not on this server.' };
+  const problems = CASE.validateExport(x);
+  if (problems.length) return { error: problems.join('; ') };
+  const S = CASE.stateFromExport(x), r = CASE.scoreCase(S);
+  return {
+    core: CASE.CORE_VERSION, state: x.state, caseId: x.caseId || null, objective: r.objective, manualMax: r.manualMax, flags: r.flags,
+    items: CASE.RUBRIC.map((it) => ({ k: it.k, step: it.step, label: it.label, max: it.max, auto: it.auto, pts: it.auto ? (r.items[it.k]?.pts ?? 0) : null, note: r.items[it.k]?.note || '' })),
+    agent: r.agentDetail || [], evidence: { control: x.answers?.rec?.entry ?? null, mase: x.answers?.fc?.mase ?? null, typ: x.answers?.fc?.typ ?? null, picks: x.answers?.wi?.picks || [], caps: x.answers?.wi?.guess || {} },
+  };
+}
 
 const COOKIE = 'cai_s';
 const SESSION_DAYS = 14;
@@ -105,8 +131,22 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // Expired sessions and one-time links are removed once an hour.
   async function sweep() {
     const now = Date.now();
-    for (const coll of ['sessions', 'tokens']) for (const d of await store.find(coll)) if (d.exp < now - DAY) await store.del(coll, d.id);
+    for (const coll of ['sessions', 'tokens', 'tokenuse']) for (const d of await store.find(coll)) if (d.exp < now - DAY) await store.del(coll, d.id);
   }
+  // emails/<address> says which account owns an address. It is created in one step, so two sign-ups with
+  // the same email at the same moment can't both win. Accounts made before this existed are added once.
+  let emailsReady = null;
+  const ensureEmails = () => (emailsReady ??= (async () => { for (const u of await store.find('users')) if (u.email) await store.create('emails', u.email, { userId: u.id, at: u.createdAt || null }); })());
+  async function claimEmail(email, userId, message) {
+    await ensureEmails();
+    if (await store.create('emails', email, { userId, at: new Date().toISOString() })) return;
+    const e = await store.get('emails', email);
+    const owner = e && await store.get('users', e.userId);
+    // A claim whose account was never written (a request that failed halfway) is freed after a minute.
+    if (!owner && (!e?.at || Date.now() - Date.parse(e.at) > 60_000)) { await store.put('emails', email, { userId, at: new Date().toISOString() }); return; }
+    throw new HttpError(409, 'exists', message);
+  }
+  const releaseEmail = async (email, userId) => { const e = await store.get('emails', email); if (e && e.userId === userId) await store.del('emails', email); };
   if (env.NODE_ENV !== 'test') setInterval(() => sweep().catch((e) => logger.error('sweep', e?.message || e)), 3600_000).unref();
   app.locals.sweep = sweep;
 
@@ -155,6 +195,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     };
     const u = { id: newId('usr'), email, name, role: 'faculty', classId: cls.id, pw: await hashPassword(req.body.password), createdAt: new Date().toISOString() };
     cls.ownerId = u.id; cls.classId = cls.id;
+    // Two setup requests at once: only the first creates a class.
+    if (!await store.create('meta', 'setup', { at: new Date().toISOString(), userId: u.id })) throw new HttpError(409, 'done', 'Setup is already done. Sign in instead.');
+    await claimEmail(email, u.id, 'That email already has an account.');
     await store.put('classes', cls.id, cls);
     await store.put('users', u.id, u);
     await startSession(res, req, u);
@@ -206,6 +249,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const promptConsent = typeof req.body.promptConsent === 'boolean' ? req.body.promptConsent : null;
     const u = { id: newId('usr'), email, name, role: 'student', classId: c.id, section, pw: await hashPassword(req.body.password), createdAt: new Date().toISOString(), consentAt: req.body.consent ? new Date().toISOString() : null, ...(promptConsent === null ? {} : { promptConsent, promptConsentAt: new Date().toISOString() }) };
     if (!u.consentAt) throw bad('Please confirm you have read how your data is used.');
+    await claimEmail(email, u.id, 'That email already has an account. Sign in, or ask your TA for a reset link.');
     await store.put('users', u.id, u);
     dropSnap(c.id);
     await startSession(res, req, u);
@@ -215,7 +259,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // one-time links: password reset (any user) and TA invite
   api.get('/token/:t', async (req, res) => {
     const t = await store.get('tokens', sha256(req.params.t));
-    if (!t || t.used || t.exp < Date.now()) throw new HttpError(404, 'bad_token', 'This link has expired or was already used. Ask for a new one.');
+    if (!t || t.used || t.exp < Date.now() || await store.get('tokenuse', sha256(req.params.t))) throw new HttpError(404, 'bad_token', 'This link has expired or was already used. Ask for a new one.');
     const u = t.userId ? await store.get('users', t.userId) : null;
     const c = await store.get('classes', t.classId);
     res.json({ kind: t.kind, email: u?.email || null, name: u?.name || null, className: c?.name || '' });
@@ -225,10 +269,13 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const t = await store.get('tokens', id);
     if (!t || t.used || t.exp < Date.now()) throw new HttpError(404, 'bad_token', 'This link has expired or was already used. Ask for a new one.');
     let u;
+    const USED = () => new HttpError(404, 'bad_token', 'This link has expired or was already used. Ask for a new one.');
+    const consume = async () => { if (!await store.create('tokenuse', id, { at: new Date().toISOString(), exp: t.exp })) throw USED(); };
     if (t.kind === 'reset') {
       u = await store.get('users', t.userId);
       if (!u || u.disabled) throw new HttpError(404, 'bad_token', 'This account is no longer active.');
       const p = passwordProblem(req.body.password, u.email); if (p) throw bad(p);
+      await consume();
       u.pw = await hashPassword(req.body.password);
       await store.put('users', u.id, u);
       for (const s of await store.find('sessions', { userId: u.id })) await store.del('sessions', s.id);
@@ -239,6 +286,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       const p = passwordProblem(req.body.password, email); if (p) throw bad(p);
       if ((await store.find('users', { email })).length) throw new HttpError(409, 'exists', 'That email already has an account.');
       u = { id: newId('usr'), email, name, role: 'ta', classId: t.classId, sections: [], pw: await hashPassword(req.body.password), createdAt: new Date().toISOString() };
+      await claimEmail(email, u.id, 'That email already has an account.');
+      try { await consume(); } catch (e) { await releaseEmail(email, u.id); throw e; }
       await store.put('users', u.id, u);
     } else throw bad('Unknown link.');
     t.used = new Date().toISOString();
@@ -275,6 +324,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ ok: true });
   });
 
+  // One request at a time per key, so two requests sent together can't both read the old record and each
+  // save their own copy. This covers one server process (how the free hosting runs); the insert-once
+  // records (emails, setup, one-time links) also hold with several.
+  const locks = new Map();
+  async function withLock(key, fn) {
+    const prev = locks.get(key) || Promise.resolve();
+    let release; const mine = new Promise((r) => { release = r; });
+    const chain = prev.then(() => mine); locks.set(key, chain);
+    await prev;
+    try { return await fn(); } finally { release(); if (locks.get(key) === chain) locks.delete(key); }
+  }
   // ---------- the student's own data ----------
   api.get('/me/state/:app', auth(), async (req, res) => {
     if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
@@ -289,22 +349,23 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     // Students who said no to saving prompts keep their prompt history in this browser only.
     if (req.user.promptConsent === false && data.plog) delete data.plog;
     const id = `${req.user.id}:${req.params.app}`;
-    const prev = await store.get('state', id);
-    const rev = (prev?.rev || 0) + 1;
-    await store.put('state', id, { userId: req.user.id, classId: req.user.classId, app: req.params.app, data, rev, updatedAt: new Date().toISOString() });
-    res.json({ rev });
+    // baseRev is the revision this browser last loaded or saved. If the server has moved on (another tab or
+    // device saved since), the save is refused with the newer copy, instead of silently replacing it.
+    const base = req.body?.baseRev;
+    const out = await withLock('state:' + id, async () => {
+      const prev = await store.get('state', id);
+      if (Number.isInteger(base) && prev && prev.rev !== base) return { stale: true, rev: prev.rev, data: prev.data, updatedAt: prev.updatedAt };
+      const rev = (prev?.rev || 0) + 1;
+      await store.put('state', id, { userId: req.user.id, classId: req.user.classId, app: req.params.app, data, rev, updatedAt: new Date().toISOString() });
+      return { rev };
+    });
+    if (out.stale) return res.status(409).json({ error: 'stale', message: 'This was saved from another tab or device since you opened it.', rev: out.rev, data: out.data, updatedAt: out.updatedAt });
+    res.json(out);
   });
   // One request at a time per key (a student's stats, a student's answer check), so two requests sent
   // together can't both read the old record and each save their own copy. This works for one server
   // process, which is how the free hosting runs; several instances would need a database-level check.
-  const locks = new Map();
-  async function withLock(key, fn) {
-    const prev = locks.get(key) || Promise.resolve();
-    let release; const mine = new Promise((r) => { release = r; });
-    const chain = prev.then(() => mine); locks.set(key, chain);
-    await prev;
-    try { return await fn(); } finally { release(); if (locks.get(key) === chain) locks.delete(key); }
-  }
+  /* withLock is defined with the other helpers, above */
   const checkLimit = rateLimiter({ max: 40, windowMs: 10 * 60_000 });
   // Two writes per batch, whatever its size: the raw batch (kept for export and research) and the
   // student's running summary, which is all the staff pages need. Keeps us inside free database quotas.
@@ -314,9 +375,13 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       verb: str(e.verb, 30), object: str(e.object, 80), week: Number.isInteger(e.week) ? e.week : null, score: typeof e.score === 'number' ? e.score : null, ts,
     })).filter((e) => e.verb && e.object);
     if (!list.length) return res.json({ ok: true, n: 0 });
-    await store.put('evlog', newId('evl'), { userId: req.user.id, classId: req.user.classId, ts, events: list });
-    await withLock('stats:' + req.user.id, async () => {
+    // bid: the browser's id for this batch. It resends the same batch, with the same id, until it gets an
+    // answer, so a batch that arrived but whose answer was lost is not counted twice.
+    const bid = str(req.body?.bid, 40);
+    const dup = await withLock('stats:' + req.user.id, async () => {
     const sum = (await store.get('stats', req.user.id)) || { userId: req.user.id, classId: req.user.classId, weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
+    if (bid) { sum.bids = sum.bids || []; if (sum.bids.includes(bid)) return true; sum.bids = [...sum.bids, bid].slice(-30); }
+    await store.put('evlog', newId('evl'), { userId: req.user.id, classId: req.user.classId, ts, events: list, bid: bid || null });
     // Reading seconds come from the browser, so they can only grow as fast as real time passes:
     // all readings together can never gain more seconds than have passed on the server clock.
     const nowMs = clock();
@@ -346,8 +411,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     }
     sum.lastTs = ts; sum.classId = req.user.classId;
     await store.put('stats', req.user.id, sum);
+    return false;
     });
-    res.json({ ok: true, n: list.length });
+    res.json({ ok: true, n: dup ? 0 : list.length, dup });
   });
   // Students choose whether the prompts they write in the Studio's AI tools are saved for the teaching team.
   api.post('/me/consent', auth('student'), async (req, res) => {
@@ -382,21 +448,41 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (!/^w\d{1,2}-(build|reflect|lab)$/.test(key)) throw bad('Unknown activity.');
     const text = str(req.body.text, 20000); if (text.length < 15) throw bad('Write a little more first.');
     const id = `${req.user.id}:${key}`;
-    const prev = await store.get('subs', id);
-    if (prev && prev.status === 'released') throw new HttpError(409, 'released', 'This was already graded. Ask for a human review instead.');
-    const sub = {
-      ...(prev || {}), userId: req.user.id, classId: req.user.classId, name: req.user.name, section: req.user.section || null, key, week: Number(key.slice(1).split('-')[0]),
-      text, aiuse: str(req.body.aiuse, 20) || 'None', submittedAt: new Date().toISOString(), status: 'submitted', ai: null, ta: null, comment: prev?.comment || '',
-    };
-    await store.put('subs', id, sub);
+    // The lab sends its whole case (the same export as the downloaded case file). The server keeps it and
+    // recomputes the objective checks from it.
+    let kase = null, checks = null;
+    if (/-lab$/.test(key) && req.body.case != null) {
+      if (typeof req.body.case !== 'object' || JSON.stringify(req.body.case).length > MAX_CASE_BYTES) throw bad('The lab case is missing or too large.');
+      kase = req.body.case; checks = caseChecks(kase);
+    }
+    const sub = await withLock('sub:' + id, async () => {
+      const prev = await store.get('subs', id);
+      if (prev && prev.status === 'released') throw new HttpError(409, 'released', 'This was already graded. Ask for a human review instead.');
+      const version = (prev?.version || 0) + 1, at = new Date().toISOString();
+      const next = {
+        ...(prev || {}), userId: req.user.id, classId: req.user.classId, name: req.user.name, section: req.user.section || null, key, week: Number(key.slice(1).split('-')[0]),
+        text, aiuse: str(req.body.aiuse, 20) || 'None', submittedAt: at, status: 'submitted', ai: null, ta: null, comment: prev?.comment || '',
+        case: kase, checks, version, rev: (prev?.rev || 0) + 1,
+        history: [...(prev?.history || []), { at, by: req.user.id, role: 'student', action: 'submitted', version }].slice(-40),
+      };
+      // Each version is written once and never changed, so what was submitted can always be shown.
+      await store.create('subver', `${id}:v${version}`, { userId: req.user.id, classId: req.user.classId, key, version, at, text, aiuse: next.aiuse, case: kase, checks });
+      await store.put('subs', id, next);
+      return next;
+    });
     dropSnap(req.user.classId);
-    res.status(201).json({ ok: true, submittedAt: sub.submittedAt, status: sub.status });
+    res.status(201).json({ ok: true, submittedAt: sub.submittedAt, status: sub.status, version: sub.version, checks: sub.checks ? { objective: sub.checks.objective } : null });
   });
   api.post('/me/submissions/:key/appeal', auth('student'), async (req, res) => {
-    const sub = await store.get('subs', `${req.user.id}:${str(req.params.key, 40)}`);
-    if (!sub || sub.status !== 'released') throw bad('You can ask for a review once a grade is released.');
-    sub.appeal = { at: new Date().toISOString(), note: str(req.body.note, 1000), done: false };
-    await store.put('subs', sub.id, sub);
+    const id = `${req.user.id}:${str(req.params.key, 40)}`;
+    const sub = await withLock('sub:' + id, async () => {
+      const s = await store.get('subs', id);
+      if (!s || s.status !== 'released') throw bad('You can ask for a review once a grade is released.');
+      s.appeal = { at: new Date().toISOString(), note: str(req.body.note, 1000), done: false };
+      s.rev = (s.rev || 0) + 1; s.history = [...(s.history || []), { at: s.appeal.at, by: req.user.id, role: 'student', action: 'review requested' }].slice(-40);
+      await store.put('subs', s.id, s);
+      return s;
+    });
     dropSnap(sub.classId);
     res.json({ ok: true });
   });
@@ -457,8 +543,19 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const snapCache = new Map();
   const dropSnap = (cid) => { snapCache.delete(cid); totalsCache.delete(cid); };
   api.get('/class/snapshot', staff, async (req, res) => res.json(await snapshot(req.user)));
+  // TAs with assigned sections see and act on those sections only. A TA with none assigned covers the class.
+  const taSections = (user) => (user.role === 'ta' && (user.sections || []).length ? user.sections : null);
+  const inMySections = (user, section) => { const secs = taSections(user); return !secs || secs.includes(section || null); };
   async function snapshot(user) {
-    const cid = user.classId;
+    const base = await classSnapshot(user.classId);
+    const secs = taSections(user);
+    const reports = user.role === 'faculty' ? base.reports : base.reports.filter((r) => r.userId === user.id);
+    if (!secs) return { ...base, reports };
+    return { ...base, reports, students: base.students.filter((st) => secs.includes(st.section)), subs: base.subs.filter((x) => secs.includes(x.section)),
+      prompts: base.prompts.filter((p) => { const st = base.students.find((y) => y.id === p.userId); return st && secs.includes(st.section); }),
+      resets: base.resets.filter((r) => r.role !== 'student' || secs.includes(r.section)) };
+  }
+  async function classSnapshot(cid) {
     const hit = snapCache.get(cid);
     if (hit && Date.now() - hit.at < 60_000) return hit.data;
     const [users, stats, prompts, subs, cls, resets, reports] = await Promise.all([
@@ -487,10 +584,12 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       prompts: prompts.map((p) => (p.text && p.text.length > 1500 ? { ...p, text: p.text.slice(0, 1500) + '…' } : p)),
       subs: subs.map((s) => {
         const slim = s.status === 'released' && !(s.appeal && !s.appeal.done);
-        return { ...s, text: slim ? null : s.text, textLen: (s.text || '').length, section: s.section || sectionOf.get(s.userId) || null, rubric: rubricFor(s.key) };
+        // The full lab case is fetched with the submission; the snapshot carries only its check totals.
+        const { case: _case, history: _h, ...rest } = s;
+        return { ...rest, text: slim ? null : s.text, textLen: (s.text || '').length, section: s.section || sectionOf.get(s.userId) || null, rubric: rubricFor(s.key), checks: s.checks ? { objective: s.checks.objective, flags: s.checks.flags, error: s.checks.error } : null };
       }),
       resets: resets.map(({ userId, name, email, section, role, at }) => ({ userId, name, email, section, role, at })),
-      reports: user.role === 'faculty' ? reports.filter((r) => !r.done).reverse() : reports.filter((r) => !r.done && r.userId === user.id),
+      reports: reports.filter((r) => !r.done).reverse(),
     };
     snapCache.set(cid, { at: Date.now(), data });
     return data;
@@ -498,6 +597,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/students/:uid/state/:app', staff, async (req, res) => {
     if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
     const who = await sameClass(req, req.params.uid);
+    if (who.role === 'student' && !inMySections(req.user, who.section)) throw new HttpError(404, 'not_found', 'No such student in your sections.');
     const s = await store.get('state', `${req.params.uid}:${req.params.app}`);
     const data = s?.data && who.promptConsent === false && s.data.plog ? { ...s.data, plog: undefined } : s?.data ?? null;
     res.json({ data, updatedAt: s?.updatedAt ?? null });
@@ -505,6 +605,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.post('/students/:uid/reset-link', staff, async (req, res) => {
     const s = await sameClass(req, req.params.uid);
     if (s.role !== 'student' && req.user.role !== 'faculty') throw new HttpError(403, 'forbidden', 'Only faculty can reset staff passwords.');
+    if (s.role === 'student' && !inMySections(req.user, s.section)) throw new HttpError(404, 'not_found', 'No such student in your sections.');
     const link = await makeLink(req, 'reset', { userId: s.id }, 48);
     await store.del('resetreq', s.id);
     dropSnap(s.classId);
@@ -524,6 +625,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const c = await classOf(req.user);
     const secs = c.sections && c.sections.length ? c.sections : ['001'];
     if (s.role === 'student') {
+      if (!inMySections(req.user, s.section)) throw new HttpError(404, 'not_found', 'No such student in your sections.');
       if (!secs.includes(String(req.body.section))) throw bad('Unknown section.');
       s.section = String(req.body.section);
     } else {
@@ -539,18 +641,20 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const s = await sameClass(req, req.params.uid);
     if (s.id === req.user.id) throw bad("You can't delete your own account here.");
     if (String(req.body.confirm || '') !== s.email) throw bad('Type the email address to confirm.');
-    for (const coll of ['state', 'evlog', 'prompts', 'subs', 'sessions', 'checks', 'posts']) for (const d of await store.find(coll, { userId: s.id })) await store.del(coll, d.id);
-    for (const id of [s.id]) { await store.del('stats', id); await store.del('resetreq', id); await store.del('users', id); }
+    for (const coll of ['state', 'evlog', 'prompts', 'subs', 'subver', 'sessions', 'checks', 'posts', 'reports', 'tokens']) for (const d of await store.find(coll, { userId: s.id })) await store.del(coll, d.id);
+    await store.del('stats', s.id); await store.del('resetreq', s.id); await releaseEmail(s.email, s.id); await store.del('users', s.id);
     dropSnap(s.classId);
     res.json({ ok: true });
   });
   api.get('/class/export.json', auth('faculty'), async (req, res) => {
     const cid = req.user.classId;
     const out = { exportedAt: new Date().toISOString(), class: await store.get('classes', cid) };
-    for (const coll of ['users', 'state', 'stats', 'evlog', 'prompts', 'subs', 'reports', 'checks', 'posts']) {
+    for (const coll of ['users', 'state', 'stats', 'evlog', 'prompts', 'subs', 'subver', 'reports', 'checks', 'posts']) {
       out[coll] = (await store.find(coll, { classId: cid })).map(({ pw, ...d }) => d);
     }
-    res.set('Content-Disposition', `attachment; filename="cai3801-backup-${today()}.json"`);
+    // A copy of the class's records for keeping or research. It is not a backup: it can't be restored and has
+    // no passwords. Back up the database itself (see BACKEND.md).
+    res.set('Content-Disposition', `attachment; filename="cai3801-class-data-${today()}.json"`);
     res.json(out);
   });
   api.post('/class/ta-invite', auth('faculty'), async (req, res) => {
@@ -583,9 +687,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // grading
   async function subInClass(req) {
     const s = await store.get('subs', req.params.id);
-    if (!s || s.classId !== req.user.classId) throw new HttpError(404, 'not_found', 'No such submission.');
+    if (!s || s.classId !== req.user.classId || !inMySections(req.user, s.section)) throw new HttpError(404, 'not_found', 'No such submission.');
     return s;
   }
+  // rev: the submission's revision when the grader opened it. If it changed since (the student resubmitted,
+  // or another grader acted), the action is refused so it can't replace the newer state.
+  const fresh = (req, s) => {
+    const r = req.body?.rev;
+    if (Number.isInteger(r) && r !== (s.rev || 0)) throw new HttpError(409, 'changed', 'This submission changed since you opened it. Reload it and check again.');
+  };
+  const record = (req, s, action) => { s.rev = (s.rev || 0) + 1; s.history = [...(s.history || []), { at: new Date().toISOString(), by: req.user.id, name: req.user.name, role: req.user.role, action, status: s.status }].slice(-40); };
+  const onSub = (fn) => async (req, res) => { const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); return fn(req, s); }); res.json(out); };
   api.get('/subs/:id', staff, async (req, res) => {
     const s = await subInClass(req);
     res.json({ sub: { ...s, rubric: rubricFor(s.key) } });
@@ -596,9 +708,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (s.status === 'faculty') throw new HttpError(409, 'with_faculty', 'This work is waiting for the instructor. Only they can change it now.');
     if (s.status === 'released') throw new HttpError(409, 'released', 'This grade is already released. Ask the instructor to change it.');
   };
-  api.post('/subs/:id/ai', staff, async (req, res) => {
-    const s = await subInClass(req);
-    taMayGrade(req, s);
+  api.post('/subs/:id/ai', staff, onSub(async (req, s) => {
+    taMayGrade(req, s); fresh(req, s);
     const rubric = rubricFor(s.key);
     let json;
     if (req.body && req.body.json && typeof req.body.json === 'object') {
@@ -615,18 +726,18 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     s.ai = cleanFirstPass(rubric, json, s.text);
     s.ai.flags = [...new Set([...before, ...s.ai.flags])];
     s.ai.by = req.body?.json ? 'ta-key' : 'server';
-    s.status = 'ai_suggested';
+    s.status = 'ai_suggested'; record(req, s, 'AI first pass');
     await store.put('subs', s.id, s);
-    res.json({ sub: { ...s, rubric } });
-  });
-  api.post('/subs/:id/review', staff, async (req, res) => {
-    const s = await subInClass(req);
-    taMayGrade(req, s);
+    return { sub: { ...s, rubric } };
+  }));
+  api.post('/subs/:id/review', staff, onSub(async (req, s) => {
+    taMayGrade(req, s); fresh(req, s);
     const rubric = rubricFor(s.key);
     const scores = {};
     for (const c of rubric) {
       const v = Number(req.body?.scores?.[c.id]);
-      if (!Number.isInteger(v) || v < 1 || v > c.max) throw bad(`Score for ${c.name} must be 1 to ${c.max}.`);
+      const lo = c.min ?? 1;
+      if (!Number.isInteger(v) || v < lo || v > c.max) throw bad(`Score for ${c.name} must be ${lo} to ${c.max}.`);
       scores[c.id] = v;
     }
     const comment = str(req.body.comment, 5000);
@@ -638,25 +749,28 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const why = req.user.role === 'faculty' ? null : (flagged ? 'flagged' : lowConf ? 'low AI confidence' : gap ? 'TA and AI differ by 2+' : null);
     dropSnap(s.classId);
     s.status = why ? 'faculty' : 'released'; s.why = why; if (!why) s.releasedAt = new Date().toISOString();
+    s.rubricId = rubric.map((c) => c.id + ':' + c.name).join('|');
+    record(req, s, why ? 'sent to faculty: ' + why : 'reviewed and released');
     await store.put('subs', s.id, s);
-    res.json({ sub: { ...s, rubric } });
-  });
-  api.post('/subs/:id/signoff', auth('faculty'), async (req, res) => {
-    const s = await subInClass(req);
+    return { sub: { ...s, rubric } };
+  }));
+  api.post('/subs/:id/signoff', auth('faculty'), onSub(async (req, s) => {
+    fresh(req, s);
+    if (!s.ta) throw bad('Score it first, then sign off.');
     dropSnap(s.classId);
-    s.status = 'released'; s.signedOffBy = req.user.name; s.releasedAt = new Date().toISOString();
+    s.status = 'released'; s.signedOffBy = req.user.name; s.releasedAt = new Date().toISOString(); record(req, s, 'signed off and released');
     await store.put('subs', s.id, s);
-    res.json({ ok: true });
-  });
-  api.post('/subs/:id/appeal-done', auth('faculty'), async (req, res) => {
-    const s = await subInClass(req);
+    return { ok: true, rev: s.rev };
+  }));
+  api.post('/subs/:id/appeal-done', auth('faculty'), onSub(async (req, s) => {
     dropSnap(s.classId);
     if (!s.appeal) throw bad('This work has no open review request.');
     s.appeal.done = true;
     if (req.body?.note) s.appeal.reply = str(req.body.note, 2000);
+    record(req, s, 'review request answered');
     await store.put('subs', s.id, s);
-    res.json({ ok: true });
-  });
+    return { ok: true, rev: s.rev };
+  }));
   const totalsCache = new Map();
   async function classTotals(cls) {
     const hit = totalsCache.get(cls.id);
@@ -772,7 +886,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   const gradeView = (s) => ({
     key: s.key, week: s.week, submittedAt: s.submittedAt, status: s.status === 'released' ? 'released' : 'pending',
-    ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s.key), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null } : {}), appeal: s.appeal || null,
+    ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s.key), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null,
+      auto: s.checks?.items ? { pts: s.checks.objective.pts, max: s.checks.objective.max, items: s.checks.items.filter((i) => i.auto).map(({ label, pts, max, note }) => ({ label, pts, max, note })) } : null } : {}), appeal: s.appeal || null,
   });
 
   const csvCell = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };
@@ -781,7 +896,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.set('Content-Disposition', `attachment; filename="${name}-${today()}.csv"`);
     res.send(rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n');
   };
-  const pct = (s) => { const max = s.rubric.reduce((a, c) => a + c.max, 0), got = s.rubric.reduce((a, c) => a + (s.ta?.[c.id] || 0), 0); return Math.round((got / max) * 100); };
+  // Out of 100. For the lab, the server's automatic points count with the TA's judgment points.
+  const pct = (s) => { const o = s.checks?.objective; const max = s.rubric.reduce((a, c) => a + c.max, 0) + (o ? o.max : 0), got = s.rubric.reduce((a, c) => a + (s.ta?.[c.id] || 0), 0) + (o ? o.pts : 0); return Math.round((got / max) * 100); };
   const gradedKeys = (snap) => [...new Set(snap.subs.map((s) => s.key))].sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)));
   const released = (snap, st, k) => snap.subs.find((x) => x.userId === st.id && x.key === k && x.status === 'released');
   api.get('/class/export.csv', staff, async (req, res) => {
@@ -840,6 +956,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const [st, comp, lab] = await Promise.all([store.get('state', `${u.id}:studio`), store.get('state', `${u.id}:companion`), store.get('state', `${u.id}:lab`)]);
     const boot = {
       user: publicUser(u), class: publicClass(c, isStaff), state: { studio: st?.data ?? null, companion: comp?.data ?? null, lab: lab?.data ?? null },
+      revs: { studio: st?.rev ?? 0, companion: comp?.rev ?? 0, lab: lab?.rev ?? 0 },
       snapshot: isStaff ? await snapshot(u) : null,
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
       ai: !!llm,

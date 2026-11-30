@@ -28,7 +28,7 @@ check AI-suggested scores before anything reaches a student.
   after the first professor account exists.
 
 The step-by-step test plan is in `TESTING.md`, and a printable version is
-`CAI3801-Studio-Testing-Guide.docx`. Going live for a real class (free hosting) is in `LAUNCH.md`.
+`CAI3801-Studio-Testing-Guide.docx`. Going live for a real class (free hosting) is in `LAUNCH.md`. What the server uses, how it stores data and what to choose next is in `BACKEND.md`.
 
 ## Which link is which
 

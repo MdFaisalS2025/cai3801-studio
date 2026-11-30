@@ -21,12 +21,22 @@ if(SRV)(function(){
   ST=Object.assign({view:PERSONAS[ROLE].nav[0][0],week:NOW,done:{},quiz:{},reflect:{},events:[],queue:[],settings:{llm:"server",mcp:{}},opened:{},sel:null,seenStart:false},SRV.state.studio||{},{persona:ROLE,seeded:true,queueV2:1,queue:[]});
   if(!VIEWS.has(ST.view)&&ST.view!=="tutor")ST.view=PERSONAS[ROLE].nav[0][0];
 
-  /* ---- saving: to the server, never to this browser (shared computers) ---- */
+  /* ---- saving: to the server, never to this browser (shared computers) ----
+     Each save says which revision it builds on. If another tab or device saved since, the server refuses
+     and this page stops saving and asks for a reload, so it never overwrites the newer copy. */
+  const REV=Object.assign({studio:0,companion:0,lab:0},SRV.revs||{});let staleShown=false;const chains={};
+  function showStale(){if(staleShown)return;staleShown=true;const b=document.createElement("div");b.className="stalebar";b.setAttribute("role","alert");
+    b.innerHTML='<span><b>This course was saved in another tab or on another device.</b> Reload to get the latest. Changes on this page are no longer saved.</span><button class="btn sm" type="button">Reload</button>';
+    b.querySelector("button").onclick=()=>location.reload();document.body.appendChild(b);}
+  function putState(app,data,keep){if(staleShown)return Promise.resolve(false);
+    const run=async()=>{if(staleShown)return false;const r=await fetch("/api/c/me/state/"+app,{method:"PUT",headers:H,body:JSON.stringify({data,baseRev:REV[app]}),keepalive:!!keep});
+      if(r.status===401){location.href="/login";return false;}if(r.status===409){showStale();return false;}if(!r.ok)throw 0;const j=await r.json().catch(()=>({}));if(Number.isInteger(j.rev))REV[app]=j.rev;return true;};
+    // one save at a time per app, so two quick saves from this page don't look like two tabs
+    const p=(chains[app]||Promise.resolve()).catch(()=>{}).then(run);chains[app]=p;return p;}
   const SKIP=new Set(["queue","persona","sel"]);let tSave=null;
   function payload(){const o={};for(const k in ST)if(!SKIP.has(k))o[k]=ST[k];if(U.promptConsent===false)delete o.plog;if(Array.isArray(o.events)&&o.events.length>600)o.events=o.events.slice(-600);if(Array.isArray(o.plog)&&o.plog.length>400)o.plog=o.plog.slice(-400);return o;}
   async function push(keep){clearTimeout(tSave);tSave=null;
-    try{const r=await fetch("/api/c/me/state/studio",{method:"PUT",headers:H,body:JSON.stringify({data:payload()}),keepalive:!!keep});
-      if(r.status===401){location.href="/login";return;}if(!r.ok)throw 0;warned=false;}
+    try{await putState("studio",payload(),keep);warned=false;}
     catch(e){if(!warned){warned=true;toast("Your progress didn't save. Check your connection; we'll retry.");}tSave=setTimeout(push,15000);}}
   save=function(){clearTimeout(tSave);tSave=setTimeout(push,4000);};
   addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&tSave)push(true);});
@@ -35,13 +45,18 @@ if(SRV)(function(){
   /* ---- companion progress rides along with the account ---- */
   let tComp=null;
   LS.compState=()=>SRV.state.companion;
-  LS.saveComp=d=>{SRV.state.companion=d;clearTimeout(tComp);tComp=setTimeout(()=>fetch("/api/c/me/state/companion",{method:"PUT",headers:H,body:JSON.stringify({data:d}),keepalive:true}).catch(()=>{}),1500);};
+  LS.saveComp=d=>{SRV.state.companion=d;clearTimeout(tComp);tComp=setTimeout(()=>putState("companion",d,true).catch(()=>{}),1500);};
 
   /* ---- events, prompts and submissions go to the class record ---- */
   const evq=[];let tEv=null;const _logEvent=logEvent;
-  const flushEv=()=>{if(evq.length)post("/me/events",{events:evq.splice(0,50)});};
+  let evOut=null;
+  async function sendEv(keep){const b=evOut;if(!b)return;
+    try{const r=await fetch("/api/c/me/events",{method:"POST",headers:H,body:JSON.stringify(b),keepalive:!!keep});if(r.status===401)return;if(r.status>=500)throw 0;
+      evq.splice(0,b.events.length);evOut=null;if(evq.length)setTimeout(flushEv,300);}
+    catch(e){if(!keep)setTimeout(()=>sendEv(),10000);}}
+  const flushEv=(keep)=>{if(evOut){if(keep===true)sendEv(true);return;}if(!evq.length)return;evOut={events:evq.slice(0,50),bid:"b"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)};sendEv(keep===true);};
   logEvent=function(verb,object,week,result){_logEvent(verb,object,week,result);evq.push({verb,object,week,score:result&&typeof result.score==="number"?result.score:undefined});clearTimeout(tEv);tEv=setTimeout(flushEv,1500);};
-  addEventListener("pagehide",flushEv);
+  addEventListener("pagehide",()=>flushEv(true));
   const _logPrompt=logPrompt;
   logPrompt=function(tool,text,meta){const n=plog().length;_logPrompt(tool,text,meta);const L=plog();if(L.length>n){const p=L[L.length-1];post("/me/prompts",{prompts:[{tool:p.tool,text:p.text,week:p.week,score:p.score,dims:p.dims,ie:p.ie,intent:p.intent,words:p.words,key:p.key}]});}};
   allPrompts=function(){return ROLE==="student"?plog().map(p=>Object.assign({student:U.name},p)):classPrompts();};
@@ -59,7 +74,19 @@ if(SRV)(function(){
   function subToQ(s){const R=s.rubric||RUBRIC_W11,ai=s.ai;
     return {id:s.id,student:s.userId,name:s.name,section:s.section||null,text:s.text,submittedAt:new Date(s.submittedAt).toLocaleDateString(undefined,{month:"short",day:"numeric"}),submittedIso:s.submittedAt,
       flags:(ai&&ai.flags)||[],crit:R.map(c=>{const x=ai&&ai.crit.find(y=>y.id===c.id);return x?{id:c.id,ai:x.ai,conf:x.conf,evidence:x.evidence}:{id:c.id,ai:null,conf:1,evidence:""};}),
-      noAI:!ai,ta:s.ta,comment:s.comment||"",status:s.status==="submitted"?"ai_suggested":s.status,key:s.key,week:s.week,rubric:R,aiuse:s.aiuse,appeal:s.appeal||null,why:s.why,reviewedBy:s.reviewedBy};}
+      noAI:!ai,ta:s.ta,comment:s.comment||"",status:s.status==="submitted"?"ai_suggested":s.status,key:s.key,week:s.week,rubric:R,aiuse:s.aiuse,appeal:s.appeal||null,why:s.why,reviewedBy:s.reviewedBy,
+      rev:s.rev||0,version:s.version||1,checks:s.checks||null,history:s.history||null,kase:s.case||null};}
+  /* What the server recomputed from the submitted lab case, beside the memo. */
+  function labEvidence(q){const c=q.checks;if(!c||!/-lab$/.test(q.key))return "";if(c.error)return `<div class="labev"><p class="small bad"><b>Lab case not readable:</b> ${esc(c.error)}</p></div>`;
+    if(!c.items)return `<div class="labev"><p class="small"><b>Automatic checks: ${c.objective.pts} of ${c.objective.max}</b> <span class="soft">· loading details…</span></p></div>`;
+    const auto=c.items.filter(i=>i.auto),man=c.items.filter(i=>!i.auto);
+    return `<div class="labev"><h4>Discount Desk case · version ${q.version} · ${esc(c.state||"")}</h4>
+     <p class="small"><b>Automatic checks: ${c.objective.pts} of ${c.objective.max} points</b> <span class="soft">· recomputed on the server from the submitted case (scoring ${esc(c.core||"")}); scores sent by the browser are ignored</span></p>
+     ${c.flags&&c.flags.length?`<p class="small warn"><b>Check:</b> ${c.flags.map(esc).join("; ")}</p>`:""}
+     <div class="tw"><table class="t"><tr><th>Step</th><th>Check</th><th class="n">Points</th><th>Note</th></tr>${auto.map(i=>`<tr><td class="small">${esc(i.step)}</td><td class="small">${esc(i.label)}</td><td class="n ${i.pts===i.max?"ok":i.pts?"warn":"bad"}">${i.pts}/${i.max}</td><td class="small soft">${esc(i.note)}</td></tr>`).join("")}</table></div>
+     ${c.agent&&c.agent.length?`<details><summary class="small"><b>Agent decisions</b> (${c.agent.filter(a=>a.you===a.policy).length} of ${c.agent.length} match the policy)</summary><div class="tw"><table class="t"><tr><th>Request</th><th>Agent</th><th>Student</th><th>Policy</th></tr>${c.agent.map(a=>`<tr><td class="small">${esc(a.sub)} ${Math.round(a.req*100)}%${a.trap?` <span class="tiny soft">· ${esc(a.trap)}</span>`:""}</td><td class="small">${esc(a.agent||"–")}</td><td class="small ${a.you===a.policy?"ok":"bad"}">${esc(a.you||"undecided")}</td><td class="small">${esc(a.policy)}</td></tr>`).join("")}</table></div></details>`:""}
+     <p class="small soft">Judgment items for you: ${man.map(i=>esc(i.label)+" ("+i.max+")").join(", ")}. Score them with the rubric below.</p>
+     ${q.history&&q.history.length>1?`<details><summary class="tiny soft">History</summary><ul class="tiny">${q.history.map(h=>`<li>${esc(new Date(h.at).toLocaleString())}: ${esc(h.action)}${h.name?" · "+esc(h.name):""}</li>`).join("")}</ul></details>`:""}</div>`;}
   let snapAt=Date.now();
   function applySnapshot(S){SRV.snapshot=S;snapAt=Date.now();SRV.class=S.class;
     const real=S.students.filter(s=>!s.disabled).map(s=>{const weeks=padWeeks(s.weeks);return {id:s.id,name:s.name,email:s.email,weeks,lastActive:s.lastActive,tutorQ:s.tutorQ,
@@ -82,7 +109,7 @@ if(SRV)(function(){
   qApprove=async function(advance,useAI){const sel=ST.queue.find(s=>s.id===ST.sel);const fb=$("#fb").value.trim();
     if(fb.length<10){toast("Add feedback first. Tap a chip to start.");$("#fb").focus();return;}
     const scores={};if(useAI)sel.crit.forEach(c=>{scores[c.id]=c.ai;});else document.querySelectorAll("[data-score]").forEach(i=>{scores[i.dataset.score]=clamp(parseInt(i.value)||1,1,5);});
-    const r=await post(`/subs/${encodeURIComponent(sel.id)}/review`,{scores,comment:fb,acceptedAI:!!useAI});if(!r)return;
+    const r=await post(`/subs/${encodeURIComponent(sel.id)}/review`,{scores,comment:fb,acceptedAI:!!useAI,rev:sel.rev});if(!r){sel._full=false;render();return;}
     Object.assign(sel,subToQ(r.sub));toast(sel.status==="faculty"?"Sent to faculty: "+sel.why:"Approved and released to the student");
     if(advance){const l=qList();const i=l.findIndex(s=>s.id===sel.id);const next=l.slice(i+1).concat(l.slice(0,i)).find(s=>s.status==="ai_suggested");if(next)ST.sel=next.id;}
     save();render();};
@@ -107,12 +134,12 @@ SUBMISSION:
   appealsCard=function(){const a=openAppeals();if(!a.length)return "";return `<section class="card"><h3>Students asking for a full review (${a.length})</h3><div class="tw"><table class="t"><tr><th>Student</th><th>Work</th><th>Asked</th><th></th></tr>${a.map(([w,x])=>`<tr><td>${esc(x.name)}</td><td>Week ${w}${x.note?`<div class="tiny soft">“${esc(x.note)}”</div>`:""}</td><td class="small">${esc(x.at)}</td><td class="n"><button class="btn sm" data-appdone2="${esc(x.id)}">Mark reviewed</button></td></tr>`).join("")}</table></div><p class="tiny soft">No penalty for asking. You regrade the whole piece in the queue.</p></section>`;};
 
   /* student grades come from the server */
-  vGrades=function(){const G=(SRV.grades||[]).slice().sort((a,b)=>a.week-b.week);const pct=g=>{const max=g.rubric.reduce((a,c)=>a+c.max,0),got=g.rubric.reduce((a,c)=>a+(g.scores[c.id]||0),0);return Math.round(got/max*100);};
+  vGrades=function(){const G=(SRV.grades||[]).slice().sort((a,b)=>a.week-b.week);const pct=g=>{const max=g.rubric.reduce((a,c)=>a+c.max,0)+(g.auto?g.auto.max:0),got=g.rubric.reduce((a,c)=>a+(g.scores[c.id]||0),0)+(g.auto?g.auto.pts:0);return Math.round(got/max*100);};
     return `<div class="page"><h2>Grades &amp; feedback</h2><div class="note">AI may score first. Your TA checks every score and writes the feedback. Want a full review by ${esc(SRV.class.instructor||"your instructor")}? Ask on any grade, no penalty.</div>
     ${G.length?G.map(g=>{const rel=g.status==="released";const work=/-lab$/.test(g.key)?"Discount Desk lab memo":(LV(g.week)||{acts:[[],[],[0,0,"Submission"]]}).acts[2][2];
       return `<section class="card"><div class="hd"><h3 style="margin:0">Week ${g.week}: ${esc(work)}</h3>${rel?`<span class="gstate rel">Released</span>`:`<span class="gstate wait">Waiting for review</span>`}</div>
       <p class="tiny soft" style="margin:2px 0 6px">Submitted ${esc(when(g.submittedAt))}${rel&&g.releasedAt?` · released ${esc(when(g.releasedAt))}`:""}</p>${rel?`<p><b style="font-size:22px">${pct(g)}/100</b></p>`:""}
-      ${rel?`<div class="small" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0">${g.rubric.map(c=>`<span>${esc(c.name)} <b>${g.scores[c.id]||0}/${c.max}</b></span>`).join("")}</div>
+      ${rel?`<div class="small" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0">${g.rubric.map(c=>`<span>${esc(c.name)} <b>${g.scores[c.id]||0}/${c.max}</b></span>`).join("")}</div>${g.auto?`<details class="small"><summary>Automatic checks: <b>${g.auto.pts}/${g.auto.max}</b> (counted in the grade)</summary><ul style="margin:6px 0;padding-left:18px">${g.auto.items.map(i=>`<li>${esc(i.label)}: <b>${i.pts}/${i.max}</b>${i.note?` <span class="soft">· ${esc(i.note)}</span>`:""}</li>`).join("")}</ul></details>`:""}
         <p class="small" style="margin:6px 0">${esc(g.comment)}</p><p class="tiny soft" style="margin:4px 0">Reviewed by ${esc(g.reviewedBy||"your TA")}</p>
         <div>${g.appeal?`<span class="chip">${g.appeal.done?"Full review done":"Full review requested"}</span>`:`<button class="link small" data-appeal2="${esc(g.key)}">Ask for a human review</button>`}</div>`
       :`<p class="small soft">Your TA has it. You can still edit and resubmit until it's graded.</p>`}</section>`;}).join("")+draftsHTML(G)
@@ -132,8 +159,10 @@ SUBMISSION:
     let h=_vQ().replace(/Week 11 · Design brief: workflow or agent\? · /,"Weekly submissions · ").replace(/ <span class="tiny soft">\(\)<\/span>/g,"");
     /* Graded work arrives without its text (keeps the class data small); fetch it when opened. */
     const sel=ST.queue.find(s=>s.id===ST.sel);
-    if(sel&&sel.text==null){h=h.replace('<div class="work"></div>','<div class="work soft">Loading the submission…</div>');
-      if(!sel._loading){sel._loading=true;call("GET",`/subs/${encodeURIComponent(sel.id)}`).then(r=>{sel._loading=false;if(r){const keep={comment:sel.comment};Object.assign(sel,subToQ(r.sub),sel.status==="released"?{}:keep);if(ST.view==="queue")render();}});}}
+    if(sel&&sel.text==null)h=h.replace('<div class="work"></div>','<div class="work soft">Loading the submission…</div>');
+    // Opening a submission fetches its full record: text, lab case and checks, history and revision.
+    if(sel&&!sel._full&&!sel._loading){sel._loading=true;call("GET",`/subs/${encodeURIComponent(sel.id)}`).then(r=>{sel._loading=false;if(r){const keep={comment:sel.comment};Object.assign(sel,subToQ(r.sub),sel.status==="released"?{}:keep,{_full:true});if(ST.view==="queue")render();}});}
+    if(sel)h=h.replace(/<div class="work( soft)?">/,m=>labEvidence(sel)+m);
     return h;};
   const _vSkills=vSkills;vSkills=()=>_vSkills().replace("Solid: you. Dashed: class average.","Built from your quick checks and weekly work.");
 
@@ -191,7 +220,7 @@ SUBMISSION:
         post("/me/submissions",{key:id,text:txt,aiuse}).then(r=>{if(r){toast("Submitted. Your TA will review it.");gradesAt=0;}});}
       return;}
     if(t.closest("[data-srefresh]")){stop();refreshSnap();return;}
-    const so=t.closest("[data-signoff]");if(so){stop();const r=await post(`/subs/${encodeURIComponent(so.dataset.signoff)}/signoff`);if(r){const q=ST.queue.find(x=>x.id===so.dataset.signoff);if(q)q.status="released";toast("Signed off and released");render();}return;}
+    const so=t.closest("[data-signoff]");if(so){stop();const q0=ST.queue.find(x=>x.id===so.dataset.signoff);const r=await post(`/subs/${encodeURIComponent(so.dataset.signoff)}/signoff`,{rev:q0?q0.rev:undefined});if(!r){refreshSnap(true);return;}if(r){const q=ST.queue.find(x=>x.id===so.dataset.signoff);if(q)q.status="released";toast("Signed off and released");render();}return;}
     const ad=t.closest("[data-appdone2]");if(ad){stop();const r=await post(`/subs/${encodeURIComponent(ad.dataset.appdone2)}/appeal-done`);if(r){const s=SRV.snapshot.subs.find(x=>x.id===ad.dataset.appdone2);if(s&&s.appeal)s.appeal.done=true;toast("Marked reviewed");render();}return;}
     const ap=t.closest("[data-appeal2]");if(ap){stop();const g0=(SRV.grades||[]).find(x=>x.key===ap.dataset.appeal2);const note=await askDialog({title:"Ask for a full review",body:`${esc(g0?"Week "+g0.week+": "+(/-lab$/.test(g0.key)?"Discount Desk lab memo":(LV(g0.week)||{acts:[[],[],[0,0,"your submission"]]}).acts[2][2]):"This assignment")} goes back to your instructor for a second look. There's no penalty for asking.`,label:"What should your instructor look at?",optional:true,ok:"Send review request"});if(note==null)return;const r=await post(`/me/submissions/${encodeURIComponent(ap.dataset.appeal2)}/appeal`,{note});if(r){const g=(SRV.grades||[]).find(x=>x.key===ap.dataset.appeal2);if(g)g.appeal={at:new Date().toISOString(),done:false};toast("Sent for a full review. No penalty.");render();}return;}
     if(t.closest("[data-rcopy]")){stop();const v=$("#rinvite").value;try{await navigator.clipboard.writeText(v);toast("Invite message copied");}catch(_){$("#rinvite").select();toast("Press Ctrl+C to copy");}return;}
@@ -404,16 +433,25 @@ SUBMISSION:
     d.addEventListener("cancel",e=>{e.preventDefault();fin(null);});d.addEventListener("close",()=>fin(null));d.showModal();$("#askT").focus();});}
   /* ---- report a problem (everyone) ---- */
   function openReport(){let d=$("#repDlg");if(!d){d=document.createElement("dialog");d.id="repDlg";d.style.cssText="max-width:460px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--sheet);color:inherit";document.body.appendChild(d);}
-    d.setAttribute("aria-labelledby","repH");d.innerHTML=`<h3 id="repH" style="margin-top:0">Report a problem</h3><p class="small soft">Sent to the course team with the page name: <b>${esc(ST.view==="week"?"Week "+(ST.week||NOW):TITLES[ST.view]||ST.view)}</b>.</p><label for="repText" class="small"><b>What happened, and what did you expect?</b></label><textarea id="repText" rows="5" style="width:100%">${esc(window._repDraft||"")}</textarea><div class="row" style="margin-top:10px"><button class="btn sm" data-repsend>Send</button><button class="btn sm alt" data-repclose>Cancel</button></div>`;d.showModal();$("#repText").focus();}
+    d.setAttribute("aria-labelledby","repH");d.innerHTML=`<h3 id="repH" style="margin-top:0">Report a problem</h3><p class="small soft">Sent to the course team with the page name: <b>${esc(ST.view==="week"?"Week "+(ST.week||NOW):TITLES[ST.view]||ST.view)}</b>.</p><label for="repText" class="small"><b>What happened, and what did you expect?</b></label><textarea id="repText" rows="5" style="width:100%">${esc(window._repDraft||"")}</textarea><div class="row" style="margin-top:10px"><button class="btn sm" data-repsend>Send</button><button class="btn sm alt" data-repclose>Close, keep my draft</button>${window._repDraft?'<button class="link small" data-repdiscard>Discard draft</button>':""}</div>`;
+    // the draft is kept as it is typed, so however the box closes (Escape, Close), it is there next time
+    d.showModal();const ta=$("#repText");ta.addEventListener("input",()=>{window._repDraft=ta.value;});ta.focus();}
   const _side2=sideNav;sideNav=function(){return _side2().replace(/<button class="nv" data-act="about">[\s\S]*?<\/button>/,`<button class="nv" data-report>${ICON.info}<span>Report a problem</span></button>`);};
 
   /* ---- real data on faculty pages ---- */
-  calibData=function(){const subs=((SRV.snapshot&&SRV.snapshot.subs)||[]).filter(s=>s.ai&&s.ta);
-    return RUBRIC_W11.map((c,i)=>{const ai=[],ta=[];subs.forEach(s=>{const x=(s.ai.crit||[]).find(y=>y.id===c.id);if(x&&s.ta[c.id]!=null){ai.push(x.ai);ta.push(s.ta[c.id]);}});
-      const n=ai.length;const name=(subs[0]&&subs[0].rubric&&subs[0].rubric[i])?subs[0].rubric[i].name:c.name;
-      return {c:Object.assign({},c,{name},name===c.name?{}:{comp:""}),ai,ta,n,k:n>=KMIN?qwk(ai,ta):NaN,exact:n?ai.filter((x,j)=>x===ta[j]).length/n:0,adj:n?ai.filter((x,j)=>Math.abs(x-ta[j])<=1).length/n:0,lenient:n?ai.filter((x,j)=>x>ta[j]).length/n:0};});};
+  // Rubrics reuse criterion ids (c1 means "Problem framing" in one and "Uses the week's idea" in another),
+  // so scores are grouped by rubric first, then by criterion. Each row says how many submissions it rests on.
+  calibData=function(){const subs=((SRV.snapshot&&SRV.snapshot.subs)||[]).filter(s=>s.ai&&s.ta);const groups=new Map();
+    subs.forEach(s=>{const R=s.rubric||RUBRIC_W11;const sig=R.map(c=>c.id+":"+c.name).join("|");if(!groups.has(sig))groups.set(sig,{R,subs:[],weeks:new Set()});const g=groups.get(sig);g.subs.push(s);g.weeks.add(s.week);});
+    if(!groups.size)groups.set("none",{R:RUBRIC_W11,subs:[],weeks:new Set()});
+    const multi=groups.size>1;const out=[];
+    groups.forEach(g=>{const label=multi?"Week"+(g.weeks.size>1?"s ":" ")+[...g.weeks].sort((a,b)=>a-b).join(", ")+" · ":"";
+      g.R.forEach(c=>{const ai=[],ta=[];g.subs.forEach(s=>{const x=(s.ai.crit||[]).find(y=>y.id===c.id);if(x&&s.ta[c.id]!=null){ai.push(x.ai);ta.push(s.ta[c.id]);}});const n=ai.length;
+        out.push({c:{id:c.id,name:`${label}${c.name} (n=${n})`,comp:""},ai,ta,n,k:n>=KMIN?qwk(ai,ta):NaN,exact:n?ai.filter((x,j)=>x===ta[j]).length/n:0,adj:n?ai.filter((x,j)=>Math.abs(x-ta[j])<=1).length/n:0,lenient:n?ai.filter((x,j)=>x>ta[j]).length/n:0});});});
+    return out;};
   const _vCal=vCalib;vCalib=function(){const cal=calibData();const n=Math.min(...cal.map(x=>x.n));
-    let h=_vCal().replace(/<b>NaN<\/b>/g,"<b>–</b>").replace("Simulated history of 60 double-graded items per criterion.",`Built from ${n} submissions where the AI first pass and a TA both scored. Below 20, treat the numbers as early signals.`).replace(/<span class="bad">Below 0\.70: human-only until fixed<\/span>(?=[^<]*<\/td><\/tr>)/g,m=>n<KMIN?'<span class="soft">Not enough graded work yet</span>':m);
+    let h=_vCal().replace(/<b>NaN<\/b>/g,"<b>–</b>").replace("Simulated history of 60 double-graded items per criterion.","Each row is one criterion of one rubric. n is how many submissions both the AI first pass and a TA scored. Below 20, treat the numbers as early signals.")
+      .replace(/<tr><td>[^<]*\(n=(\d+)\)[\s\S]*?<\/tr>/g,(row,k)=>+k<KMIN?row.replace('<span class="bad">Below 0.70: human-only until fixed</span>','<span class="soft">Not enough graded work yet</span>'):row);
     return h.replace(/ <span class="tiny soft">\(\)<\/span>/g,"");};
   const KMIN=5;const _vFac=vFacHome;vFacHome=()=>{const n=Math.min(...calibData().map(x=>x.n));return _vFac().replace(/(AI–TA agreement \(κ\)<\/span><b>)([^<]*)/,(m,a,b)=>n<KMIN||/NaN|Infinity/.test(b)?a+"–":m);};
   const _vCoh=vCohort;vCohort=function(){if(!COHORT.length)return `<div class="page"><h2>Cohort insights</h2><section class="card"><p class="soft">No students yet. This fills in as your class joins and works.</p></section></div>`;
@@ -428,18 +466,19 @@ SUBMISSION:
   /* ---- Discount Desk lab: progress saved to the account; the memo goes to the TA ---- */
   let tLab=null;
   window.CAI_LAB={load:()=>SRV.state.lab||null,
-    save:S=>{SRV.state.lab=JSON.parse(JSON.stringify(S));clearTimeout(tLab);tLab=setTimeout(()=>fetch("/api/c/me/state/lab",{method:"PUT",headers:H,body:JSON.stringify({data:SRV.state.lab}),keepalive:true}).catch(()=>{}),2500);
+    save:S=>{SRV.state.lab=JSON.parse(JSON.stringify(S));clearTimeout(tLab);tLab=setTimeout(()=>putState("lab",SRV.state.lab,true).catch(()=>{}),2500);
       },
     // The lab's "Submit to TA" button: saves progress now, sends the memo, and reports success only when the server has it.
-    submit:async S=>{if(ROLE!=="student")return null;const memo=String((S.memo&&S.memo.text)||"").trim();const rf=String(S.reflect||"").trim();const text=[memo,rf?"Reflection: "+rf:""].filter(Boolean).join("\n\n");
-      clearTimeout(tLab);SRV.state.lab=JSON.parse(JSON.stringify(S));await fetch("/api/c/me/state/lab",{method:"PUT",headers:H,body:JSON.stringify({data:SRV.state.lab})}).catch(()=>{});
-      const r=await post("/me/submissions",{key:"w12-lab",text,aiuse:"See lab"});if(!r)return null;
+    submit:async (S,kase)=>{if(ROLE!=="student")return null;const memo=String((S.memo&&S.memo.text)||"").trim();const rf=String(S.reflect||"").trim();const text=[memo,rf?"Reflection: "+rf:""].filter(Boolean).join("\n\n");
+      clearTimeout(tLab);SRV.state.lab=JSON.parse(JSON.stringify(S));await putState("lab",SRV.state.lab).catch(()=>{});
+      const r=await post("/me/submissions",{key:"w12-lab",text,aiuse:"See lab",case:kase||null});if(!r)return null;
       if(!ST.done["w12-lab"]){ST.done["w12-lab"]=true;logEvent("completed","w12-lab",12);}save();gradesAt=0;toast("Submitted to your TA. +150 XP");return {at:r.submittedAt||new Date().toISOString()};}};
 
   /* ---- clicks ---- */
   document.addEventListener("click",async e=>{const t=e.target;const stop=()=>{e.preventDefault();e.stopImmediatePropagation();};
     if(t.closest("[data-report]")){stop();openReport();return;}
-    if(t.closest("[data-repclose]")){stop();$("#repDlg").close();return;}
+    if(t.closest("[data-repclose]")){stop();window._repDraft=$("#repText").value;$("#repDlg").close();return;}
+    if(t.closest("[data-repdiscard]")){stop();window._repDraft="";$("#repText").value="";t.closest("[data-repdiscard]").remove();$("#repText").focus();return;}
     if(t.closest("[data-repsend]")){stop();const txt=($("#repText").value||"").trim();if(txt.length<5){toast("Tell us a little more.");return;}const r=await post("/report",{text:txt,view:ST.view});if(r){window._repDraft="";$("#repDlg").close();toast("Thanks. Sent to the course team.");}else{window._repDraft=txt;toast("Couldn't send. Your text is kept; try again.");}return;}
     const rd=t.closest("[data-repdone]");if(rd){stop();const r=await post(`/reports/${encodeURIComponent(rd.dataset.repdone)}/done`);if(r){SRV.snapshot.reports=(SRV.snapshot.reports||[]).filter(x=>x.id!==rd.dataset.repdone);render();}return;}
     const del=t.closest("[data-rdel]");if(del){stop();const s=SRV.snapshot.students.find(x=>x.id===del.dataset.rdel);if(!s)return;const typed=prompt(`Delete ${s.name} and all their work? This can't be undone.\nType their email to confirm: ${s.email}`);if(typed==null)return;const r=await post(`/students/${encodeURIComponent(s.id)}/delete`,{confirm:typed.trim()});if(r){toast("Deleted");refreshSnap(true);}return;}

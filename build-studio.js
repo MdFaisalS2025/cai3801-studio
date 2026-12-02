@@ -47,10 +47,12 @@ const aiJs = fs.readFileSync(path.join(dir, "studio-ai.js"), "utf8");
 const promptsJs = fs.readFileSync(path.join(dir, "studio-prompts.js"), "utf8");
 const serverJs = fs.readFileSync(path.join(dir, "studio-server.js"), "utf8");
 const buildJs = fs.readFileSync(path.join(dir, "studio-build.js"), "utf8");
+const lessonsJs = fs.readFileSync(path.join(dir, "studio-lessons.js"), "utf8");
+must(!/<\/script/i.test(lessonsJs), "lessons js contains a closing script tag");
 must(!/<\/script/i.test(promptsJs + buildJs + serverJs), "prompts/build js contains a closing script tag");
 must(!/<\/script/i.test(aiJs), "ai js contains a closing script tag");
 must(!/<\/script/i.test(practiceJs), "practice js contains a closing script tag");
-for (const ph of ["/*__DESK_TOKENS__*/", "/*__DESK_STRINGS__*/", "/*__DESK_JS__*/", "/*__COMP_STRING__*/", "/*__PRACTICE__*/", "/*__PRACTICE_JS__*/", "/*__AI_JS__*/", "/*__PROMPTS_JS__*/", "/*__BUILD_JS__*/", "/*__SERVER_JS__*/"]) must(shell.includes(ph), "placeholder missing " + ph);
+for (const ph of ["/*__DESK_TOKENS__*/", "/*__DESK_STRINGS__*/", "/*__DESK_JS__*/", "/*__COMP_STRING__*/", "/*__PRACTICE__*/", "/*__PRACTICE_JS__*/", "/*__AI_JS__*/", "/*__PROMPTS_JS__*/", "/*__BUILD_JS__*/", "/*__LESSONS_JS__*/", "/*__SERVER_JS__*/"]) must(shell.includes(ph), "placeholder missing " + ph);
 // function replacements: inserted code contains $ sequences
 const out = shell
   .replace("/*__DESK_TOKENS__*/", () => tokens)
@@ -61,6 +63,7 @@ const out = shell
   .replace("/*__PROMPTS_JS__*/", () => promptsJs)
   .replace("/*__SERVER_JS__*/", () => serverJs)
   .replace("/*__BUILD_JS__*/", () => buildJs)
+  .replace("/*__LESSONS_JS__*/", () => lessonsJs)
   .replace("/*__PRACTICE_JS__*/", () => practiceJs)
   .replace("/*__PRACTICE__*/", () => practiceStr);
 must(!out.includes("/*__"), "placeholder left unfilled");

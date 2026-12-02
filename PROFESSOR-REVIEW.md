@@ -21,7 +21,9 @@ Each item needs a decision or a sign-off. None of them blocks a demo, but all of
 
 The Companion's **Source Notes** page lists every factual claim and its status.
 
-- [ ] **"Check the original"** (7 claims copied from the Week 1 deck): McKinsey and AI Index figures (88%, 79%, 39%), Moffatt v. Air Canada, Visa's $33 billion, the USPS figures, Klarna, Spotify and OpenAI deep research. They're quoted as the deck states them; the original sources weren't checked here.
+- [x] **Deck figures checked online (1 December 2026).** Confirmed: McKinsey 88% and 79% (a 2026 edition now reports 89%), Moffatt v. Air Canada, PwC 38% and 20%, Klarna (two-thirds of chats, work of 700 agents), OpenAI deep research 26.6%, Gartner's 40% of agentic AI projects cancelled by 2027, BetterUp and Stanford's workslop figures (40%, about two hours), Lightcast's 28% and about $18,000.
+- [ ] **Corrected; please confirm.** Visa: the deck says $33 billion; Visa's own releases say about $40 billion blocked in FY2023 (the reading now says $40 billion). USPS: no public source found for "98%" or "841,260,847 images in FY2025" (the reading now says "millions of images a day"). Lightcast: the report says "over half" of AI-skill postings are outside IT, not 51% (this is on the Canvas home page).
+- [ ] **NYC budget example.** The course calls $109,104,788,703 the real adopted FY2025 budget. The City's published adopted budget is $112,431,582,240 (NYC Comptroller). The reading now says "the adopted version alone sums to $109,104,788,703", which is true of the file. The Canvas home page still says it is "what New York City actually budgeted".
 - [ ] **"Instructor to confirm"** (3 claims): the NYC $218 billion example, the 20-point "accuracy and verification" rubric line, and the grade weights and milestone weeks.
 - [ ] **HarborMart** is labelled as a teaching example, not a real company. Confirm it's fictional in the deck.
 - [ ] **Provider terms** ("free-tier prompts may be used to improve products"). Recheck each term.
@@ -64,3 +66,8 @@ The Studio readings were compared with every module, assignment, lab document an
 
 - [ ] **Discount Desk grade in the classroom.** It now uses the lab's own 100-point rubric, the same one the bulk grader uses: 69 automatic points recomputed on the server, plus 31 judgment points the TA scores (question 4: 8, question 7: 10, memo quality: 8, reflection: 5). Confirm these weights.
 - [ ] **TA sections.** A TA with assigned sections now sees and grades only those sections; a TA with none covers the whole class. Confirm this is the rule you want.
+
+## 9. Weekly practice sets, 1 December 2026
+
+- [ ] **Practice sets replace the one-question quick check.** Each week now has 5 to 8 mixed items (multiple choice, select all, fill in the blank, match, order, spot the error, make the call, write a prompt), about 10 minutes, with feedback on every try. Finishing the set still counts as the week's Check step for participation. The items are in `studio-lessons.js`; please read them for accuracy and tone, especially the numbers, which come from the readings and the Canvas lab documents.
+- [ ] **Prompt Library templates** (10, by week) are examples written by the course team. Confirm they match how you teach prompting.

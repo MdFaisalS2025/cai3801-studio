@@ -1,0 +1,69 @@
+// Every practice item and Prompt Library template is well formed. Run: node --test tests/
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const src = fs.readFileSync(path.join(__dirname, "..", "studio-lessons.js"), "utf8");
+// only the data and plain functions: stop before the event listeners and tool wrappers
+const dataPart = src.split("/* the tools say which week they belong to")[0];
+const box = { PROMPT_TASKS: [{ id: "caption", week: 7 }, { id: "forecast", week: 8 }, { id: "reply", week: 12 }], TRAINERS: [{ id: "reconcile", week: 5 }], PERSONAS: { student: { nav: [["home"], ["myprompts"]] } } };
+vm.createContext(box);
+vm.runInContext(dataPart + "\nthis.LSETS=LSETS;this.PROMPT_LIBRARY=PROMPT_LIBRARY;this.TOOL_WEEK=TOOL_WEEK;", box);
+const { LSETS, PROMPT_LIBRARY } = box;
+const SKILLS = ["critical", "design", "computational", "systems", "creativity", "communication", "aiconcepts", "agentic", "responsible"];
+const PARTS = ["task", "context", "refs", "format", "rules"];
+
+test("every week 1 to 14 has a practice set of 5 to 8 items", () => {
+  for (let w = 1; w <= 14; w++) {
+    assert.ok(LSETS[w], "week " + w);
+    assert.ok(LSETS[w].length >= 5 && LSETS[w].length <= 8, `week ${w} has ${LSETS[w].length}`);
+  }
+});
+
+test("every item is well formed", () => {
+  for (const [w, set] of Object.entries(LSETS)) set.forEach((it, i) => {
+    const at = `week ${w} item ${i + 1} (${it.k})`;
+    assert.ok(SKILLS.includes(it.s), at + ": unknown skill " + it.s);
+    if (it.k !== "prompt") assert.ok(typeof it.w === "string" && it.w.length > 10, at + ": needs a why");
+    if (it.k === "mcq") { assert.ok(it.o.length >= 2 && Number.isInteger(it.a) && it.a < it.o.length, at); }
+    else if (it.k === "multi") { assert.ok(it.a.length >= 1 && it.a.every((j) => j < it.o.length) && new Set(it.a).size === it.a.length, at); }
+    else if (it.k === "blank") { assert.equal(it.q.split("___").length, 2, at + ": one blank"); assert.ok(it.n ? Number.isFinite(it.n.v) && it.n.tol >= 0 : it.a.length >= 1, at); }
+    else if (it.k === "match") { assert.ok(it.pairs.length >= 3); assert.equal(new Set(it.pairs.map((p) => p[1])).size, it.pairs.length, at + ": right side must be unique"); }
+    else if (it.k === "order") { assert.ok(it.steps.length >= 3 && new Set(it.steps).size === it.steps.length, at); }
+    else if (it.k === "spot") { const btn = it.parts.filter(Array.isArray); assert.ok(btn.length >= 2, at + ": at least two choices"); assert.equal(btn.filter((p) => p[1] === true).length, 1, at + ": exactly one error"); }
+    else if (it.k === "call") { assert.ok(it.case && it.o.length >= 2 && it.a < it.o.length && it.ai && it.ai.pick < it.o.length && it.ai.say, at); }
+    else if (it.k === "prompt") { assert.ok(it.need.length >= 2 && it.need.every((d) => PARTS.includes(d)), at); if (it.tool) assert.ok(["prompt", "build"].includes(it.tool.v), at); }
+    else assert.fail(at + ": unknown kind");
+  });
+});
+
+test("the AI is right in some decisions and wrong in others", () => {
+  const calls = Object.values(LSETS).flat().filter((it) => it.k === "call");
+  assert.ok(calls.some((c) => c.ai.pick === c.a) && calls.some((c) => c.ai.pick !== c.a));
+});
+
+test("every kind of exercise is used", () => {
+  const kinds = new Set(Object.values(LSETS).flat().map((it) => it.k));
+  for (const k of ["mcq", "multi", "blank", "match", "order", "spot", "call", "prompt"]) assert.ok(kinds.has(k), k);
+});
+
+test("templates have the parts a business prompt needs, and point at real weeks and tools", () => {
+  const ids = new Set();
+  for (const t of PROMPT_LIBRARY) {
+    assert.ok(!ids.has(t.id)); ids.add(t.id);
+    assert.ok(t.week >= 1 && t.week <= 14 && t.title && t.text.length > 60, t.id);
+    if (t.tool) assert.ok(["prompt", "build"].includes(t.tool.v), t.id);
+  }
+});
+
+test("tools are moved to the week that teaches them", () => {
+  assert.equal(box.PROMPT_TASKS.find((t) => t.id === "caption").week, 4);
+  assert.equal(box.TRAINERS.find((t) => t.id === "reconcile").week, 4);
+  assert.deepEqual(box.PERSONAS.student.nav.map((n) => n[0]), ["home", "library", "myprompts"]);
+});
+
+test("no em dashes in the content", () => {
+  assert.ok(!/—/.test(src));
+});

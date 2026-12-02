@@ -76,7 +76,7 @@ choose next. For deploying, see `LAUNCH.md`.
 
 ```
 node build-site.js
-node --test tests/core.test.js tests/grader.test.js
+node --test tests/core.test.js tests/grader.test.js tests/lessons.test.js
 cd platform/backend && npm test
 ```
 

@@ -260,7 +260,7 @@ const FEATURES=[
  ["Teaching","AI fluency (4Ds)","Delegation, Description, Discernment and Diligence, each with the Studio signal that tracks it.","Live","TA, faculty"],
  ["Learning","My prompting","Every prompt scored on six parts, with a coach that helps you rewrite your weakest one.","Live","Student"],
  ["Teaching","Prompt insights","How the class prompts AI: trends, gaps, a searchable gallery, each student's timeline, and what to teach next.","Live","TA, faculty"],
- ["Learning","Second try on quick checks","Answer from memory, get one more try before the answer shows.","Live","Student"],
+ ["Learning","Second try in practice sets","Answer from memory, get one more try before the answer shows.","Live","Student"],
  ["Learning","Writing checklist","Starters and a live checklist for reflections and submissions.","Live","Student"],
  ["Learning","One AI tip","AI gives one tip on a reflection. No grade, no rewrite.","Live","Student"],
  ["Learning","How to grow a skill","Tap a skill to see the weeks and practice that build it.","Live","Student"],

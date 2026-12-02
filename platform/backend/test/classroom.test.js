@@ -669,3 +669,9 @@ test('a lab needs its case; a case made for someone else goes to faculty', async
   assert.equal(rv.data.sub.status, 'faculty', 'not released by the TA');
   assert.match(rv.data.sub.why, /may not be/);
 });
+
+test('the lab scoring code loads (it must not depend on the folder\'s module type)', async () => {
+  const { CASE, LAB_AUTO_MAX } = await import('../classroom/app.js');
+  assert.ok(CASE && Array.isArray(CASE.RUBRIC) && typeof CASE.scoreCase === 'function');
+  assert.equal(LAB_AUTO_MAX, 69);
+});

@@ -2,10 +2,13 @@
 /* Local: Ollama on this computer (http://localhost:11434). Works when the Studio is opened from the local site.
    claude.ai pages cannot reach localhost, so there the Studio falls back to Claude. Nothing leaves the laptop on the local path. */
 const OLLAMA="http://localhost:11434";
+/* Used only until the student's model list loads. Gemini 2.5 is legacy on the Gemini API; check
+   https://ai.google.dev/gemini-api/docs/models each term. */
+const GEMINI_FALLBACK="gemini-3.5-flash-lite";
 const AI={provider:null,model:null,label:"",models:[],sample:null};
 function pickLocalModel(names){const want=(ST.settings&&ST.settings.localModel)||"";if(want&&names.includes(want))return want;return names.find(n=>/llama3\.1|llama3|llama/i.test(n))||names[0]||null;}
 async function detectAI(){
-  if(window.CAI_BOOT){const p=getProvider(),k=getKey(p);if(k){AI.provider="byok";AI.vendor=p;AI.model=getModelPref(p)||(p==="gemini"?"gemini-2.5-flash-lite":"");AI.label=PROVIDERS[p].short+(AI.model?" ("+AI.model+")":"");window.CAI_AI_LABEL=PROVIDERS[p].short;if(AI.model)return;}
+  if(window.CAI_BOOT){const p=getProvider(),k=getKey(p);if(k){AI.provider="byok";AI.vendor=p;AI.model=getModelPref(p)||(p==="gemini"?GEMINI_FALLBACK:"");AI.label=PROVIDERS[p].short+(AI.model?" ("+AI.model+")":"");window.CAI_AI_LABEL=PROVIDERS[p].short;if(AI.model)return;}
     AI.vendor=null;window.CAI_AI_LABEL="";
     if(window.CAI_BOOT.ai){AI.provider="server";AI.label="Course AI";}else{AI.provider=null;AI.label="";}return;}
   try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),1800);
@@ -35,7 +38,7 @@ function parseLooseJSON(t){try{return JSON.parse(t);}catch(e){}const m=/```(?:js
 const GEM="https://generativelanguage.googleapis.com/v1beta";
 const PROVIDERS={
   gemini:{name:"Google Gemini",short:"Gemini",kind:"gemini",keyUrl:"https://aistudio.google.com/apikey",site:"Google AI Studio",cost:"Free tier, no credit card.",
-    prefer:[/^gemini-2\.5-flash-lite$/,/^gemini-[\d.]+-flash-lite$/,/^gemini-2\.5-flash$/,/^gemini-[\d.]+-flash$/,/flash-lite/,/flash/]},
+    prefer:[/^gemini-[\d.]+-flash-lite$/,/^gemini-[\d.]+-flash$/,/flash-lite/,/flash/]},
   openai:{name:"OpenAI (ChatGPT models)",short:"OpenAI",kind:"openai",base:"https://api.openai.com/v1",keyUrl:"https://platform.openai.com/api-keys",site:"the OpenAI platform",cost:"Pay as you go. A ChatGPT Plus plan does not include API use.",
     keep:/^(gpt-|o\d|chatgpt-)/,drop:/(audio|realtime|tts|transcribe|image|search|embedding|instruct|moderation|dall-e|whisper|codex|computer-use)/,prefer:[/^gpt-[\d.]+-mini$/,/mini$/,/mini/,/^gpt-/]},
   anthropic:{name:"Anthropic (Claude)",short:"Claude",kind:"anthropic",base:"https://api.anthropic.com/v1",keyUrl:"https://console.anthropic.com/settings/keys",site:"the Claude Console",cost:"Pay as you go. A Claude Pro plan does not include API use.",
@@ -80,7 +83,9 @@ async function listModels(p,key){const P=PROVIDERS[p];if(!P)throw {code:"bad_pro
   if(p==="openrouter")names.sort((a,b)=>(/:free$/.test(b)-/:free$/.test(a))||a.localeCompare(b));else if(p!=="anthropic")names.sort();
   return names;}
 function pickModel(p,names){const pref=getModelPref(p);if(pref&&names.includes(pref))return pref;const P=PROVIDERS[p]||{prefer:[]};
-  for(const re of P.prefer||[]){const m=names.find(n=>re.test(n)&&!/(preview|exp|beta)/.test(n))||names.find(n=>re.test(n));if(m)return m;}return names[0]||null;}
+  // newest version first, so a retired model is never the default when a newer one is listed
+  const ver=n=>{const m=/(\d+(?:\.\d+)?)/.exec(n);return m?parseFloat(m[1]):0;};const byNew=[...names].sort((a,b)=>ver(b)-ver(a));
+  for(const re of P.prefer||[]){const m=byNew.find(n=>re.test(n)&&!/(preview|exp|beta)/.test(n))||byNew.find(n=>re.test(n));if(m)return m;}return names[0]||null;}
 /* Older code paths call these Gemini names. */
 const geminiModels=key=>listModels("gemini",key);const pickGemini=names=>pickModel("gemini",names);
 function splitSystem(msgs){const sys=msgs.filter(m=>m.role==="system").map(m=>m.content).join("\n\n");const rest=[];
@@ -95,7 +100,7 @@ async function byokChat(input,opts){opts=opts||{};const p=AI.vendor||getProvider
   const msgs=toMessages(input),temp=opts.json?0:0.4;let text="",truncated=false,blocked=false;
   if(P.kind==="gemini"){const body={contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{temperature:temp}};
     if(opts.json)body.generationConfig.responseMimeType="application/json";
-    const {r,j}=await postJSON(p,`${GEM}/models/${encodeURIComponent(AI.model||"gemini-2.5-flash-lite")}:generateContent`,key,body,opts.signal);if(!r.ok)throw aiError(p,r.status,j);
+    const {r,j}=await postJSON(p,`${GEM}/models/${encodeURIComponent(AI.model||GEMINI_FALLBACK)}:generateContent`,key,body,opts.signal);if(!r.ok)throw aiError(p,r.status,j);
     const c=j.candidates&&j.candidates[0];text=((c&&c.content&&c.content.parts)||[]).map(x=>x.text||"").join("");truncated=!!(c&&c.finishReason==="MAX_TOKENS");blocked=!!(j.promptFeedback&&j.promptFeedback.blockReason);}
   else if(P.kind==="anthropic"){const {sys,rest}=splitSystem(msgs);const body={model:AI.model,max_tokens:4096,temperature:temp,messages:rest};
     if(opts.json)body.system=(sys?sys+"\n\n":"")+"Reply with JSON only, no other text.";else if(sys)body.system=sys;

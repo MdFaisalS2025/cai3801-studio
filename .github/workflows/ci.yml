@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -21,7 +21,7 @@ jobs:
       - name: Build the site (site/ is not in git)
         run: node build-site.js
       - name: Site and grader tests
-        run: node --test tests/core.test.js tests/grader.test.js
+        run: node --test tests/core.test.js tests/grader.test.js tests/lessons.test.js
       - name: Server packages
         working-directory: platform/backend
         run: npm ci

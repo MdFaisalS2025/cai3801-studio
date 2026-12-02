@@ -17,7 +17,6 @@ import express from 'express';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   hashPassword, verifyPassword, passwordProblem, newToken, sha256, newId, newJoinCode, normCode,
@@ -31,14 +30,16 @@ import { PART_DEFAULT, cleanParticipation, participation, standing, cleanActivit
 const here = path.dirname(fileURLToPath(import.meta.url));
 function loadCaseCore() {
   for (const p of [process.env.CASE_CORE, path.join(here, '..', 'core', 'case-core.js'), path.join(here, '..', '..', '..', 'core', 'case-core.js')]) {
-    if (p && fs.existsSync(p)) return createRequire(import.meta.url)(p);
+    // Run it as a plain script with its own module object. require() would treat it as an ES module inside
+    // the Docker image (whose package.json says "type": "module"), and then nothing is exported.
+    if (p && fs.existsSync(p)) { const m = { exports: {} }; new Function('module', 'exports', fs.readFileSync(p, 'utf8'))(m, m.exports); return m.exports.RUBRIC ? m.exports : null; }
   }
   return null;
 }
 export const CASE = loadCaseCore();
 const MAX_CASE_BYTES = 200_000;
 /** Points the lab's automatic checks are worth (69), so a lab grade is always out of 100. */
-export const LAB_AUTO_MAX = CASE ? CASE.RUBRIC.filter((r) => r.auto).reduce((a, r) => a + r.max, 0) : 69;
+export const LAB_AUTO_MAX = CASE?.RUBRIC ? CASE.RUBRIC.filter((r) => r.auto).reduce((a, r) => a + r.max, 0) : 69;
 /** The objective checks for one submitted case, as the TA sees them. The name and state inside the case come
  *  from the student's browser, so they are compared with the signed-in account; mismatches go to faculty. */
 export function caseChecks(x, account) {

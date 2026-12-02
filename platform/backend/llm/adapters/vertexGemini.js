@@ -3,7 +3,7 @@
 // `gcloud auth application-default login` locally). No API key is used.
 //
 // Env: GOOGLE_CLOUD_PROJECT (required), GOOGLE_CLOUD_LOCATION (default us-central1),
-//      GEMINI_MODEL (default gemini-2.5-flash), LLM_TEMPERATURE (default 0.2)
+//      GEMINI_MODEL (default gemini-3.5-flash; the 2.5 models shut down on Vertex AI on 20 October 2026), LLM_TEMPERATURE (default 0.2)
 
 import { parseJson } from '../parseJson.js';
 
@@ -11,7 +11,7 @@ export async function create(env = process.env) {
   const project = env.GOOGLE_CLOUD_PROJECT;
   if (!project) throw new Error('vertex-gemini needs GOOGLE_CLOUD_PROJECT.');
   const location = env.GOOGLE_CLOUD_LOCATION || 'us-central1';
-  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = env.GEMINI_MODEL || 'gemini-3.5-flash';
   const temperature = Number(env.LLM_TEMPERATURE ?? 0.2);
   const { GoogleGenAI } = await import('@google/genai');
   const ai = new GoogleGenAI({ vertexai: true, project, location });

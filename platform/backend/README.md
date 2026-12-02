@@ -71,7 +71,7 @@ injection attempt (flag, routed to faculty). Week 12 Discount Desk submissions f
 | `HOST` | `0.0.0.0` | MCP HTTP bind address. `127.0.0.1` turns on DNS rebinding protection. |
 | `MCP_ROLE`, `MCP_USER` | `ta`, `ta_01` | Demo identity for the stdio MCP server |
 | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` | none, `us-central1` | Vertex AI, Firestore, BigQuery |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model (2.5 shut down on Vertex AI on 20 October 2026) |
 | `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_API_KEY` | none | OpenAI-compatible endpoint. Key comes from Secret Manager in production. |
 | `OPENAI_JSON_MODE` | `on` | `off` if the server rejects `response_format` |
 | `VERTEX_OPEN_URL`, `VERTEX_OPEN_MODEL` | none, `default` | Model Garden endpoint |
@@ -138,7 +138,7 @@ tools = MCPToolset(connection_params=StreamableHTTPConnectionParams(
     headers={"x-demo-role": "ta", "x-demo-user": "ta_01",
              "Authorization": "Bearer <identity token for the private Cloud Run service>"},
 ))
-agent = LlmAgent(model="gemini-2.5-flash", name="ta_helper",
+agent = LlmAgent(model="gemini-3.5-flash", name="ta_helper",
                  instruction="Help the TA. Suggestions are never final grades.", tools=[tools])
 ```
 

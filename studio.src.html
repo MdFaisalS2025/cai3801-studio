@@ -72,6 +72,36 @@ body.out .side{display:none}
 .steplist li{display:grid;grid-template-columns:70px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.steplist li:first-child{border-top:0}
 .steplist .sn{font-weight:700}.steplist .st{text-align:left}.steplist .xpv{font-size:13px;color:var(--muted);white-space:nowrap}
 @media (max-width:640px){.steplist li{grid-template-columns:62px minmax(0,1fr)}.steplist .ws,.steplist .xpv{grid-column:2;justify-self:start}}
+/* practice sets and the prompt library */
+.lset{display:flex;flex-direction:column;gap:12px}
+.litem>.btn{align-self:flex-start}
+@media (max-width:560px){.lmrow{grid-template-columns:1fr}.litem{padding:12px}}
+.lbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.lbar i{display:block;height:100%;background:var(--usf);transition:width .3s}
+.litem{border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--sheet);display:flex;flex-direction:column;gap:10px}
+.litem.ok{border-color:var(--usf)}.litem.fin:not(.ok){border-color:#c9a227}
+.lhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.lnum{width:26px;height:26px;border-radius:50%;background:var(--usf);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.lkind{font-weight:700;font-size:13px}.lskill{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 8px}
+.lq{margin:0;font-weight:600;line-height:1.45}
+.lopts{display:flex;flex-direction:column;gap:6px}.lopts button,.lchk{text-align:left;border:1.5px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--sheet);cursor:pointer;line-height:1.35;font-size:15px}
+.lopts button:hover:not(:disabled),.lchk:hover{border-color:var(--usf)}.lopts button.mine{background:color-mix(in srgb,var(--lime) 35%,var(--sheet))}
+.right{border-color:var(--usf)!important;background:color-mix(in srgb,var(--usf) 10%,var(--sheet))!important}.wrong{border-color:#b3261e!important;background:color-mix(in srgb,#b3261e 8%,var(--sheet))!important}
+.lchk{display:flex;gap:8px;align-items:flex-start}
+.lblank{line-height:2.1;margin:0;font-weight:600}.lblank input{width:9em;margin:0 6px;font:inherit;padding:4px 8px;border:1.5px solid var(--line);border-radius:6px}
+.lmatch{display:flex;flex-direction:column;gap:8px}.lmrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px}
+.lmrow select{width:100%;font:inherit;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--sheet);color:inherit}
+.lorder{list-style:decimal;padding-left:22px;margin:0;display:flex;flex-direction:column;gap:6px}.lorder li{border:1.5px solid var(--line);border-radius:8px;padding:6px 8px 6px 10px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.lmv{display:flex;gap:4px}.lmv button{width:34px;height:34px;border:1px solid var(--line);border-radius:6px;background:var(--sheet);cursor:pointer}.lmv button:disabled{opacity:.35;cursor:default}
+.lspot{line-height:2;margin:0}.lspot button{border:1.5px dashed var(--line);border-radius:6px;padding:2px 6px;background:var(--sheet);cursor:pointer;font:inherit}.lspot button:hover:not(:disabled){border-color:var(--usf)}
+.laisays{border:1.5px dashed var(--line);border-radius:8px;padding:8px 12px}.laisays p{margin:4px 0 0}
+.ltrail{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}.ltrail li{flex:1 1 140px;border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;font-weight:600}.ltrail span{display:block;font-size:11.5px;color:var(--muted);text-transform:uppercase}
+.lwhy{margin:0;font-size:14.5px;line-height:1.5}.ldata{white-space:pre-wrap;background:color-mix(in srgb,var(--line) 35%,var(--sheet));border-radius:8px;padding:8px 10px;font-size:13.5px;margin:0}
+.litem textarea{width:100%;min-height:90px;font:inherit;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px}
+.lchips{display:flex;flex-wrap:wrap;gap:6px}.pchip{font-size:12.5px;border:1px solid var(--line);border-radius:99px;padding:3px 8px;color:var(--muted)}.pchip.on{border-color:var(--usf);color:var(--usf);font-weight:700}
+.lwarm{border-left:4px solid var(--lime);padding-left:12px;display:flex;flex-direction:column;gap:10px}.lwarm h4{margin:0}
+.useit{border-top:1px solid var(--line);padding-top:10px}.useit h4{margin:0 0 6px}.useitl{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.fromwk{margin:-4px 0 4px}.libsv{margin-top:4px}
+.libg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}.libc{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--sheet);display:flex;flex-direction:column;gap:8px}
+.libt{white-space:pre-wrap;margin:0;font-size:14px;line-height:1.5}
 .mynow h3{font-size:22px;margin:4px 0 6px}.mynow .btn{align-self:flex-start;margin-top:6px}
 .awk{border-top:1px solid var(--line);padding:8px 0}.awk:first-of-type{border-top:0}
 .awk summary{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;cursor:pointer}
@@ -734,7 +764,7 @@ const NOW=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.now)||1
 /* activities: [id, type, title, xp, extra] type: read | practice | build | lab | reflect */
 const L=(w,t,comps,ag,read,build,reflect,due)=>({w,t,comps,ag,due,acts:[
   [`w${w}-read`,"read",`Reading ${read.n}: ${read.t}`,10,{read:read.id,more:read.more||[]}],
-  [`w${w}-practice`,"practice","Quick check",15,{practice:read.id}],
+  [`w${w}-practice`,"practice","Practice set",15,{practice:read.id}],
   [w===12?"w12-lab":`w${w}-build`,w===12?"lab":"build",build,w===12?150:100,{}],
   [`w${w}-reflect`,"reflect",reflect,20,{}]]});
 const LESSONS=[
@@ -898,7 +928,7 @@ function myRecs(){const recs=[];const comps=myComps();const cur=LV(NOW);
   return recs.slice(0,3);}
 function learnerNote(){const c=myComps();const weak=COMPS.filter(([k])=>c[k]<50).map(([k,n])=>n.toLowerCase());
   const missed=Object.entries(ST.quiz).filter(([,q])=>!q.ok).map(([w])=>"week "+w.slice(1));
-  const parts=[];if(weak.length)parts.push("weaker skills: "+weak.join(", "));if(missed.length)parts.push("missed quick checks: "+missed.join(", "));return parts.join("; ");}
+  const parts=[];if(weak.length)parts.push("weaker skills: "+weak.join(", "));if(missed.length)parts.push("missed practice sets: "+missed.join(", "));return parts.join("; ");}
 function atRisk(s){const why=[];if(s.lastActive>=5)why.push(`no activity for ${s.lastActive} days`);if(s.missed>=3)why.push(`${s.missed} weeks with most work missing`);if(s.drop>=20)why.push(`a ${s.drop}-point drop in a competency`);return why;}
 
 /* =================== hybrid grading helpers =================== */
@@ -1031,7 +1061,7 @@ function vSignin(){return `<div class="signin">${quickDeskHTML()}<div class="sca
   <section class="r"><h2 style="font-size:24px">Sign in as</h2><p class="soft">Pick a view. No password.</p>
     ${Object.entries(PERSONAS).map(([k,p])=>`<button class="persona" data-persona="${k}"><span class="av">${p.ini}</span><span><b>${p.role}</b><small>${k==="student"?"Quests, practice, AI tutor":k==="ta"?"Grade with AI help":"Plan, calibrate, set up AI"}</small></span><span class="go">›</span></button>`).join("")}
     <div class="row" style="margin-top:4px"><button class="btn sm" data-act="tour">Reviewing? 5-minute tour</button><button class="link" data-act="about">What's real here?</button></div></section></div></div>`;}
-const TOUR=[["student","home","Student home","Next steps with reasons, XP, streak, skills."],["student","week","This week","Four steps in order. Try the quick check and the reflection checklist."],["student","lab","Discount Desk lab","The graded lab, with an AI review on request."],["student","prompt","Prompt Lab","Write a prompt, run it on a real model, check the numbers."],["student","agent","Agent Builder","Add guardrails, pick a model, run 10 tests."],["student","tutor","AI tutor","Hints grounded in the course readings, never answers."],["student","build","App Builder","Prompt a code agent to build an app; tests show what the prompt missed."],["faculty","pinsights","Prompt insights","How the class prompts AI, each student's timeline, and what to teach next."],["ta","queue","Grading queue","AI scores first with quoted evidence; the TA decides."],["ta","risk","Students to check on","Each flag shows its reason. Draft a check-in."],["faculty","calib","Grading calibration","Where AI first passes are allowed, by agreement (κ)."],["faculty","features","Features","What is live, simulated, built or planned."]];
+const TOUR=[["student","home","Student home","Next steps with reasons, XP, streak, skills."],["student","week","This week","Four steps in order. Try the practice set and the reflection checklist."],["student","lab","Discount Desk lab","The graded lab, with an AI review on request."],["student","prompt","Prompt Lab","Write a prompt, run it on a real model, check the numbers."],["student","agent","Agent Builder","Add guardrails, pick a model, run 10 tests."],["student","tutor","AI tutor","Hints grounded in the course readings, never answers."],["student","build","App Builder","Prompt a code agent to build an app; tests show what the prompt missed."],["faculty","pinsights","Prompt insights","How the class prompts AI, each student's timeline, and what to teach next."],["ta","queue","Grading queue","AI scores first with quoted evidence; the TA decides."],["ta","risk","Students to check on","Each flag shows its reason. Draft a check-in."],["faculty","calib","Grading calibration","Where AI first passes are allowed, by agreement (κ)."],["faculty","features","Features","What is live, simulated, built or planned."]];
 function tourHTML(){return `<ol class="tour">${TOUR.map(([p,v,t,d],i)=>`<li><span><b>${esc(t)}</b> <span class="tiny soft">${esc(PERSONAS[p].role)}</span><br><span class="small soft">${esc(d)}</span></span><button class="btn sm alt" data-tour="${i}">Open</button></li>`).join("")}</ol>`;}
 
 /* Dot, the course mascot: a data point with eyes. Moods: happy, meh, sad, wow. */
@@ -1090,7 +1120,7 @@ function facBoard(){const anim=!window.__facDrawn;window.__facDrawn=true;const W
 function vHome(){const xp=myXP(),lv=level(xp),cur=LV(NOW),p=weekProgress(NOW),comps=myComps(),earned=BADGES.filter(b=>b.test());
   return `<div class="page">${heroHTML()}
   ${ST.seenStart?"":`<section class="card start"><div class="hd"><h3>Start here</h3><button class="link small" data-act="hidestart">Got it, hide this</button></div>
-   <ol class="small"><li><b>Do this week's 4 steps</b> in order: read, quick check, build, reflect.</li><li><b>Practice</b> with AI in a safe sandbox when you want more.</li><li><b>Stuck?</b> The AI tutor gives hints, never answers.</li></ol>
+   <ol class="small"><li><b>Do this week's 4 steps</b> in order: read, practice set, apply, reflect.</li><li><b>Practice</b> with AI in a safe sandbox when you want more.</li><li><b>Stuck?</b> The AI tutor gives hints, never answers.</li></ol>
    <div class="row"><button class="btn sm" data-go='{"view":"week","week":${NOW}}'>Start week ${NOW}</button><button class="btn sm alt" data-v="practice">See practice</button></div></section>`}
   <div class="grid2"><div style="display:flex;flex-direction:column;gap:22px;min-width:0">
    <section class="card"><div class="hd"><h3>Next steps</h3></div>
@@ -1104,7 +1134,7 @@ function vHome(){const xp=myXP(),lv=level(xp),cur=LV(NOW),p=weekProgress(NOW),co
    <section class="card"><div class="hd"><h3>Skills snapshot</h3><button class="link small" data-v="skills">All skills</button></div><div class="radar">${radar(comps,300)}</div></section>
   </div></div></div>`;}
 function actRow(l,a,i,next){let [id,type,t,xp,ex]=a;t=actSet(id).title||t;const done=!!ST.done[id];const isOpen=ST.opened[l.w]===id;
-  const sub=type==="read"?"Read":type==="practice"?"1 question":type==="lab"?"Lab":type==="build"?"Submit your work":"2–3 sentences";
+  const sub=type==="read"?"Read":type==="practice"?(typeof LSETS!=="undefined"&&LSETS[l.w]?lsItems(l.w).length+" items, about 10 minutes":"1 question"):type==="lab"?"Lab":type==="build"?"Submit your work":"2–3 sentences";
   const S=actSet(id),rule=actRule(id,type),ai=[AI_CLS[rule],type==="reflect"&&rule==="no"?"Your own words":AI_LABEL[rule]],phase=STEP_NAME[type];xp=actPoints(a);
   const label=done?(isOpen?"Close":"Review"):type==="read"?"Read":type==="practice"?"Answer":type==="lab"?"Open lab":type==="build"?"Submit":"Write";
   return `<div class="act ${done?"done":""} ${next?"next":""} ${isOpen?"open":""}"><span class="ic">${done?ICON_OK:`<span class="num">${i+1}</span>`}</span><span class="t"><b>${esc(t)}${next?' <span class="nextpill">Next</span>':""}</b><small><span class="phase">${phase}</span> · ${sub}${type==="read"&&ex.more&&ex.more.length?` + ${ex.more.length} more in the reader`:""}${done?" · done":""} <span class="airule ${ai[0]}">${ai[1]}</span>${S.maxPrompts?` <span class="airule lim" title="Tutor prompts allowed while you work on this">Tutor: ${S.maxPrompts} prompts</span>`:""}${S.note?`<span class="actnote">${esc(S.note)}</span>`:""}</small></span><span class="xp">+${xp} XP</span>
@@ -1118,6 +1148,7 @@ function words(t){return (String(t).trim().match(/\S+/g)||[]).length;}
 function runChecks(kind,t){return WCHECKS[kind].map(([n,r])=>({n,ok:typeof r==="function"?r(t):r.test(t)}));}
 function checksHTML(kind,t){return runChecks(kind,t).map(c=>`<li class="${c.ok?"ok":""}">${c.ok?"✓":"○"} ${esc(c.n)}</li>`).join("");}
 function actPanel(l,a){const w=l.w;
+  if(a[1]==="practice"&&typeof LSETS!=="undefined"&&LSETS[w])return lessonPanel(w);
   if(a[1]==="practice"){const P=quizFor(w);if(!P)return "";const q=ST.quiz["w"+w];const tries=q?q.tries||1:0;const att=actSet(`w${w}-practice`).attempts||2;const final=q&&(q.ok||tries>=att);
     const cls=j=>!q?"":final?(j===P.a?"right":j===q.pick&&!q.ok?"wrong":""):(j===q.pick?"wrong":"");
     return `<div class="panel inl"><p><b>${esc(P.q)}</b></p><div class="opts">${P.o.map((o,j)=>`<button data-ans="${w}|${j}" ${final||(q&&j===q.pick)?"disabled":""} class="${cls(j)}">${esc(o)}</button>`).join("")}</div>
@@ -1153,12 +1184,12 @@ function vLessons(){return `<div class="page"><h2>Course schedule</h2><p class="
   <details class="oldgrid"><summary>Show as cards</summary>
   <div class="weeks">${LESSONS.map(l=>{const p=weekProgress(l.w);return `<button class="wk ${l.w===NOW?"now":""} ${p===1?"allok":""}" aria-label="Week ${l.w}: ${esc(l.t)}, ${Math.round(p*4)} of 4 done" data-go='{"view":"week","week":${l.w}}'><span class="num" aria-hidden="true">${l.w}</span><span class="body"><span class="top small soft"><span>${l.w===NOW?"This week, ":""}${Math.round(p*4)} of 4 done</span></span><h3>${esc(l.t)}</h3><span class="prog"><i style="width:${p*100}%"></i></span></span></button>`;}).join("")}</div></details></div>`;}
 function vMyActivity(){const l=LV(NOW),nextI=l.acts.findIndex(a=>!ST.done[a[0]]),doneN=l.acts.filter(a=>ST.done[a[0]]).length;
-  const stepLine=a=>{const id=a[0],d=!!ST.done[id];if(d)return "Done";if(a[1]==="lab"){const ls=LS.labStatus&&LS.labStatus();return ls?ls.txt:"Not started";}if(a[1]==="practice"){const q=ST.quiz["w"+NOW];return q?(q.ok?"Answered correctly":"Tried, not correct yet"):"Not started";}if(a[1]==="reflect"||a[1]==="build"){return (ST.reflect[id]||"").trim()?"Draft saved, not submitted":"Not started";}return "Not started";};
+  const stepLine=a=>{const id=a[0],d=!!ST.done[id];if(d)return "Done";if(a[1]==="lab"){const ls=LS.labStatus&&LS.labStatus();return ls?ls.txt:"Not started";}if(a[1]==="practice"){if(typeof LSETS!=="undefined"&&LSETS[NOW]){const pr=lsProgress(NOW);return pr.done?`${pr.done} of ${pr.n} done, ${pr.ok} right`:"Not started";}const q=ST.quiz["w"+NOW];return q?(q.ok?"Answered correctly":"Tried, not correct yet"):"Not started";}if(a[1]==="reflect"||a[1]==="build"){return (ST.reflect[id]||"").trim()?"Draft saved, not submitted":"Not started";}return "Not started";};
   const btnFor=a=>a[1]==="read"||a[1]==="lab"?`data-open="${a[0]}"`:`data-step="${a[0]}"`;const nx=nextI>=0?l.acts[nextI]:null;
   let comp={};try{comp=(LS.compState&&LS.compState())||JSON.parse(localStorage.getItem("cai-companion-v1")||"{}")||{};}catch(e){}const mins=Math.round(Object.values(comp.time||{}).reduce((a,b)=>a+b,0)/60);const notes=(comp.notes||[]).length;const earned=BADGES.filter(b=>b.test());
   return `<div class="page"><h2>My activity</h2>
   <section class="card mynow"><span class="soft small">Week ${NOW} · due ${esc(l.due)}</span><h3>${esc(l.t)}</h3><p><b>${doneN} of 4 steps done.</b> ${l.acts.map(a=>`${STEP_NAME[a[1]]} ${ST.done[a[0]]?"✓":"○"}`).join(" · ")}</p>
-   ${nx?`<button class="btn" ${btnFor(nx)} title="${esc(actSet(nx[0]).title||nx[2])}">${({read:"Continue reading",practice:"Take the quick check",build:"Continue your assignment",lab:"Continue the lab",reflect:"Write your reflection"})[nx[1]]}</button>`:`<p class="ok"><b>This week is done.</b></p>${NOW<14?`<button class="btn alt" data-go='{"view":"week","week":${NOW+1}}'>Preview week ${NOW+1}</button>`:""}`}</section>
+   ${nx?`<button class="btn" ${btnFor(nx)} title="${esc(actSet(nx[0]).title||nx[2])}">${({read:"Continue reading",practice:"Start the practice set",build:"Continue your assignment",lab:"Continue the lab",reflect:"Write your reflection"})[nx[1]]}</button>`:`<p class="ok"><b>This week is done.</b></p>${NOW<14?`<button class="btn alt" data-go='{"view":"week","week":${NOW+1}}'>Preview week ${NOW+1}</button>`:""}`}</section>
   <section class="card"><h3>This week</h3><ul class="steplist">${l.acts.map(a=>`<li><span class="sn">${STEP_NAME[a[1]]}</span><button class="link st" ${btnFor(a)}>${esc(actSet(a[0]).title||a[2])}</button><span class="ws ${ST.done[a[0]]?"done":"todo"}">${esc(stepLine(a))}</span><span class="xpv" title="Studio XP for finishing this step. XP tracks progress; it is not a grade.">+${actPoints(a)} XP</span></li>`).join("")}</ul>
    <p class="tiny soft">XP tracks your progress in the Studio and isn't a grade. Official grades and TA feedback are in <button class="link" data-v="grades">Grades &amp; feedback</button>.</p></section>
   <section class="card"><h3>All weeks</h3>${LESSONS.map(w=>{const [cls,st]=wkStatus(w.w);return `<details class="awk"${w.w===NOW?" open":""}><summary><span class="sw">Week ${w.w}</span><span class="stt">${esc(w.t)}</span><span class="ws ${cls}">${st}</span></summary><ul>${w.acts.map(a=>`<li><span class="sn">${STEP_NAME[a[1]]}</span> ${esc(actSet(a[0]).title||a[2])} <span class="soft">· ${ST.done[a[0]]?"done":"not done"}</span></li>`).join("")}</ul><button class="link" data-go='{"view":"week","week":${w.w}}'>Open week ${w.w}</button></details>`;}).join("")}</section>
@@ -1298,6 +1329,7 @@ function vSettings(){const s=ST.settings;const LLM=[["vertex-gemini","Gemini Fla
 /*__PRACTICE_JS__*/
 /*__PROMPTS_JS__*/
 /*__BUILD_JS__*/
+/*__LESSONS_JS__*/
 
 /* =================== lab & companion =================== */
 let deskFor=null;
@@ -1333,13 +1365,13 @@ window.LS={sampleReady:async()=>!!(await getSample()),now:()=>NOW,
   user:()=>{const p=PERSONAS[ST.persona];if(!p)return null;const n=p.name.split(" ");return {first:n[0],last:n.slice(1).join(" ")};}};
 
 /* =================== router =================== */
-const TITLES={home:"Home",week:"This week",lessons:"Course schedule",myactivity:"My activity",skills:"My skills",tutor:"AI tutor and readings",grades:"Grades & feedback",tahome:"Overview",queue:"Grading queue",activity:"Class activity",risk:"Students to check on",fhome:"Course overview",planner:"Lesson planner",calib:"Grading calibration",cohort:"Cohort insights",settings:"AI & integrations",lab:"Discount Desk lab",practice:"Practice",build:"App Builder",myprompts:"My prompting",pinsights:"Prompt insights",verify:"Fact-check the AI",prompt:"Prompt Lab",trainer:"Tool Trainer",agent:"Agent Builder",role:"Client meeting",features:"Features"};
+const TITLES={home:"Home",week:"This week",lessons:"Course schedule",myactivity:"My activity",library:"Prompt library",review:"Review what you missed",skills:"My skills",tutor:"AI tutor and readings",grades:"Grades & feedback",tahome:"Overview",queue:"Grading queue",activity:"Class activity",risk:"Students to check on",fhome:"Course overview",planner:"Lesson planner",calib:"Grading calibration",cohort:"Cohort insights",settings:"AI & integrations",lab:"Discount Desk lab",practice:"Practice",build:"App Builder",myprompts:"My prompting",pinsights:"Prompt insights",verify:"Fact-check the AI",prompt:"Prompt Lab",trainer:"Tool Trainer",agent:"Agent Builder",role:"Client meeting",features:"Features"};
 function render(){const out=!ST.persona;document.body.classList.toggle("out",out);$("#signin").innerHTML=out?vSignin():"";$(".app").classList.toggle("hidden",out);if(out)return;
   $("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(ST.view==="week"?`Week ${ST.week||NOW}`:TITLES[ST.view]||"");
   if(ST.view==="lab"){showPane("lab");if(deskFor!=="maya")mountDesk();return;}
   if(ST.view==="tutor"){showPane("read");readBar();loadComp(ST.readHash);return;}
   showPane("view");const v=ST.view;
-  $("#view").innerHTML=v==="home"?vHome():v==="week"?vWeek():v==="lessons"?vLessons():v==="myactivity"?vMyActivity():v==="skills"?vSkills():v==="grades"?vGrades():v==="tahome"?vTaHome():v==="queue"?vQueue():v==="activity"?vActivity():v==="risk"?vRisk():v==="fhome"?vFacHome():v==="planner"?vPlanner():v==="calib"?vCalib():v==="cohort"?vCohort():v==="settings"?vSettings():v==="practice"?vPractice():v==="prompt"?vPrompt():v==="trainer"?vTrainer():v==="agent"?vAgent():v==="role"?vRole():v==="features"?vFeatures():v==="build"?vBuild():v==="myprompts"?vMyPrompts():v==="pinsights"?vPInsights():v==="verify"?vVerify():vHome();
+  $("#view").innerHTML=v==="home"?vHome():v==="week"?vWeek():v==="lessons"?vLessons():v==="myactivity"?vMyActivity():v==="library"?vLibrary():v==="review"?vReview():v==="skills"?vSkills():v==="grades"?vGrades():v==="tahome"?vTaHome():v==="queue"?vQueue():v==="activity"?vActivity():v==="risk"?vRisk():v==="fhome"?vFacHome():v==="planner"?vPlanner():v==="calib"?vCalib():v==="cohort"?vCohort():v==="settings"?vSettings():v==="practice"?vPractice():v==="prompt"?vPrompt():v==="trainer"?vTrainer():v==="agent"?vAgent():v==="role"?vRole():v==="features"?vFeatures():v==="build"?vBuild():v==="myprompts"?vMyPrompts():v==="pinsights"?vPInsights():v==="verify"?vVerify():vHome();
   bindView();}
 function go(v,extra){const changed=ST.view!==v||!!(extra&&extra.week&&extra.week!==ST.week);Object.assign(ST,{view:v},extra||{});save();document.body.classList.remove("navopen");
   const run=()=>{render();window.scrollTo(0,0);const vw=$("#view");if(changed&&vw){vw.classList.add("enter");clearTimeout(go.t);go.t=setTimeout(()=>vw.classList.remove("enter"),1300);}const h=$("#view h2");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}};
@@ -1398,7 +1430,7 @@ Give ONE short, friendly tip (max 2 sentences) that would make it more specific 
   const sv=e.target.closest("[data-savetxt]");if(sv){const id=sv.dataset.savetxt;const txt=$("#txt").value.trim();if(txt.length<15){toast("Write a little more first");return;}const gp=id.endsWith("build")?guidedProblem(id):"";if(gp){toast(gp);const ge=$("#gev");if(ge)ge.focus();return;}if($("#gev"))(ST.gev=ST.gev||{})[id]=$("#gev").value.trim();ST.reflect[id]=txt;(ST.aiuse=ST.aiuse||{})[id]=(document.querySelector('input[name="aiuse"]:checked')||{}).value||"None";const w=+id.split("-")[0].slice(1);
     const miss=runChecks(id.endsWith("build")?"build":"reflect",txt).filter(c=>!c.ok).length;
     if(!ST.done[id]){ST.done[id]=true;logEvent(id.endsWith("build")?"submitted":"completed",id,w);toast(`+${actXP(id)} XP`+(miss?` · ${miss} checklist item${miss>1?"s":""} open, you can still edit`:""));}else toast("Saved");ST.opened[w]=null;save();render();return;}
-  const ty=e.target.closest("[data-try]");if(ty){const x=JSON.parse(ty.dataset.try);if(x.ptask)(ST.prompt=ST.prompt||{}).cur=x.ptask;if(x.tr)(ST.trainer=ST.trainer||{}).cur=x.tr;go(x.v);return;}
+  const ty=e.target.closest("[data-try]");if(ty){const x=JSON.parse(ty.dataset.try);if(x.ptask)(ST.prompt=ST.prompt||{}).cur=x.ptask;if(x.tr)(ST.trainer=ST.trainer||{}).cur=x.tr;if(x.bp)(ST.build=ST.build||{}).cur=x.bp;go(x.v);return;}
   const ff=e.target.closest("[data-ff]");if(ff){ST.ffilter=ff.dataset.ff;save();render();return;}
   if(reviewClick(e)||verifyClick(e))return;
   const pt=e.target.closest("[data-ptask]");if(pt){(ST.prompt=ST.prompt||{}).cur=pt.dataset.ptask;save();render();return;}

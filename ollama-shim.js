@@ -5,6 +5,9 @@
    pages fall back to their built-in examples. */
 (function () {
   if (window.claude && window.claude.use) return;
+  // Only when the page itself comes from this computer. A hosted site asking for localhost makes browsers
+  // show a "local network access" prompt, and Ollama can only be running on the student's own laptop anyway.
+  if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
   var BASE = "http://localhost:11434";
   var state = { model: null, models: [] };
   var ready = (async function () {

@@ -236,6 +236,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.append('Set-Cookie', sessionCookie(COOKIE, '', { secure: secureCookies || req.secure, maxAgeSec: 0 }));
     res.json({ ok: true });
   });
+  // For the sign-in page: says whether this browser is signed in, without an error when it isn't.
+  api.get('/whoami', async (req, res) => { const u = await whoIs(req); res.json({ user: u ? publicUser(u) : null }); });
   api.get('/session', auth(), async (req, res) => {
     const c = await classOf(req.user);
     res.json({ user: publicUser(req.user), class: publicClass(c, req.user.role !== 'student') });

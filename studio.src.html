@@ -74,6 +74,12 @@ body.out .side{display:none}
 @media (max-width:640px){.steplist li{grid-template-columns:62px minmax(0,1fr)}.steplist .ws,.steplist .xpv{grid-column:2;justify-self:start}}
 /* practice sets and the prompt library */
 .lset{display:flex;flex-direction:column;gap:12px}
+@media (max-width:480px){.bar{gap:8px;padding:0 12px}.bar h1{white-space:nowrap;font-size:17px}.bar .end{gap:6px}.bar .end .pill,.bar .end .btn{white-space:nowrap;font-size:12.5px}.bar .end .lvl{display:none}.bar .end .pill.g:last-child{display:none}}
+.mission{border:1.5px solid var(--usf);border-left-width:6px;border-radius:12px;padding:14px 16px;background:color-mix(in srgb,var(--lime) 14%,var(--sheet));display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.mhead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}.mcase{font-weight:700;color:var(--usf)}.mmsg{margin:0;font-size:16px;line-height:1.5;font-style:italic}
+.dotsays{display:flex;gap:10px;align-items:flex-start;border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px}.dotsays.reply{border-style:solid;border-color:var(--usf)}
+.dotav svg{width:42px;height:42px}.dotsays p{margin:0;line-height:1.9}.dotsays button{border:1.5px solid var(--line);border-radius:6px;padding:2px 6px;background:var(--sheet);cursor:pointer;font:inherit;text-align:left;line-height:1.5}
+.dotsays button:hover{border-color:var(--usf)}.dotsays .wrongline{text-decoration:line-through;text-decoration-color:#b3261e;background:color-mix(in srgb,#b3261e 8%,transparent)}
 .litem>.btn{align-self:flex-start}
 @media (max-width:560px){.lmrow{grid-template-columns:1fr}.litem{padding:12px}}
 .lbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.lbar i{display:block;height:100%;background:var(--usf);transition:width .3s}
@@ -793,6 +799,9 @@ function promptVisibility(){const saved=LS.promptsSaved();
   const team=saved===false?"You chose not to save your prompts, so your instructor and TAs can't see them. They stay in this browser only.":"Your instructor and TAs can see the prompts you write in the Studio, so they can coach the class."+(saved===null?"":" You can change this on Account & AI key.");
   return team+" Separately, each prompt goes to the AI provider whose key you connected, to get an answer.";}
 /* the week's quick check: the instructor's own question if set in the Lesson planner, otherwise the reading's */
+/* The Read step counts as done after 2 active minutes on the week's main reading (the reader's own rule). */
+function readProgress(rid,secs){const l=LESSONS.find(x=>x.acts[0][4].read===rid);if(!l||secs<120)return;const a=l.acts[0],id=a[0];if(ST.done[id])return;
+  ST.done[id]=true;logEvent("completed",id,l.w);save();toast(`Reading done · +${actPoints(a)} XP`);const sd=$("#side");if(sd)sd.innerHTML=sideNav();}
 function quizFor(w){const l=LV(w),a=l&&l.acts.find(x=>x[1]==="practice");return a?(actSet(a[0]).quiz||PRACTICE[a[4].practice]):null;}
 function actSet(id){const c=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.acts)||{};return Object.assign({},ACT_DEFAULT[id]||{},c[id]||{});}
 function actRule(id,type){return actSet(id).ai||(type==="read"?"tutor":type==="practice"||type==="reflect"?"no":"disclose");}
@@ -920,7 +929,7 @@ function myRecs(){const recs=[];const comps=myComps();const cur=LV(NOW);
   const next=cur.acts.find(a=>!ST.done[a[0]]);
   if(next)recs.push({rule:"R1",title:`Week ${NOW}: ${next[2]}`,why:`Due ${cur.due}. ${cur.acts.filter(a=>!ST.done[a[0]]).length} of 4 left this week.`,go:{view:"week",week:NOW}});
   const weak=COMPS.map(([k])=>k).filter(k=>comps[k]<40);
-  weak.forEach(k=>{const l=LESSONS.find(x=>x.w>=NOW&&x.comps.includes(k))||LESSONS.find(x=>x.comps.includes(k));recs.push({rule:"R2",title:`Strengthen ${CN[k].toLowerCase()}`,why:`Level ${comps[k]}, from your graded work. Week ${l.w} practises it.`,go:{view:"week",week:l.w}});});
+  weak.forEach(k=>{const l=[...LESSONS].reverse().find(x=>x.w<=NOW&&x.comps.includes(k));if(!l)return;recs.push({rule:"R2",title:`Strengthen ${CN[k].toLowerCase()}`,why:`Level ${comps[k]}, from your graded work. Week ${l.w} practises it.`,go:{view:"week",week:l.w}});});
   const missed=LESSONS.filter(l=>l.w<NOW).flatMap(l=>l.acts.filter(a=>!ST.done[a[0]]).map(a=>({l,a})));
   if(missed.length)recs.push({rule:"R4",title:`Catch up: ${missed[0].a[2]} (week ${missed[0].l.w})`,why:`${missed.length} still open. Start with the short ones.`,go:{view:"week",week:missed[0].l.w}});
   const strong=COMPS.map(([k])=>k).filter(k=>comps[k]>=85);
@@ -973,7 +982,7 @@ function weekTree(){const focus=workWeek();const ws=[...new Set([NOW-1,NOW,NOW+1
 function studentSide(p){const nv=([v,l,ic])=>{const on=ST.view===v||(v==="practice"&&["prompt","trainer","agent","role"].includes(ST.view));return `<button class="nv ${on?"on":""}" data-v="${v}" ${on?'aria-current="page"':""}>${ICON[ic]}<span>${l}</span></button>`;};
   const by=id=>p.nav.find(n=>n[0]===id),used=new Set(),take=ids=>ids.map(by).filter(Boolean).map(n=>{used.add(n[0]);return nv(n);}).join("");
   const course=take(["home","lessons"]),work=take(["myactivity","grades","discuss"]),acct=take(["aikey"]);const tools=p.nav.filter(n=>!used.has(n[0])).map(nv).join("");
-  return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · Fall 2026</small></span></div>
+  return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · ${esc(termName())}</small></span></div>
    <div class="grp">Course</div>${course}${weekTree()}
    <div class="grp">Work &amp; feedback</div>${work}
    <div class="grp">Tools &amp; resources</div>${tools}
@@ -982,8 +991,9 @@ function studentSide(p){const nv=([v,l,ic])=>{const on=ST.view===v||(v==="practi
    <button class="nv" data-act="about">${ICON.info}<span>About this prototype</span></button>
    <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>${acct}
    <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;}
+function termName(){return (window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.term)||"Fall 2026";}
 function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";if(ST.persona==="student")return studentSide(p);
-  return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · Fall 2026</small></span></div>
+  return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · ${esc(termName())}</small></span></div>
    ${p.nav.map(([v,l,ic])=>{const on=ST.view===v||(v==="practice"&&["prompt","trainer","agent","role"].includes(ST.view));return `<button class="nv ${on?"on":""}" data-v="${v}" ${on?'aria-current="page"':""}>${ICON[ic]}<span>${l}</span></button>`;}).join("")}
    <span class="grow"></span>
    <button class="nv" data-act="tour">${ICON.info}<span>Reviewer tour</span></button>
@@ -991,7 +1001,7 @@ function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";if(ST.persona===
    <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>
    <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;}
 function topBar(title){const p=ST.persona;const xp=myXP(),lv=level(xp);
-  return `<button class="menu" data-act="nav" aria-label="Open menu">${ICON.menu}</button><h1>${esc(title)}</h1><span class="end">${CMT?`<button class="btn sm fbk" data-act="feedback" title="Comment on this page for the course team">Leave feedback</button>`:""}${AI.provider?`<span class="pill g" title="${esc(AI.label)}">${AI.provider==="ollama"?"AI: local Llama":AI.provider==="server"?"AI: on":AI.provider==="byok"?"AI: "+esc(PROVIDERS[AI.vendor].short):"AI: Claude"}</span>`:""}${p==="student"?`<span class="pill keep" title="Experience points">${xp} XP · Level ${lv.n}</span><span class="pill g">Week ${NOW} of 14</span>`:`<span class="pill g">Week ${NOW} of 14</span>`}</span>`;}
+  return `<button class="menu" data-act="nav" aria-label="Open menu">${ICON.menu}</button><h1>${esc(title)}</h1><span class="end">${CMT?`<button class="btn sm fbk" data-act="feedback" title="Comment on this page for the course team">Leave feedback</button>`:""}${AI.provider?`<span class="pill g" title="${esc(AI.label)}">${AI.provider==="ollama"?"AI: local Llama":AI.provider==="server"?"AI: on":AI.provider==="byok"?"AI: "+esc(PROVIDERS[AI.vendor].short):"AI: Claude"}</span>`:""}${p==="student"?`<span class="pill keep" title="Experience points">${xp} XP<span class="lvl"> · Level ${lv.n}</span></span><span class="pill g">Week ${NOW} of 14</span>`:`<span class="pill g">Week ${NOW} of 14</span>`}</span>`;}
 
 /* =================== sign in =================== */
 /* =================== 90-second decision: the course in one move, no AI key needed ===================
@@ -1136,7 +1146,7 @@ function vHome(){const xp=myXP(),lv=level(xp),cur=LV(NOW),p=weekProgress(NOW),co
 function actRow(l,a,i,next){let [id,type,t,xp,ex]=a;t=actSet(id).title||t;const done=!!ST.done[id];const isOpen=ST.opened[l.w]===id;
   const sub=type==="read"?"Read":type==="practice"?(typeof LSETS!=="undefined"&&LSETS[l.w]?lsItems(l.w).length+" items, about 10 minutes":"1 question"):type==="lab"?"Lab":type==="build"?"Submit your work":"2–3 sentences";
   const S=actSet(id),rule=actRule(id,type),ai=[AI_CLS[rule],type==="reflect"&&rule==="no"?"Your own words":AI_LABEL[rule]],phase=STEP_NAME[type];xp=actPoints(a);
-  const label=done?(isOpen?"Close":"Review"):type==="read"?"Read":type==="practice"?"Answer":type==="lab"?"Open lab":type==="build"?"Submit":"Write";
+  const label=done?(isOpen?"Close":"Review"):type==="read"?"Read":type==="practice"?"Start":type==="lab"?"Open lab":type==="build"?"Open":"Write";
   return `<div class="act ${done?"done":""} ${next?"next":""} ${isOpen?"open":""}"><span class="ic">${done?ICON_OK:`<span class="num">${i+1}</span>`}</span><span class="t"><b>${esc(t)}${next?' <span class="nextpill">Next</span>':""}</b><small><span class="phase">${phase}</span> · ${sub}${type==="read"&&ex.more&&ex.more.length?` + ${ex.more.length} more in the reader`:""}${done?" · done":""} <span class="airule ${ai[0]}">${ai[1]}</span>${S.maxPrompts?` <span class="airule lim" title="Tutor prompts allowed while you work on this">Tutor: ${S.maxPrompts} prompts</span>`:""}${S.note?`<span class="actnote">${esc(S.note)}</span>`:""}</small></span><span class="xp">+${xp} XP</span>
    <button class="btn sm ${done||!next?"alt":""}" data-open="${id}" aria-expanded="${isOpen}">${isOpen&&!done?"Close":label}</button></div>${isOpen?actPanel(l,a):""}`;}
 const ICON_OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -1361,7 +1371,7 @@ window.LS={sampleReady:async()=>!!(await getSample()),now:()=>NOW,
   openLab:()=>{if(ST.persona==="student")openLab();},openReading:h=>openReading(h),
   weekReads:id=>{const l=LESSONS.find(x=>x.acts[0][4].read===id||(x.acts[0][4].more||[]).includes(id));if(!l)return null;const r=l.acts[0][4];return {w:l.w,ids:[r.read,...(r.more||[])],goalMin:partRules().readMin};},
   week:()=>{const w=(ST.readFrom&&ST.readFrom.week)||ST.week||NOW,l=LV(w);return {w,t:l.t,due:l.due,reads:[l.acts[0][4].read,...(l.acts[0][4].more||[])],acts:l.acts.map(a=>({t:a[2],type:a[1],rule:AI_LABEL[actRule(a[0],a[1])],note:actSet(a[0]).note||""})),limit:promptLimit(w)};},
-  readTime:()=>{},standing:()=>null,promptsSaved:()=>null,
+  readTime:(rid,secs)=>readProgress(rid,secs),standing:()=>null,promptsSaved:()=>null,
   user:()=>{const p=PERSONAS[ST.persona];if(!p)return null;const n=p.name.split(" ");return {first:n[0],last:n.slice(1).join(" ")};}};
 
 /* =================== router =================== */
@@ -1404,7 +1414,7 @@ document.addEventListener("click",e=>{
   const v=e.target.closest("[data-v]");if(v){if(v.dataset.v==="tutor"){openReading(null);document.body.classList.remove("navopen");return;}if(v.dataset.v==="week"){go("week",{week:NOW});return;}go(v.dataset.v);return;}
   const g=e.target.closest("[data-go]");if(g){try{const x=JSON.parse(g.dataset.go);go(x.view,x);}catch(_){}return;}
   const o=e.target.closest("[data-open]");if(o){const id=o.dataset.open;const w=+id.split("-")[0].slice(1);const l=LV(w);const act=l.acts.find(x=>x[0]===id);
-    if(act[1]==="read"){if(!ST.done[id]){ST.done[id]=true;logEvent("completed",id,w);toast(`+${act[3]} XP`);}ST.focusWeek=w;openReading("r-"+act[4].read);return;}
+    if(act[1]==="read"){ST.focusWeek=w;openReading("r-"+act[4].read);return;}
     if(act[1]==="lab"){logEvent("started",id,w);ST.focusWeek=w;openLab();return;}
     ST.opened[w]=ST.opened[w]===id?null:id;ST.week=w;save();render();setTimeout(()=>{const pn=$(".panel.inl");if(pn)pn.scrollIntoView({block:"nearest",behavior:"smooth"});const ta=$("#txt");if(ta&&!ta.value)ta.focus({preventScroll:true});},30);return;}
   const sp=e.target.closest("[data-step]");if(sp){const id=sp.dataset.step,w=+id.split("-")[0].slice(1);go("week",{week:w,opened:Object.assign({},ST.opened,{[w]:id})});setTimeout(()=>{const pn=$(".panel.inl");if(pn)pn.scrollIntoView({block:"nearest"});},350);return;}

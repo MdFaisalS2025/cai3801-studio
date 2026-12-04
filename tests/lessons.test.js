@@ -10,8 +10,8 @@ const src = fs.readFileSync(path.join(__dirname, "..", "studio-lessons.js"), "ut
 const dataPart = src.split("/* the tools say which week they belong to")[0];
 const box = { PROMPT_TASKS: [{ id: "caption", week: 7 }, { id: "forecast", week: 8 }, { id: "reply", week: 12 }], TRAINERS: [{ id: "reconcile", week: 5 }], PERSONAS: { student: { nav: [["home"], ["myprompts"]] } } };
 vm.createContext(box);
-vm.runInContext(dataPart + "\nthis.LSETS=LSETS;this.PROMPT_LIBRARY=PROMPT_LIBRARY;this.TOOL_WEEK=TOOL_WEEK;", box);
-const { LSETS, PROMPT_LIBRARY } = box;
+vm.runInContext(dataPart + "\nthis.LSETS=LSETS;this.PROMPT_LIBRARY=PROMPT_LIBRARY;this.TOOL_WEEK=TOOL_WEEK;this.MISSIONS=MISSIONS;", box);
+const { LSETS, PROMPT_LIBRARY, MISSIONS } = box;
 const SKILLS = ["critical", "design", "computational", "systems", "creativity", "communication", "aiconcepts", "agentic", "responsible"];
 const PARTS = ["task", "context", "refs", "format", "rules"];
 
@@ -34,6 +34,7 @@ test("every item is well formed", () => {
     else if (it.k === "order") { assert.ok(it.steps.length >= 3 && new Set(it.steps).size === it.steps.length, at); }
     else if (it.k === "spot") { const btn = it.parts.filter(Array.isArray); assert.ok(btn.length >= 2, at + ": at least two choices"); assert.equal(btn.filter((p) => p[1] === true).length, 1, at + ": exactly one error"); }
     else if (it.k === "call") { assert.ok(it.case && it.o.length >= 2 && it.a < it.o.length && it.ai && it.ai.pick < it.o.length && it.ai.say, at); }
+    else if (it.k === "teach") { const p = it.parts.filter(Array.isArray); assert.ok(p.length >= 3, at); assert.equal(p.filter((x) => x[1] === true).length, 1, at + ": exactly one wrong sentence"); assert.ok(it.fix && it.fix.length > 30, at + ": needs the correction"); }
     else if (it.k === "prompt") { assert.ok(it.need.length >= 2 && it.need.every((d) => PARTS.includes(d)), at); if (it.tool) assert.ok(["prompt", "build"].includes(it.tool.v), at); }
     else assert.fail(at + ": unknown kind");
   });
@@ -46,7 +47,14 @@ test("the AI is right in some decisions and wrong in others", () => {
 
 test("every kind of exercise is used", () => {
   const kinds = new Set(Object.values(LSETS).flat().map((it) => it.k));
-  for (const k of ["mcq", "multi", "blank", "match", "order", "spot", "call", "prompt"]) assert.ok(kinds.has(k), k);
+  for (const k of ["mcq", "multi", "blank", "match", "order", "spot", "call", "prompt", "teach"]) assert.ok(kinds.has(k), k);
+});
+
+test("every week has a brief and one \"Dot got it wrong\" item", () => {
+  for (let w = 1; w <= 14; w++) {
+    assert.ok(MISSIONS[w] && MISSIONS[w].msg.length > 40 && MISSIONS[w].task.length > 20, "brief for week " + w);
+    assert.equal(LSETS[w].filter((it) => it.k === "teach").length, 1, "teach item in week " + w);
+  }
 });
 
 test("templates have the parts a business prompt needs, and point at real weeks and tools", () => {

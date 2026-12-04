@@ -640,7 +640,7 @@ const labHref=n=>LAB_URL+(n!=null?"#step-"+n:"");
 let FROM_LAB=null;
 function labUse(id){const u=LABUSE[id];if(!u)return "";return `<div class="lab"><div><span class="eyebrow">Use this in the lab</span><b style="display:block;margin-top:4px">Discount Desk, step ${u[0]}: ${esc(u[1])}</b><span class="muted">Your answers stay saved when you switch.</span></div><a class="btn ghost" href="${labHref(u[0])}">Go to step ${u[0]}</a></div>`;}
 function weekCrumb(id){const wi=weekInfo(id);if(!wi||(FROM_LAB&&FROM_LAB.id===id))return "";
-  return `<nav class="wcrumb" aria-label="Where this reading sits"><span><button class="linkish" data-wkback="${wi.w}">Course schedule</button> › <button class="linkish" data-wkback="${wi.w}">Week ${wi.w}</button> › Read</span><button class="btn" data-wkback="${wi.w}" data-wknext="1">Next: Check, Week ${wi.w}</button></nav>`;}
+  return `<nav class="wcrumb" aria-label="Where this reading sits"><span><button class="linkish" data-wkback="${wi.w}">Course schedule</button> › <button class="linkish" data-wkback="${wi.w}">Week ${wi.w}</button> › Read</span></nav>`;}
 function fromLab(id){if(!FROM_LAB||FROM_LAB.id!==id)return "";const n=FROM_LAB.stage;
   return `<div class="fromlab" role="note"><span>${EMBED?`Opened from the Discount Desk, step ${n}.`:`Opened from the Discount Desk, step ${n}. Your lab is still open in the other tab.`}</span><a class="btn" href="${labHref(n)}" data-backlab>Back to step ${n}</a></div>`;}
 

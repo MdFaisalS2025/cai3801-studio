@@ -65,6 +65,9 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | UX: Lesson planner per week | | One week's four activities with student wording, AI rule, points, tries and tolerance together; Preview as student; unsaved-changes state; term-wide participation in its own section. |
 | UX: Roster in three tabs | | Students, Teaching team, Class settings; copy buttons with expiry on invites and reset links; explain each export; delete and disable in a row menu with named confirm dialogs. |
 | UX: TA review surface | | Evidence, rubric and feedback on one screen; Save draft / Send to faculty / Release kept separate; routed grades show why and who acts next. |
+| Case-file finale: an escape-room week | | Week 7 or 14: a timed breakout where each lock is a practice item from earlier weeks (control total, MASE, cap, injection). Evidence is promising but thin; pilot with one section. |
+| Audio recap per week | | A 3-minute podcast-style recap of each reading (NotebookLM or a script read by the team), linked from the week. Check accessibility: transcript on the page. |
+| Dana role play | | Let students brief Dana live in the client-meeting tool at the end of Weeks 6, 9 and 14, with the brief as the scenario. |
 | UX: Reviewer tour as a panel | | Back / Next / Exit instead of stacked overlays; demo-only controls out of classroom menus. |
 
 ## Ground rules for features

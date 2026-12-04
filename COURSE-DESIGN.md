@@ -73,3 +73,33 @@ Reading ──► Practice set ──► Apply (assignment / lab)
 Practice sets, Prompt Library templates and the week each tool belongs to live in
 `studio-lessons.js`. Each item is plain data (see the comment at the top of the file). After editing:
 `node build-site.js`, then `node --test tests/lessons.test.js` checks every item is well formed.
+
+## First-time student walkthrough (4 December 2026)
+
+A brand-new student joined a fresh classroom through the class-code link, with no AI key, in Week 1.
+What they hit, and what changed:
+
+| Found | Fixed |
+|---|---|
+| The Week 1 assignment said "Classify five business systems" but never named them; 11 of 14 weekly assignments had a title and nothing else. | Every week now opens with a brief from a recurring character, and every assignment lists its steps and what to submit. |
+| Opening the reading marked "Read" as done before reading anything. | "Read" is done after 2 active minutes on the week's reading. |
+| An empty join form complained about the last question first. | Errors come top to bottom, and the cursor goes to the field to fix. |
+| A "Quick review" quizzed Week 1 material before Week 1 was read; next-step tips pointed a Week 1 student at Week 7. | Review starts once there is a past week; tips stay within weeks reached. |
+| The sidebar always said "Fall 2026". | It shows the class's own term. |
+| The sign-in page logged a 401 error for every visitor; every page tried to reach Ollama on localhost, which on a hosted site can trigger a browser "local network access" prompt. | A quiet sign-in check; Ollama is only tried when the page itself is on localhost. |
+| Two "Next" buttons in the reader; "Answer" and "Submit" on steps not yet started; a crowded top bar on phones. | One "Next"; "Start" and "Open"; a one-line bar on phones. |
+| Anthropic's key page moved; one blueprint reference pointed at a dead page with the wrong volume. | Both updated (the reference was checked against Crossref). |
+
+Checked and fine: 141 links (the rest are bot-blocked sites, sign-in pages or API bases, not broken
+links), security headers, an HttpOnly session cookie, the CSRF and cross-site guards, path traversal,
+login rate limiting, and labels on every visible button and field.
+
+## Modern tools and how the Studio uses them
+
+| What strong courses use now | Evidence | In the Studio |
+|---|---|---|
+| **Learning by teaching** (teachable agents; LLM "protégés" that make mistakes on purpose) | Students who taught an agent worked harder and learned more, most for lower achievers ([Stanford, Betty's Brain](https://purl.stanford.edu/zm369yx3532)); students who diagnosed an erring LLM gained 0.72 points on a 6-point scale, preliminary ([BEA 2025](https://aclanthology.org/2025.bea-1.19)). | **Dot got it wrong**: one item a week where Dot explains the idea with one mistake; the student finds it and sets Dot straight in their own words. Works without an AI key. |
+| **Story and a recurring character** (Duolingo characters, Wharton and HBS simulations) | AI simulations and role-play now run through HBS core courses ([report](https://completeaitraining.com/news/harvard-business-school-expands-ai-tools-and-simulations/)); [Wharton Interactive](https://interactive.wharton.upenn.edu/teaching-with-ai). | **The Superstore case file**: each week is a brief from Dana Reyes, VP of Sales at the fictional retailer in the dataset, from your first week to a region of your own. The client-meeting role play and the Discount Desk lab continue the story. |
+| **Study modes that guide instead of answer** | [ChatGPT Study mode, Gemini Guided Learning, Claude learning modes](https://pearson.com/international-schools/international-schools-blog/2026/02/what-is-gemini_s-guided-learning-and-chatgpts-study-mode-.html). | Help has a **Study with AI, your way** section: which tools, and the course rule (learn with them; disclose; never for graded work). The Desk Tutor already gives hints, not answers. |
+| **Notebook tools** (audio overviews, flashcards, quizzes from your own sources) | [NotebookLM for students](https://blog.google/technology/google-labs/notebooklm-student-features/); free in Google Workspace for Education. | Recommended in Help for turning a reading into flashcards or a podcast-style overview. |
+| **Escape-room and breakout formats** | Engagement gains in small studies; evidence still thin ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC11834819)). | Not built. A good candidate for a Week 7 or Week 14 finale (see ROADMAP). |

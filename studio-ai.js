@@ -11,7 +11,7 @@ async function detectAI(){
   if(window.CAI_BOOT){const p=getProvider(),k=getKey(p);if(k){AI.provider="byok";AI.vendor=p;AI.model=getModelPref(p)||(p==="gemini"?GEMINI_FALLBACK:"");AI.label=PROVIDERS[p].short+(AI.model?" ("+AI.model+")":"");window.CAI_AI_LABEL=PROVIDERS[p].short;if(AI.model)return;}
     AI.vendor=null;window.CAI_AI_LABEL="";
     if(window.CAI_BOOT.ai){AI.provider="server";AI.label="Course AI";}else{AI.provider=null;AI.label="";}return;}
-  try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),1800);
+  if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),1800);
     const r=await fetch(OLLAMA+"/api/tags",{signal:ctl.signal});clearTimeout(t);
     if(r.ok){const j=await r.json();AI.models=(j.models||[]).map(m=>m.name).filter(n=>!/embed|bge|minilm|e5-/i.test(n));const m=pickLocalModel(AI.models);
       if(m){AI.provider="ollama";AI.model=m;AI.label=m.replace(/:.*/,"").replace(/^llama3\.1$/,"Llama 3.1")+" on this laptop";return;}}}catch(e){}
@@ -41,7 +41,7 @@ const PROVIDERS={
     prefer:[/^gemini-[\d.]+-flash-lite$/,/^gemini-[\d.]+-flash$/,/flash-lite/,/flash/]},
   openai:{name:"OpenAI (ChatGPT models)",short:"OpenAI",kind:"openai",base:"https://api.openai.com/v1",keyUrl:"https://platform.openai.com/api-keys",site:"the OpenAI platform",cost:"Pay as you go. A ChatGPT Plus plan does not include API use.",
     keep:/^(gpt-|o\d|chatgpt-)/,drop:/(audio|realtime|tts|transcribe|image|search|embedding|instruct|moderation|dall-e|whisper|codex|computer-use)/,prefer:[/^gpt-[\d.]+-mini$/,/mini$/,/mini/,/^gpt-/]},
-  anthropic:{name:"Anthropic (Claude)",short:"Claude",kind:"anthropic",base:"https://api.anthropic.com/v1",keyUrl:"https://console.anthropic.com/settings/keys",site:"the Claude Console",cost:"Pay as you go. A Claude Pro plan does not include API use.",
+  anthropic:{name:"Anthropic (Claude)",short:"Claude",kind:"anthropic",base:"https://api.anthropic.com/v1",keyUrl:"https://platform.claude.com/settings/keys",site:"the Claude Console",cost:"Pay as you go. A Claude Pro plan does not include API use.",
     keep:/^claude-/,prefer:[/haiku/,/sonnet/]},
   openrouter:{name:"OpenRouter (many models, some free)",short:"OpenRouter",kind:"openai",base:"https://openrouter.ai/api/v1",keyUrl:"https://openrouter.ai/keys",site:"OpenRouter",cost:"Models marked :free cost nothing; others use your credits.",
     drop:/(image|audio|tts|embedding)/,prefer:[/llama.*:free$/,/gemma.*:free$/,/:free$/]},

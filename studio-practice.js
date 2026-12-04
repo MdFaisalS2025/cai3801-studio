@@ -171,7 +171,7 @@ function rvDue(){const L=ST.leit||{},t=rvToday();
 function rvState(){const R=(ST.review=ST.review||{});const t=rvToday();if(!R.day||R.day.d!==t)R.day={d:t,n:0};return R;}
 function calibLine(){const C=ST.calib||[];if(C.length<2)return "";const f=c=>{const a=C.filter(x=>x.conf===c);return a.length?`${a.filter(x=>x.ok).length} of ${a.length}`:"none yet";};
   return `<p class="tiny soft">When you felt sure, you were right ${f("sure")}. When unsure, ${f("unsure")}.</p>`;}
-function reviewCard(){const R=rvState();const t=rvToday();let cur=R.cur&&R.cur.d===t?R.cur:null;const due=rvDue();
+function reviewCard(){if(!LESSONS.some(l=>l.w<NOW))return "";const R=rvState();const t=rvToday();let cur=R.cur&&R.cur.d===t?R.cur:null;const due=rvDue();
   if(!cur&&(!due.length||R.day.n>=RV_CAP)){const L=ST.leit||{};const next=Object.values(L).map(x=>x.due).filter(d=>d>t).sort((a,b)=>a-b)[0];
     return `<section class="card"><div class="hd"><h3>Quick review</h3><span class="pill g">Done for today</span></div><p class="small">${R.day.n?`You reviewed ${R.day.n} today.`:"Nothing due today."} ${next?`Next one comes back in ${next-t} day${next-t>1?"s":""}.`:""}</p>${calibLine()}</section>`;}
   if(!cur){cur=R.cur={d:t,w:due[0].w};}

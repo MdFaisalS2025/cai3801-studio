@@ -58,9 +58,9 @@ const val=id=>($("#"+id)||{}).value||"";
 async function main(){
   const p=location.pathname.split("/").filter(Boolean);
   const T={join:"Join your class",forgot:"Forgot your password",privacy:"Privacy",reset:"Set a new password",invite:"Join the teaching team",setup:"Set up the class"};if(T[p[0]])document.title=T[p[0]]+" · CAI 3801 Studio";
-  try{const s=await fetch("/api/c/session");
-    if(s.ok&&p[0]==="join"&&p[1]){const me=await s.json();return signedInAs(me.user);}
-    if(s.ok&&p[0]!=="reset"&&p[0]!=="invite"&&p[0]!=="privacy"){location.href="/";return;}}catch(e){}
+  try{const s=await fetch("/api/c/whoami");const me=s.ok?await s.json():{user:null};
+    if(me.user&&p[0]==="join"&&p[1]){return signedInAs(me.user);}
+    if(me.user&&p[0]!=="reset"&&p[0]!=="invite"&&p[0]!=="privacy"){location.href="/";return;}}catch(e){}
   if(p[0]==="setup"||p[0]==="login"||!p[0]){const st=await api("/setup").catch(()=>({}));if(st.needsSetup){return setup();}}
   if(p[0]==="join")return join(p[1]||"");
   if(p[0]==="forgot")return forgot();
@@ -79,7 +79,10 @@ async function join(code){
    <p class="hint" style="margin:0 0 6px">The prompts you write in the Studio's AI tutor and practice tools. Some assignments look at how you prompt. Use the tutor for course questions only.</p>
    <label class="chk"><input type="radio" name="pc" value="yes"> <span>Yes, save them</span></label><label class="chk"><input type="radio" name="pc" value="no"> <span>No, don't save them</span></label></fieldset>`+PRIVACY,"Create account",`<div class="links"><a href="/login">I already have an account</a><a href="/privacy" target="_blank">Privacy</a></div>`);
   const secs=info.sections||[];if(secs.length>1){$("#name").insertAdjacentHTML("beforebegin",`<label for="sec">Your section</label><select id="sec" required style="width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:inherit"><option value="">Choose your section</option>${secs.map(x=>`<option>${esc(x)}</option>`).join("")}</select>`);}
-  bind(()=>{const pc=document.querySelector('input[name="pc"]:checked');if(!pc)throw new Error("Choose yes or no for saving your AI prompts.");
+  bind(()=>{const miss=(id,m)=>{const el=$("#"+id);if(el&&!String(el.value||"").trim()){el.focus();throw new Error(m);}};
+    if(secs.length>1)miss("sec","Choose your section.");miss("name","Enter your name as it appears in Canvas.");miss("email","Enter your USF email.");miss("pw","Choose a password of at least 10 characters.");
+    if(!$("#consent").checked){$("#consent").focus();throw new Error("Tick the box to confirm you understand who can see your work.");}
+    const pc=document.querySelector('input[name="pc"]:checked');if(!pc){const r=document.querySelector('input[name="pc"]');if(r)r.focus();throw new Error("Choose yes or no for saving your AI prompts.");}
     return api("/join",{code,name:val("name"),email:val("email"),password:val("pw"),consent:$("#consent").checked,promptConsent:pc.value==="yes",section:secs.length>1?val("sec"):secs[0]});});}
 /* Someone already signed in opened a join link (common when testing several roles on one computer). */
 function signedInAs(u){$("#card").innerHTML=`<h1>You're already signed in</h1><p class="sub">This browser is signed in as <b>${esc(u.name)}</b> (${esc(u.email)}). To make a new account with this class code, sign out first. To test as several people at once, use a private window for each.</p><button class="btn" id="out">Sign out and continue</button><div class="links"><a href="/">Go to the Studio as ${esc(u.name.split(" ")[0])}</a></div>`;

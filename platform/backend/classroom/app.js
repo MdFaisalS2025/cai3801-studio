@@ -23,6 +23,7 @@ import {
   normEmail, validEmail, parseCookies, sessionCookie, rateLimiter,
 } from './security.js';
 import { rubricFor, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
+import { createNotifier, KINDS as NOTE_KINDS } from './notify.js';
 import { PART_DEFAULT, cleanParticipation, participation, standing, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
 
 // The Discount Desk's scoring code (core/case-core.js) is the same file the lab page and the bulk grader
@@ -133,7 +134,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   }
   // promptConsent: true or false once the student has chosen; null for accounts made before the choice existed
   // (their sign-up consent already covered prompts, so their prompts are kept until they turn it off).
-  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, classId: u.classId, section: u.section || null, sections: u.sections || [], promptConsent: typeof u.promptConsent === 'boolean' ? u.promptConsent : null });
+  const notePrefs = (u) => ({ push: !!u.notify?.push, quiet: u.notify?.quiet !== false, tone: u.notify?.tone === 'plain' ? 'plain' : 'playful', mute: u.notify?.mute || [] });
+  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, classId: u.classId, section: u.section || null, sections: u.sections || [], promptConsent: typeof u.promptConsent === 'boolean' ? u.promptConsent : null, notify: notePrefs(u) });
   async function classOf(u) { return u.classId ? store.get('classes', u.classId) : null; }
   const publicClass = (c, staff) => c && ({
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, now: weekOf(c.termStart),
@@ -145,7 +147,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // Expired sessions and one-time links are removed once an hour.
   async function sweep() {
     const now = Date.now();
-    for (const coll of ['sessions', 'tokens', 'tokenuse']) for (const d of await store.find(coll)) if (d.exp < now - DAY) await store.del(coll, d.id);
+    for (const coll of ['sessions', 'tokens', 'tokenuse', 'nudgelog']) for (const d of await store.find(coll)) if (d.exp < now - DAY) await store.del(coll, d.id);
+    // the bell keeps 60 days of notes
+    for (const d of await store.find('notes')) if (Date.parse(d.at) < now - 60 * DAY) await store.del('notes', d.id);
   }
   // emails/<address> says which account owns an address. It is created in one step, so two sign-ups with
   // the same email at the same moment can't both win. Accounts made before this existed are added once.
@@ -163,6 +167,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const releaseEmail = async (email, userId) => { const e = await store.get('emails', email); if (e && e.userId === userId) await store.del('emails', email); };
   if (env.NODE_ENV !== 'test') setInterval(() => sweep().catch((e) => logger.error('sweep', e?.message || e)), 3600_000).unref();
   app.locals.sweep = sweep;
+  // Notifications (notify.js). The reminder job runs hourly on an always-on server; on Cloud Run, which
+  // sleeps when idle, call POST /api/c/cron/nudges from Cloud Scheduler instead (see BACKEND.md).
+  const notes = createNotifier({ store, env, logger, clock });
+  app.locals.notes = notes;
+  if (env.NODE_ENV !== 'test' && env.NUDGES !== 'off') setInterval(() => notes.nudges(weekOf).catch((e) => logger.error('nudges', e?.message || e)), 3600_000).unref();
 
   // ---------- API ----------
   const api = express.Router();
@@ -501,6 +510,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       await store.put('subs', s.id, s);
       return s;
     });
+    for (const f of (await store.find('users', { classId: sub.classId })).filter((u) => u.role === 'faculty')) await notes.event(f, 'staff', 'appeal', { from: req.user.name, week: sub.week }, { view: 'calib' });
     dropSnap(sub.classId);
     res.json({ ok: true });
   });
@@ -511,6 +521,64 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     ]);
     res.set('Content-Disposition', 'attachment; filename="my-cai3801-data.json"');
     res.json({ account: publicUser(req.user), state, events, prompts, submissions: subs.map(({ ai, ...s }) => s) });
+  });
+
+  // ---------- notifications ----------
+  api.get('/me/notes', auth(), async (req, res) => {
+    const list = (await store.find('notes', { userId: req.user.id })).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40);
+    res.json({ notes: list.map(({ classId, userId, ...n }) => n), unread: list.filter((n) => !n.read).length, prefs: notePrefs(req.user) });
+  });
+  api.post('/me/notes/read', auth(), async (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map((x) => str(x, 40)).slice(0, 100) : null;
+    for (const n of await store.find('notes', { userId: req.user.id })) if (!n.read && (!ids || ids.includes(n.id))) { n.read = true; await store.put('notes', n.id, n); }
+    res.json({ ok: true });
+  });
+  api.post('/me/notify-prefs', auth(), async (req, res) => {
+    const u = await store.get('users', req.user.id); u.notify = u.notify || {};
+    if (Array.isArray(req.body?.mute)) u.notify.mute = req.body.mute.filter((k) => NOTE_KINDS.includes(k));
+    if (typeof req.body?.quiet === 'boolean') u.notify.quiet = req.body.quiet;
+    if (['playful', 'plain'].includes(req.body?.tone)) u.notify.tone = req.body.tone;
+    if (Number.isInteger(req.body?.tz) && Math.abs(req.body.tz) <= 840) u.notify.tz = req.body.tz;
+    await store.put('users', u.id, u);
+    res.json({ prefs: notePrefs(u) });
+  });
+  api.get('/push/key', auth(), async (req, res) => res.json({ publicKey: (await notes.vapid()).publicKey }));
+  api.post('/me/push', auth(), async (req, res) => {
+    const sub = req.body?.subscription;
+    let host = '';
+    try { host = new URL(String(sub?.endpoint || '')).protocol; } catch { /* checked below */ }
+    if (host !== 'https:' || !sub?.keys?.p256dh || !sub?.keys?.auth || JSON.stringify(sub).length > 2000) throw bad('That browser subscription is not valid.');
+    await store.put('pushsubs', sha256(sub.endpoint), { userId: req.user.id, classId: req.user.classId, sub: { endpoint: sub.endpoint, keys: { p256dh: str(sub.keys.p256dh, 200), auth: str(sub.keys.auth, 100) } }, at: new Date().toISOString() });
+    const u = await store.get('users', req.user.id); u.notify = { ...(u.notify || {}), push: true };
+    if (Number.isInteger(req.body?.tz) && Math.abs(req.body.tz) <= 840) u.notify.tz = req.body.tz;
+    await store.put('users', u.id, u);
+    res.json({ prefs: notePrefs(u) });
+  });
+  api.post('/me/push/off', auth(), async (req, res) => {
+    for (const d of await store.find('pushsubs', { userId: req.user.id })) await store.del('pushsubs', d.id);
+    const u = await store.get('users', req.user.id); u.notify = { ...(u.notify || {}), push: false };
+    await store.put('users', u.id, u);
+    res.json({ prefs: notePrefs(u) });
+  });
+  api.post('/me/push/test', auth(), async (req, res) => {
+    const n = await notes.push(req.user, { title: 'CAI 3801', body: 'Notifications work on this device. Dot says hi.', tag: 'test' });
+    res.json({ sent: n });
+  });
+  // Staff send a short announcement to the class or one section; it lands in each student's bell.
+  const announceLimit = rateLimiter({ max: 10, windowMs: 60 * 60_000 });
+  api.post('/class/announce', staff, async (req, res) => {
+    if (!announceLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Ten announcements an hour is the limit.');
+    const text = str(req.body?.text, 280); if (text.length < 5) throw bad('Write a little more.');
+    const section = req.body?.section ? String(req.body.section) : null;
+    if (req.user.role === 'ta' && (req.user.sections || []).length && (!section || !req.user.sections.includes(section))) throw bad('Pick one of your sections.');
+    const users = (await store.find('users', { classId: req.user.classId })).filter((u) => u.role === 'student' && !u.disabled && (!section || u.section === section));
+    for (const u of users) await notes.event(u, 'announce', 'announce', { from: req.user.name, text }, { view: 'home' });
+    res.json({ sent: users.length });
+  });
+  // For Cloud Scheduler (or any cron): runs the reminder job once. Off unless CRON_TOKEN is set.
+  app.post('/api/c/cron/nudges', async (req, res) => {
+    if (!env.CRON_TOKEN || req.get('x-cron-token') !== env.CRON_TOKEN) return res.status(404).json({ error: 'not_found', message: 'No such API route.' });
+    res.json({ sent: await notes.nudges(weekOf) });
   });
 
   // ---------- problem reports during testing ----------
@@ -771,6 +839,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     s.rubricId = rubric.map((c) => c.id + ':' + c.name).join('|');
     record(req, s, why ? 'sent to faculty: ' + why : 'reviewed and released');
     await store.put('subs', s.id, s);
+    if (!why) await notes.event(await store.get('users', s.userId), 'grades', 'grades', { week: s.week }, { view: 'grades' });
     return { sub: { ...s, rubric } };
   }));
   api.post('/subs/:id/signoff', auth('faculty'), onSub(async (req, s) => {
@@ -779,6 +848,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     dropSnap(s.classId);
     s.status = 'released'; s.signedOffBy = req.user.name; s.releasedAt = new Date().toISOString(); record(req, s, 'signed off and released');
     await store.put('subs', s.id, s);
+    await notes.event(await store.get('users', s.userId), 'grades', 'grades', { week: s.week }, { view: 'grades' });
     return { ok: true, rev: s.rev };
   }));
   api.post('/subs/:id/appeal-done', auth('faculty'), onSub(async (req, s) => {
@@ -788,6 +858,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (req.body?.note) s.appeal.reply = str(req.body.note, 2000);
     record(req, s, 'review request answered');
     await store.put('subs', s.id, s);
+    await notes.event(await store.get('users', s.userId), 'grades', 'review', { week: s.week }, { view: 'grades' });
     return { ok: true, rev: s.rev };
   }));
   const totalsCache = new Map();
@@ -872,6 +943,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     }
     const p = { id: newId('pst'), classId: req.user.classId, userId: req.user.id, name: req.user.name, section: req.user.section || null, week: w, group, text, replyTo, ts: new Date().toISOString() };
     await store.put('posts', p.id, p);
+    if (replyTo) { const to = posts.find((x) => x.id === replyTo); await notes.event(await store.get('users', to.userId), 'replies', 'replies', { week: w, from: req.user.name.split(/\s+/)[0] }, { view: 'discuss' }); }
     res.status(201).json({ post: postView(p, req.user.id) });
   });
   api.get('/class/discuss/:week', staff, async (req, res) => {

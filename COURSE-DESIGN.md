@@ -94,6 +94,19 @@ Checked and fine: 141 links (the rest are bot-blocked sites, sign-in pages or AP
 links), security headers, an HttpOnly session cookie, the CSRF and cross-site guards, path traversal,
 login rate limiting, and labels on every visible button and field.
 
+## Notifications: what the research says, and the rules we chose
+
+| Finding | Source | Rule in the Studio |
+|---|---|---|
+| Generic reminders to college students mostly do nothing; several large trials found no effect on grades or completion. | [NBER w26059](https://www.nber.org/papers/w26059), [NBER w25036](https://www.nber.org/papers/w25036) | Every reminder names one real thing: which week, how many steps are left, what is next, and a button that opens it. |
+| Too many notifications drive people away; many users say 6 to 10 a week is enough to make them stop using an app. | [Statista](https://www.statista.com/statistics/826768/volume-push-notifications-prompt-smartphone-users-stop-using-app/) | Dot sends at most one a day and four a week. Quiet hours by default. |
+| Duolingo found that the same message sent again loses its pull, and wins it back after a rest. | [Yancey and Settles, KDD 2020](https://research.duolingo.com/papers/yancey.kdd20.pdf) | Several wordings per reminder, rotated so none repeats within the last three. |
+| Asking students to plan when they will do the work raised MOOC completion in one study; results elsewhere are mixed. | [Yeomans and Reich, LAK 2017](https://doi.org/10.1145/3027385.3027416) | Early in the week Dot asks "which day will you practice?" and reminds on that day only. |
+| Web push works on iPhone only from the home screen, iOS 16.4+, after the person taps to allow it. | [WebKit](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) | Push is opt-in from a button, with the steps shown on iPhone. The bell works with no push at all. |
+
+Fun, but never guilt: Dot is playful by default and the student can switch to plain wording. Push
+messages stay generic (no grades, no names), because lock screens are public.
+
 ## Modern tools and how the Studio uses them
 
 | What strong courses use now | Evidence | In the Studio |

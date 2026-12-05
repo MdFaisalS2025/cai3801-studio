@@ -1360,6 +1360,7 @@ function getSample(){return aiReady.then(()=>makeAI());}
 let CMT=null;useCap("comments").then(c=>{CMT=c;if(c&&ST.persona)render();});
 let sampleOK=false;aiReady.then(()=>{sampleOK=!!AI.provider;if(ST.persona)render();});
 window.LS={sampleReady:async()=>!!(await getSample()),now:()=>NOW,
+  openReconciler:()=>{const b=B();b.cur="reconcile";b.lamp=null;go("build");},
   goWeek:(w,next)=>{const l=LV(w);if(!l)return;const ex={week:w};if(next)ex.opened=Object.assign({},ST.opened,{[w]:l.acts[1][0]});go("week",ex);},
   labStatus:()=>{let st=null;try{st=window.CAI_LAB?window.CAI_LAB.load():JSON.parse(localStorage.getItem("discount-desk-v1")||"null");}catch(e){}const n=st&&st.done?Object.keys(st.done).length:0;
     if(ST.done["w12-lab"]||(st&&st.submittedAt))return {txt:window.CAI_LAB?"Submitted to your TA":"Finished",ok:true};return n?{txt:n+" of 7 steps, draft saved",ok:false}:null;},

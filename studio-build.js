@@ -20,13 +20,60 @@ const PROJECTS=[
   data:{table:[{category:"Furniture",sales:741718,profit:18854,margin:2.5},{category:"Technology",sales:836154,profit:145848,margin:17.4}]},
   tests:[[["Technology earned $145,848 profit on $836,154 sales."],[{value:145848,found:true},{value:836154,found:true}],"Numbers with $ and commas"],[["Furniture's margin is only 12%."],[{value:12,found:false}],"A number that isn't in the table"],[["Technology's margin was 17.4%."],[{value:17.4,found:true}],"A decimal percentage"],[["Sales are up this year."],[],"No numbers at all"]]},
  {id:"reconcile",week:4,title:"Revenue reconciler",
-  brief:"Enter revenue from two systems. The app shows the difference in dollars and percent, and says Match if they are within 1%, otherwise Investigate.",
+  brief:"Enter revenue from two systems. The app shows the difference in dollars and percent, and says Match if they are within 1%, otherwise Investigate. Use the second total as the baseline. Round for display after making the decision.",
   fn:"reconcile",sig:"reconcile(a, b)",ret:'{diff, pct, status} where status is "match" or "investigate"',
   data:{example:{tableau:2297201,sheet:2261536}},
-  tests:[[[2297201,2261536],{diff:35665,pct:1.58,status:"investigate"},"The class example"],[[1000,995],{diff:5,pct:0.5,status:"match"},"Within 1%"],[[990,1000],{diff:-10,pct:-1,status:"match"},"Exactly 1% below. Did your prompt say if 1% counts as a match?"],[[500,0],{status:"investigate"},"Second total is zero. Did your prompt cover dividing by zero?"]]}];
+  tests:[[[4593838,2296919],{diff:2296919,pct:100,status:"investigate"},"Grand Total included: the reading’s double-counted export"],[[2297201,2261536],{diff:35665,pct:1.58,status:"investigate"},"The class example"],[[1000,995],{diff:5,pct:0.5,status:"match"},"Within 1%"],[[990,1000],{diff:-10,pct:-1,status:"match"},"Exactly 1% below. Did your prompt say if 1% counts as a match?"],[[10100.4,10000],{pct:1,status:"investigate"},"Just over the limit, even though it displays as 1.00%"],[[500,0],{status:"investigate"},"Second total is zero. Did your prompt cover dividing by zero?"]]}];
 /* the week label comes from the lesson itself, so it can't drift from the syllabus */
 const projWeek=p=>`Week ${p.week}: ${LV(p.week).t}`;
 const PJ=Object.fromEntries(PROJECTS.map(p=>[p.id,p]));
+function reconcileRevenue(a,b,includeBoundary=true){
+  const diff=a-b;
+  if(!b)return {diff,pct:null,status:"investigate"};
+  const rawPct=diff/b*100;
+  const distance=Math.abs(rawPct);
+  const match=includeBoundary?distance<=1:distance<1;
+  return {diff,pct:Math.round(rawPct*100)/100,status:match?"match":"investigate"};
+}
+function reconcileWalkthrough(){
+  return `<section class="card" data-reconcile-walkthrough>
+    <h3>Try the reconciler before you build</h3>
+    <p class="small">The VP needs a rule for deciding which mismatches to investigate. Run a first version, then change one rule and see which case it fixes.</p>
+    <div class="row">
+      <button class="btn sm" data-reconcile-version="first">Run first version</button>
+      <button class="btn sm alt" data-reconcile-version="fixed" disabled>Apply the fix &amp; rerun</button>
+    </div>
+    <div class="small" data-reconcile-results></div>
+    <p class="small soft" role="status" data-reconcile-feedback>Uses course examples. No AI connection needed.</p>
+  </section>`;
+}
+function bindReconcileWalkthrough(){
+  const panel=document.querySelector("[data-reconcile-walkthrough]");
+  if(!panel)return;
+  const fix=panel.querySelector('[data-reconcile-version="fixed"]');
+  const results=panel.querySelector("[data-reconcile-results]");
+  const feedback=panel.querySelector("[data-reconcile-feedback]");
+  panel.querySelectorAll("[data-reconcile-version]").forEach(button=>{
+    button.onclick=()=>{
+      const fixed=button===fix;
+      const tests=PJ.reconcile.tests;
+      const rows=tests.map(([inputs,expected,label])=>{
+        const actual=reconcileRevenue(...inputs,fixed);
+        return {label,expected:expected.status,actual:actual.status};
+      });
+      const passed=rows.filter(row=>row.actual===row.expected).length;
+      results.innerHTML=`<div class="tw"><table class="t">
+        <thead><tr><th scope="col">Case</th><th scope="col">Expected</th><th scope="col">Actual</th></tr></thead>
+        <tbody>${rows.map(({label,expected,actual})=>`<tr><td>${esc(label.split(". ")[0])}</td><td>${esc(expected)}</td>
+          <td class="${actual===expected?"ok":"bad"}">${esc(actual)} · ${actual===expected?"Pass":"Fail"}</td></tr>`).join("")}</tbody>
+      </table></div>`;
+      feedback.textContent=fixed
+        ? passed+"/"+tests.length+" passed. Exactly 1% now counts as Match. A discrepancy over 1% still needs investigation. Use these cases when you describe your own app below."
+        : passed+"/"+tests.length+" passed. The first version used < 1%, so it flagged a total that was exactly 1% off. Apply the fix to test ≤ 1%.";
+      fix.disabled=false;
+    };
+  });
+}
 /* worked examples, used when no AI model is connected (and as "see one way to do it" after passing) */
 const EXAMPLES={
  discount:`<!doctype html><html><body style="font-family:system-ui;padding:16px"><h3>Discount checker</h3><label>Sub-category <select id="s"></select></label> <label>Discount % <input id="d" type="number" value="30" style="width:70px"></label> <button id="go">Check</button><p id="out"></p><script>
@@ -45,8 +92,9 @@ function checkCaption(text){return (String(text).match(/\\d[\\d,]*(\\.\\d+)?/g)|
 document.getElementById("go").onclick=()=>{document.getElementById("o").innerHTML="";checkCaption(document.getElementById("t").value).forEach(r=>{const li=document.createElement("li");li.textContent=r.value+(r.found?" is in the data":" is NOT in the data");document.getElementById("o").appendChild(li);});};
 <\/script></body></html>`,
  reconcile:`<!doctype html><html><body style="font-family:system-ui;padding:16px"><h3>Reconcile</h3><input id="a" value="2297201"> vs <input id="b" value="2261536"> <button id="go">Compare</button><p id="o"></p><script>
-function reconcile(a,b){const diff=a-b;if(!b)return {diff,pct:null,status:"investigate"};const pct=Math.round(diff/b*10000)/100;return {diff,pct,status:Math.abs(pct)<=1?"match":"investigate"};}
-document.getElementById("go").onclick=()=>{const r=reconcile(+document.getElementById("a").value,+document.getElementById("b").value);document.getElementById("o").textContent=(r.status==="match"?"Match":"Investigate")+": difference "+r.diff+" ("+r.pct+"%)";};
+const reconcileRevenue=${reconcileRevenue.toString()};
+function reconcile(a,b){return reconcileRevenue(a,b);}
+document.getElementById("go").onclick=()=>{const r=reconcile(+document.getElementById("a").value,+document.getElementById("b").value);document.getElementById("o").textContent=(r.status==="match"?"Match":"Investigate")+": difference "+r.diff+" ("+(r.pct===null?"no baseline":r.pct.toFixed(2)+"%")+")";};
 <\/script></body></html>`};
 const HARNESS=`<script>(function(){function close(a,b){if(typeof b==="number")return typeof a==="number"&&Math.abs(a-b)<=Math.max(0.6,Math.abs(b)*0.002);if(typeof b==="string")return String(a).trim().toLowerCase()===b;if(Array.isArray(b))return Array.isArray(a)&&a.length===b.length&&b.every(function(x,i){return close(a[i],x);});if(b&&typeof b==="object")return !!a&&typeof a==="object"&&Object.keys(b).every(function(k){return close(a[k],b[k]);});return a===b;}
 var errs=[];window.addEventListener("error",function(e){errs.push(String(e.message||e));});
@@ -77,7 +125,8 @@ function vBuild(){const b=B(),p=PJ[b.cur],S=b[p.id],v=S.versions[S.sel]||S.versi
   const lampInfo=lt?`<div class="lampinfo"><b>Test ${b.lamp+1}: ${esc(lt[2])}</b><dl><dt>Input</dt><dd><code>${esc(p.fn)}(${esc(lt[0].map(x=>JSON.stringify(x)).join(", "))})</code></dd><dt>Expected</dt><dd><code>${esc(JSON.stringify(lt[1]))}</code></dd><dt>Your app</dt><dd>${lr?`<code>${esc(String(lr.got).slice(0,120))}</code> ${lr.ok?'<span class="ok">matches</span>':'<span class="bad">does not match</span>'}`:"Build a version to run this test."}</dd></dl></div>`:"";
   return `<div class="page"><h2>App Builder</h2><p class="soft lede">Describe an app. The AI writes it. The tests tell you what your prompt missed.</p>
   <div class="bproj" role="tablist" aria-label="Projects">${PROJECTS.map(x=>{const s=b[x.id],last=s.versions[s.versions.length-1];return `<button role="tab" aria-selected="${x.id===p.id}" data-bproj="${x.id}"><b>${esc(x.title)}</b><span class="tiny soft">${esc(projWeek(x))}</span><span class="mini" aria-label="${s.done?"Done":last&&last.pass!=null?last.pass+" of "+x.tests.length+" tests pass":"Not built yet"}">${x.tests.map((t,i)=>{const r=last&&last.results?last.results[i]:null;return `<i class="${r?(r.ok?"ok":"no"):""}"></i>`;}).join("")}</span></button>`;}).join("")}</div>
-  <div class="bench"><div class="lamps ${v&&v.pass==null||buildBusy?"run":""}" aria-label="Test results">${p.tests.map(lamp).join("")}<span class="score">${v&&v.pass!=null?v.pass:"–"}/${n}<small>tests pass</small></span></div>${lampInfo}
+  ${p.id==="reconcile"?reconcileWalkthrough():""}
+  <div class="bench"><div class="lamps" ${v&&v.pass==null||buildBusy?"run":""}" aria-label="Test results">${p.tests.map(lamp).join("")}<span class="score">${v&&v.pass!=null?v.pass:"–"}/${n}<small>tests pass</small></span></div>${lampInfo}
    <div class="coach">${dotSVG(mood,"bob")}<div class="say" aria-live="polite">${say}</div></div></div>
   <div class="grid2"><section class="card"><div class="hd"><h3>${esc(p.title)}</h3><span class="pill g">${esc(projWeek(p))}</span></div><p>${esc(p.brief)}</p>
     <p class="small"><b>Your app must have:</b> <code>${esc(p.sig)}</code> returning ${esc(p.ret)}.</p>
@@ -99,7 +148,7 @@ function vBuild(){const b=B(),p=PJ[b.cur],S=b[p.id],v=S.versions[S.sel]||S.versi
    <label class="small"><b>What input could still break it, and how would you test that?</b><textarea id="bex1">${esc(S.explain[1])}</textarea></label>
    <div class="row"><button class="btn" data-bexplain="${p.id}">${S.done?"Update":"Save (+60 XP)"}</button></div></section>`:""}
   </div>`;}
-function bindBuild(){const ta=$("#bprompt");if(!ta)return;const b=B(),p=PJ[b.cur],S=b[p.id];
+function bindBuild(){bindReconcileWalkthrough();const ta=$("#bprompt");if(!ta)return;const b=B(),p=PJ[b.cur],S=b[p.id];
   ta.oninput=()=>{(b.draft=b.draft||{})[p.id]=ta.value;save();const v=S.versions[S.versions.length-1];$("#blive").innerHTML=chipsFor(pscore(ta.value,v?{}:null));};
   $("#bgo").onclick=()=>buildApp(ta.value.trim());
   const fr=$("#bframe");if(fr){const v=S.versions[S.sel]||S.versions[S.versions.length-1];runApp(fr,p,v);}}

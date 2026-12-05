@@ -802,9 +802,45 @@ function home(){const s=stats();const nextId=ORDER.find(id=>!ST.fb[id])||ORDER[0
   <div class="pager"><button class="btn ghost" data-read="${nextId}"><span>Pick up where you left off</span>${numOf(nextId)} ${esc(R[nextId].t)}</button></div>
   <h2 style="font-size:20px;margin-top:8px">Units</h2><div class="plist">${UNITS.map(u=>{const ids=u.sessions.flatMap(x=>x.r);const d=ids.filter(id=>ST.fb[id]).length;return `<div class="it"><span class="m">Unit ${u.n} · ${esc(u.wk)} · ${d} of ${ids.length} done</span><h4><button class="linkish" data-read="${ids[0]}">${esc(u.t)}</button></h4></div>`;}).join("")}</div>
   <p class="honest">${PARENT_SAVE?"Saved to your account. Activity points aren't a grade.":"Saved in this browser only. Activity points aren't a grade and aren't sent to your instructor."}</p>`;}
+const RECONCILE_ROWS=[
+  ["Furniture",741718],["Office Supplies",719047],["Technology",836154]
+];
+const reconcileDollars=value=>"$"+value.toLocaleString("en-US");
+function reconcileReading(){
+  const total=RECONCILE_ROWS.reduce((sum,[,sales])=>sum+sales,0);
+  return `<div class="def" data-reconcile-reading>
+    <span class="k">Try it · Superstore</span>
+    <h4>Would you send this total to the VP?</h4>
+    <p>The Tableau control total is <b>${reconcileDollars(total)}</b> for this rounded teaching extract. Predict what happens if Sheets also sums the Grand Total row.</p>
+    <div class="tbl"><table><tr><th scope="col">Export row</th><th scope="col">Sales</th></tr>
+      ${RECONCILE_ROWS.map(([category,sales])=>`<tr><td>${category}</td><td>${reconcileDollars(sales)}</td></tr>`).join("")}
+      <tr data-grand-row hidden><th scope="row">Grand Total</th><td>${reconcileDollars(total)}</td></tr>
+    </table></div>
+    <label><input type="checkbox" data-include-grand> Include the Grand Total row in the sum</label>
+    <p role="status" data-reconcile-result><b>Sheets sum: ${reconcileDollars(total)}.</b> The detail rows match the Tableau control total.</p>
+    <p><b>Next:</b> Turn this check into a rule a manager can reuse in App Builder → Revenue reconciler.</p>${EMBED&&typeof window.parent.LS.openReconciler==="function"?'<button class="btn" type="button" data-open-reconciler>Open Revenue reconciler</button>':""}
+  </div>`;
+}
+function bindReconcileReading(){
+  const lab=view.querySelector("[data-reconcile-reading]");
+  if(!lab)return;
+  const toggle=lab.querySelector("[data-include-grand]");
+  const row=lab.querySelector("[data-grand-row]");
+  const result=lab.querySelector("[data-reconcile-result]");
+  const total=RECONCILE_ROWS.reduce((sum,[,sales])=>sum+sales,0);
+  const update=()=>{
+    row.hidden=!toggle.checked;
+    result.textContent=toggle.checked
+      ? "Sheets sum: "+reconcileDollars(2*total)+". Investigate: the export overstates sales by "+reconcileDollars(total)+" (100%). Exclude the Grand Total row before reporting."
+      : "Sheets sum: "+reconcileDollars(total)+". The detail rows match the Tableau control total.";
+  };
+  const next=lab.querySelector("[data-open-reconciler]"); if(next)next.onclick=()=>window.parent.LS.openReconciler();
+  toggle.addEventListener("change",update);
+  update();
+}
 function reading(id){const r=R[id],u=unitOf(id);const ids=u.sessions.flatMap(s=>s.r);const i=ids.indexOf(id);const sess=u.sessions.find(s=>s.r.includes(id));
   const prev=ORDER[ORDER.indexOf(id)-1],next=ORDER[ORDER.indexOf(id)+1];
-  const secs=(r.sec||[]).map((s,k)=>`<section class="sec" data-sec="${k}" id="s-${id}-${k}"><h3><span class="t">${fmtT(ST.sec[id+"/"+k]||0)}</span>${numOf(id)}.${k+1} ${esc(s.h)}</h3>${(s.p||[]).map(p=>`<p>${p}</p>`).join("")}${s.list?`<ul>${s.list.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}${s.tbl?`<div class="tbl"><table><tr>${s.tbl.h.map(x=>`<th>${x}</th>`).join("")}</tr>${s.tbl.r.map(rr=>`<tr>${rr.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>`:""}${s.chain?chainHTML(s.chain):""}${s.boxes?`<div class="boxes">${s.boxes.map(([h,b])=>`<div><h4>${h}</h4><p>${b}</p></div>`).join("")}</div>`:""}${s.fig?figure(s.fig):""}${s.call?callHTML(id,k,s.call):""}</section>`).join("");
+  const secs=(r.sec||[]).map((s,k)=>`<section class="sec" data-sec="${k}" id="s-${id}-${k}"><h3><span class="t">${fmtT(ST.sec[id+"/"+k]||0)}</span>${numOf(id)}.${k+1} ${esc(s.h)}</h3>${(s.p||[]).map(p=>`<p>${p}</p>`).join("")}${s.list?`<ul>${s.list.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}${s.tbl?`<div class="tbl"><table><tr>${s.tbl.h.map(x=>`<th>${x}</th>`).join("")}</tr>${s.tbl.r.map(rr=>`<tr>${rr.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>`:""}${s.chain?chainHTML(s.chain):""}${s.boxes?`<div class="boxes">${s.boxes.map(([h,b])=>`<div><h4>${h}</h4><p>${b}</p></div>`).join("")}</div>`:""}${s.fig?figure(s.fig):""}${s.call?callHTML(id,k,s.call):""}${id==="4a"&&k===0?reconcileReading():""}</section>`).join("");
   const exOne=(e,k,inl)=>{const a=ST.ex[id+"/"+k];return `<div class="ex ${inl?"icheck":""}">${inl?`<span class="lbl">${esc(inl)}</span>`:""}<p class="q">${inl?"":(k+1)+". "}${esc(e.q)}</p><div class="opts">${e.o.map((o,j)=>`<button data-ans="${id}/${k}/${j}" ${a?"disabled":""} class="${a?(j===e.a?"right":j===a.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${a?`<p class="why"><b class="${a.ok?"ok":"bad"}">${a.ok?"Correct. +10 points.":"Not quite."}</b> ${esc(e.w)}</p>`:""}</div>`;};
   const tc=termCheck(id),ta=ST.ex["tc/"+id];
   const tcHTML=`<div class="ex icheck"><span class="lbl">Quick check · from an earlier reading</span><p class="q">${esc(tc.q)}</p><div class="opts">${tc.o.map((o,j)=>`<button data-tc="${id}/${j}" ${ta?"disabled":""} class="${ta?(j===tc.a?"right":j===ta.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${ta?`<p class="why"><b class="${ta.ok?"ok":"bad"}">${ta.ok?"Correct. +10 points.":"Not quite. It's "+esc(tc.term)+"."}</b> ${tc.from?`<button class="linkish" data-read="${tc.from}">Review ${numOf(tc.from)} ${esc(R[tc.from].t)}</button>`:""}</p>`:""}</div>`;
@@ -849,6 +885,7 @@ function show(scroll){renderTop();renderNav();
 function go(v,rid){ST.view=v;if(rid){ST.rid=rid;ST.open[unitOf(rid).n]=true;}show();const h=view.querySelector("h2,h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}}
 
 function bindView(){
+  bindReconcileReading();
   const gq=$("#gq");if(gq)gq.oninput=()=>{const t=gq.value.toLowerCase();view.querySelectorAll("#glist .it").forEach(it=>it.classList.toggle("hidden",!it.dataset.term.includes(t)));};
   let rate=0;const fbt=$("#fbt");
   const upd=()=>{if(!fbt)return;const c=refCheck(ST.rid,fbt.value);view.querySelectorAll("#kchips [data-k]").forEach(x=>x.classList.toggle("hit",c.hits.includes(x.dataset.k)));

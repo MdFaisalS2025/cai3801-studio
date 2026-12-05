@@ -730,6 +730,23 @@ dialog .dh{background:var(--board)}
 #view.enter .stat b{animation:vtIn .5s both}
 #view.enter .stat:nth-child(2) b{animation-delay:.06s}#view.enter .stat:nth-child(3) b{animation-delay:.12s}#view.enter .stat:nth-child(4) b{animation-delay:.18s}
 @media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}#view.enter *{animation:none!important}.act.next .ic{animation:none}.board.anim *{animation:none!important;stroke-dashoffset:0!important}}
+
+/* Student course pages */
+body.student-ui,.student-ui .side,.student-ui .bar{background-image:none}
+.student-ui .page>h2{background:none;padding:0;margin-left:0}
+.student-ui .card{box-shadow:none}
+.course-home{max-width:1120px;margin-inline:auto}
+.course-cover{background:#06563f;color:#fff;padding:clamp(22px,4vw,48px);border-radius:14px}
+.course-cover p{margin:0 0 8px;color:#c5e7d8}
+.course-cover h2{font-size:clamp(26px,4vw,42px);line-height:1.12;margin:0 0 20px}
+.course-cover .btn{background:white;color:#06563f;border:1px solid white;box-shadow:none}
+.course-weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
+.course-week{display:grid;align-content:start;gap:5px;min-height:100px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--sheet);color:var(--ink);text-align:left}
+.course-week:hover,.course-week.current{border-color:var(--link)}
+.course-week small{color:var(--muted)}
+.course-links{display:flex;gap:8px;flex-wrap:wrap}
+.course-progress>summary,.week-extra>summary,.student-ui .side details>summary{cursor:pointer}
+.course-progress .grid2{margin-top:12px}
 </style>
 
 <div class="app">
@@ -984,8 +1001,8 @@ function studentSide(p){const nv=([v,l,ic])=>{const on=ST.view===v||(v==="practi
   const course=take(["home","lessons"]),work=take(["myactivity","grades","discuss"]),acct=take(["aikey"]);const tools=p.nav.filter(n=>!used.has(n[0])).map(nv).join("");
   return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · ${esc(termName())}</small></span></div>
    <div class="grp">Course</div>${course}${weekTree()}
-   <div class="grp">Work &amp; feedback</div>${work}
-   <div class="grp">Tools &amp; resources</div>${tools}
+   <details ${["myactivity","grades","discuss"].includes(ST.view)?"open":""}><summary class="grp">Work &amp; feedback</summary>${work}</details>
+   <details ${!["home","lessons","week","myactivity","grades","discuss"].includes(ST.view)?"open":""}><summary class="grp">Tools &amp; resources</summary>${tools}</details>
    <span class="grow"></span>
    <button class="nv" data-act="tour">${ICON.info}<span>Reviewer tour</span></button>
    <button class="nv" data-act="about">${ICON.info}<span>About this prototype</span></button>
@@ -1127,11 +1144,16 @@ function facBoard(){const anim=!window.__facDrawn;window.__facDrawn=true;const W
     ${dotSVG(COHORT.length?"happy":"meh","bob").replace('class="dotm','style="left:calc('+(X(NOW-1)/320*100).toFixed(1)+'% - 27px);top:calc('+(Y(end)/200*100).toFixed(1)+'% - 58px)" class="dotm')}
     <span class="tag" style="left:2%;top:2%">${COHORT.length?"lime line = class median":"lines appear as students work"}</span></div></header><!--/board-->`;}
 /* =================== student views =================== */
-function vHome(){const xp=myXP(),lv=level(xp),cur=LV(NOW),p=weekProgress(NOW),comps=myComps(),earned=BADGES.filter(b=>b.test());
-  return `<div class="page">${heroHTML()}
-  ${ST.seenStart?"":`<section class="card start"><div class="hd"><h3>Start here</h3><button class="link small" data-act="hidestart">Got it, hide this</button></div>
-   <ol class="small"><li><b>Do this week's 4 steps</b> in order: read, practice set, apply, reflect.</li><li><b>Practice</b> with AI in a safe sandbox when you want more.</li><li><b>Stuck?</b> The AI tutor gives hints, never answers.</li></ol>
-   <div class="row"><button class="btn sm" data-go='{"view":"week","week":${NOW}}'>Start week ${NOW}</button><button class="btn sm alt" data-v="practice">See practice</button></div></section>`}
+function vHome(){const xp=myXP(),lv=level(xp),comps=myComps(),earned=BADGES.filter(b=>b.test());
+  return `<div class="page course-home">
+    <header class="course-cover"><p>CAI 3801 · ${esc(termName())}</p><h2>Artificial Intelligence and Analytics for Organizations</h2>
+      <button class="btn" data-go='{"view":"week","week":${NOW}}'>Open week ${NOW}</button></header>
+    <section aria-labelledby="course-weeks"><h3 id="course-weeks">Course weeks</h3>
+      <div class="course-weeks">${LESSONS.map(l=>`<button class="course-week ${l.w===NOW?"current":""}" data-go='{"view":"week","week":${l.w}}' ${l.w===NOW?'aria-current="date"':""}>
+        <small>Week ${l.w}${l.w===NOW?" · This week":""}</small><b>${esc(l.t)}</b><small>${wkStatus(l.w)[1]}</small></button>`).join("")}</div></section>
+    <section aria-labelledby="course-tools"><h3 id="course-tools">Resources</h3>
+      <div class="course-links"><button class="btn alt" data-v="tutor">Readings &amp; tutor</button><button class="btn alt" data-v="practice">Practice tools</button><button class="btn alt" data-v="build">App Builder</button><button class="btn alt" data-v="grades">Grades</button></div></section>
+    <details class="course-progress"><summary>Your progress and recommendations</summary>
   <div class="grid2"><div style="display:flex;flex-direction:column;gap:22px;min-width:0">
    <section class="card"><div class="hd"><h3>Next steps</h3></div>
     <div class="recs">${myRecs().map((r,i)=>`<div class="rec"><span class="n">${i+1}</span><span><b>${esc(r.title)}</b><small>${esc(r.why)}</small></span><button class="btn sm alt act" data-go='${esc(JSON.stringify(r.go))}'>Go</button></div>`).join("")||emptyHTML("You are all caught up. Nice.")}</div></section>
@@ -1142,7 +1164,7 @@ function vHome(){const xp=myXP(),lv=level(xp),cur=LV(NOW),p=weekProgress(NOW),co
     <p class="tiny soft">XP rewards correct work. It doesn't affect your grade.</p></section>
    ${reviewCard()}
    <section class="card"><div class="hd"><h3>Skills snapshot</h3><button class="link small" data-v="skills">All skills</button></div><div class="radar">${radar(comps,300)}</div></section>
-  </div></div></div>`;}
+  </div></div></details></div>`;}
 function actRow(l,a,i,next){let [id,type,t,xp,ex]=a;t=actSet(id).title||t;const done=!!ST.done[id];const isOpen=ST.opened[l.w]===id;
   const sub=type==="read"?"Read":type==="practice"?(typeof LSETS!=="undefined"&&LSETS[l.w]?lsItems(l.w).length+" items, about 10 minutes":"1 question"):type==="lab"?"Lab":type==="build"?"Submit your work":"2–3 sentences";
   const S=actSet(id),rule=actRule(id,type),ai=[AI_CLS[rule],type==="reflect"&&rule==="no"?"Your own words":AI_LABEL[rule]],phase=STEP_NAME[type];xp=actPoints(a);
@@ -1179,10 +1201,10 @@ function weekDone(w){const l=LV(w);if(weekProgress(w)<1)return "";const n=LESSON
    <div class="row">${n?`<button class="btn sm" data-go='{"view":"week","week":${w+1}}'>Preview week ${w+1}</button>`:""}<button class="btn sm alt" data-v="skills">See my skills</button><button class="btn sm alt" data-v="practice">Practice more</button></div></div></section>`;}
 function vWeek(){const w=ST.week||NOW,l=LV(w);const nextI=l.acts.findIndex(a=>!ST.done[a[0]]);
   return `<div class="page"><div style="display:flex;flex-direction:column;gap:8px"><span class="soft small">Week ${w} of 14 · due ${l.due}</span><h2 style="font-size:26px">${esc(l.t)}</h2>
-   <div class="chips">${l.comps.map(compChip).join(" ")}${l.ag.map(a=>`<span class="chip">${esc(AGN[a])}</span>`).join("")}</div></div>
+   <details class="week-extra"><summary>Skills in this week</summary><div class="chips">${l.comps.map(compChip).join(" ")}${l.ag.map(a=>`<span class="chip">${esc(AGN[a])}</span>`).join("")}</div></details></div>
    <div class="xpbar" aria-label="${Math.round(weekProgress(w)*100)}% of this week's quest"><i style="width:${weekProgress(w)*100}%"></i></div>
    ${weekDone(w)}
-   <section><h3 style="font-size:18px;margin-bottom:6px">This week's 4 steps <span class="small soft" style="font-weight:400">· in order</span></h3><p class="small soft" style="margin:0 0 10px">Read, check yourself, apply it in the assignment, then reflect. The practice tools below are optional.</p>
+   <section><h3 style="font-size:18px;margin-bottom:6px">Weekly activities</h3>
    <div class="chips wfil" role="group" aria-label="Show">${[["all","All"],["read","Read"],["practice","Check"],["do","Apply"],["reflect","Reflect"]].map(([k,n])=>`<button class="chip ${(ST.wfilter||"all")===k?"on":""}" data-wf="${k}" aria-pressed="${(ST.wfilter||"all")===k}">${n}</button>`).join("")}</div>
    <div class="acts">${l.acts.map((a,i)=>[a,i]).filter(([a])=>{const f=ST.wfilter||"all";return f==="all"||f===(a[1]==="read"?"read":a[1]==="practice"?"practice":a[1]==="reflect"?"reflect":"do");}).map(([a,i])=>actRow(l,a,i,i===nextI)).join("")||'<p class="small soft">Nothing in this group this week.</p>'}</div></section>
    ${(ST.wfilter||"all")==="all"?weekPractice(w):""}
@@ -1377,7 +1399,7 @@ window.LS={sampleReady:async()=>!!(await getSample()),now:()=>NOW,
 
 /* =================== router =================== */
 const TITLES={home:"Home",week:"This week",lessons:"Course schedule",myactivity:"My activity",library:"Prompt library",review:"Review what you missed",skills:"My skills",tutor:"AI tutor and readings",grades:"Grades & feedback",tahome:"Overview",queue:"Grading queue",activity:"Class activity",risk:"Students to check on",fhome:"Course overview",planner:"Lesson planner",calib:"Grading calibration",cohort:"Cohort insights",settings:"AI & integrations",lab:"Discount Desk lab",practice:"Practice",build:"App Builder",myprompts:"My prompting",pinsights:"Prompt insights",verify:"Fact-check the AI",prompt:"Prompt Lab",trainer:"Tool Trainer",agent:"Agent Builder",role:"Client meeting",features:"Features"};
-function render(){const out=!ST.persona;document.body.classList.toggle("out",out);$("#signin").innerHTML=out?vSignin():"";$(".app").classList.toggle("hidden",out);if(out)return;
+function render(){const out=!ST.persona;document.body.classList.toggle("student-ui",ST.persona==="student");document.body.classList.toggle("out",out);$("#signin").innerHTML=out?vSignin():"";$(".app").classList.toggle("hidden",out);if(out)return;
   $("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(ST.view==="week"?`Week ${ST.week||NOW}`:TITLES[ST.view]||"");
   if(ST.view==="lab"){showPane("lab");if(deskFor!=="maya")mountDesk();return;}
   if(ST.view==="tutor"){showPane("read");readBar();loadComp(ST.readHash);return;}

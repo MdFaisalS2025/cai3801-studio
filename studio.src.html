@@ -82,6 +82,27 @@ body.out .side{display:none}
 @media (max-width:640px){.steplist li{grid-template-columns:62px minmax(0,1fr)}.steplist .ws,.steplist .xpv{grid-column:2;justify-self:start}}
 /* practice sets and the prompt library */
 .lset{display:flex;flex-direction:column;gap:12px}
+/* notifications */
+.bell{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--sheet);border:1.5px solid var(--line);cursor:pointer;flex:none}
+.bell:hover{border-color:var(--usf)}.bell svg{width:20px;height:20px}
+.bdot{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#c0392b;color:#fff;font:700 11px/19px var(--ui);text-align:center;border:2px solid var(--sheet)}
+.npanel{position:fixed;top:calc(var(--barh) + 6px);right:16px;width:min(400px,calc(100% - 24px));max-height:min(70vh,620px);overflow:auto;background:var(--sheet);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 18px 40px -12px rgba(0,0,0,.35);z-index:80;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.nhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.nitem{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:10px 4px;border-top:1px solid var(--line)}.nitem:first-child{border-top:0}
+.nitem p{margin:2px 0 4px;font-size:14px;line-height:1.45}.nitem b{font-size:14.5px}
+.nitem.unread{background:color-mix(in srgb,var(--lime) 16%,var(--sheet));border-radius:8px}
+.nic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:color-mix(in srgb,var(--usf) 12%,var(--sheet));color:var(--usf)}
+.k-reminders .nic{background:var(--lime);color:var(--usf-dd)}.k-announce .nic{background:color-mix(in srgb,#2563eb 14%,var(--sheet));color:#1d4ed8}
+.nplan{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.nplan .chip{padding:4px 9px;font-size:12.5px}
+.nset{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px}.nset fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px}
+.nset .nk{display:flex;gap:6px;align-items:flex-start;font-size:14px;width:100%}.npush{border-top:1px solid var(--line);padding-top:8px}
+.nann{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.nann textarea{width:100%;font:inherit;margin:6px 0;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.nempty{margin:6px 0}
+.npop{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100% - 28px));display:flex;gap:10px;align-items:flex-start;background:var(--sheet);border:1.5px solid var(--usf);border-radius:16px;padding:12px 14px;box-shadow:0 18px 40px -12px rgba(0,0,0,.35);z-index:85;animation:npopin .45s cubic-bezier(.2,1.3,.4,1) both}
+.npop p{margin:2px 0 8px;font-size:14px;line-height:1.45}.npav svg{width:44px;height:44px}
+@keyframes npopin{from{opacity:0;transform:translateY(16px) scale(.96)}}
+@media (prefers-reduced-motion:reduce){.npop{animation:none}}
 @media (max-width:480px){.bar{gap:8px;padding:0 12px}.bar h1{white-space:nowrap;font-size:17px}.bar .end{gap:6px}.bar .end .pill,.bar .end .btn{white-space:nowrap;font-size:12.5px}.bar .end .lvl{display:none}.bar .end .pill.g:last-child{display:none}}
 .mission{border:1.5px solid var(--usf);border-left-width:6px;border-radius:12px;padding:14px 16px;background:color-mix(in srgb,var(--lime) 14%,var(--sheet));display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
 .mhead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}.mcase{font-weight:700;color:var(--usf)}.mmsg{margin:0;font-size:16px;line-height:1.5;font-style:italic}
@@ -1418,6 +1439,7 @@ function vSettings(){const s=ST.settings;const LLM=[["vertex-gemini","Gemini Fla
 /*__PROMPTS_JS__*/
 /*__BUILD_JS__*/
 /*__LESSONS_JS__*/
+/*__NOTIFY_JS__*/
 
 /* =================== lab & companion =================== */
 let deskFor=null;

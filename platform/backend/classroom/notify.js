@@ -1,0 +1,129 @@
+// Notifications: notes in the Studio's bell, and optional browser push.
+//
+// Two sources, kept apart so a student never gets the same reminder twice:
+//   events   things other people did (feedback released, a reply in your discussion group, an
+//            announcement). Stored as notes for the bell; pushed to devices the student turned on.
+//   nudges   reminders from the student's own progress (a week due tomorrow, the day they planned to
+//            practice). The bell's reminders are worked out in the browser from the student's own data;
+//            this file only sends the push version, to devices the student turned on.
+//
+// Push goes through the browser maker's push service, encrypted end to end (RFC 8291), so the service
+// can't read it. Even so, payloads carry no grades, scores or names.
+
+import webpush from 'web-push';
+import { newId } from './security.js';
+
+const DAY = 86400000;
+// Days from the term start to each week's due date (the course calendar; week 14 follows the Thanksgiving gap).
+export const DUE_DAY = Array.from({ length: 14 }, (_, i) => (i === 13 ? 104 : (i + 1) * 7 - 1));
+export const KINDS = ['grades', 'replies', 'announce', 'reminders', 'staff'];
+
+/* Words, in two tones the student picks. Fun is short and specific, never guilt. */
+const T = {
+  grades: (u, d) => (u.notify?.tone === 'plain'
+    ? { title: `Feedback released: Week ${d.week}`, body: 'Your TA has reviewed your work. Open Grades & feedback to see it.' }
+    : { title: `Week ${d.week} feedback just landed`, body: `${first(u)}, your TA read your work and left notes. Dot is dying to know what they said.` }),
+  review: (u, d) => (u.notify?.tone === 'plain'
+    ? { title: `Review answered: Week ${d.week}`, body: 'Your instructor answered your review request.' }
+    : { title: 'Your review request has an answer', body: `The instructor took a second look at Week ${d.week}. It's in Grades & feedback.` }),
+  replies: (u, d) => (u.notify?.tone === 'plain'
+    ? { title: `New reply: Week ${d.week} discussion`, body: `${d.from} replied to your post.` }
+    : { title: `${d.from} answered you`, body: `Someone in your Week ${d.week} group read your post and had thoughts. Your move, ${first(u)}.` }),
+  announce: (u, d) => ({ title: `From ${d.from}`, body: d.text }),
+  appeal: (u, d) => ({ title: 'Review requested', body: `${d.from} asked for a full review of Week ${d.week}.` }),
+  due: (u, d) => (u.notify?.tone === 'plain'
+    ? { title: `Week ${d.week} is due tomorrow`, body: `${d.left} of 4 steps left.` }
+    : { title: `${first(u)}, Week ${d.week} wraps up tomorrow`, body: `${d.left} step${d.left > 1 ? 's' : ''} to go. Dana's waiting on the case file.` }),
+  plan: (u, d) => (u.notify?.tone === 'plain'
+    ? { title: 'Your planned practice day', body: `You planned Week ${d.week}'s practice set for today.` }
+    : { title: "It's the day you picked", body: `Week ${d.week} practice set, as planned. Ten minutes, and future you says thanks.` }),
+};
+const first = (u) => String(u.name || '').trim().split(/\s+/)[0] || 'there';
+// Push payloads stay generic: no grades, no other people's names.
+const PUSH_SAFE = { grades: (d) => ({ title: 'CAI 3801', body: `Week ${d.week} feedback is ready.` }), review: (d) => ({ title: 'CAI 3801', body: 'Your review request has an answer.' }),
+  replies: (d) => ({ title: 'CAI 3801', body: `New reply in your Week ${d.week} discussion.` }), announce: () => ({ title: 'CAI 3801', body: 'New announcement from your instructor.' }),
+  appeal: () => ({ title: 'CAI 3801', body: 'A student asked for a full review.' }) };
+
+export function createNotifier({ store, env = {}, logger = console, clock = () => Date.now(), send = (sub, body, opts) => webpush.sendNotification(sub, body, opts) }) {
+  let keys = null;
+  async function vapid() {
+    if (keys) return keys;
+    if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) keys = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY };
+    else {
+      // Made once and kept in the database, so subscriptions survive restarts. Two servers starting
+      // together can't both make one: create() is insert-once.
+      const k = await store.get('meta', 'vapid');
+      if (k?.publicKey) keys = k;
+      else { const g = webpush.generateVAPIDKeys(); keys = (await store.create('meta', 'vapid', g)) ? g : await store.get('meta', 'vapid'); }
+    }
+    const subject = env.VAPID_SUBJECT || (String(env.PUBLIC_URL || '').startsWith('https://') ? env.PUBLIC_URL : 'mailto:noreply@cai3801.invalid');
+    webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
+    return keys;
+  }
+  /** Local hour for this user: tz is the browser's getTimezoneOffset() in minutes (default US Eastern). */
+  const localHour = (u, now) => new Date(now - (Number.isFinite(u.notify?.tz) ? u.notify.tz : 300) * 60000).getUTCHours();
+  const quietNow = (u, now) => u.notify?.quiet !== false && (localHour(u, now) >= 22 || localHour(u, now) < 8);
+  const muted = (u, kind) => (u.notify?.mute || []).includes(kind);
+
+  async function push(user, payload) {
+    const subs = await store.find('pushsubs', { userId: user.id });
+    if (!subs.length) return 0;
+    await vapid();
+    let sent = 0;
+    for (const s of subs) {
+      try { await send(s.sub, JSON.stringify({ ...payload, url: payload.url || '/' }), { TTL: 86400 }); sent += 1; }
+      catch (e) {
+        // 404 and 410 mean the browser dropped the subscription; forget it.
+        if (e.statusCode === 404 || e.statusCode === 410) await store.del('pushsubs', s.id);
+        else logger.error('push failed', e.statusCode || e.message);
+      }
+    }
+    return sent;
+  }
+  /** An event for one user: a note in the bell, and a push if they turned it on. kind is one of KINDS. */
+  async function event(user, kind, template, data, view) {
+    if (!user || user.disabled || muted(user, kind)) return null;
+    const words = T[template](user, data);
+    const doc = { userId: user.id, classId: user.classId, kind, template, title: words.title, body: words.body, view: view || null, at: new Date(clock()).toISOString(), read: false };
+    const id = newId('ntf');
+    await store.put('notes', id, doc);
+    if (user.notify?.push && !quietNow(user, clock()) && PUSH_SAFE[template]) {
+      try { await push(user, { ...PUSH_SAFE[template](data), tag: template }); } catch (e) { logger.error('push', e?.message || e); }
+    }
+    return { ...doc, id };
+  }
+  /** The hourly reminder job: push only, for students who turned push on (the bell works these out itself). */
+  async function nudges(weekOf) {
+    const now = clock();
+    let sent = 0;
+    for (const cls of await store.find('classes')) {
+      const w = weekOf(cls.termStart, new Date(now));
+      const start = Date.parse(cls.termStart + 'T00:00:00');
+      const due = start + DUE_DAY[w - 1] * DAY;
+      const users = (await store.find('users', { classId: cls.id })).filter((u) => u.role === 'student' && !u.disabled && u.notify?.push);
+      for (const u of users) {
+        const hour = localHour(u, now);
+        if (quietNow(u, now) || hour < 9) continue;
+        const stats = await store.get('stats', u.id);
+        const left = Math.max(0, 4 - Math.min(4, (stats?.weeks?.[w] || []).length));
+        if (!left) continue;
+        // local calendar days until the due date
+        const off = (Number.isFinite(u.notify?.tz) ? u.notify.tz : 300) * 60000;
+        const today = Math.floor((now - off) / DAY), dueDay = Math.floor((due - off) / DAY) ;
+        const tryOnce = async (key, template, data) => {
+          if (muted(u, 'reminders')) return;
+          if (!(await store.create('nudgelog', `${u.id}:${key}`, { userId: u.id, classId: cls.id, at: new Date(now).toISOString(), exp: now + 30 * DAY }))) return;
+          const words = T[template](u, data);
+          sent += await push(u, { title: words.title, body: words.body, tag: key });
+        };
+        if (dueDay - today === 1) await tryOnce(`due:w${w}`, 'due', { week: w, left });
+        const st = await store.get('state', `${u.id}:studio`);
+        const plan = st?.data?.plan?.[w];
+        const dayName = new Date(now - off).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+        if (plan && plan === dayName && !(stats?.weeks?.[w] || []).includes(`w${w}-practice`)) await tryOnce(`plan:w${w}`, 'plan', { week: w });
+      }
+    }
+    return sent;
+  }
+  return { vapid, push, event, nudges, quietNow, KINDS };
+}

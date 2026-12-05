@@ -696,3 +696,53 @@ test('first visits fill pods in parallel and section transfers assign a new pod'
   const faculty = (await fac.get('/api/c/class/snapshot')).data.staff.find((u) => u.role === 'faculty');
   assert.equal((await ta.get('/api/c/students/' + faculty.id + '/state/studio')).status, 404);
 });
+
+test('notifications: feedback, replies and announcements reach the bell; preferences and push sign-up', async () => {
+  // study pods: two students in the same pod (pods hold 4, so 5 sign-ups always give a pair)
+  const made = [];
+  for (let i = 0; i < 5; i++) {
+    const name = 'Bell Pod' + 'ABCDE'[i];
+    const { c } = await newStudent(name, 'bell' + i + '@example.edu', { section: '002' });
+    made.push({ c, name, group: (await c.get('/api/c/me/discuss/3')).data.group });
+  }
+  const ai = made.findIndex((x, k) => made.some((y, l) => l > k && y.group === x.group));
+  const a = made[ai].c;
+  const b = made.find((y, l) => l > ai && y.group === made[ai].group).c;
+  // a reply to Ada's discussion post lands in Ada's bell
+  const long = 'This week I learned that a control total is the quickest way to catch a doubled export before anyone builds a chart on it, and a business would use it before every report goes to a VP for a decision.';
+  await a.post('/api/c/me/discuss/3', { text: long });
+  await b.post('/api/c/me/discuss/3', { text: long.replace('This week', 'Honestly this week') });
+  const g = (await b.get('/api/c/me/discuss/3')).data;
+  const adaPost = g.posts.find((p) => !p.mine && !p.replyTo);
+  assert.equal((await b.post('/api/c/me/discuss/3', { text: 'I agree with your point about control totals, and I would add that the row count check matters just as much.', replyTo: adaPost.id })).status, 201);
+  let notes = (await a.get('/api/c/me/notes')).data;
+  assert.equal(notes.unread, 1);
+  assert.match(notes.notes[0].title, /Bell answered you/);
+  // released feedback lands too; muting grades stops it
+  await a.post('/api/c/me/submissions', { key: 'w5-build', text: 'My descriptive lab write-up with numbers and a caption here.' });
+  const row = (await fac.get('/api/c/class/snapshot')).data.subs.find((s) => s.name === made[ai].name);
+  const full = (await fac.get('/api/c/subs/' + encodeURIComponent(row.id))).data.sub;
+  await fac.post('/api/c/subs/' + encodeURIComponent(row.id) + '/review', { scores: Object.fromEntries(full.rubric.map((k) => [k.id, 4])), comment: 'Clear captions, good numbers.', rev: full.rev });
+  notes = (await a.get('/api/c/me/notes')).data;
+  assert.equal(notes.unread, 2);
+  assert.equal(notes.notes[0].kind, 'grades');
+  assert.equal(notes.notes[0].view.view, 'grades');
+  assert.equal((await a.post('/api/c/me/notes/read', {})).status, 200);
+  assert.equal((await a.get('/api/c/me/notes')).data.unread, 0);
+  const p = (await a.post('/api/c/me/notify-prefs', { mute: ['announce', 'nonsense'], tone: 'plain', tz: 300 })).data.prefs;
+  assert.deepEqual(p.mute, ['announce']);
+  assert.equal(p.tone, 'plain');
+  // announcements: faculty to section 002; Ada muted them, Ben gets one
+  assert.equal((await fac.post('/api/c/class/announce', { text: 'Lab help session moves to Thursday 4 pm this week.', section: '002' })).status, 200);
+  assert.equal((await a.get('/api/c/me/notes')).data.unread, 0);
+  assert.ok((await b.get('/api/c/me/notes')).data.notes.some((n) => n.kind === 'announce' && /Thursday/.test(n.body)));
+  // the section-002 TA can't announce to section 001
+  assert.equal((await ta.post('/api/c/class/announce', { text: 'Hello section one, from the wrong TA.', section: '001' })).status, 400);
+  // push sign-up: only a real https subscription; off removes it
+  assert.equal((await a.post('/api/c/me/push', { subscription: { endpoint: 'http://evil.example/x', keys: { p256dh: 'a', auth: 'b' } } })).status, 400);
+  assert.equal((await a.post('/api/c/me/push', { subscription: { endpoint: 'https://push.example.com/abc', keys: { p256dh: 'BPk', auth: 'xyz' } }, tz: 300 })).data.prefs.push, true);
+  assert.equal((await a.post('/api/c/me/push/off', {})).data.prefs.push, false);
+  assert.ok((await a.get('/api/c/push/key')).data.publicKey.length > 40);
+  // the reminder job is hidden without its token
+  assert.equal((await a.post('/api/c/cron/nudges', {})).status, 404);
+});

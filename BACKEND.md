@@ -52,6 +52,42 @@ choose next. For deploying, see `LAUNCH.md`.
   writing to a local file that Cloud Run throws away.
 - The class export is named a class data export: it is for keeping records, not a backup.
 
+## Notifications
+
+Code: `classroom/notify.js` (server) and `studio-notify.js` (the bell in the Studio).
+
+- **The bell.** Notes for things other people did: feedback released, a review request answered,
+  a reply in your discussion group, an announcement from staff, and (for faculty) a student asking
+  for a full review. Kept 60 days. Staff post announcements from the bell (280 characters, one
+  section or the whole class, 10 an hour; a TA only to their own sections).
+- **Dot's reminders.** Worked out in the browser from the student's own progress: due soon, the
+  practice day they picked, a new week, coming back after a break, a streak, reviews waiting. At most
+  one a day and four a week; "due" and "your planned day" can go past the weekly limit. Never the
+  same wording twice in a row.
+- **Student controls.** Playful or plain wording, each kind on or off, quiet hours (10 pm to 8 am,
+  their time zone).
+- **Push to a phone or computer (optional).** The student turns it on in the bell. Uses Web Push
+  with the `web-push` library; messages are encrypted for the browser. **Payloads never carry
+  grades, scores or other students' names** ("Week 5 feedback is ready."). Nothing is pushed in quiet
+  hours. iPhones need iOS 16.4 or later and the Studio added to the home screen first.
+
+| Setting | What it does |
+|---|---|
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | The server's push keys. If unset, a pair is made once and kept in the database (`meta/vapid`). Make your own with `npx web-push generate-vapid-keys` and keep the private key in Secret Manager. Changing keys drops every existing subscription. |
+| `VAPID_SUBJECT` | Contact for the push services: a `mailto:` or `https:` URL. Defaults to `PUBLIC_URL`. |
+| `CRON_TOKEN` | Turns on `POST /api/c/cron/nudges` (header `x-cron-token`). Unset means the route is a 404. |
+| `NUDGES=off` | Stops the hourly reminder job. |
+
+The reminder job (push only: "Week N is due tomorrow", "your planned practice day") runs every hour
+on an always-on server. **Cloud Run sleeps when idle**, so there add a Cloud Scheduler job that calls
+the cron route each hour:
+
+```
+gcloud scheduler jobs create http cai3801-nudges --schedule="5 * * * *"   --uri="https://YOUR-SERVICE/api/c/cron/nudges" --http-method=POST   --headers="x-cron-token=YOUR_CRON_TOKEN"
+```
+
+Each reminder is sent once per student per week (the `nudgelog` records, kept 30 days).
+
 ## Decisions for the team
 
 | Question | Recommendation |

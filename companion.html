@@ -810,15 +810,15 @@ function reconcileReading(){
   const total=RECONCILE_ROWS.reduce((sum,[,sales])=>sum+sales,0);
   return `<div class="def" data-reconcile-reading>
     <span class="k">Try it · Superstore</span>
-    <h4>Would you send this total to the VP?</h4>
-    <p>The Tableau control total is <b>${reconcileDollars(total)}</b> for this rounded teaching extract. Predict what happens if Sheets also sums the Grand Total row.</p>
+    <h4>Check the sales total</h4>
+    <p>Tableau total: <b>${reconcileDollars(total)}</b></p>
     <div class="tbl"><table><tr><th scope="col">Export row</th><th scope="col">Sales</th></tr>
       ${RECONCILE_ROWS.map(([category,sales])=>`<tr><td>${category}</td><td>${reconcileDollars(sales)}</td></tr>`).join("")}
       <tr data-grand-row hidden><th scope="row">Grand Total</th><td>${reconcileDollars(total)}</td></tr>
     </table></div>
-    <label><input type="checkbox" data-include-grand> Include the Grand Total row in the sum</label>
-    <p role="status" data-reconcile-result><b>Sheets sum: ${reconcileDollars(total)}.</b> The detail rows match the Tableau control total.</p>
-    <p><b>Next:</b> Turn this check into a rule a manager can reuse in App Builder → Revenue reconciler.</p>${EMBED&&typeof window.parent.LS.openReconciler==="function"?'<button class="btn" type="button" data-open-reconciler>Open Revenue reconciler</button>':""}
+    <label><input type="checkbox" data-include-grand> Include Grand Total</label>
+    <p role="status" data-reconcile-result><b>Sheets sum: ${reconcileDollars(total)}.</b> Matches Tableau.</p>
+    ${EMBED&&typeof window.parent.LS.openReconciler==="function"?'<button class="btn" type="button" data-open-reconciler>Open Revenue reconciler</button>':""}
   </div>`;
 }
 function bindReconcileReading(){
@@ -831,8 +831,8 @@ function bindReconcileReading(){
   const update=()=>{
     row.hidden=!toggle.checked;
     result.textContent=toggle.checked
-      ? "Sheets sum: "+reconcileDollars(2*total)+". Investigate: the export overstates sales by "+reconcileDollars(total)+" (100%). Exclude the Grand Total row before reporting."
-      : "Sheets sum: "+reconcileDollars(total)+". The detail rows match the Tableau control total.";
+      ? "Sheets sum: "+reconcileDollars(2*total)+". 100% too high. The Grand Total was counted twice."
+      : "Sheets sum: "+reconcileDollars(total)+". Matches Tableau.";
   };
   const next=lab.querySelector("[data-open-reconciler]"); if(next)next.onclick=()=>window.parent.LS.openReconciler();
   toggle.addEventListener("change",update);

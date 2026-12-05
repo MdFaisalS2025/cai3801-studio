@@ -37,14 +37,14 @@ function reconcileRevenue(a,b,includeBoundary=true){
 }
 function reconcileWalkthrough(){
   return `<section class="card" data-reconcile-walkthrough>
-    <h3>Try the reconciler before you build</h3>
-    <p class="small">The VP needs a rule for deciding which mismatches to investigate. Run a first version, then change one rule and see which case it fixes.</p>
+    <h3>Try it first</h3>
+    <p class="small">Allow differences of 1% or less.</p>
     <div class="row">
-      <button class="btn sm" data-reconcile-version="first">Run first version</button>
-      <button class="btn sm alt" data-reconcile-version="fixed" disabled>Apply the fix &amp; rerun</button>
+      <button class="btn sm" data-reconcile-version="first">Run tests</button>
+      <button class="btn sm alt" data-reconcile-version="fixed" disabled>Fix and rerun</button>
     </div>
-    <div class="small" data-reconcile-results></div>
-    <p class="small soft" role="status" data-reconcile-feedback>Uses course examples. No AI connection needed.</p>
+    <details class="small" data-reconcile-results hidden><summary>Test details</summary></details>
+    <p class="small soft" role="status" data-reconcile-feedback></p>
   </section>`;
 }
 function bindReconcileWalkthrough(){
@@ -62,14 +62,15 @@ function bindReconcileWalkthrough(){
         return {label,expected:expected.status,actual:actual.status};
       });
       const passed=rows.filter(row=>row.actual===row.expected).length;
-      results.innerHTML=`<div class="tw"><table class="t">
+      results.hidden=false;
+      results.innerHTML=`<summary>Test details</summary><div class="tw"><table class="t">
         <thead><tr><th scope="col">Case</th><th scope="col">Expected</th><th scope="col">Actual</th></tr></thead>
         <tbody>${rows.map(({label,expected,actual})=>`<tr><td>${esc(label.split(". ")[0])}</td><td>${esc(expected)}</td>
           <td class="${actual===expected?"ok":"bad"}">${esc(actual)} · ${actual===expected?"Pass":"Fail"}</td></tr>`).join("")}</tbody>
       </table></div>`;
       feedback.textContent=fixed
-        ? passed+"/"+tests.length+" passed. Exactly 1% now counts as Match. A discrepancy over 1% still needs investigation. Use these cases when you describe your own app below."
-        : passed+"/"+tests.length+" passed. The first version used < 1%, so it flagged a total that was exactly 1% off. Apply the fix to test ≤ 1%.";
+        ? passed+"/"+tests.length+" passed. A 1% difference now passes."
+        : passed+"/"+tests.length+" passed. The 1% case failed.";
       fix.disabled=false;
     };
   });
@@ -112,32 +113,30 @@ function agentMessages(p,v,prompt){const contract=`REQUIRED FUNCTION: ${p.sig}, 
   if(!v)return [{role:"user",content:`${AGENT_RULES}\n\n${contract}\n\nSTUDENT'S REQUEST:\n${prompt}`}];
   return [{role:"user",content:`${AGENT_RULES}\n\n${contract}\n\nCURRENT APP:\n\`\`\`html\n${v.code}\n\`\`\`\n\nSTUDENT'S CHANGE REQUEST:\n${prompt}\n\nReturn the full updated HTML document.`}];}
 let buildBusy=false;
-function benchCoach(p,S,v){const n=p.tests.length;
-  if(buildBusy)return ["wow",`<div class="row"><span class="assembly" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>The code agent is writing your app. The tests run as soon as it's done.</span></div>`];
-  if(!v)return ["happy","Say who uses the app and the rule for each tricky case. The tests check the edges, like a number exactly at the limit."];
-  if(v.pass==null)return ["wow","Running the tests…"];
-  if(v.pass===n)return ["happy",S.done?"Built and explained. Try another project, or think of an input that could still break this one.":"All tests pass. Last step: explain how your app decides, in your own words."];
-  const left=n-v.pass;return [v.pass?"meh":"sad",`${left} ${left===1?"test":"tests"} to go. ${esc((v.fails&&v.fails[0])||"Look at what the failing tests expected.")}`];}
 function vBuild(){const b=B(),p=PJ[b.cur],S=b[p.id],v=S.versions[S.sel]||S.versions[S.versions.length-1],first=!S.versions.length;
-  const draft=(b.draft||{})[p.id]||"";const prevPrompt=v?v.prompt:null;const live=pscore(draft,prevPrompt?{}:null);const n=p.tests.length;const [mood,say]=benchCoach(p,S,v);
+  const draft=(b.draft||{})[p.id]||"";const prevPrompt=v?v.prompt:null;const live=pscore(draft,prevPrompt?{}:null);const n=p.tests.length;
   const lamp=(t,i)=>{const r=v&&v.results?v.results[i]:null;return `<button class="lamp ${r?(r.ok?"ok":"no"):""} ${b.lamp===i?"on":""}" data-blamp="${i}" aria-expanded="${b.lamp===i}" aria-label="Test ${i+1}: ${esc(t[2].split(".")[0])}, ${r?(r.ok?"passes":"fails"):"not run yet"}"><i></i>${esc(t[2].split(".")[0])}</button>`;};
   const lt=b.lamp!=null&&p.tests[b.lamp]?p.tests[b.lamp]:null,lr=lt&&v&&v.results?v.results[b.lamp]:null;
   const lampInfo=lt?`<div class="lampinfo"><b>Test ${b.lamp+1}: ${esc(lt[2])}</b><dl><dt>Input</dt><dd><code>${esc(p.fn)}(${esc(lt[0].map(x=>JSON.stringify(x)).join(", "))})</code></dd><dt>Expected</dt><dd><code>${esc(JSON.stringify(lt[1]))}</code></dd><dt>Your app</dt><dd>${lr?`<code>${esc(String(lr.got).slice(0,120))}</code> ${lr.ok?'<span class="ok">matches</span>':'<span class="bad">does not match</span>'}`:"Build a version to run this test."}</dd></dl></div>`:"";
-  return `<div class="page"><h2>App Builder</h2><p class="soft lede">Describe an app. The AI writes it. The tests tell you what your prompt missed.</p>
+  return `<div class="page"><h2>App Builder</h2>
   <div class="bproj" role="tablist" aria-label="Projects">${PROJECTS.map(x=>{const s=b[x.id],last=s.versions[s.versions.length-1];return `<button role="tab" aria-selected="${x.id===p.id}" data-bproj="${x.id}"><b>${esc(x.title)}</b><span class="tiny soft">${esc(projWeek(x))}</span><span class="mini" aria-label="${s.done?"Done":last&&last.pass!=null?last.pass+" of "+x.tests.length+" tests pass":"Not built yet"}">${x.tests.map((t,i)=>{const r=last&&last.results?last.results[i]:null;return `<i class="${r?(r.ok?"ok":"no"):""}"></i>`;}).join("")}</span></button>`;}).join("")}</div>
   ${p.id==="reconcile"?reconcileWalkthrough():""}
-  <div class="bench"><div class="lamps" ${v&&v.pass==null||buildBusy?"run":""}" aria-label="Test results">${p.tests.map(lamp).join("")}<span class="score">${v&&v.pass!=null?v.pass:"–"}/${n}<small>tests pass</small></span></div>${lampInfo}
-   <div class="coach">${dotSVG(mood,"bob")}<div class="say" aria-live="polite">${say}</div></div></div>
-  <div class="grid2"><section class="card"><div class="hd"><h3>${esc(p.title)}</h3><span class="pill g">${esc(projWeek(p))}</span></div><p>${esc(p.brief)}</p>
-    <p class="small"><b>Your app must have:</b> <code>${esc(p.sig)}</code> returning ${esc(p.ret)}.</p>
-    <details><summary class="small">Data the agent gets</summary><pre class="code">${esc(JSON.stringify(p.data,null,1))}</pre></details>
-    <h3 style="margin-top:6px">Tests</h3><div class="tw"><table class="t"><tr><th>Test</th><th>Expected</th>${v?"<th></th>":""}</tr>${p.tests.map((t,i)=>{const r=v&&v.results?v.results[i]:null;return `<tr><td class="small"><b>${i+1}.</b> <code>${esc(p.fn)}(${esc(t[0].map(x=>JSON.stringify(x)).join(", "))})</code><div class="tiny soft">${esc(t[2].split(".")[0])}</div></td><td class="small"><code>${esc(JSON.stringify(t[1]))}</code></td>${v?`<td class="small">${r?(r.ok?'<b class="ok">✓</b>':`<b class="bad">✗</b><div class="tiny soft">got ${esc(String(r.got).slice(0,60))}</div>`):""}</td>`:""}</tr>`;}).join("")}</table></div></section>
-   <section class="card"><h3>${first?"Describe your app":"Ask for a change"}</h3>
-    <p class="small soft">${first?"Say what it does, who uses it, what data to use, how it should look, and the rules for tricky cases.":"Say exactly what to fix. The AI keeps the rest."}</p>
-    <textarea id="bprompt" aria-label="Your prompt to the code agent" placeholder="${first?"Build an app for a sales rep that…":"The test for … failed. Change it so…"}">${esc(draft)}</textarea>
-    <div id="blive">${chipsFor(live)}</div>
-    <div class="row"><button class="btn" id="bgo" ${buildBusy?"disabled":""}>${buildBusy?"Building…":first?"Build it":"Update the app"}</button>${!sampleOK?`<button class="btn alt" data-bexample="${p.id}">See an example build</button>`:""}<span class="small soft" id="bstat" aria-live="polite">${sampleOK?"Runs on "+esc(AI.label):"No AI model here: you can still load an example and run the tests."}</span></div>
-    ${v&&v.fails&&v.fails.length&&!buildBusy?`<div class="note small"><b>What to add to your next prompt:</b><ul>${v.fails.slice(0,3).map(f=>`<li>${esc(f)}</li>`).join("")}</ul></div>`:""}</section></div>
+  <section class="card">
+    <h3>${esc(p.title)}</h3><p>${esc(p.brief)}</p>
+    <details><summary>Data and app requirements</summary>
+      <p><code>${esc(p.sig)}</code> returns ${esc(p.ret)}.</p>
+      <pre class="code">${esc(JSON.stringify(p.data,null,1))}</pre>
+    </details>
+    <details ${b.lamp!=null?"open":""}><summary>${v&&v.pass!=null?v.pass+"/"+n+" tests pass":"Test cases ("+n+")"}</summary>
+      <div class="bench"><div class="lamps" aria-label="Test cases">${p.tests.map(lamp).join("")}</div>${lampInfo}</div>
+    </details>
+  </section>
+   <section class="card"><h3>${first?"Write your prompt":"Ask for a change"}</h3>
+    <p class="small soft">${first?"Say what the app should do and which rules it should follow.":"Describe the change you want."}</p>
+    <textarea id="bprompt" aria-label="Your prompt to the code agent" placeholder="${first?"Build an app that…":"The test for … failed. Change it so…"}">${esc(draft)}</textarea>
+    <details><summary>Prompt checklist</summary><div id="blive">${chipsFor(live)}</div></details>
+    <div class="row"><button class="btn" id="bgo" ${buildBusy?"disabled":""}>${buildBusy?"Building…":first?"Build it":"Update the app"}</button>${!sampleOK?`<button class="btn alt" data-bexample="${p.id}">See an example build</button>`:""}<span class="small soft" id="bstat" aria-live="polite">${sampleOK?"Runs on "+esc(AI.label):"Connect AI to build, or try the example."}</span></div>
+    ${v&&v.fails&&v.fails.length&&!buildBusy?`<div class="note small"><b>What to add to your next prompt:</b><ul>${v.fails.slice(0,3).map(f=>`<li>${esc(f)}</li>`).join("")}</ul></div>`:""}</section>
   ${v?`<section class="card"><div class="hd"><h3>Your app, version ${S.versions.indexOf(v)+1}</h3><span class="${v.pass===n?"ok":"warn"}"><b>${v.pass==null?"…":v.pass}/${n} tests pass</b></span></div>
    <div class="browser"><div class="chrome"><i></i><i></i><i></i><span>${esc(p.id)}-v${S.versions.indexOf(v)+1}.html</span></div><iframe id="bframe" class="bframe" sandbox="allow-scripts allow-forms" title="Your app preview"></iframe></div>
    <div class="row"><span class="small soft">Versions:</span><span class="vline">${S.versions.map((x,i)=>`<button class="chip vchip ${x===v?"on":""} ${x.pass===n?"full":""}" data-bver="${i}" title="${esc(x.prompt.slice(0,120))}">v${i+1}: ${x.pass==null?"?":x.pass}/${n}</button>`).join("")}</span></div>

@@ -270,7 +270,7 @@ table.t .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums
 /* readings / lab frames */
 #compFrame{display:block;width:100%;height:calc(100vh - var(--barh));border:0;background:var(--paper)}
 .readback{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 16px;background:var(--sheet);border-bottom:1px solid var(--line);min-height:52px}
-.readback .btn:last-child:not(:first-child){margin-left:auto}
+.readback-actions{display:inline-flex;align-items:center;gap:10px}
 .readback:not(.hidden)+#compFrame{height:calc(100vh - var(--barh) - 52px)}
 /* week steps */
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -1429,10 +1429,10 @@ function openLab(){sidebarOpenFor=null;closeMobileSidebar();ST.view="lab";save()
 let compReady=false,compPending=null;
 function openReading(hash){sidebarOpenFor=null;closeMobileSidebar();if(ST.view!=="tutor")ST.readFrom=hash?{view:ST.view,week:ST.week}:null;ST.view="tutor";ST.readHash=hash||null;save();render();}
 function readBar(){const f=ST.readFrom;const b=$("#readBack");if(!b)return;if(!f||ST.persona!=="student"){b.innerHTML="";b.classList.add("hidden");return;}b.classList.remove("hidden");
-  const w=f.week||NOW,l=LV(w);const nxt=f.view==="week"?l.acts.slice(1).find(a=>!ST.done[a[0]]):null;/* the reading is the page you're on, so point past it */
-  b.innerHTML=`<button class="btn sm alt" data-back="1">← Back to ${f.view==="lab"?"the lab":f.view==="week"?"week "+w:esc(TITLES[f.view]||"Home")}</button><span class="tiny soft">Stuck? Ask the Desk Tutor. It cites the readings and gives hints, not answers.</span>${(()=>{const lim=promptLimit(w);return lim?`<span class="tiny"><b>Tutor prompts for this assignment: ${lim.used} of ${lim.max}</b></span>`:"";})()}${nxt?`<button class="btn sm" data-nextact="${nxt[0]}">Next: ${esc(nxt[2])}</button>`:""}`;}
+  const w=f.week||NOW,l=LV(w),ahead=f.view==="week"&&w<LESSONS.length?LV(w+1):null,nxt=f.view==="week"?l.acts.slice(1).find(a=>!ST.done[a[0]]):null;/* the reading is the page you're on, so point past it */
+  b.innerHTML=`<span class="readback-actions"><button class="btn sm alt" data-back="1">← ${f.view==="week"?"Back":`Back to ${f.view==="lab"?"the lab":esc(TITLES[f.view]||"Home")}`}</button>${ahead?`<button class="btn sm" data-ahead="${w+1}">Get Ahead · Week ${w+1} →</button>`:nxt?`<button class="btn sm" data-nextact="${nxt[0]}">Next: ${esc(nxt[2])}</button>`:""}</span><span class="tiny soft">Stuck? Ask the Desk Tutor. It cites the readings and gives hints, not answers.</span>${(()=>{const lim=promptLimit(w);return lim?`<span class="tiny"><b>Tutor prompts for this assignment: ${lim.used} of ${lim.max}</b></span>`:"";})()}`;}
 function loadComp(hash){const f=$("#compFrame");if(!f.dataset.loaded){f.dataset.loaded="1";compPending=hash;f.addEventListener("load",()=>{compReady=true;if(compPending)sendReading(compPending);compPending=null;},{once:true});f.srcdoc=COMP_HTML;}else if(compReady&&hash)sendReading(hash);else compPending=hash;}
-function sendReading(h){try{const cw=$("#compFrame").contentWindow;cw&&cw.CompanionAPI&&cw.CompanionAPI.open(h);}catch(e){}}
+function sendReading(h){try{const cw=$("#compFrame").contentWindow,f=ST.readFrom;cw&&cw.CompanionAPI&&cw.CompanionAPI.open(h,{week:f&&f.view==="week"?f.week:0});}catch(e){}}
 async function useCap(n){try{return window.claude&&window.claude.use?await window.claude.use(n):null}catch(e){return null}}
 function getSample(){return aiReady.then(()=>makeAI());}
 let CMT=null;useCap("comments").then(c=>{CMT=c;if(c&&ST.persona)render();});
@@ -1462,7 +1462,7 @@ function render(){const out=!ST.persona;document.body.classList.toggle("student-
   showPane("view");const v=ST.view;
   $("#view").innerHTML=v==="home"?vHome():v==="week"?vWeek():v==="lessons"?vLessons():v==="myactivity"?vMyActivity():v==="library"?vLibrary():v==="review"?vReview():v==="skills"?vSkills():v==="grades"?vGrades():v==="tahome"?vTaHome():v==="queue"?vQueue():v==="activity"?vActivity():v==="risk"?vRisk():v==="fhome"?vFacHome():v==="planner"?vPlanner():v==="calib"?vCalib():v==="cohort"?vCohort():v==="settings"?vSettings():v==="practice"?vPractice():v==="prompt"?vPrompt():v==="trainer"?vTrainer():v==="agent"?vAgent():v==="role"?vRole():v==="features"?vFeatures():v==="build"?vBuild():v==="myprompts"?vMyPrompts():v==="pinsights"?vPInsights():v==="verify"?vVerify():vHome();
   bindView();}
-function go(v,extra){const changed=ST.view!==v||!!(extra&&extra.week&&extra.week!==ST.week);if(v==="home"){homeSidebarMinimized=false;sidebarManuallyHidden=false;sidebarOpenFor=null;}else homeSidebarMinimized=false;if(changed)sidebarOpenFor=null;Object.assign(ST,{view:v},extra||{});save();document.body.classList.remove("navopen");
+function go(v,extra){const changed=ST.view!==v||!!(extra&&extra.week&&extra.week!==ST.week);if(v==="week"&&ST.view==="home")ST.wfilter="all";if(v==="home"){homeSidebarMinimized=false;sidebarManuallyHidden=false;sidebarOpenFor=null;}else homeSidebarMinimized=false;if(changed)sidebarOpenFor=null;Object.assign(ST,{view:v},extra||{});save();document.body.classList.remove("navopen");
   const run=()=>{render();window.scrollTo(0,0);const vw=$("#view");if(changed&&vw){vw.classList.add("enter");clearTimeout(go.t);go.t=setTimeout(()=>vw.classList.remove("enter"),1300);}const h=$("#view h2");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}};
   // pages slide in where the browser supports view transitions; otherwise they just appear
   let ran=false;const once=()=>{if(ran)return;ran=true;run();};
@@ -1511,6 +1511,7 @@ document.addEventListener("click",e=>{
   const an=e.target.closest("[data-ans]");if(an){const [w,j]=an.dataset.ans.split("|").map(Number);const P=quizFor(w);const ok=j===P.a;const prev=ST.quiz["w"+w];const tries=(prev?prev.tries||1:0)+1;const att=actSet(`w${w}-practice`).attempts||2;if(prev&&(prev.ok||(prev.tries||1)>=att))return;ST.quiz["w"+w]={pick:j,ok,tries};
     const id=`w${w}-practice`;if(!ST.done[id]){ST.done[id]=true;logEvent("completed",id,w,{score:ok?1:0});}
     toast(ok?(tries>1?"Got it on try "+tries+" · +40 XP":"Correct · +40 XP"):tries>=att?"+15 XP. Read why below.":"Not quite. Try again.");save();render();return;}
+  const ahead=e.target.closest("[data-ahead]");if(ahead){const w=+ahead.dataset.ahead,l=LV(w);if(!l)return;ST.readFrom={view:"week",week:w};ST.week=w;ST.focusWeek=w;ST.readHash="r-"+l.acts[0][4].read;save();render();return;}
   const bk=e.target.closest("[data-back]");if(bk){const f=ST.readFrom||{view:"home"};ST.readFrom=null;if(f.view==="lab"){openLab();return;}go(f.view,{week:f.week||NOW});return;}
   const na=e.target.closest("[data-nextact]");if(na){const id=na.dataset.nextact;const w=+id.split("-")[0].slice(1);ST.readFrom=null;if(id==="w12-lab"){openLab();return;}ST.opened[w]=id;go("week",{week:w});setTimeout(()=>{const pn=$(".panel.inl");if(pn)pn.scrollIntoView({block:"center"});},40);return;}
   const sk=e.target.closest("[data-skill]");if(sk){ST.skillOpen=ST.skillOpen===sk.dataset.skill?null:sk.dataset.skill;save();render();return;}

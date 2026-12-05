@@ -49,6 +49,10 @@ body.out .side{display:none}
 .schedule-nav[open]>summary .schedule-caret{transform:rotate(180deg)}
 .side .grp{font-size:12px;opacity:.7;padding:12px 10px 4px}
 .side .grp{text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.side details.side-group>summary{list-style:none;cursor:pointer}
+.side details.side-group>summary::-webkit-details-marker{display:none}
+.side-group-caret{margin-left:auto;transition:transform .15s ease}
+.side-group[open] .side-group-caret{transform:rotate(90deg)}
 .wtree{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px 8px;padding-left:8px;border-left:1px solid rgba(255,255,255,.22)}
 .wtw{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;color:#fff;padding:7px 8px;border-radius:8px}
 .wtw:hover{background:var(--usf-d)}.wtw.on{background:#fff;color:var(--link)}
@@ -1023,10 +1027,10 @@ function studentSide(p){const nv=([v,l,ic])=>{const on=ST.view===v||(v==="practi
   const scheduleNav=schedule?`<details class="schedule-nav" ${scheduleOpen?"open":""}><summary class="nv ${scheduleOpen?"on":""}" ${scheduleOpen?'aria-current="page"':""}>${ICON[schedule[2]]}<span>${schedule[1]}</span><span class="schedule-caret" aria-hidden="true">⌄</span></summary>${weekTree()}</details>`:"";
   return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · ${esc(termName())}</small></span></div>
    <div class="grp">Course</div>${course}${scheduleNav}
-   <details ${["myactivity","grades","discuss"].includes(ST.view)?"open":""}><summary class="grp">Work &amp; feedback</summary>${work}</details>
-   <details ${!["home","lessons","week","myactivity","grades","discuss"].includes(ST.view)?"open":""}><summary class="grp">Tools &amp; resources</summary>${tools}</details>
    <span class="grow"></span>
    <button class="nv" data-act="tour">${ICON.info}<span>Reviewer tour</span></button>
+   <details class="side-group" ${["myactivity","grades","discuss"].includes(ST.view)?"open":""}><summary class="nv">${ICON.activity}<span>Work &amp; feedback</span><span class="side-group-caret" aria-hidden="true">›</span></summary>${work}</details>
+   <details class="side-group" ${!["home","lessons","week","myactivity","grades","discuss"].includes(ST.view)?"open":""}><summary class="nv">${ICON.plan}<span>Tools &amp; resources</span><span class="side-group-caret" aria-hidden="true">›</span></summary>${tools}</details>
    <button class="nv" data-act="about">${ICON.info}<span>About this prototype</span></button>
    <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>${acct}
    <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;}

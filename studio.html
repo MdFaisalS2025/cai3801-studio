@@ -3605,38 +3605,85 @@ SUBMISSION:
   PERSONAS[ROLE].nav=PERSONAS[ROLE].nav.map(n=>n[0]==="aikey"?["aikey","Account & AI key","settings"]:n);TITLES.aikey="Account & AI key";
   if(ROLE==="faculty")PERSONAS.faculty.nav=PERSONAS.faculty.nav.filter(n=>n[0]!=="settings");
   PERSONAS[ROLE].nav.push(["help","Help","info"]);VIEWS.add("help");TITLES.help="Help";
-  /* ---- small-group discussion: groups of up to 7, post first in your own words, then reply to 2 classmates ---- */
-  PERSONAS[ROLE].nav.splice(Math.min(3,PERSONAS[ROLE].nav.length),0,["discuss","Discussion","discuss"]);VIEWS.add("discuss");TITLES.discuss="Discussion";
-  const DS={w:NOW,data:null,loading:false,open:null,at:0};
+  /* ---- study pods (4-person micro-teams: WIP screenshot sanity check + Ping Pod troubleshooting) ---- */
+  PERSONAS[ROLE].nav.splice(Math.min(3,PERSONAS[ROLE].nav.length),0,["discuss","Study Pod","discuss"]);VIEWS.add("discuss");TITLES.discuss="Study Pod";
+  const DS={w:NOW,data:null,loading:false,open:null,at:0,mode:"checkin",ss:null,pingDraft:"",pingTool:"Tableau / Lab",pingSs:null};
   function loadDiscuss(){if(DS.loading)return;DS.loading=true;call("GET",(ROLE==="student"?"/me/discuss/":"/class/discuss/")+DS.w).then(r=>{DS.loading=false;DS.data=r;DS.at=Date.now();if(ST.view==="discuss")render();});}
   const wc=t=>(String(t).trim().match(/\S+/g)||[]).length;
   const when=ts=>new Date(ts).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
-  function postHTML(p,replies,canReply,staffView){return `<article class="dpost"><div class="dwho"><span class="av">${esc(p.name.split(/\s+/).map(x=>x[0]).join("").slice(0,2))}</span><b>${esc(p.mine?"You":p.name)}</b><span class="tiny soft">${when(p.ts)}</span>${staffView?`<button class="link tiny" data-dremove="${p.id}">Remove</button>`:""}</div><p>${esc(p.text)}</p>
-    ${replies.map(r=>`<div class="dreply"><div class="dwho"><b>${esc(r.mine?"You":r.name)}</b><span class="tiny soft">${when(r.ts)}</span>${staffView?`<button class="link tiny" data-dremove="${r.id}">Remove</button>`:""}</div><p>${esc(r.text)}</p></div>`).join("")}
-    ${canReply?(DS.open===p.id?`<div class="dreply"><textarea id="dr-${p.id}" aria-label="Your reply to ${esc(p.name)}" placeholder="Build on their idea, ask a question, or respectfully disagree. 15+ words."></textarea><div class="row"><button class="btn sm" data-dsend="${p.id}">Post reply</button><button class="link small" data-dreply="">Cancel</button></div></div>`:`<button class="btn sm alt" data-dreply="${p.id}">Reply</button>`):""}</article>`;}
+  function compressScreenshot(file){return new Promise((res,rej)=>{if(!file)return res(null);if(!file.type.startsWith("image/"))return rej("Choose a PNG, JPEG, or WebP screenshot.");const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);const maxW=900,scale=Math.min(1,maxW/img.width),c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext("2d").drawImage(img,0,0,c.width,c.height);let data=c.toDataURL("image/jpeg",0.76);if(data.length>235000)data=c.toDataURL("image/jpeg",0.55);if(data.length>235000)return rej("Screenshot is still too large after compression. Crop it smaller.");res(data);};img.onerror=()=>{URL.revokeObjectURL(url);rej("Could not read that image.");};img.src=url;});}
+  const VERIFY_TAGS=["Looks solid","Check labels/fields","Same issue here"];
+  function postHTML(p,replies,canReply,staffView){
+    const isPing=p.kind==="ping";
+    const ageHrs=(Date.now()-Date.parse(p.ts))/3600000;
+    const badge=isPing?`<span class="pill ${p.status==="solved"?"g":p.status==="escalated"?"r":""}">${esc(p.tool||"Help")} · ${esc(p.status||"open")}</span>`:`<span class="pill">Sanity Check</span>`;
+    const tagRow=!isPing&&!staffView&&!p.mine?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${VERIFY_TAGS.map(tg=>{const active=(p.tags||[]).some(x=>x.tag===tg&&x.userId===U.id);const cnt=(p.tags||[]).filter(x=>x.tag===tg).length;return `<button class="btn sm ${active?"":"alt"}" data-dtag="${p.id}|${esc(tg)}">${esc(tg)}${cnt?` (${cnt})`:""}</button>`;}).join("")}</div>`:"";
+    const tagSummary=(!isPing&&(p.tags||[]).length&&(p.mine||staffView))?`<div class="tiny soft" style="margin-top:6px">Pod feedback: ${(p.tags||[]).map(x=>`${esc(x.name)}: ${esc(x.tag)}`).join(" · ")}</div>`:"";
+    const pingControls=isPing&&p.mine&&!staffView&&p.status==="open"?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${replies.length?`<button class="btn sm" data-dstatus="${p.id}|solve|${esc(replies[replies.length-1].userId||"")}">Mark solved (+10 Helper XP)</button>`:""}${ageHrs>=24?`<button class="btn sm alt" data-dstatus="${p.id}|escalate|">Escalate to TA</button>`:`<span class="tiny soft">TA escalation unlocks after 24h</span>`}</div>`:"";
+    return `<article class="dpost"><div class="dwho"><span class="av">${esc(p.name.split(/\s+/).map(x=>x[0]).join("").slice(0,2))}</span><b>${esc(p.mine?"You":p.name)}</b>${badge}<span class="tiny soft">${when(p.ts)}</span>${staffView?`<button class="link tiny" data-dremove="${p.id}">Remove</button>`:""}</div>
+      <p>${esc(p.text)}</p>
+      ${p.screenshot?`<div style="margin:8px 0"><img src="${esc(p.screenshot)}" alt="Work-in-progress screenshot from ${esc(p.name)}" style="max-width:100%;max-height:320px;border-radius:8px;border:1px solid var(--line)"></div>`:""}
+      ${tagRow}${tagSummary}${pingControls}
+      ${replies.map(r=>`<div class="dreply"><div class="dwho"><b>${esc(r.mine?"You":r.name)}</b><span class="tiny soft">${when(r.ts)}</span>${staffView?`<button class="link tiny" data-dremove="${r.id}">Remove</button>`:""}</div><p>${esc(r.text)}</p></div>`).join("")}
+      ${canReply?(DS.open===p.id?`<div class="dreply"><textarea id="dr-${p.id}" aria-label="Your reply to ${esc(p.name)}" placeholder="${isPing?"Share the fix, formula, or setting to check (5+ words).":"Build on their idea or check their screenshot (15+ words)."}"></textarea><div class="row"><button class="btn sm" data-dsend="${p.id}">Post reply${isPing?" (+15 Helper XP)":""}</button><button class="link small" data-dreply="">Cancel</button></div></div>`:`<button class="btn sm alt" data-dreply="${p.id}">${isPing?"Help podmate (+15 XP)":"Reply"}</button>`):""}</article>`;}
   function vDiscuss(){const d=DS.data&&DS.data.week===DS.w?DS.data:null;if(!d||Date.now()-DS.at>60000)loadDiscuss();
-    const pick=`<label class="small">Week <select id="dweek">${LESSONS.filter(l=>ROLE!=="student"||l.w<=NOW).map(l=>`<option value="${l.w}" ${l.w===DS.w?"selected":""}>${l.w}: ${esc(l.t)}</option>`).join("")}</select></label>`;
-    let h=`<div class="page"><h2>Discussion</h2><p class="soft lede">${ROLE==="student"?"Your group: up to 7 classmates from your section. Write in your own words. No AI here.":"Students talk in groups of up to 7 from their section. Each posts first, then replies to 2 classmates."}</p>${pick}`;
-    if(!d)return h+emptyHTML("Loading…","wow")+"</div>";
-    h+=`<p class="dmeta"><b>Week ${DS.w}</b>${ROLE==="student"?` · Your group: <b>${esc(d.group)}</b> (${d.members} ${d.members===1?"person":"people"} posted so far)`:""}</p><blockquote class="dprompt">${dotSVG("happy")}<span>${esc(d.prompt)}</span></blockquote>`;
-    if(ROLE==="student"){const steps=[["Post your answer",d.posted],["Reply to a classmate",d.replies>=1],["Reply to another",d.replies>=2]];
+    const pick=`<label class="small">Week <select id="dweek">${LESSONS.map(l=>`<option value="${l.w}" ${l.w===DS.w?"selected":""}>${l.w}: ${esc(l.t)}${l.w===NOW?" (Current)":""}</option>`).join("")}</select></label>`;
+    let h=`<div class="page"><h2>Study Pod</h2><p class="soft lede">${ROLE==="student"?"Welcome to your Study Pod! Team up with your 3 podmates to compare pre-submission screenshots (+25 Pod XP when 3+ check in) and earn +15 XP (+10 bonus when solved) by helping each other out with Ping Pod.":"Students collaborate in 4-person Study Pods per section: weekly pre-submission screenshot check-ins plus Ping Pod peer troubleshooting."}</p>${pick}`;
+    const rosterLine=ROLE==="student"&&d.podMembers?` · Members: ${d.podMembers.map(m=>esc(m.name)).join(", ")}`:"";
+    h+=`<p class="dmeta"><b>Week ${DS.w}</b>${ROLE==="student"?` · Pod: <b>${esc(d.group)}</b> (${d.checkinCount||0}/4 checked in · ${d.xpUnlocked?"<b>+25 Pod XP unlocked!</b>":"3/4 needed for +25 Pod XP"})${rosterLine}`:""}</p><blockquote class="dprompt">${dotSVG("happy")}<span>${esc(d.prompt)}</span></blockquote>`;
+    if(ROLE==="student"){
+      const steps=[["Post WIP screenshot + reflection (40+ words)",d.posted],["Reply or tag a podmate",d.replies>=1],["3+ pod members checked in (+25 Pod XP)",d.xpUnlocked]];
       h+=`<ol class="dsteps">${steps.map(([t,ok])=>`<li class="${ok?"ok":""}">${ok?"✓ ":""}${t}</li>`).join("")}</ol>`;
-      if(!d.posted)return h+`<section class="card"><h3>Your answer</h3><p class="small soft">You'll see your group's posts after you post, so everyone's first answer is their own. 40+ words.</p><textarea id="dtext" rows="6" aria-label="Your answer">${esc(DS.draft||"")}</textarea><div class="row"><button class="btn" data-dpost>Post to my group</button><span class="small soft" id="dwc">${wc(DS.draft||"")} words</span></div></section></div>`;
+      h+=`<div class="row" style="margin:10px 0;gap:8px"><button class="btn sm ${DS.mode==="checkin"?"":"alt"}" data-dmode="checkin">Pre-Submission Sanity Check</button><button class="btn sm ${DS.mode==="ping"?"":"alt"}" data-dmode="ping">Ping Pod (Stuck?)</button></div>`;
+      if(DS.mode==="ping"){
+        h+=`<section class="card"><h3>Ping Pod for Troubleshooting</h3><p class="small soft">Stuck on an error, formula, or setup step? Ask your 3 podmates first. Helpers earn +15 XP (+10 bonus when marked solved).</p>
+          <div style="display:grid;gap:8px"><label class="small">Topic <select id="dpingtool"><option value="Lab / Build">Lab / Build</option><option value="Formula / Logic">Formula / Logic</option><option value="Setup / Data">Setup / Data</option><option value="Other">Other</option></select></label>
+          <textarea id="dpingtext" rows="4" placeholder="Paste the error message or describe what isn't working (8+ words).">${esc(DS.pingDraft||"")}</textarea>
+          <label class="small">Optional screenshot <input type="file" id="dpingfile" accept="image/png,image/jpeg,image/webp"></label>
+          ${DS.pingSs?`<img src="${esc(DS.pingSs)}" alt="Ping preview" style="max-width:260px;border-radius:8px;border:1px solid var(--line)">`:""}
+          <div class="row"><button class="btn" data-dpingsend>Send Ping to Pod</button></div></div></section>`;
+      } else if(!d.posted){
+        h+=`<section class="card"><h3>Pre-Submission Sanity Check</h3><p class="small soft">Upload 1 screenshot of this week's work-in-progress before you submit, plus a 40+ word reflection on the prompt. Your podmates' screenshots unlock as soon as you post.</p>
+          <label class="small" style="display:block;margin-bottom:8px"><b>1. Attach Work-in-Progress Screenshot (required)</b><br><input type="file" id="dssfile" accept="image/png,image/jpeg,image/webp" style="margin-top:4px"></label>
+          ${DS.ss?`<div style="margin:8px 0"><img src="${esc(DS.ss)}" alt="Your compressed screenshot preview" style="max-width:300px;border-radius:8px;border:1px solid var(--line)"></div>`:""}
+          <label class="small" style="display:block"><b>2. Reflection in your own words (40+ words, no AI)</b></label>
+          <textarea id="dtext" rows="5" aria-label="Your answer">${esc(DS.draft||"")}</textarea>
+          <div class="row"><button class="btn" data-dpost>Post Pre-Submission Sanity Check</button><span class="small soft" id="dwc">${wc(DS.draft||"")} words</span></div></section>`;
+      }
       const tops=d.posts.filter(p=>!p.replyTo),rep=id=>d.posts.filter(p=>p.replyTo===id);
-      return h+`<section class="card"><h3>Your group (${d.members} ${d.members===1?"person":"people"} so far)</h3>${tops.length>1?"":emptyHTML("You're first. Come back later to reply to classmates.")}<div class="dlist">${tops.map(p=>postHTML(p,rep(p.id),!p.mine,false)).join("")}</div></section></div>`;}
+      if(d.posted||tops.some(p=>p.kind==="ping")){
+        h+=`<section class="card"><h3>Pod Feed (${d.checkinCount||0}/4 checked in)</h3>${tops.length?"":emptyHTML("No posts yet.")}<div class="dlist">${tops.map(p=>postHTML(p,rep(p.id),!p.mine,false)).join("")}</div></section>`;
+      }
+      return h+"</div>";
+    }
     if(ROLE==="faculty")h+=`<details class="small"><summary><b>Change this week's question</b></summary><textarea id="dpr" rows="3" maxlength="600" style="margin-top:8px">${esc(d.prompt)}</textarea><div class="row"><button class="btn sm" data-dprompt>Save question</button><span class="tiny soft">Empty and save to go back to the default question.</span></div></details>`;
-    const ppl=d.people.slice().sort((a,b)=>a.group.localeCompare(b.group)||a.name.localeCompare(b.name));const done=ppl.filter(p=>p.posted&&p.replies>=2).length;
-    h+=`<section class="card"><h3>Who took part</h3>${ppl.length?`<p class="small"><b>${done}</b> of ${ppl.length} posted and replied twice.</p><div class="tw"><table class="t"><tr><th>Student</th><th>Group</th><th>Posted</th><th>Replies</th></tr>${ppl.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.group)}</td><td>${p.posted?"✓":"–"}</td><td>${p.replies}</td></tr>`).join("")}</table></div>`:emptyHTML("No posts this week yet.")}</section>`;
+    if((d.escalated||[]).length){
+      h+=`<section class="card"><h3>Escalated Pod Pings (${d.escalated.length})</h3><p class="small soft">Unresolved after 24 hours in a Study Pod.</p><div class="dlist">${d.escalated.map(p=>postHTML(p,[],false,true)).join("")}</div></section>`;
+    }
+    const ppl=d.people.slice().sort((a,b)=>a.group.localeCompare(b.group)||a.name.localeCompare(b.name));const done=ppl.filter(p=>p.ssPosted&&p.replies>=1).length;
+    h+=`<section class="card"><h3>Who took part</h3>${ppl.length?`<p class="small"><b>${done}</b> of ${ppl.length} posted a screenshot sanity check and replied.</p><div class="tw"><table class="t"><tr><th>Student</th><th>Pod</th><th>Screenshot</th><th>Replies</th></tr>${ppl.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.group)}</td><td>${p.ssPosted?"✓":"–"}</td><td>${p.replies}</td></tr>`).join("")}</table></div>`:emptyHTML("No pod activity this week yet.")}</section>`;
     const G=Object.entries(d.groups).sort((a,b)=>a[0].localeCompare(b[0]));
-    h+=G.length?`<section class="card"><h3>Groups</h3>${G.map(([g,ps])=>{const tops=ps.filter(p=>!p.replyTo);return `<details><summary><b>Group ${esc(g)}</b> <span class="small soft">${tops.length} posts, ${ps.length-tops.length} replies</span></summary><div class="dlist">${tops.map(p=>postHTML(p,ps.filter(r=>r.replyTo===p.id),false,true)).join("")}</div></details>`;}).join("")}</section>`:"";
+    h+=G.length?`<section class="card"><h3>Pods</h3>${G.map(([g,ps])=>{const tops=ps.filter(p=>!p.replyTo);return `<details><summary><b>Pod ${esc(g)}</b> <span class="small soft">${tops.length} posts, ${ps.length-tops.length} replies</span></summary><div class="dlist">${tops.map(p=>postHTML(p,ps.filter(r=>r.replyTo===p.id),false,true)).join("")}</div></details>`;}).join("")}</section>`:"";
     return h+"</div>";}
-  const _rDisc=render;render=function(){if(ST.persona&&ST.view==="discuss"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Discussion");showPane("view");$("#view").innerHTML=vDiscuss();bindView();return;}_rDisc();};
-  document.addEventListener("input",e=>{if(e.target.id==="dtext"){DS.draft=e.target.value;const c=$("#dwc");if(c)c.textContent=wc(DS.draft)+" words";}});
-  document.addEventListener("change",e=>{if(e.target.id==="dweek"){DS.w=+e.target.value;DS.data=null;DS.open=null;render();}});
+  const _rDisc=render;render=function(){if(ST.persona&&ST.view==="discuss"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Study Pod");showPane("view");$("#view").innerHTML=vDiscuss();bindView();return;}_rDisc();};
+  document.addEventListener("input",e=>{
+    if(e.target.id==="dtext"){DS.draft=e.target.value;const c=$("#dwc");if(c)c.textContent=wc(DS.draft)+" words";}
+    if(e.target.id==="dpingtext"){DS.pingDraft=e.target.value;}
+  });
+  document.addEventListener("change",async e=>{
+    if(e.target.id==="dweek"){DS.w=+e.target.value;DS.data=null;DS.open=null;render();return;}
+    if(e.target.id==="dpingtool"){DS.pingTool=e.target.value;return;}
+    if(e.target.id==="dssfile"){try{DS.ss=await compressScreenshot(e.target.files[0]);render();}catch(err){toast(String(err));}return;}
+    if(e.target.id==="dpingfile"){try{DS.pingSs=await compressScreenshot(e.target.files[0]);render();}catch(err){toast(String(err));}return;}
+  });
   document.addEventListener("click",async e=>{
+    const md=e.target.closest("[data-dmode]");if(md){DS.mode=md.dataset.dmode;render();return;}
     const rp=e.target.closest("[data-dreply]");if(rp){DS.open=rp.dataset.dreply||null;render();const t=DS.open&&$("#dr-"+DS.open);if(t)t.focus();return;}
-    if(e.target.closest("[data-dpost]")){const t=($("#dtext")||{}).value||"";if(wc(t)<40){toast("Write at least 40 words first");return;}const r=await post("/me/discuss/"+DS.w,{text:t});if(r){DS.draft="";DS.data=null;toast("Posted. Now read your group and reply to 2 classmates.");loadDiscuss();}return;}
-    const sd=e.target.closest("[data-dsend]");if(sd){const id=sd.dataset.dsend,t=($("#dr-"+id)||{}).value||"";if(wc(t)<15){toast("Write at least 15 words");return;}const r=await post("/me/discuss/"+DS.w,{text:t,replyTo:id});if(r){DS.open=null;DS.data=null;toast("Reply posted. Well done.");loadDiscuss();}return;}
+    if(e.target.closest("[data-dpost]")){const t=($("#dtext")||{}).value||"";if(!DS.ss){toast("Attach a WIP screenshot first.");return;}if(wc(t)<40){toast("Write at least 40 words first.");return;}const r=await post("/me/discuss/"+DS.w,{text:t,screenshot:DS.ss});if(r){DS.draft="";DS.ss=null;DS.data=null;toast("Sanity check posted! Podmates' screenshots unlocked.");loadDiscuss();}return;}
+    if(e.target.closest("[data-dpingsend]")){const t=($("#dpingtext")||{}).value||"";if(wc(t)<8){toast("Describe your issue in at least 8 words.");return;}const r=await post("/me/discuss/"+DS.w,{kind:"ping",tool:DS.pingTool,text:t,screenshot:DS.pingSs});if(r){DS.pingDraft="";DS.pingSs=null;DS.mode="checkin";DS.data=null;toast("Ping sent to your Study Pod.");loadDiscuss();}return;}
+    const tg=e.target.closest("[data-dtag]");if(tg){const [postId,tag]=tg.dataset.dtag.split("|");const r=await post("/me/discuss/"+DS.w+"/tag",{postId,tag});if(r){DS.data=null;toast("Tag saved");loadDiscuss();}return;}
+    const st=e.target.closest("[data-dstatus]");if(st){const [postId,action,helperUserId]=st.dataset.dstatus.split("|");const r=await post("/me/discuss/"+DS.w+"/status",{postId,action,helperUserId});if(r){DS.data=null;toast(action==="solve"?"Marked solved!":"Escalated to TA queue.");loadDiscuss();}return;}
+    const sd=e.target.closest("[data-dsend]");if(sd){const id=sd.dataset.dsend,t=($("#dr-"+id)||{}).value||"";if(wc(t)<5){toast("Write a longer reply first.");return;}const r=await post("/me/discuss/"+DS.w,{text:t,replyTo:id});if(r){DS.open=null;DS.data=null;toast("Reply posted.");loadDiscuss();}return;}
     const rm=e.target.closest("[data-dremove]");if(rm){if(!confirm("Remove this post for everyone?"))return;const r=await post("/class/discuss/remove",{id:rm.dataset.dremove});if(r){DS.data=null;toast("Removed");loadDiscuss();}return;}
     if(e.target.closest("[data-dprompt]")){const r=await post("/class/discuss",{week:DS.w,prompt:($("#dpr")||{}).value||""});if(r){DS.data=null;toast("Question saved");loadDiscuss();}return;}
   });

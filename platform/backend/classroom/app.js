@@ -828,62 +828,239 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     });
     res.json(out);
   });
-  // ---------- small-group discussion ----------
-  // Hundreds of students on one board doesn't work, so each section is split into groups of up to 7.
-  // A student posts their own answer first (no AI), then sees the group and replies to 2 classmates.
-  const DGROUP = 7, dLimit = rateLimiter({ max: 30, windowMs: 10 * 60_000 });
+ // ---------- small-group discussion & study pods (groups of up to 4 per section) ----------
+  // Each section is split into 4-person Study Pods. Before submitting their weekly work, students
+  // post their reflection + a compressed WIP screenshot to unlock podmates' work, reply/tag each
+  // other, earn +25 Pod XP when >= 3 members check in, or post a "Ping Pod" help request.
+  const DGROUP = 4, POD_MIN = 3, dLimit = rateLimiter({ max: 40, windowMs: 10 * 60_000 });
+  const MAX_SCREENSHOT_CHARS = 240_000; // ~180 KB compressed JPEG/PNG/WebP data URL
   const DEFAULT_PROMPT = 'In your own words: what was the most useful idea this week, and where could a business use it? Give one example.';
   const dWeek = (v) => { const w = Number(v); if (!Number.isInteger(w) || w < 1 || w > 20) throw bad('Unknown week.'); return w; };
   const dPrompt = (cls, w) => (cls.discuss && cls.discuss[w]) || DEFAULT_PROMPT;
+
+  function cleanScreenshot(v) {
+    if (!v) return null;
+    const s = String(v).trim();
+    if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) throw bad('Screenshot must be a PNG, JPEG, or WebP image.');
+    if (s.length > MAX_SCREENSHOT_CHARS) throw new HttpError(413, 'too_big', 'Screenshot is too large (keep under 180 KB).');
+    return s;
+  }
+
   async function dGroupOf(u) {
     if (u.dgroup) return u.dgroup;
-    const mates = (await store.find('users', { classId: u.classId })).filter((x) => x.role === 'student' && (x.section || null) === (u.section || null) && x.dgroup);
+    const mates = (await store.find('users', { classId: u.classId })).filter((x) => x.role === 'student' && !x.disabled && (x.section || null) === (u.section || null) && x.dgroup);
     const n = {}; for (const m of mates) n[m.dgroup] = (n[m.dgroup] || 0) + 1;
     const pre = `${u.section || 'all'}-`;
     let i = 1; while ((n[pre + i] || 0) >= DGROUP) i += 1;
     const fresh = await store.get('users', u.id); fresh.dgroup = pre + i; await store.put('users', u.id, fresh);
     return fresh.dgroup;
   }
-  const postView = (p, me) => ({ id: p.id, name: p.name, text: p.text, replyTo: p.replyTo || null, ts: p.ts, mine: p.userId === me });
+
+  const postView = (p, me, unlocked = true) => ({
+    id: p.id,
+    name: p.name,
+    kind: p.kind || 'checkin', // 'checkin' (weekly reflection + ss) or 'ping' (troubleshooting help)
+    tool: p.tool || null,
+    text: p.text,
+    screenshot: (unlocked || p.userId === me || p.kind === 'ping') ? (p.screenshot || null) : null,
+    tags: p.tags || [],
+    status: p.status || (p.kind === 'ping' ? 'open' : null),
+    escalatedAt: p.escalatedAt || null,
+    replyTo: p.replyTo || null,
+    ts: p.ts,
+    mine: p.userId === me,
+  });
+
   api.get('/me/discuss/:week', auth('student'), async (req, res) => {
     const w = dWeek(req.params.week), cls = await classOf(req.user), group = await dGroupOf(req.user);
     const posts = await store.find('posts', { classId: req.user.classId, week: w, group });
+    const checkins = posts.filter((p) => !p.replyTo && (p.kind || 'checkin') === 'checkin');
     const mine = posts.filter((p) => p.userId === req.user.id);
-    const posted = mine.some((p) => !p.replyTo);
-    const members = new Set(posts.map((p) => p.userId)).size;
-    res.json({ week: w, prompt: dPrompt(cls, w), group, posted, replies: mine.filter((p) => p.replyTo).length, members,
-      posts: posted ? posts.sort((a, b) => a.ts.localeCompare(b.ts)).map((p) => postView(p, req.user.id)) : [] });
+    const posted = checkins.some((p) => p.userId === req.user.id);
+    const ssPosted = checkins.some((p) => p.userId === req.user.id && !!p.screenshot);
+    const activeCheckinUsers = new Set(checkins.filter((p) => !!p.screenshot).map((p) => p.userId));
+    const podMembers = (await store.find('users', { classId: req.user.classId }))
+      .filter((x) => x.role === 'student' && !x.disabled && x.dgroup === group)
+      .map((x) => ({ id: x.id, name: x.name }));
+    const visible = posts
+      .filter((p) => posted || p.kind === 'ping' || (p.replyTo && posts.some((root) => root.id === p.replyTo && root.kind === 'ping')))
+      .sort((a, b) => a.ts.localeCompare(b.ts))
+      .map((p) => postView(p, req.user.id, posted));
+    res.json({
+      week: w,
+      prompt: dPrompt(cls, w),
+      group,
+      maxSize: DGROUP,
+      podMembers,
+      posted,
+      ssPosted,
+      checkinCount: activeCheckinUsers.size,
+      xpUnlocked: activeCheckinUsers.size >= POD_MIN,
+      replies: mine.filter((p) => p.replyTo).length,
+      members: new Set(posts.map((p) => p.userId)).size,
+      posts: visible,
+    });
   });
+
   api.post('/me/discuss/:week', auth('student'), async (req, res) => {
     if (!dLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many posts. Wait a few minutes.');
     const w = dWeek(req.params.week), group = await dGroupOf(req.user);
-    const text = str(req.body?.text, 1200), replyTo = req.body?.replyTo ? str(req.body.replyTo, 40) : null;
+    const text = str(req.body?.text, 1200);
+    const replyTo = req.body?.replyTo ? str(req.body.replyTo, 40) : null;
+    const kind = req.body?.kind === 'ping' ? 'ping' : 'checkin';
+    const tool = kind === 'ping' ? (str(req.body?.tool, 30) || 'Tableau / Lab') : null;
+    const screenshot = cleanScreenshot(req.body?.screenshot);
+
     const posts = await store.find('posts', { classId: req.user.classId, week: w, group });
     const mine = posts.filter((p) => p.userId === req.user.id);
+
     if (replyTo) {
       const to = posts.find((p) => p.id === replyTo && !p.replyTo);
-      if (!to) throw bad('That post is not in your group.');
-      if (to.userId === req.user.id) throw bad('Reply to a classmate, not to yourself.');
-      if (!mine.some((p) => !p.replyTo)) throw bad('Post your own answer first.');
-      if (text.split(/\s+/).filter(Boolean).length < 15) throw bad('Write at least 15 words in your reply.');
+      if (!to) throw bad('That post is not in your Study Pod.');
+      if (to.userId === req.user.id) throw bad('Reply to a podmate, not to yourself.');
+      if (to.kind !== 'ping' && !mine.some((p) => !p.replyTo && (p.kind || 'checkin') === 'checkin')) {
+        throw bad('Post your own sanity check first.');
+      }
+      const minWords = to.kind === 'ping' ? 5 : 15;
+      if (text.split(/\s+/).filter(Boolean).length < minWords) throw bad(`Write at least ${minWords} words in your reply.`);
+    } else if (kind === 'ping') {
+      if (text.split(/\s+/).filter(Boolean).length < 8) throw bad('Describe your error or formula issue (at least 8 words).');
     } else {
-      if (mine.some((p) => !p.replyTo)) throw bad('You already posted this week. Reply to classmates instead.');
+      if (mine.some((p) => !p.replyTo && (p.kind || 'checkin') === 'checkin')) {
+        throw bad('You already posted this week. Reply to podmates instead.');
+      }
       if (text.split(/\s+/).filter(Boolean).length < 40) throw bad('Write at least 40 words.');
     }
-    const p = { id: newId('pst'), classId: req.user.classId, userId: req.user.id, name: req.user.name, section: req.user.section || null, week: w, group, text, replyTo, ts: new Date().toISOString() };
+
+    const p = {
+      id: newId('pst'),
+      classId: req.user.classId,
+      userId: req.user.id,
+      name: req.user.name,
+      section: req.user.section || null,
+      week: w,
+      group,
+      kind: replyTo ? 'reply' : kind,
+      tool,
+      text,
+      screenshot,
+      tags: [],
+      status: !replyTo && kind === 'ping' ? 'open' : null,
+      escalatedAt: null,
+      replyTo,
+      ts: new Date().toISOString(),
+    };
     await store.put('posts', p.id, p);
-    res.status(201).json({ post: postView(p, req.user.id) });
+
+    // Award Pod XP (+25) once >= 3 pod members have posted their weekly screenshot sanity check
+    if (!replyTo && kind === 'checkin' && screenshot) {
+      const allCheckins = (await store.find('posts', { classId: req.user.classId, week: w, group }))
+        .filter((x) => !x.replyTo && (x.kind || 'checkin') === 'checkin' && !!x.screenshot);
+      if (allCheckins.length >= POD_MIN) {
+        for (const c of allCheckins) {
+          await store.create('podevents', `${c.userId}:checkin:${w}`, {
+            userId: c.userId,
+            classId: req.user.classId,
+            group,
+            kind: 'pod-checkin-complete',
+            week: w,
+            ts: new Date().toISOString(),
+          });
+        }
+      }
+    }
+
+    // Award Helper XP (+15) when replying to a podmate's Ping Pod help thread
+    if (replyTo) {
+      const parent = posts.find((x) => x.id === replyTo);
+      if (parent && parent.kind === 'ping' && parent.userId !== req.user.id) {
+        await store.create('podevents', `${req.user.id}:reply:${parent.id}`, {
+          userId: req.user.id,
+          classId: req.user.classId,
+          group,
+          kind: 'pod-ping-reply',
+          pingId: parent.id,
+          week: w,
+          ts: new Date().toISOString(),
+        });
+      }
+    }
+
+    res.status(201).json({ post: postView(p, req.user.id, true) });
   });
+
+  // One-click sanity-check verification tag on a podmate's screenshot post
+  api.post('/me/discuss/:week/tag', auth('student'), async (req, res) => {
+    const w = dWeek(req.params.week), group = await dGroupOf(req.user);
+    const target = await store.get('posts', str(req.body?.postId, 40));
+    if (!target || target.classId !== req.user.classId || target.group !== group || target.week !== w || target.replyTo) {
+      throw bad('Post not found in your Study Pod.');
+    }
+    if (target.userId === req.user.id) throw bad('Tag a podmate’s screenshot, not your own.');
+    const posts = await store.find('posts', { classId: req.user.classId, week: w, group });
+    if (!posts.some((p) => p.userId === req.user.id && !p.replyTo && (p.kind || 'checkin') === 'checkin')) {
+      throw bad('Post your own sanity check first.');
+    }
+    const allowed = new Set(['Looks solid', 'Check labels/fields', 'Same issue here']);
+    const tag = str(req.body?.tag, 30);
+    if (!allowed.has(tag)) throw bad('Invalid verification tag.');
+    target.tags = [...(target.tags || []).filter((t) => t.userId !== req.user.id), { userId: req.user.id, name: req.user.name, tag, ts: new Date().toISOString() }];
+    await store.put('posts', target.id, target);
+    res.json({ ok: true, tags: target.tags });
+  });
+
+  // Mark a Ping Pod question solved (+10 bonus Helper XP) or escalate to TAs after 24 hours
+  api.post('/me/discuss/:week/status', auth('student'), async (req, res) => {
+    const w = dWeek(req.params.week), group = await dGroupOf(req.user);
+    const ping = await store.get('posts', str(req.body?.postId, 40));
+    if (!ping || ping.classId !== req.user.classId || ping.group !== group || ping.week !== w || ping.kind !== 'ping') {
+      throw bad('Ping post not found in your Study Pod.');
+    }
+    if (ping.userId !== req.user.id) throw new HttpError(403, 'forbidden', 'Only the student who asked can update this ping.');
+    const action = str(req.body?.action, 20);
+    if (action === 'solve') {
+      ping.status = 'solved';
+      const helperId = str(req.body?.helperUserId, 40);
+      if (helperId && helperId !== req.user.id) {
+        await store.create('podevents', `${helperId}:solved:${ping.id}`, {
+          userId: helperId,
+          classId: req.user.classId,
+          group,
+          kind: 'pod-ping-solved',
+          pingId: ping.id,
+          week: w,
+          ts: new Date().toISOString(),
+        });
+      }
+    } else if (action === 'escalate') {
+      if ((Date.now() - Date.parse(ping.ts)) / 3600_000 < 24) {
+        throw bad('Give your Study Pod 24 hours to respond before escalating to TAs.');
+      }
+      ping.status = 'escalated';
+      ping.escalatedAt = new Date().toISOString();
+    } else {
+      throw bad('Unknown status action.');
+    }
+    await store.put('posts', ping.id, ping);
+    res.json({ ok: true, post: postView(ping, req.user.id, true) });
+  });
+
   api.get('/class/discuss/:week', staff, async (req, res) => {
     const w = dWeek(req.params.week), cls = await classOf(req.user);
     let posts = await store.find('posts', { classId: cls.id, week: w });
     if (req.user.role === 'ta' && (req.user.sections || []).length) posts = posts.filter((p) => req.user.sections.includes(p.section));
     const groups = {};
-    for (const p of posts.sort((a, b) => a.ts.localeCompare(b.ts))) (groups[p.group] = groups[p.group] || []).push({ ...postView(p, ''), userId: p.userId });
+    for (const p of posts.sort((a, b) => a.ts.localeCompare(b.ts))) (groups[p.group] = groups[p.group] || []).push({ ...postView(p, '', true), userId: p.userId });
     const people = {};
-    for (const p of posts) { const o = (people[p.userId] = people[p.userId] || { name: p.name, group: p.group, posted: false, replies: 0 }); if (p.replyTo) o.replies += 1; else o.posted = true; }
-    res.json({ week: w, prompt: dPrompt(cls, w), groups, people: Object.values(people) });
+    for (const p of posts) {
+      const o = (people[p.userId] = people[p.userId] || { name: p.name, group: p.group, posted: false, ssPosted: false, replies: 0 });
+      if (p.replyTo) o.replies += 1;
+      else if ((p.kind || 'checkin') === 'checkin') { o.posted = true; if (p.screenshot) o.ssPosted = true; }
+    }
+    const escalated = posts.filter((p) => p.kind === 'ping' && p.status === 'escalated').map((p) => ({ ...postView(p, '', true), userId: p.userId, group: p.group, section: p.section }));
+    res.json({ week: w, prompt: dPrompt(cls, w), groups, people: Object.values(people), escalated });
   });
+
   api.post('/class/discuss', auth('faculty'), async (req, res) => {
     const w = dWeek(req.body?.week), prompt = str(req.body?.prompt, 600);
     const cls = await classOf(req.user); cls.discuss = cls.discuss || {};
@@ -891,6 +1068,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     await store.put('classes', cls.id, cls); dropSnap(cls.id);
     res.json({ week: w, prompt: dPrompt(cls, w) });
   });
+
   api.post('/class/discuss/remove', staff, async (req, res) => {
     const p = await store.get('posts', str(req.body?.id, 40));
     if (!p || p.classId !== req.user.classId) throw bad('Post not found.');

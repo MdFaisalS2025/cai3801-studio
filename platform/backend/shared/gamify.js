@@ -7,6 +7,12 @@ import { LESSONS, getActivity } from './lessons.js';
 export const XP_PER_LEVEL = 500;
 const XP_VERBS = new Set(['completed', 'submitted']);
 
+export const POD_XP = Object.freeze({
+  checkinComplete: 25, // awarded when student checks in AND >= 3 pod members checked in that week
+  pingReply: 15,       // awarded once per ping thread helped
+  pingSolved: 10,      // bonus when asker marks your reply as solved
+});
+
 export const SKILL_BADGES = Object.freeze({
   'ag-tools': 'Tool Smith',
   'ag-instructions': 'Policy Writer',
@@ -30,8 +36,38 @@ function xpActivities(events) {
   return [...seen.values()];
 }
 
-export function totalXp(events) {
-  return xpActivities(events).reduce((s, x) => s + x.activity.xp, 0);
+/** Pod XP items from pod check-ins and troubleshooting replies. */
+function podXpItems(podEvents = []) {
+  const seen = new Set();
+  const out = [];
+  for (const e of podEvents) {
+    if (e.kind === 'pod-checkin-complete' && e.week != null) {
+      const key = `checkin:${e.week}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ key, week: e.week, xp: POD_XP.checkinComplete });
+      }
+    } else if (e.kind === 'pod-ping-reply' && e.pingId) {
+      const key = `reply:${e.pingId}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ key, week: e.week ?? null, xp: POD_XP.pingReply });
+      }
+    } else if (e.kind === 'pod-ping-solved' && e.pingId) {
+      const key = `solved:${e.pingId}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ key, week: e.week ?? null, xp: POD_XP.pingSolved });
+      }
+    }
+  }
+  return out;
+}
+
+export function totalXp(events, podEvents = []) {
+  const base = xpActivities(events).reduce((s, x) => s + x.activity.xp, 0);
+  const pod = podXpItems(podEvents).reduce((s, x) => s + x.xp, 0);
+  return base + pod;
 }
 
 export function levelForXp(xp) {
@@ -56,9 +92,9 @@ export function weeklyQuest(events, week) {
 }
 
 /**
- * Streaks count weeks, not days. A week counts when the student completed or submitted at
- * least one activity that week (by event.week). The current week gets a grace period: if it has
- * no activity yet, the streak is counted from the previous week.
+- Streaks count weeks, not days. A week counts when the student completed or submitted at
+- least one activity that week (by event.week). The current week gets a grace period: if it has
+- no activity yet, the streak is counted from the previous week.
  */
 export function streaks(events, currentWeek) {
   const active = new Set(
@@ -80,11 +116,14 @@ export function streaks(events, currentWeek) {
 }
 
 /** XP earned this week vs last week, plus the personal best week. */
-export function vsLastWeek(events, currentWeek) {
+export function vsLastWeek(events, currentWeek, podEvents = []) {
   const byWeek = new Map();
   for (const x of xpActivities(events)) {
     const w = x.week ?? lessonWeekOf(x.activity.id);
     byWeek.set(w, (byWeek.get(w) || 0) + x.activity.xp);
+  }
+  for (const p of podXpItems(podEvents)) {
+    if (p.week != null) byWeek.set(p.week, (byWeek.get(p.week) || 0) + p.xp);
   }
   const thisWeek = byWeek.get(currentWeek) || 0;
   const lastWeek = byWeek.get(currentWeek - 1) || 0;
@@ -93,8 +132,8 @@ export function vsLastWeek(events, currentWeek) {
   return { thisWeek, lastWeek, change: thisWeek - lastWeek, personalBest: bestWeek };
 }
 
-/** Badges from competency milestones (graded evidence) and agentic skills (lab submitted). */
-export function badges({ events = [], levels = {}, currentWeek = 14 }) {
+/** Badges from competency milestones (graded evidence), agentic skills (lab submitted), and pod participation. */
+export function badges({ events = [], levels = {}, currentWeek = 14, podEvents = [] }) {
   const out = [];
   for (const c of COMPETENCIES) {
     const v = levels[c.id];
@@ -112,18 +151,25 @@ export function badges({ events = [], levels = {}, currentWeek = 14 }) {
   const st = streaks(events, currentWeek);
   if (st.longest >= 3) out.push({ id: 'streak-3', name: '3-week streak', kind: 'streak' });
   if (st.longest >= 6) out.push({ id: 'streak-6', name: '6-week streak', kind: 'streak' });
+
+  const podItems = podXpItems(podEvents);
+  const completedPodWeeks = podItems.filter((p) => p.key.startsWith('checkin:')).length;
+  const solvedHelps = podItems.filter((p) => p.key.startsWith('solved:')).length;
+  if (completedPodWeeks >= 3) out.push({ id: 'pod-teammate', name: 'Pod Teammate', kind: 'pod' });
+  if (solvedHelps >= 2) out.push({ id: 'pod-helper', name: 'Pod Helper', kind: 'pod' });
   return out;
 }
 
 /** Everything the student dashboard needs from gamification. */
-export function gamifySummary({ events = [], levels = {}, currentWeek }) {
-  const xp = totalXp(events);
+export function gamifySummary({ events = [], levels = {}, currentWeek, podEvents = [] }) {
+  const xp = totalXp(events, podEvents);
   return {
     ...levelForXp(xp),
     quest: weeklyQuest(events, currentWeek),
     streak: streaks(events, currentWeek),
-    vsLastWeek: vsLastWeek(events, currentWeek),
-    badges: badges({ events, levels, currentWeek }),
+    vsLastWeek: vsLastWeek(events, currentWeek, podEvents),
+    badges: badges({ events, levels, currentWeek, podEvents }),
+    podXp: podXpItems(podEvents).reduce((s, x) => s + x.xp, 0),
     countsTowardGrade: false,
   };
 }

@@ -9,6 +9,7 @@ import { createDocStore } from './store.js';
 import { createClassroomApp } from './app.js';
 import { createProvider } from '../llm/index.js';
 import { newToken } from './security.js';
+import { claimLease } from './lease.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -20,6 +21,17 @@ if (env.LLM_PROVIDER && env.LLM_PROVIDER !== 'none') {
   try { llm = await createProvider(env.LLM_PROVIDER, env); } catch (e) { console.warn('AI is off:', e.message); }
 }
 const siteDir = path.resolve(env.SITE_DIR || path.join(here, '..', '..', '..', 'site'));
+
+// One server per database (see lease.js). LEASE=off turns the check off.
+const lease = env.LEASE === 'off' ? null : await claimLease({ store, logger: console });
+if (lease) console.log(`single-instance lease claimed (${lease.id})${lease.conflict ? ', but another server holds it: see the warning above' : ''}`);
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.once(sig, () => {
+    const done = () => process.exit(0);
+    setTimeout(done, 2000).unref();
+    (lease ? lease.release() : Promise.resolve()).catch(() => {}).then(() => store.close?.()).catch(() => {}).finally(done);
+  });
+}
 
 const users = await store.find('users');
 const setupToken = env.SETUP_TOKEN || (users.length ? null : newToken(9));

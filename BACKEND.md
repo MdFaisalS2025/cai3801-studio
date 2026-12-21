@@ -37,7 +37,7 @@ choose next. For deploying, see `LAUNCH.md`.
 - Activity batches have ids and are resent until the server answers; a resent batch counts once.
 - One account per email, enforced in the database (an insert-once `emails` record), so two sign-ups at
   the same moment can't both succeed. Setup runs once. One-time links are consumed in one step.
-- Deleting a student also removes their versions, problem reports and links, and frees the email.
+- Deleting an account removes the person from every collection and frees the email (see "Data handling and recovery").
 
 **Staff access**
 - A TA with assigned sections sees and acts on those sections only (queue, student progress, reset
@@ -87,6 +87,76 @@ gcloud scheduler jobs create http cai3801-nudges --schedule="5 * * * *"   --uri=
 ```
 
 Each reminder is sent once per student per week (the `nudgelog` records, kept 30 days).
+
+## Data handling and recovery
+
+Tested in `platform/backend/test/resilience.test.js` (fictional people, throwaway databases).
+
+**One-time links (reset and TA invite)**
+- Each link works once, also when two tabs use it at the same moment, and stops at its expiry
+  (48 hours for a reset, 7 days for an invite). Only a hash of the token is stored; tokens do not appear
+  in staff pages, exports or the server's own error log.
+- Making a new reset link for someone cancels their older open ones. Finishing a reset, or changing
+  your password, cancels the rest and signs out every other device.
+- Turning an account off cancels links made for it and links that person made, so a TA who leaves
+  can't use reset links made earlier. Changing a TA's sections cancels the reset links they made.
+- Known gap: the token is part of the URL path, so a host that logs request paths (Cloud Run does)
+  keeps it in its request log until the link expires. Moving it to the URL fragment would need a change
+  to the sign-in page. There is also no button yet to cancel an open TA invite; it expires in 7 days.
+
+**Racing requests**
+- Two saves of the same progress from the same revision: one is kept, the other tab is told and is
+  sent the kept copy.
+- The same work submitted twice while it is still waiting (a double click, a resend) is one
+  submission and one version. A grade can't land on a version the grader did not open (the revision
+  check), and a second sign-off changes nothing and sends no second notice.
+- Account records are changed one writer at a time (`editUser`), so a sign-in that updates
+  "last seen" can't put back an account faculty just turned off.
+
+**Personal data**
+- A student who says no to saving prompts has none kept in any app's saved progress, the prompt log,
+  the staff pages or the class data export. Saying no removes the ones kept before.
+- "Download my data" holds the student's own account, progress, activity, prompts, submissions and
+  every version, discussion posts (podmates' tags keep only their name), bell notes and answer checks.
+- **Deleting an account** (faculty, Roster and access, type the email to confirm) removes the person
+  from every collection: account, sessions, links, progress, activity, prompts, submissions and
+  versions, answer checks, posts, Pod XP records, bell notes for them and notes that name them, their
+  tags on other posts, push devices, reminder logs, problem reports, reset requests and the email claim.
+  An audit record (`audit`, included in the class data export) keeps that an account was deleted, its role
+  and section, who deleted it and when, and how many records went, but not who it was.
+- Kept on purpose after deleting a staff member: their name in the grading history of students they
+  graded, because that history is the grade's audit trail. Replies other students wrote stay; they are
+  the other students' work. Database backups keep a deleted person until those backups expire.
+
+**Recovery**
+- SQLite runs in WAL mode with `synchronous=FULL` (the default in Node's SQLite), so every acknowledged
+  write is on disk. The test kills the server process with 28 submissions in flight and checks that
+  every acknowledged one, the last save and the sign-in session are there after restart, and that no lock
+  is left held (locks live in memory and end with the process).
+- A request that fails halfway is safe to retry: a setup that hit a database error can be run again
+  (one left by a crash can be retaken after a minute), an email claimed by a failed sign-up is freed after
+  a minute, and a submission whose first try failed keeps the text the student was told was saved.
+- Restarting resets two things kept in memory: rate-limit counters and each person's AI requests for
+  the day (only when the server runs a shared AI provider).
+
+**One server process**
+
+The server is built to run as one process per database. With two or more on the same database:
+
+| What | What would go wrong |
+|---|---|
+| Saved progress, submissions, grading, answer tries, activity totals, pod places | The one-at-a-time locks are in each process's memory. Two requests on different servers can both read the old record and both be told "saved"; one is silently lost. The test shows this with two servers on one SQLite file. |
+| Rate limits (sign-in, reset requests, posts, announcements) | Counted per process, so each server allows the full amount. |
+| AI daily limit | Counted per process and reset on restart. |
+| Staff page cache (60 seconds) | A grade released on one server can be missing for up to a minute on another. |
+| Hourly jobs | Each server runs them; reminders still go once (insert-once log), so this is only extra work. |
+| Still safe | One account per email, setup once, one use per link, one count per activity batch, push keys: these use insert-once records in the database. |
+
+To make a second server visible, each server writes a heartbeat record (`meta/lease`) every 30 seconds.
+A server that finds another's fresh heartbeat logs a warning at startup and on each heartbeat while both
+run. A few warnings during a redeploy, while the old revision finishes, are expected. `LEASE=off` turns the
+check off. Keep Cloud Run at a maximum of one instance (`LAUNCH.md`). Running more than one needs the locks
+moved into the database (a revision check in the write itself) and shared rate limits.
 
 ## Decisions for the team
 

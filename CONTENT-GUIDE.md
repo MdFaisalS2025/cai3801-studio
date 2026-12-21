@@ -39,6 +39,8 @@ Put your name next to two topics in the team chat, then fill in the Owner column
 | 8. Guardrails and the human gate | 12 |
 | 9. Agents across the business, final project | 13, 14 |
 
+Use the [course review matrix](docs/COURSE-FEATURE-REVIEW.md#complete-curriculum-map) for the companion reading IDs.
+
 "Draft" readings were written to fill gaps in the new order. The topic owner reviews and rewrites
 them, then removes `draft:true`.
 
@@ -81,7 +83,8 @@ A tool can change from semester to semester if it is:
 | What | File | Look for |
 |---|---|---|
 | Readings and check questions | `companion.html` | `const R={` (one entry per reading) and `const UNITS=[` (order) |
-| Weeks, assignments, reflections | `studio.src.html` | `const LESSONS=[` |
+| Weeks and reflections | `studio.src.html` | `const LESSONS=[` |
+| Practice items, assignments and mission briefs | `studio-lessons.js` | `LSETS` and `MISSIONS` |
 | Default guided-lab steps | `studio.src.html` | `const ACT_DEFAULT=` |
 | Prompt Lab tasks | `studio-prompts.js` | `PROMPT_TASKS` |
 | The lab | `desk.src.html` | |

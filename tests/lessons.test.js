@@ -92,6 +92,16 @@ test("Hold back a year: the answer key agrees with the evidence table", () => {
   assert.match(it.o[it.ai.pick], /^Model B/);
 });
 
+test("Week 10 recovers the existing draft after an unconfirmed write", () => {
+  const activity = LSETS[10].at(-1);
+  assert.equal(activity.id, "w10-confirm-before-retry");
+  assert.equal(LSETS[10].at(-2).k, "teach");
+  assert.equal(activity.table.rows.find(([step]) => step === "Look up W10-014")[1], "One matching draft found");
+  assert.equal(activity.calc.n.v, 2);
+  assert.match(activity.o[activity.a], /Verify the existing draft/);
+  assert.match(activity.o[activity.ai.pick], /Create a fresh draft/);
+});
+
 test("the AI is right in some decisions and wrong in others", () => {
   const calls = Object.values(LSETS).flat().filter((it) => it.k === "call");
   assert.ok(calls.some((c) => c.ai.pick === c.a) && calls.some((c) => c.ai.pick !== c.a));

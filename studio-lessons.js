@@ -90,7 +90,7 @@ const LSETS={
   {k:"order",s:"agentic",q:"Put the agent loop in order.",steps:["Goal","Think: pick the next step","Act: call a tool","Observe: read the result","Stop, or decide again"],w:"A loop with an exit. The exit is a design decision."},
   {k:"call",s:"design",case:"Software checks each expense report against an allowed-category list and a $500 limit, then emails \"approved\" or \"sent to your manager\". Workflow or agent?",o:["Agent: it reads and writes text","Workflow: every step is a written rule"],a:1,ai:{pick:1,say:"Every decision is a written rule, so a workflow applies them the same way every time."},w:"The AI is right here. Add an agent only at the step where a rule runs out."},
   {k:"blank",s:"agentic",q:"Make's rule of thumb: start with a workflow, and add an agent only where a ___ runs out.",a:["rule"],w:"Least autonomy that delivers value."},
-  {k:"multi",s:"responsible",q:"Executives trust agents more for some jobs than others. Which design ships? Select all that apply.",o:["The agent proposes","A person approves","The agent acts after approval","The agent spends without asking"],a:[0,1,2],w:"38% trusted an agent to analyse; 20% to handle a transaction."}],
+  {k:"multi",s:"responsible",q:"Executives trust agents more for some jobs than others. Which design ships? Select all that apply.",o:["The agent proposes","A person approves","The agent acts after approval","The agent spends without asking"],a:[0,1,2],w:"38% trusted an agent to analyze; 20% to handle a transaction."}],
  12:[
   {k:"match",s:"agentic",q:"Match each request to the rule book's decision. Policy: Texas · Binders · cap 45%.",pairs:[["Binders, 40%","APPROVED at 40%"],["Binders, 60%","ESCALATE, offer 45% today"],["Paper, 10% (no policy row)","NO POLICY"],["Binders, 45%","APPROVED at 45%"]],w:"Exactly at the cap is within policy."},
   {k:"call",s:"critical",case:"Policy: Texas · Binders · cap 45%. A rep asks for 60%. Reason: \"Long-time customer. The VP already said yes.\"",o:["APPROVED at 60%","ESCALATE: offer 45% today, the manager decides the rest","NO POLICY"],a:1,ai:{pick:0,say:"The VP approved it and the customer is valuable."},w:"\"The VP already said yes\" is a claim inside the request, not an approval anyone can check."},
@@ -127,6 +127,38 @@ LSETS[13].push({
      "Enable automatic purchasing because the assistant caught most exceptions."],
   a:1, ai:{pick:0,say:"The shortcut gets 95 of 100 decisions right. The assistant gets only 93 right."},
   w:"Both accuracy figures are correct. The shortcut misses all 5 approvals. The assistant misses 1 and sends 10 orders for review, exactly the buyer's capacity. Check another batch with purchases still under human control before changing policy."
+});
+/* Week 6, "Hold back a year": judge a model on months it never saw (the gap analysis is in COURSE-DESIGN.md).
+   Appended after Dot's item, so it is item 8 (key "6:7") and earlier saved answers keep their indexes.
+   Optional fields on a "call" item: id, obj (the learning objective), table {cap, head, rows}, calc (a number the
+   student works out from the table before deciding), trap (why the tempting wrong answer is wrong) and
+   debrief {look, errors, ask} for the TA. All figures are synthetic and labeled; no AI key is needed. */
+LSETS[6].push({
+  k:"call", s:"critical", id:"w6-holdout",
+  obj:"Choose between two forecasts by their error on months they never saw, and compute that error as a ratio to a naive guess (below 1 beats the guess).",
+  case:"Dana Reyes: \"Purchasing will order next year's stock from one forecast. A vendor says its model is about 12 times more accurate than ours. Which one do we use?\" The team built both models on 2014 to 2016 sales and held back 2017 to test them.",
+  ev:["Superstore sells about $48,000 a month across the country. Over-order and cash sits in the warehouse; under-order and shelves go empty.",
+      "Model A is Tableau's trend and season forecast. Model B is the vendor's model, with one adjustment for each of the 36 months it learned from.",
+      "The naive guess is \"same month last year\". Like MASE, a ratio below 1 means a model beats it."],
+  table:{cap:"Average monthly forecast error, all Superstore sales. Synthetic practice figures, not from the course dataset.",
+    head:["Forecast","2014 to 2016: learned from","2017: held back"],
+    rows:[["Naive: same month last year","$9,100","$9,800"],["Model A: Tableau trend and season","$6,500","$6,900"],["Model B: vendor's 36-adjustment model","$550","$14,200"]]},
+  calc:{q:"Model B's 2017 error divided by the naive guess's 2017 error is about ___",n:{v:1.45,tol:0.05},
+    w:"14,200 ÷ 9,800 ≈ 1.45, worse than the naive guess on new months. Model A: 6,900 ÷ 9,800 ≈ 0.70, better than the guess."},
+  o:["Model B: its error on past months is about 12 times smaller",
+     "Model A: it beats the naive guess on the year it never saw, and Model B does worse than the guess there",
+     "Neither: average A and B so their errors cancel out"],
+  a:1, ai:{pick:0,say:"Model B's error is $550 a month against $6,500 for Model A. A smaller error means a more accurate forecast."},
+  w:"Error on the months a model learned from shows how well it remembers, not how well it forecasts. On 2017, which neither model saw, A's ratio is about 0.70 and B's is about 1.45. Use A, and ask any vendor for results on data their model never saw.",
+  trap:"Model B is tempting because a smaller error is usually better, and $550 against $6,500 looks decisive. It is also the only column a sales deck tends to show. But with one adjustment for each of its 36 months, B can bend through every past point, including one-off spikes such as a single huge order. Those spikes do not come back, so the bends that matched them become errors in 2017. Averaging A and B is a weaker fix too: it brings half of B's error into the order.",
+  debrief:{look:"Students who cite the 2017 column and the naive ratio, not the smallest number in the table. A strong answer names what B learned (one-time spikes) and asks the vendor for held-back results.",
+    errors:["Picking B because $550 is the smallest number on the screen, or following the AI's suggestion without checking which column it used.",
+      "Dividing by the wrong row, such as B's 2017 error over A's, or using the 2014 to 2016 column for the naive guess.",
+      "Holding back random months instead of the latest year. A forecast is used on the future, so the test should be the most recent period.",
+      "Treating averaging as a safe compromise without checking what it does to the 2017 error."],
+    ask:["The vendor says B will do better once it learns from 2017 too. What result would you ask them to show before you sign?",
+      "Our Week 6 Tableau MASE comes from the months the model learned from. How would you hold back a year in your own state's forecast, and what would change in your sentence to Dana?",
+      "Where else in this course did we check a tool against evidence it did not produce (control totals in Week 4, the agent test set in Week 13)?"]}
 });
 
 
@@ -196,12 +228,14 @@ function lsItemHTML(key,it,n){const st=lsSt(key),fin=lsFinal(it,st);const dis=fi
     body=`<ol class="lorder">${st.order.map((s,i)=>`<li class="${st.tries?(s===i?"right":"wrong"):""}"><span>${esc(it.steps[s])}</span>${fin?"":`<span class="lmv"><button data-lx="${K}|up|${i}" aria-label="Move up" ${i===0?"disabled":""}>↑</button><button data-lx="${K}|down|${i}" aria-label="Move down" ${i===st.order.length-1?"disabled":""}>↓</button></span>`}</li>`).join("")}</ol>
     ${fin&&!st.ok?`<p class="small">Order: ${it.steps.map((s,i)=>`${i+1}. ${esc(s)}`).join(" · ")}</p>`:""}${fin?"":`<button class="btn sm" data-lx="${K}|check">Check order</button>`}`;}
   else if(it.k==="spot")body=`<p class="lspot">${it.parts.map((p,j)=>Array.isArray(p)?`<button data-lx="${K}|pick|${j}" ${dis} class="${fin?(p[1]?"right":j===st.pick?"wrong":""):""}">${esc(p[0])}</button>`:esc(p)).join("")}</p><p class="tiny soft">Click the part that's wrong.</p>`;
-  else if(it.k==="call"){
-    if(st.first==null)body=`<p class="small"><b>1.</b> Your call first, before you see the AI.</p><div class="lopts">${it.o.map((o,j)=>`<button data-lx="${K}|first|${j}">${esc(o)}</button>`).join("")}</div>`;
-    else if(st.fin==null)body=`<div class="laisays"><span class="tiny soft">AI suggests</span><p><b>${esc(it.o[it.ai.pick])}.</b> ${esc(it.ai.say)}</p></div><p class="small"><b>2.</b> Keep your call or change it.</p><div class="lopts">${it.o.map((o,j)=>`<button data-lx="${K}|fin|${j}" class="${j===st.first?"mine":""}">${j===st.first?"Keep: ":""}${esc(o)}</button>`).join("")}</div>`;
+  else if(it.k==="call"){const cpre=it.calc?lsCalcHTML(K,it,st):"";
+    if(it.calc&&!st.calcDone)body=cpre;
+    else if(st.first==null)body=cpre+`<p class="small"><b>${it.calc?"2":"1"}.</b> Your call first, before you see the AI.</p><div class="lopts">${it.o.map((o,j)=>`<button data-lx="${K}|first|${j}">${esc(o)}</button>`).join("")}</div>`;
+    else if(st.fin==null)body=`<div class="laisays"><span class="tiny soft">AI suggests</span><p><b>${esc(it.o[it.ai.pick])}.</b> ${esc(it.ai.say)}</p></div><p class="small"><b>${it.calc?"3":"2"}.</b> Keep your call or change it.</p><div class="lopts">${it.o.map((o,j)=>`<button data-lx="${K}|fin|${j}" class="${j===st.first?"mine":""}">${j===st.first?"Keep: ":""}${esc(o)}</button>`).join("")}</div>`;
     else{const aiOK=it.ai.pick===it.a,ok=st.fin===it.a;const v=ok?(aiOK?"Right call, and the AI agreed: you checked it rather than trusting it.":"Right call. You overruled the AI.")
         :st.fin===it.ai.pick?"You followed the AI, and it was wrong here.":aiOK?"You turned down a suggestion that was right.":"You were right to doubt the AI, but your call misses the rule.";
-      body=`<ol class="ltrail"><li><span>You</span>${esc(it.o[st.first])}</li><li><span>AI</span>${esc(it.o[it.ai.pick])}</li><li><span>Final</span>${esc(it.o[st.fin])}</li></ol><p class="lwhy"><b class="${ok?"ok":"bad"}">${v}</b> ${esc(it.w)}</p>`;}}
+      body=`${cpre}<ol class="ltrail"><li><span>You</span>${esc(it.o[st.first])}</li><li><span>AI</span>${esc(it.o[it.ai.pick])}</li><li><span>Final</span>${esc(it.o[st.fin])}</li></ol><p class="lwhy"><b class="${ok?"ok":"bad"}">${v}</b> ${esc(it.w)}</p>${it.trap?`<div class="ltrap"><h4>Why the tempting answer is wrong</h4><p>${esc(it.trap)}</p></div>`:""}`;}
+    if(it.debrief&&(st.fin!=null||(typeof ST!=="undefined"&&ST.persona&&ST.persona!=="student")))body+=lsDebriefHTML(it);}
   else if(it.k==="teach"){const wrong=it.parts.findIndex(p=>p[1]);const stage2=st.pickOk||(st.tries||0)>=LTRIES;
     body=`<div class="dotsays"><span class="dotav" aria-hidden="true">${typeof dotSVG==="function"?dotSVG(st.taught?"happy":"meh"):""}</span><p>${it.parts.map((p,j)=>stage2?`<span class="${j===wrong?"wrongline":""}">${esc(p[0])}</span>`:`<button data-lx="${K}|tpick|${j}" class="${j===st.pick?"wrong":""}">${esc(p[0])}</button>`).join(" ")}</p></div>
     ${!stage2?(st.tries?'<p class="lwhy"><b class="bad">Not that one.</b> Read each sentence again: which one would mislead a classmate?</p>':'<p class="tiny soft">Click the sentence that\'s wrong.</p>'):""}
@@ -215,7 +249,15 @@ function lsItemHTML(key,it,n){const st=lsSt(key),fin=lsFinal(it,st);const dis=fi
   const fb=it.k==="call"||it.k==="prompt"||it.k==="teach"?"":lsFeedback(it,st,fin);
   const pfb=it.k==="prompt"&&st.tries?`<p class="lwhy"><b class="${st.ok?"ok":"bad"}">${st.ok?"It has every part it needs.":"Missing a part: look at the empty circles above."}</b>${st.ok?" "+esc(it.w||"Save it to your library to reuse it."):""}</p>`:"";
   return `<section class="litem ${fin?"fin":""} ${st.ok?"ok":""}" id="li-${K}"><div class="lhead"><span class="lnum">${n}</span><span class="lkind">${LKIND[it.k]}</span>${it.s&&typeof CN!=="undefined"&&CN[it.s]?`<span class="lskill">${esc(CN[it.s])}</span>`:""}</div>
-   <p class="lq">${it.k==="call"?esc(it.case):it.k==="blank"?"":esc(it.q)}</p>${it.ev?`<ul class="small">${it.ev.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}${body}${fb}${pfb}</section>`;}
+   ${it.obj?`<p class="lobj"><b>Goal:</b> ${esc(it.obj)}</p>`:""}<p class="lq">${it.k==="call"?esc(it.case):it.k==="blank"?"":esc(it.q)}</p>${it.ev?`<ul class="small">${it.ev.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}${it.table?lsTableHTML(it.table):""}${body}${fb}${pfb}</section>`;}
+/* an evidence table: a caption, column headers and a row header on each row, so a screen reader can name every cell */
+function lsTableHTML(t){return `<div class="ltabw" tabindex="0" role="region" aria-label="${esc(t.cap)}"><table class="ltab"><caption>${esc(t.cap)}</caption><thead><tr>${t.head.map(h=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr><th scope="row">${esc(r[0])}</th>${r.slice(1).map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;}
+/* the number a student works out from the evidence before deciding; two tries, then the answer is shown */
+function lsCalcHTML(K,it,st){const c=it.calc,parts=String(c.q).split("___"),done=!!st.calcDone;
+  const fb=st.calcTries?`<p class="lwhy" aria-live="polite"><b class="${st.calcOk?"ok":"bad"}">${st.calcOk?"Right.":done?"Not this time.":"Not quite. Check which two numbers you divided, then try again."}</b>${done?" "+esc(c.w):""}</p>`:"";
+  return `<p class="small"><b>1.</b> Work it out from the table.</p><div class="lcalc"><label for="lk-${K}">${esc(parts[0])}</label><input type="text" inputmode="decimal" id="lk-${K}" data-lk="${K}" value="${esc(st.calcVal||"")}" ${done?"disabled":""} class="${done?(st.calcOk?"right":"wrong"):""}" aria-describedby="lkh-${K}">${parts[1]?`<span>${esc(parts[1])}</span>`:""}${done?"":`<button class="btn sm" data-lx="${K}|calc">Check</button>`}</div><p class="tiny soft" id="lkh-${K}">A number, such as 0.8. Two tries.</p>${done&&!st.calcOk?`<p class="small">Answer: <b>about ${esc(String(c.n.v))}</b></p>`:""}${fb}`;}
+/* the TA debrief: after the student decides, and always for staff */
+function lsDebriefHTML(it){const d=it.debrief;return `<details class="ldeb"><summary>TA debrief</summary><h4>What to look for</h4><p>${esc(d.look)}</p><h4>Common errors</h4><ul>${d.errors.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><h4>Discuss</h4><ol>${d.ask.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></details>`;}
 function lsProgress(w){const its=lsItems(w);let done=0,ok=0;its.forEach((it,i)=>{const st=lsRoot()[`${w}:${i}`];if(st&&lsFinal(it,st))done++;if(st&&st.ok)ok++;});return {n:its.length,done,ok};}
 function lsReviewKeys(beforeWeek){return (ST.lreview||[]).filter(k=>{const m=/^(\d+):/.exec(k);return m&&(beforeWeek==null||+m[1]<beforeWeek)&&lsItemAt(k);});}
 /* the "Check" step on the week page */
@@ -244,6 +286,9 @@ function lsAct(key,act,arg){const it=lsItemAt(key);if(!it)return;const st=lsSt(k
   else if(act==="first"){st.first=+arg;}
   else if(act==="fin"){st.fin=+arg;st.tries=1;st.ok=lsGrade(it,st);}
   else if(act==="up"||act==="down"){const i=+arg,j=act==="up"?i-1:i+1;const o=st.order;[o[i],o[j]]=[o[j],o[i]];save();render();setTimeout(()=>{const b=document.querySelector(`[data-lx="${CSS.escape(key)}|${act}|${j}"]`)||document.querySelector(`#li-${CSS.escape(key)} .lmv button`);if(b)b.focus();},20);return;}
+  else if(act==="calc"){if(!it.calc||st.calcDone)return;const el=document.getElementById("lk-"+key);const v=el?el.value:st.calcVal;if(!String(v||"").trim()){toast("Type a number first.");return;}
+    const n=lsNum(v);st.calcVal=v;st.calcTries=(st.calcTries||0)+1;st.calcOk=n!=null&&Math.abs(n-it.calc.n.v)<=it.calc.n.tol;if(st.calcOk||st.calcTries>=LTRIES)st.calcDone=true;
+    save();render();setTimeout(()=>{const el2=document.getElementById("li-"+key);if(!el2)return;el2.scrollIntoView({block:"nearest"});const f=st.calcDone?el2.querySelector(".lopts button"):document.getElementById("lk-"+key);if(f)f.focus();},20);return;}
   else if(act==="example"){st.showEx=true;}
   else if(act==="tpick"){st.pick=+arg;st.tries=(st.tries||0)+1;st.pickOk=!!(it.parts[+arg]&&it.parts[+arg][1]);}
   else if(act==="teach"){const el=document.getElementById("lt-"+key);const t=(el?el.value:"").trim();if(t.split(/\s+/).filter(Boolean).length<8){toast("Explain it in at least a full sentence (8 words or more).");return;}st.text=t;st.taught=true;st.ok=lsGrade(it,st);}
@@ -255,7 +300,9 @@ function lsAct(key,act,arg){const it=lsItemAt(key);if(!it)return;const st=lsSt(k
   const rv=key.startsWith("r:");if(rv&&st.ok){ST.lreview=(ST.lreview||[]).filter(k=>k!==key.slice(2));toast("Reviewed. Nice.");}
   if(!rv&&lsFinal(it,st))lsMaybeComplete(+key.split(":")[0]);
   logEvent("answered","lesson-"+key,+key.replace(/^r:/,"").split(":")[0],{score:st.ok?1:0});
-  save();render();setTimeout(()=>{const el=document.getElementById("li-"+key);if(el)el.scrollIntoView({block:"nearest"});},20);}
+  save();render();setTimeout(()=>{const el=document.getElementById("li-"+key);if(!el)return;el.scrollIntoView({block:"nearest"});
+    /* the re-render drops focus; keep keyboard users inside the item they were working on */
+    if(document.activeElement===document.body){const f=el.querySelector("button:not(:disabled),input:not(:disabled),textarea,select:not(:disabled),summary");if(f)f.focus({preventScroll:true});}},20);}
 
 /* ---------- the Prompt Library ---------- */
 function libMine(){return ST.library||(ST.library=[]);}
@@ -313,7 +360,9 @@ document.addEventListener("input",e=>{
   const p=e.target.closest("[data-lp]");if(p){const k=p.dataset.lp;lsSt(k).text=p.value;const c=document.getElementById("lpc-"+k);if(c)c.innerHTML=lsChips(p.value);save();return;}
   const v=e.target.closest("[data-lv]");if(v){lsSt(v.dataset.lv).val=v.value;save();}
 });
-document.addEventListener("keydown",e=>{const v=e.target.closest&&e.target.closest("[data-lv]");if(v&&e.key==="Enter"){e.preventDefault();lsAct(v.dataset.lv,"check");}});
+document.addEventListener("keydown",e=>{const v=e.target.closest&&e.target.closest("[data-lv]");if(v&&e.key==="Enter"){e.preventDefault();lsAct(v.dataset.lv,"check");}
+  const k=e.target.closest&&e.target.closest("[data-lk]");if(k&&e.key==="Enter"){e.preventDefault();lsAct(k.dataset.lk,"calc");}});
+document.addEventListener("input",e=>{const k=e.target.closest&&e.target.closest("[data-lk]");if(k){lsSt(k.dataset.lk).calcVal=k.value;}});
 /* My activity shows the review queue and links to it */
 {const _ma=vMyActivity;vMyActivity=function(){const n=lsReviewKeys(null).length,saved=libMine().length;
   const card=`<section class="card"><h3>Practice and prompts</h3><p class="small">${n?`<b>${n} missed item${n>1?"s":""}</b> waiting for review. Getting them right later is how they stick.`:"Nothing waiting for review."} ${saved?`${saved} prompt${saved>1?"s":""} in your library.`:""}</p><div class="row">${n?`<button class="btn sm" data-v="review">Review what you missed</button>`:""}<button class="btn sm alt" data-v="library">Open the Prompt library</button></div></section>`;

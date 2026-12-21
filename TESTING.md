@@ -118,3 +118,24 @@ On December 20, 2026, a single Node 24 process on Windows served 600 fictional s
 The 95th-percentile join took 2.07 seconds, sign-in took 2.11 seconds, saves took 14 ms and submissions took 17 ms. The first TA snapshot took 50 ms. Network latency, hosted database performance, live AI and a semester of accumulated work require separate testing.
 
 To repeat, start a fresh local classroom with a disposable SQLite file and a setup code. From `platform/backend`, run `node scripts/loadtest.mjs http://127.0.0.1:PORT SETUP_CODE 600`. The script creates the faculty, TA and student accounts.
+
+## Local redeploy and restore rehearsal
+
+`cd platform/backend && node scripts/restore-rehearsal.mjs` runs the Week 12 rehearsal on a new
+throwaway SQLite file, stops the server abruptly and starts it again (a stand-in for a redeploy), takes
+an online backup, starts a second server on the copy and checks sign-in, the released grade, the
+submission and the Canvas import file on both. It also checks that invite links use `PUBLIC_URL`.
+Everything is fictional and the files are deleted at the end.
+
+This runs on one computer. It does not replace the hosted rehearsal in `LAUNCH.md`: a real host,
+its persistent disk or database, its backups and its restore time still need checking there.
+
+Measured on 20 December 2026 (Windows, Node 24): server start 0.3 to 0.4 s, restart after an abrupt
+stop 0.3 s with nothing lost, online backup 13 ms, whole rehearsal 3.1 s.
+
+During this rehearsal the server logs two "another classroom server is using this database" warnings.
+Both are expected: the restart comes within seconds of the abrupt stop, so the dead server's heartbeat
+is still fresh, and the restored copy carries the original server's heartbeat. On a real restore the
+warning stops once the old heartbeat is older than the lease timeout (see BACKEND.md).
+
+To test the staff pages late in the term, fill a new disposable SQLite file with a fictional 14-week class, then start a server on it and measure. From `platform/backend`: `node scripts/seed-term.mjs --fresh --db data-scale/scale.db` (600 students, 6 sections, 3 TAs, about 7,000 submissions), then `CLASS_STORE=sqlite CLASS_DB=data-scale/scale.db PORT=8822 node classroom/server.js` and `node scripts/measure-staff.mjs http://localhost:8822`. The seed script refuses to run without `--fresh`, on a file that already exists, or on a hosted database. Delete the file when you are done. `test/staff-scale.test.js` runs the same seed on a smaller class.

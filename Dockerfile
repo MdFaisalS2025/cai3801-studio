@@ -1,7 +1,7 @@
 # Build course pages from the checkout so Git-based deployments work on a fresh clone.
 FROM node:24-slim AS pages
 WORKDIR /src
-COPY build-*.js studio-*.js tutor-engine.js sync-tutor.js ollama-shim.js ./
+COPY build-*.js studio-*.js tutor-engine.js sync-tutor.js ollama-shim.js sw.js manifest.webmanifest icon.svg ./
 COPY *.src.html companion.html login.html studio-blueprint.html ./
 COPY core ./core
 RUN node build-site.js

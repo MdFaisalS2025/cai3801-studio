@@ -94,7 +94,8 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
   async function event(user, kind, template, data, view) {
     if (!user || user.disabled || muted(user, kind)) return null;
     const words = T[template](user, data);
-    const doc = { userId: user.id, classId: user.classId, kind, template, title: words.title, body: words.body, view: view || null, at: new Date(clock()).toISOString(), read: false };
+    // about: the person the note names (an appeal, a reply, an announcement), so deleting that person removes it too.
+    const doc = { userId: user.id, classId: user.classId, kind, template, title: words.title, body: words.body, view: view || null, at: new Date(clock()).toISOString(), read: false, ...(data?.about ? { about: data.about } : {}) };
     const id = newId('ntf');
     await store.put('notes', id, doc);
     if (user.notify?.push && !quietNow(user, clock()) && PUSH_SAFE[template]) {

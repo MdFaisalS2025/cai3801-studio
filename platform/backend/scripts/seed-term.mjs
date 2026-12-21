@@ -2,7 +2,7 @@
 // staff pages can be measured and tested with a realistic amount of data.
 //
 //   node scripts/seed-term.mjs --fresh --db data-scale/scale.db [--students 600] [--sections 6]
-//                              [--tas 3] [--screenshots 13,14] [--seed 7]
+//                              [--tas 3] [--week 14] [--screenshots 13,14] [--seed 7]
 //
 // Then start a server on that file (CLASS_STORE=sqlite CLASS_DB=data-scale/scale.db node classroom/server.js)
 // and sign in with the fictional accounts printed at the end.
@@ -262,11 +262,11 @@ async function main() {
   const num = (v, d) => { const n = Number(v); if (v === undefined) return d; if (!Number.isSafeInteger(n) || n < 1 || n > 5000) throw new Error('Counts must be whole numbers from 1 to 5000.'); return n; };
   const t0 = performance.now();
   const r = await seedTerm(store, {
-    students: num(opt('students'), 600), sections: num(opt('sections'), 6), tas: num(opt('tas'), 3), seed: num(opt('seed'), 7),
+    week: Math.min(14, num(opt('week'), 14)), students: num(opt('students'), 600), sections: num(opt('sections'), 6), tas: num(opt('tas'), 3), seed: num(opt('seed'), 7),
     screenshots: String(opt('screenshots', '13,14')).split(',').map(Number).filter(Boolean),
   });
   await store.close();
-  console.log(`Seeded ${file} in ${((performance.now() - t0) / 1000).toFixed(1)} s (term started ${r.termStart}, now week 14).`);
+  console.log(`Seeded ${file} in ${((performance.now() - t0) / 1000).toFixed(1)} s (term started ${r.termStart}, now week ${Math.min(14, num(opt('week'), 14))}).`);
   console.log('Records:', Object.entries(r.counts).map(([k, v]) => `${k} ${v}`).join(', '));
   console.log(`Faculty: ${r.logins.faculty}`);
   for (const t of r.logins.tas) console.log(`TA: ${t.email} (sections ${t.sections.join(', ')})`);

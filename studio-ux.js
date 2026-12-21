@@ -1,0 +1,279 @@
+/* =================== Navigation, Home, week page and staff work (redesign, Dec 2026) ===================
+   Design question: a student opens the course on a phone five minutes before class. Can they tell which
+   week it is, what to do next, what they already submitted and where feedback is? A TA and a professor
+   opening the same site should each see the work that needs them.
+   Loaded after the Studio's own views and before the classroom bridge (studio-server.js), which still
+   wraps these functions. Lesson ids, saved progress and role checks are unchanged. */
+const UX={
+  live:()=>!!window.CAI_BOOT,
+  role:()=>window.CAI_BOOT?window.CAI_BOOT.user.role:ST.persona,
+  instructor:()=>(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.instructor)||(window.CAI_BOOT?"the instructor":"Dr. Uddin"),
+  /* a submission the server knows about, or null (demo: nothing is on a server) */
+  grade:k=>((window.CAI_BOOT&&window.CAI_BOOT.grades)||[]).find(g=>g.key===k)||null,
+  focusPanel:false,restore:null};
+
+/* ---- due dates: only the dates the instructor set (the demo instructor set them all) ---- */
+function dueISO(w){if(!window.CAI_BOOT)return null;const d=(window.CAI_BOOT.class||{}).dues||{};return d[w]||d[String(w)]||"";}
+function dueText(w){if(!window.CAI_BOOT)return LV(w).due;const v=dueISO(w);return v?new Date(v+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}):"";}
+
+/* ---- what each week is for: one measurable objective, written from the week's reading and Apply task ---- */
+const WEEK_GOAL={
+ 1:"Sort five business systems into analytics, AI, automation or agent, and give the reason for each.",
+ 2:"Improve one business prompt three times and say which change made the biggest difference.",
+ 3:"Run the same task at two settings and explain the difference using tokens, context or temperature.",
+ 4:"Reconcile control totals for your state before you chart, then check an AI summary against them.",
+ 5:"Rebuild three charts with a Profit KPI and write a caption that answers one 'why' question.",
+ 6:"Forecast your state against its target and judge the forecast on months it never saw.",
+ 7:"Test a discount cap with a what-if model and recommend one option with its main assumption.",
+ 8:"Wireframe a dashboard for one decision-maker, build it, and explain it in a 3 to 5 minute video.",
+ 9:"Write a one-page brief that gives a VP one number first and the evidence behind it.",
+ 10:"Automate a chart-to-report workflow in Make and place a check step where errors would start.",
+ 11:"Decide whether a task needs a workflow or an agent, and mark where a person must approve.",
+ 12:"Add guardrails and a human gate, then overrule the agent where the policy says it is wrong.",
+ 13:"Build a test set for one business function's agent and name the failure that would cost most.",
+ 14:"Brief your manager on the final project: what it proves, where a person decides, what is next."};
+/* the four stages of the course, checked against the lessons and the USF catalog goals
+   (use analytics and AI to support decisions; judge AI output; automate responsibly) */
+const PHASES=[
+ {n:"Foundations",w:[1,2,3],d:"What AI and analytics are, and how to prompt and read a language model."},
+ {n:"The analytics ladder",w:[4,5,6,7],d:"Describe, diagnose, predict and choose, each checked against the numbers."},
+ {n:"Communicate and automate",w:[8,9,10],d:"A dashboard, a leadership brief and an automated report with a check step."},
+ {n:"Agents and decisions",w:[11,12,13,14],d:"When to use an agent, the human gate, the Discount Desk lab and the final demo."}];
+const PHASE_OF=w=>PHASES.find(p=>p.w.includes(w));
+
+/* ---- one state per step, from the server where there is one ---- */
+function stepState(a){const id=a[0],t=a[1],txt=String((ST.reflect||{})[id]||"").trim();
+  if(t==="build"||t==="lab"){const g=UX.grade(id);
+    if(g){const s=g.stage||(g.status==="released"?"released":"review");return s==="released"?["rel","Feedback ready"]:s==="received"?["sub","Submitted"]:["rev","In review"];}
+    if(ST.done[id])return ["sub","Submitted"];
+    if(t==="lab"){const ls=LS.labStatus&&LS.labStatus();return ls?["draft","Draft saved"]:["todo","Not started"];}
+    return txt?["draft","Draft saved"]:["todo","Not started"];}
+  if(ST.done[id])return ["done","Done"];
+  if(t==="reflect"&&txt)return ["draft","Draft saved"];
+  if(t==="practice"&&typeof LSETS!=="undefined"&&LSETS[+id.slice(1).split("-")[0]]){const p=lsProgress(+id.slice(1).split("-")[0]);if(p.done)return ["draft",p.done+" of "+p.n+" done"];}
+  return ["todo","Not started"];}
+const stepOpen=a=>a[1]==="read"||a[1]==="lab"?`data-open="${a[0]}"`:`data-step="${a[0]}"`;
+const STEP_VERB={read:"Read",practice:"Start the check",build:"Open the assignment",lab:"Open the lab",reflect:"Write your reflection"};
+function nextStep(w){const l=LV(w);return l.acts.find(a=>!ST.done[a[0]])||null;}
+function weekState(w){const l=LV(w),n=l.acts.filter(a=>ST.done[a[0]]).length;return {n,of:l.acts.length,done:n===l.acts.length};}
+function stateChip([c,t]){return `<span class="ux-state ${c}">${esc(t)}</span>`;}
+
+/* ---- student menu: visible text, the main four first, nothing hidden in closed groups ---- */
+studentSide=function(p){
+  const has=id=>p.nav.some(n=>n[0]===id),lab=id=>(p.nav.find(n=>n[0]===id)||[])[1];
+  const onW=ST.view==="week"&&(ST.week||NOW)===NOW;
+  const item=(v,label,ic,on,extra)=>`<button class="nv ${on?"on":""}" ${extra||`data-v="${v}"`} ${on?'aria-current="page"':""}>${ICON[ic]||ICON.info}<span>${label}</span></button>`;
+  const isOn=v=>ST.view===v||(v==="practice"&&["prompt","trainer","agent","role","verify"].includes(ST.view));
+  const course=[item("home","Home","home",ST.view==="home"),
+    item("week",`This week <small class="nvw">Week ${NOW}</small>`,"week",onW,`data-go='{"view":"week","week":${NOW}}'`),
+    item("lessons","Schedule","lessons",ST.view==="lessons"||(ST.view==="week"&&!onW)),
+    item("grades","Grades &amp; feedback","grades",ST.view==="grades")].join("");
+  const prac=[["practice","Practice tools","practice"],["review","Review what you missed","practice"],["library",lab("library")||"Prompt library","practice"],["build","App Builder","build"],["skills","My skills","skills"],["myactivity","My activity","activity"],["myprompts","My prompting","activity"]]
+    .filter(([v])=>v==="review"||has(v)).map(([v,l,ic])=>item(v,l,ic,isOn(v))).join("");
+  const help=[["tutor","Readings &amp; tutor","tutor"],["discuss","Study Pod","discuss"],["help","Help","info"]].filter(([v])=>has(v)).map(([v,l,ic])=>item(v,l,ic,isOn(v))).join("");
+  return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · ${esc(termName())}</small></span></div>
+   <button class="nv ux-close" data-act="nav" aria-label="Close menu">${ICON.out}<span>Close menu</span></button>
+   <div class="grp">Course</div>${course}
+   <div class="grp">Practice</div>${prac}
+   <div class="grp">Help</div>${help}
+   <span class="grow"></span>
+   <button class="nv" data-act="tour">${ICON.info}<span>Reviewer tour</span></button>
+   <button class="nv" data-act="about">${ICON.info}<span>About this prototype</span></button>
+   <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>${has("aikey")?item("aikey",lab("aikey"),"settings",ST.view==="aikey"):""}
+   <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;};
+
+/* ---- staff menus: the work first, then what supports it ---- */
+const STAFF_ORDER={
+  ta:[["queue","Grading queue"],["roster","My students"],["risk","Students to check on"],["activity","Class activity"],["pinsights","Prompt insights"],["discuss","Study Pod"],["tahome","Overview"],["tutor","Preview student content"]],
+  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["planner","Course plan"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
+const _uxSide=sideNav;
+sideNav=function(){const p=PERSONAS[ST.persona];if(!p||ST.persona==="student")return _uxSide();
+  const order=STAFF_ORDER[ST.persona]||[];const has=id=>id==="signoff"||p.nav.some(n=>n[0]===id);const icon=id=>(p.nav.find(n=>n[0]===id)||[])[2]||(id==="signoff"?"calib":"info");
+  const signOn=ST.view==="queue"&&ST.qf&&ST.qf.status==="faculty";
+  const main=order.filter(([v])=>has(v)).map(([v,l])=>{const on=v==="signoff"?signOn:(ST.view===v&&!(v==="queue"&&signOn));
+    return `<button class="nv ${on?"on":""}" ${v==="signoff"?'data-signoffview="1"':`data-v="${v}"`} ${on?'aria-current="page"':""}>${ICON[icon(v)]||ICON.info}<span>${l}</span></button>`;}).join("");
+  const rest=p.nav.filter(n=>!order.some(o=>o[0]===n[0])&&n[0]!=="features").map(([v,l,ic])=>`<button class="nv ${ST.view===v?"on":""}" data-v="${v}" ${ST.view===v?'aria-current="page"':""}>${ICON[ic]||ICON.info}<span>${l}</span></button>`).join("");
+  return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · ${esc(termName())}</small></span></div>
+   <button class="nv ux-close" data-act="nav" aria-label="Close menu">${ICON.out}<span>Close menu</span></button>
+   ${main}${rest}
+   <span class="grow"></span>
+   ${UX.live()?"":`<button class="nv" data-v="features">${ICON.skills}<span>Features</span></button>`}
+   <button class="nv" data-act="tour">${ICON.info}<span>Reviewer tour</span></button>
+   <button class="nv" data-act="about">${ICON.info}<span>About this prototype</span></button>
+   <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>
+   <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;};
+
+/* ---- top bar: a labeled Menu button; the page's own heading carries the title ---- */
+topBar=function(title){const p=ST.persona,student=p==="student",xp=myXP();
+  return `<button class="menu ux-menu" data-act="nav" aria-controls="side" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button><h1 class="ux-bartitle">${esc(title)}</h1><span class="end">${student?`<span class="pill keep ux-xp" title="Practice XP is for fun and never counts toward your grade">${xp} practice XP</span>`:""}<button class="pill g ux-weekpill" data-go='{"view":"week","week":${NOW}}'${student?"":" disabled"}>Week ${NOW} of 14</button></span>`;};
+/* the sidebar is always there on wide screens, except beside the reader and the lab, which need the width */
+syncSidebar=function(){const student=ST.persona==="student",wide=!compactNavigation.matches;
+  const collapsed=wide&&["tutor","lab"].includes(ST.view)&&!document.body.classList.contains("navopen");
+  document.body.classList.toggle("student-navigation",student);document.body.classList.toggle("sidebar-collapsed",collapsed);
+  document.body.classList.toggle("ux-collapsible",!wide||collapsed||["tutor","lab"].includes(ST.view));
+  const open=document.body.classList.contains("navopen");const side=$("#side");
+  if(side){if(!wide||["tutor","lab"].includes(ST.view)){side.inert=!open;side.setAttribute("aria-hidden",String(!open));}else{side.inert=false;side.removeAttribute("aria-hidden");}}
+  const m=$(".ux-menu");if(m){m.setAttribute("aria-expanded",String(open));m.querySelector("span").textContent=open?"Close":"Menu";}
+  const main=$(".main");if(main)main.inert=open&&!wide;};
+function uxOpenMenu(){document.body.classList.add("navopen");syncSidebar();const f=$("#side [aria-current=page]")||$("#side .nv:not(.ux-close)");if(f)f.focus();}
+function uxCloseMenu(back){document.body.classList.remove("navopen");syncSidebar();if(back){const m=$(".ux-menu");if(m)m.focus();}}
+/* our own handler runs first; it replaces the old minimize/restore toggles */
+document.addEventListener("click",e=>{const t=e.target.closest('[data-act="nav"]');if(!t)return;e.stopImmediatePropagation();
+  if(document.body.classList.contains("navopen"))uxCloseMenu(true);else uxOpenMenu();},true);
+document.addEventListener("keydown",e=>{if(!document.body.classList.contains("navopen"))return;
+  if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();uxCloseMenu(true);return;}
+  if(e.key==="Tab"){const f=[...document.querySelectorAll("#side button:not([disabled]),#side a[href]")].filter(x=>x.offsetParent!==null);if(!f.length)return;
+    const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}},true);
+compactNavigation.addEventListener("change",()=>uxCloseMenu(false));
+
+/* =================== student Home: this week, the next step, work and feedback =================== */
+vHome=function(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(NOW);
+  const G=((window.CAI_BOOT&&window.CAI_BOOT.grades)||[]);const rel=G.filter(g=>g.status==="released").sort((a,b)=>String(b.releasedAt||"").localeCompare(String(a.releasedAt||"")));
+  const waiting=G.filter(g=>g.status!=="released").length;
+  const missed=LESSONS.filter(x=>x.w<NOW&&!weekState(x.w).done).slice(-3);
+  const nextHTML=nx?`<div class="ux-next"><span class="ux-k">Next step · ${STEP_NAME[nx[1]]}</span><b>${esc(actSet(nx[0]).title||nx[2])}</b>
+      <button class="btn" ${stepOpen(nx)}>${STEP_VERB[nx[1]]}</button></div>`
+    :`<div class="ux-next"><span class="ux-k">This week</span><b>All four steps are done.</b>${NOW<14?`<button class="btn alt" data-go='{"view":"week","week":${NOW+1}}'>Preview week ${NOW+1}</button>`:""}</div>`;
+  const fb=UX.live()
+    ?(rel.length?`<p><b>Week ${rel[0].week} feedback is ready.</b> ${rel.length} released${waiting?`, ${waiting} waiting for review`:""}.</p>`
+      :`<p>${waiting?`${waiting} submission${waiting>1?"s":""} waiting for review. Feedback shows up here when it's released.`:"No feedback yet. It shows up here when your TA releases it."}</p>`)
+    :`<p>Scores and TA comments for weeks you submitted.</p>`;
+  return `<div class="page ux-home">
+   <h2 class="sr-only">Home</h2>
+   <section class="ux-today" aria-labelledby="uxToday">
+    <p class="ux-k">CAI 3801 · ${esc(termName())}</p>
+    <h3 id="uxToday">Week ${NOW} of 14: ${esc(l.t)}</h3>
+    <p class="ux-meta">${ws.n} of ${ws.of} steps done${due?` · due ${esc(due)}`:""}</p>
+    <ol class="ux-steps" aria-label="This week's steps">${l.acts.map(a=>`<li><button ${stepOpen(a)}><span class="ux-sn">${STEP_NAME[a[1]]}</span>${stateChip(stepState(a))}</button></li>`).join("")}</ol>
+    ${nextHTML}
+    <button class="link ux-open-week" data-go='{"view":"week","week":${NOW}}'>Open the full week ${NOW} page</button>
+   </section>
+   <div class="ux-two">
+    <section class="card" aria-labelledby="uxFb"><h3 id="uxFb">Grades &amp; feedback</h3>${fb}<button class="btn sm ${rel.length||!UX.live()?"":"alt"}" data-v="grades">${rel.length?"Read your feedback":"Open grades & feedback"}</button></section>
+    ${missed.length?`<section class="card" aria-labelledby="uxMiss"><h3 id="uxMiss">Catch up</h3><p class="small soft">Earlier weeks with steps left. Each opens at the step you stopped on.</p>
+      <ul class="ux-catch">${missed.map(x=>{const a=nextStep(x.w);return `<li><span>Week ${x.w}: ${esc(x.t)} <span class="soft small">· ${weekState(x.w).n} of 4</span></span><button class="btn sm alt" ${a?stepOpen(a):`data-go='{"view":"week","week":${x.w}}'`}>Resume</button></li>`;}).join("")}</ul></section>`
+     :`<section class="card"><h3>Caught up</h3><p class="small">Every earlier week is done. Past weeks and feedback stay open in the schedule.</p><button class="btn sm alt" data-v="lessons">Schedule</button></section>`}
+   </div>
+   ${courseMap()}
+   <details class="course-progress"><summary>Practice XP, badges and skills <span class="soft small">(not part of your grade)</span></summary>${uxProgress()}</details></div>`;};
+function uxProgress(){const xp=myXP(),lv=level(xp),earned=BADGES.filter(b=>b.test());
+  return `<div class="grid2"><section class="card"><div class="hd"><h3>Next practice</h3></div><div class="recs">${myRecs().map((r,i)=>`<div class="rec"><span class="n">${i+1}</span><span><b>${esc(r.title)}</b><small>${esc(r.why)}</small></span><button class="btn sm alt act" data-go='${esc(JSON.stringify(r.go))}'>Go</button></div>`).join("")||emptyHTML("You are all caught up. Nice.")}</div></section>
+   <section class="card"><div class="hd"><h3>Practice XP: level ${lv.n}</h3><span class="small soft">${lv.into} / 500</span></div><div class="xpbar"><i style="width:${lv.into/5}%"></i></div>
+    <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span>Practice XP</span><b>${xp}</b></div><div class="stat"><span>Week streak</span><b>${weekStreak()}</b></div><div class="stat"><span>Badges</span><b>${earned.length}/${BADGES.length}</b></div></div>
+    <p class="tiny soft">Three different things: <b>grades</b> come from your TA, <b>participation points</b> from reading and checks, and <b>practice XP</b> is only for practice. Only you see your XP.</p></section></div>`;}
+/* the course map: four stages, each week's state, the lab and the final demo marked */
+function courseMap(){return `<section class="ux-map" aria-labelledby="uxMap"><h3 id="uxMap">How the course builds</h3>
+  <p class="small soft">Each stage uses the one before it. Week 12's Discount Desk lab and the week 14 final demo put it all together.</p>
+  <ol class="ux-phases">${PHASES.map(ph=>`<li class="ux-phase"><h4>${esc(ph.n)} <span class="soft small">· weeks ${ph.w[0]}–${ph.w[ph.w.length-1]}</span></h4><p class="small soft">${esc(ph.d)}</p>
+   <ul>${ph.w.map(w=>{const x=LV(w),s=weekState(w),tag=w===12?"Lab":w===14?"Final":"";const st=s.done?["done","Done"]:w===NOW?["now","This week"]:s.n?["draft",s.n+" of 4"]:w<NOW?["todo","Not started"]:["later","Coming up"];
+     return `<li><button class="ux-wk ${w===NOW?"now":""}" data-go='{"view":"week","week":${w}}' ${w===NOW?'aria-current="date"':""}><span class="ux-wn">Week ${w}${tag?` <b class="ux-tag">${tag}</b>`:""}</span><span class="ux-wt">${esc(x.t)}</span>${stateChip(st)}</button></li>`;}).join("")}</ul></li>`).join("")}</ol></section>`;}
+
+/* =================== the week page: objective, work, rule, deliverable and state at a glance =================== */
+vWeek=function(){const w=ST.week||NOW,l=LV(w),nx=nextStep(w),ws=weekState(w),due=dueText(w),apply=l.acts[2],ar=actRule(apply[0],apply[1]);
+  const ph=PHASE_OF(w);
+  return `<div class="page ux-week">
+   <nav class="ux-crumb" aria-label="Breadcrumb"><button class="link" data-v="lessons">Schedule</button> <span aria-hidden="true">›</span> <span>${esc(ph?ph.n:"")}</span></nav>
+   <h2>Week ${w}: ${esc(l.t)}</h2>
+   <dl class="ux-facts">
+    <div class="ux-goal"><dt>By the end of the week you can</dt><dd>${esc(WEEK_GOAL[w]||"")}</dd></div>
+    <div><dt>Deliverable</dt><dd>${esc(actSet(apply[0]).title||apply[2])}</dd></div>
+    <div><dt>AI use on the assignment</dt><dd><span class="airule ${AI_CLS[ar]}">${esc(AI_LABEL[ar])}</span></dd></div>
+    ${due?`<div><dt>Due</dt><dd>${esc(due)}</dd></div>`:""}
+    <div><dt>Progress</dt><dd>${ws.n} of ${ws.of} steps${ws.done?" · complete":""}</dd></div>
+   </dl>
+   ${weekDone(w)}
+   <section aria-labelledby="uxReq"><h3 id="uxReq">Required: four steps, in order</h3>
+    ${nx&&!ws.done?`<p class="ux-nextline"><span>Next: <b>${STEP_NAME[nx[1]]}</b>, ${esc(actSet(nx[0]).title||nx[2])}</span> <button class="btn sm" ${stepOpen(nx)}>${STEP_VERB[nx[1]]}</button></p>`:""}
+    <div class="acts">${l.acts.map((a,i)=>actRow(l,a,i,i===l.acts.indexOf(nx))).join("")}</div></section>
+   ${weekPractice(w)?`<section aria-labelledby="uxOpt"><h3 id="uxOpt">Optional practice</h3>${weekPractice(w)}</section>`:""}
+   <details class="week-extra"><summary>Skills this week builds</summary><div class="chips">${l.comps.map(compChip).join(" ")}${l.ag.map(a=>`<span class="chip">${esc(AGN[a])}</span>`).join("")}</div></details>
+   <div class="ux-pager">${w>1?`<button class="btn alt" data-go='{"view":"week","week":${w-1}}'>← Week ${w-1}</button>`:""}${w<14?`<button class="btn alt" data-go='{"view":"week","week":${w+1}}'>Week ${w+1} →</button>`:""}</div></div>`;};
+/* each step row shows its real state (draft, submitted, in review, feedback ready) */
+const _uxActRow=actRow;
+actRow=function(l,a,i,next){const h=_uxActRow(l,a,i,next);const st=stepState(a);
+  return h.replace(/<span class="xp">\+\d+ XP<\/span>/,()=>stateChip(st)+(st[0]==="rel"?`<button class="link small" data-v="grades">See feedback</button>`:""))
+    .replace(' · done</small>',"</small>").replace(/<span class="t">/,`<span class="t" id="act-${a[0]}">`);};
+/* a check that exposes a gap points to a practice task for it */
+const _uxPanel=actPanel;
+actPanel=function(l,a){const h=_uxPanel(l,a);if(a[1]!=="practice")return h;const q=ST.quiz["w"+l.w];
+  return q&&!q.ok&&(q.tries||1)>=(actSet(`w${l.w}-practice`).attempts||2)?h.replace('<div class="row">',`<div class="row"><button class="btn sm" data-v="review">Practice this idea again</button>`):h;};
+/* after a step is saved or submitted, the next one is one click away */
+const _uxFinish=finishActivity;
+finishActivity=function(d){const w=+d.id.split("-")[0].slice(1);_uxFinish(d);const nx=nextStep(w);
+  setTimeout(()=>{const b=nx?document.querySelector(`.ux-nextline .btn`):document.querySelector(".wdone .btn");if(b)b.focus();},40);};
+
+/* schedule: due dates only when set; every past week stays one click away */
+const _uxLessons=vLessons;
+vLessons=function(){return _uxLessons().replace(/<span class="sdue">Due ([^<]*)<\/span>/g,(m,d)=>{if(!UX.live())return m;return "";})
+  .replace(/(<button class="srow[^>]*data-go='\{"view":"week","week":(\d+)\}'[^>]*>[\s\S]*?)(<span class="ws)/g,(m,pre,w,ws)=>{const t=dueText(+w);return UX.live()&&t?pre+`<span class="sdue">Due ${esc(t)}</span>`+ws:pre+ws;});};
+
+/* returning from a reading lands on the same step of the week */
+document.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o&&ST.view==="week"){UX.restore=o.dataset.open;}
+  if(e.target.closest("[data-back]")&&UX.restore){const id=UX.restore;UX.restore=null;
+    setTimeout(()=>{const t=document.getElementById("act-"+id);const b=t&&t.closest(".act")&&t.closest(".act").querySelector("button[data-open]");if(t)t.scrollIntoView({block:"center"});if(b)b.focus({preventScroll:true});},60);}},true);
+
+/* =================== staff: sign-off in the review panel, focus that follows the work =================== */
+const _uxQueue=vQueue;
+vQueue=function(){let h=_uxQueue();const sel=ST.queue&&ST.queue.find(s=>s.id===ST.sel);
+  h=h.replace(/class="qi sel"/,'class="qi sel" aria-current="true"').replace(/<div class="hd"><h3>/,'<div class="hd"><h3 id="qpanel" tabindex="-1">');
+  const fac=UX.role()==="faculty";
+  if(fac&&ST.qf&&ST.qf.status==="faculty")h=h.replace("<h2>Grading queue</h2>","<h2>Awaiting sign-off</h2>");
+  h=h.replace(/Sent to Dr\. Uddin: ([^<]*)/,(m,why)=>fac&&sel?`Sent to you: ${why}. Check the scores and feedback, then release it.</span><button class="btn" data-signoff="${esc(sel.id)}" aria-label="Sign off and release ${esc(sel.name)}'s grade">Sign off and release</button><span>`:`Waiting for ${esc(UX.instructor())}: ${why}`);
+  if(sel&&sel.week)h=h.replace(/(<h3 id="qpanel"[^>]*>[^<]*<\/h3>)/,`$1<span class="small ux-qwork">Week ${sel.week}: ${esc((/-lab$/.test(sel.key||"")?"Discount Desk lab memo":(actSet((LV(sel.week)||{acts:[[],[],["",""]]}).acts[2][0]).title||(LV(sel.week)||{acts:[[],[],[0,0,""]]}).acts[2][2])))}</span>`);
+  return h;};
+const _uxCalib=vCalib;
+vCalib=function(){return _uxCalib().replace(/<button class="btn sm" data-signoff="([^"]+)">Sign off<\/button>/g,(m,id)=>`<button class="btn sm" data-qopen="${id}">Review and sign off</button>`);};
+function uxOpenInQueue(id,status){ST.qf=Object.assign(ST.qf||{sec:"all",ta:"all",sort:"conf",q:"",todo:false},{status:status||"faculty",q:"",week:"all",sec:"all"});if(id)ST.sel=id;UX.focusPanel=true;go("queue");}
+document.addEventListener("click",e=>{
+  const q=e.target.closest("[data-qopen]");if(q){e.stopImmediatePropagation();uxOpenInQueue(q.dataset.qopen,"faculty");return;}
+  const sv=e.target.closest("[data-signoffview]");if(sv){e.stopImmediatePropagation();uxOpenInQueue(null,"faculty");return;}
+  const qa=e.target.closest("[data-qfocus]");if(qa){e.stopImmediatePropagation();uxOpenInQueue(null,qa.dataset.qfocus);return;}
+  if(e.target.closest("[data-sel],#confirm,#confirmStay,#acceptAI,[data-signoff]")&&ST.view==="queue")UX.focusPanel=true;
+  if(e.target.closest("[data-sel],#confirm,#confirmStay,#acceptAI,[data-signoff],[data-qopen],[data-signoffview],[data-qfocus]"))UX.focusUntil=Date.now()+4000;
+  if(e.target.closest('[data-v="queue"]')&&ST.qf&&ST.qf.status==="faculty"&&UX.role()==="ta")ST.qf.status="todo";},true);
+/* faculty overview: what needs the professor, as links */
+const _uxFac=vFacHome;
+vFacHome=function(){const S=(window.CAI_BOOT&&window.CAI_BOOT.snapshot&&window.CAI_BOOT.snapshot.subStats)||null;
+  const signN=S?S.faculty:ST.queue.filter(s=>s.status==="faculty").length,appN=S?S.appeals:(typeof openAppeals==="function"?openAppeals().length:0),todoN=S?S.todo:ST.queue.filter(s=>s.status==="ai_suggested").length;
+  const box=`<section class="card ux-needs" aria-labelledby="uxNeeds"><h3 id="uxNeeds">Needs you</h3><ul>
+   <li><button class="btn ${signN?"":"alt"}" data-qfocus="faculty">${signN} awaiting sign-off</button></li>
+   <li><button class="btn alt" data-qfocus="appeal">${appN} review request${appN===1?"":"s"}</button></li>
+   <li><button class="btn alt" data-qfocus="todo">${todoN} not yet reviewed</button></li>
+   <li><button class="btn alt" data-v="${UX.live()?"roster":"planner"}">${UX.live()?"Roster &amp; invitations":"Course plan"}</button></li></ul></section>`;
+  return _uxFac().replace('<div class="stats">',()=>box+'<div class="stats">');};
+const _uxTa=vTaHome;
+vTaHome=function(){return _uxTa().replace('<button class="btn alt" data-v="risk">Students to check on</button>',m=>m+(UX.live()?'<button class="btn alt" data-v="roster">My students</button>':""));};
+
+/* =================== every page: a title, a main landmark, a single visible heading, focus =================== */
+const UX_TITLES={signoff:"Awaiting sign-off",roster:"Roster",discuss:"Study Pod",help:"Help",aikey:"Account & AI key"};
+function uxTitle(){if(ST.view==="week")return `Week ${ST.week||NOW}`;if(ST.view==="queue"&&ST.qf&&ST.qf.status==="faculty"&&UX.role()==="faculty")return "Awaiting sign-off";return TITLES[ST.view]||UX_TITLES[ST.view]||"Home";}
+const _uxRender=render;
+render=function(){const hadPanel=document.activeElement&&document.activeElement.id==="qpanel";if(ST.persona&&!UX.hashDone){const v0=ST.view,w0=ST.week;uxHashStart();if(ST.view!==v0||ST.week!==w0){setTimeout(()=>render(),0);}}_uxRender();if(!ST.persona){document.title="Sign in · CAI 3801 Studio";return;}
+  const t=uxTitle();document.title=`${t} · CAI 3801 Studio`;
+  /* the bar title is visible only where the page has no heading of its own (the reader and the lab) */
+  const h2=$("#view:not(.hidden) .page>h2");const bt=$(".ux-bartitle");if(bt){bt.classList.toggle("sr-only",!!h2);if(h2&&bt.textContent.trim()===h2.textContent.trim())h2.setAttribute("aria-hidden","false");}
+  if(ST.view==="queue"&&(hadPanel||UX.focusPanel||Date.now()<(UX.focusUntil||0))){const p=$("#qpanel");const typing=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if(p&&!typing){const first=UX.focusPanel;UX.focusPanel=false;if(first||!hadPanel)p.scrollIntoView({block:compactNavigation.matches?"start":"nearest"});p.focus({preventScroll:true});}}};
+/* the address follows the page, so Back works and a page can be bookmarked */
+const UX_ROUTE_OK=v=>!!(TITLES[v]||UX_TITLES[v]);
+const _uxGo=go;
+go=function(v,extra){_uxGo(v,extra);const hash="#"+(v==="week"?"week-"+(ST.week||NOW):v);if(location.hash!==hash&&!UX.popping)try{history.pushState({v,week:ST.week},"",hash);}catch(e){}};
+window.addEventListener("popstate",()=>{const m=/^#([a-z]+)(?:-(\d+))?$/.exec(location.hash);if(!m||!ST.persona)return;const v=m[1]==="week"?"week":m[1];if(!UX_ROUTE_OK(v))return;
+  UX.popping=true;try{go(v,v==="week"?{week:+m[2]||NOW}:{});}finally{UX.popping=false;}});
+/* opening a bookmarked address: applied once, at the first render, after the account is known */
+function uxHashStart(){if(UX.hashDone)return;UX.hashDone=true;const m=/^#([a-z]+)(?:-(\d+))?$/.exec(location.hash);if(!m||!ST.persona)return;const v=m[1];
+  if(v==="week"&&+m[2]>=1&&+m[2]<=14&&ST.persona==="student"){ST.view="week";ST.week=+m[2];}
+  else if(UX_ROUTE_OK(v)&&PERSONAS[ST.persona].nav.some(n=>n[0]===v))ST.view=v;}
+/* written work is kept as a draft while the student types, so a refresh or a dropped connection loses nothing */
+const _uxBind=bindView;
+bindView=function(){_uxBind();const w=$(".work");if(w&&!w.hasAttribute("tabindex")){w.tabIndex=0;w.setAttribute("role","region");w.setAttribute("aria-label","Student submission");}
+  const tx=$("#txt"),sv=$("[data-savetxt]");if(!tx||!sv)return;const id=sv.dataset.savetxt;const prev=tx.oninput;
+  tx.oninput=e=>{if(prev)prev(e);clearTimeout(UX.dt);if(ST.done[id])return;UX.dt=setTimeout(()=>{ST.reflect[id]=tx.value;save();const wc=$("#wc");
+    if(wc&&tx.value.trim())wc.textContent=words(tx.value)+" words · draft saved "+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});},700);};};
+/* status messages: one live region that is always in the page, so screen readers announce every toast */
+const _uxToast=toast;
+toast=function(t){_uxToast(t);const el=document.querySelector(".toast");if(el)el.removeAttribute("role");const live=document.getElementById("uxLive");
+  if(live){live.textContent="";setTimeout(()=>{live.textContent=String(t);},60);}};
+/* the reader has its own address too, so Back returns to the page it was opened from */
+const _uxRead=openReading;
+openReading=function(h){_uxRead(h);if(!UX.popping&&location.hash!=="#tutor")try{history.pushState({v:"tutor"},"","#tutor");}catch(e){}};

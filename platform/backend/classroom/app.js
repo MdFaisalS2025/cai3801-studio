@@ -140,10 +140,23 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const notePrefs = (u) => ({ push: !!u.notify?.push, quiet: u.notify?.quiet !== false, tone: u.notify?.tone === 'plain' ? 'plain' : 'playful', mute: u.notify?.mute || [] });
   const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, classId: u.classId, section: u.section || null, sections: u.sections || [], promptConsent: typeof u.promptConsent === 'boolean' ? u.promptConsent : null, notify: notePrefs(u) });
   async function classOf(u) { return u.classId ? store.get('classes', u.classId) : null; }
+  // { "1": "2026-08-30", ... }: week numbers 1 to 14, real calendar dates; anything else is dropped.
+  const cleanDues = (d) => {
+    const out = {};
+    if (!d || typeof d !== "object" || Array.isArray(d)) return out;
+    for (const [k, v] of Object.entries(d)) {
+      const w = Number(k);
+      if (!Number.isInteger(w) || w < 1 || w > 14 || typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) continue;
+      const t = new Date(v + "T00:00:00Z");
+      if (Number.isNaN(+t) || t.toISOString().slice(0, 10) !== v) continue;
+      out[w] = v;
+    }
+    return out;
+  };
   const publicClass = (c, staff) => c && ({
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, now: weekOf(c.termStart),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
-    acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT,
+    acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT, dues: c.dues || {},
     ...(staff ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
   });
 
@@ -838,6 +851,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (/^\d{4}-\d{2}-\d{2}$/.test(req.body.termStart || '')) c.termStart = req.body.termStart;
     if (req.body.name) c.name = str(req.body.name, 120);
     if (req.body.sections !== undefined) { const secs = cleanSections(req.body.sections); if (!secs) throw bad('Add at least one section.'); c.sections = secs; }
+    // Due dates are optional, one per week. Students only see a due date the instructor set.
+    if (req.body.dues !== undefined) c.dues = cleanDues(req.body.dues);
     if (req.body.participation !== undefined) { c.participation = cleanParticipation(req.body.participation, c.participation || PART_DEFAULT); totalsCache.delete(c.id); }
     await store.put('classes', c.id, c);
     dropSnap(c.id);
@@ -1267,6 +1282,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   const gradeView = (s) => ({
     key: s.key, week: s.week, submittedAt: s.submittedAt, status: s.status === 'released' ? 'released' : 'pending', text: s.text,
+    // what the student sees: received (nobody has looked yet), review (a person or the AI first pass has it), released
+    stage: s.status === 'released' ? 'released' : s.status === 'submitted' ? 'received' : 'review',
     ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s.key), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null,
       auto: /-lab$/.test(s.key) ? { pts: s.checks?.objective?.pts || 0, max: LAB_AUTO_MAX, items: (s.checks?.items || []).filter((i) => i.auto).map(({ label, pts, max, note }) => ({ label, pts, max, note })) } : null } : {}), appeal: s.appeal || null,
   });

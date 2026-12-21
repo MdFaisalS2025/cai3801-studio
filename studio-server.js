@@ -20,6 +20,9 @@ if(SRV)(function(){
   const VIEWS=new Set(PERSONAS[ROLE].nav.map(n=>n[0]).concat(ROLE==="student"?["prompt","trainer","agent","role","verify","lab","week","build","myprompts","myactivity","library","review"]:[]));
   ST=Object.assign({view:PERSONAS[ROLE].nav[0][0],week:NOW,done:{},quiz:{},reflect:{},events:[],queue:[],settings:{llm:"server",mcp:{}},opened:{},sel:null,seenStart:false},SRV.state.studio||{},{persona:ROLE,seeded:true,queueV2:1,queue:[]});
   if(!VIEWS.has(ST.view)&&ST.view!=="tutor")ST.view=PERSONAS[ROLE].nav[0][0];
+  /* Work the server has is submitted, even if this browser's last progress save never arrived. */
+  if(ROLE==="student")(SRV.grades||[]).forEach(g=>{ST.done[g.key]=true;ST.reflect=ST.reflect||{};
+    if(/-(build|reflect)$/.test(g.key)&&g.text&&!String(ST.reflect[g.key]||"").trim())ST.reflect[g.key]=String(g.text).split("\n\n---\n")[0];});
 
   /* ---- saving: to the server, never to this browser (shared computers) ----
      Each save says which revision it builds on. If another tab or device saved since, the server refuses
@@ -87,7 +90,9 @@ if(SRV)(function(){
      ${c.agent&&c.agent.length?`<details><summary class="small"><b>Agent decisions</b> (${c.agent.filter(a=>a.you===a.policy).length} of ${c.agent.length} match the policy)</summary><div class="tw"><table class="t"><tr><th>Request</th><th>Agent</th><th>Student</th><th>Policy</th></tr>${c.agent.map(a=>`<tr><td class="small">${esc(a.sub)} ${Math.round(a.req*100)}%${a.trap?` <span class="tiny soft">· ${esc(a.trap)}</span>`:""}</td><td class="small">${esc(a.agent||"–")}</td><td class="small ${a.you===a.policy?"ok":"bad"}">${esc(a.you||"undecided")}</td><td class="small">${esc(a.policy)}</td></tr>`).join("")}</table></div></details>`:""}
      <p class="small soft">Judgment items for you: ${man.map(i=>esc(i.label)+" ("+i.max+")").join(", ")}. Score them with the rubric below.</p>
      ${q.history&&q.history.length>1?`<details><summary class="tiny soft">History</summary><ul class="tiny">${q.history.map(h=>`<li>${esc(new Date(h.at).toLocaleString())}: ${esc(h.action)}${h.name?" · "+esc(h.name):""}</li>`).join("")}</ul></details>`:""}</div>`;}
-  let snapAt=Date.now();
+  let snapAt=Date.now(),staleAt=0;
+  /* A submission this page can't open or grade any more (moved to another section, or changed): reload the class data, at most every 10 seconds. */
+  function staleQueue(){if(Date.now()-staleAt<10000)return;staleAt=Date.now();refreshSnap(true);}
   function applySnapshot(S){SRV.snapshot=S;snapAt=Date.now();SRV.class=S.class;
     const real=S.students.filter(s=>!s.disabled).map(s=>{const weeks=padWeeks(s.weeks);return {id:s.id,name:s.name,email:s.email,weeks,lastActive:s.lastActive,tutorQ:s.tutorQ,
       missed:weeks.slice(Math.max(0,joinWeek(s.createdAt)-1),NOW-1).filter(x=>x<2).length,drop:0,lastSeen:s.lastSeen,createdAt:s.createdAt,comps:compsFrom(weeks,w=>s.quiz["w"+w+"-practice"])};});
@@ -109,7 +114,7 @@ if(SRV)(function(){
   qApprove=async function(advance,useAI){const sel=ST.queue.find(s=>s.id===ST.sel);const fb=$("#fb").value.trim();
     if(fb.length<10){toast("Add feedback first. Tap a chip to start.");$("#fb").focus();return;}
     const scores={};if(useAI)sel.crit.forEach(c=>{scores[c.id]=c.ai;});else document.querySelectorAll("[data-score]").forEach(i=>{scores[i.dataset.score]=clamp(parseInt(i.value)||1,1,5);});
-    const r=await post(`/subs/${encodeURIComponent(sel.id)}/review`,{scores,comment:fb,acceptedAI:!!useAI,rev:sel.rev});if(!r){sel._full=false;render();return;}
+    const r=await post(`/subs/${encodeURIComponent(sel.id)}/review`,{scores,comment:fb,acceptedAI:!!useAI,rev:sel.rev});if(!r){sel._full=false;render();staleQueue();return;}
     Object.assign(sel,subToQ(r.sub));toast(sel.status==="faculty"?"Sent to faculty: "+sel.why:"Approved and released to the student");
     if(advance){const l=qList();const i=l.findIndex(s=>s.id===sel.id);const next=l.slice(i+1).concat(l.slice(0,i)).find(s=>s.status==="ai_suggested");if(next)ST.sel=next.id;}
     save();render();};
@@ -156,12 +161,12 @@ SUBMISSION:
   const _vTaHome=vTaHome;vTaHome=()=>_vTaHome().replace("Hi Alex","Hi "+esc(FIRST)).replace("Week 11 brief. AI scored first; you decide.","Weekly submissions. Run the AI first pass if you like; you decide.");
   const _vP=vPInsights;vPInsights=()=>_vP().replace(/Simulated class data, plus Maya's real prompts from this browser\./,"Real prompts from your class.").replace(/; Maya fact-checked [^<`]*/,"").replace(/Maya: \d+ disclosures?[^<]*/,"See each student's drill-down");
   const _vQ=vQueue;vQueue=function(){if(!ST.queue.length)return `<div class="page"><h2>Grading queue</h2><section class="card"><p>No submissions yet. When students submit their weekly work, it shows up here.</p><button class="btn sm alt" data-srefresh>Check again</button></section></div>`;
-    let h=_vQ().replace(/Week 11 · Design brief: workflow or agent\? · /,"Weekly submissions · ").replace(/ <span class="tiny soft">\(\)<\/span>/g,"");
+    let h=_vQ().replace(/Week 11 · Design brief: workflow or agent\? · /,"Weekly submissions · ").replace(">Simulated AI scores. ",(ST.queue.find(s=>s.id===ST.sel)||{}).noAI?">No AI first pass yet; score it yourself. ":">AI first pass scores. ").replace(/ <span class="tiny soft">\(\)<\/span>/g,"");
     /* Graded work arrives without its text (keeps the class data small); fetch it when opened. */
     const sel=ST.queue.find(s=>s.id===ST.sel);
     if(sel&&sel.text==null)h=h.replace('<div class="work"></div>','<div class="work soft">Loading the submission…</div>');
     // Opening a submission fetches its full record: text, lab case and checks, history and revision.
-    if(sel&&!sel._full&&!sel._loading){sel._loading=true;call("GET",`/subs/${encodeURIComponent(sel.id)}`).then(r=>{sel._loading=false;if(r){const keep={comment:sel.comment};Object.assign(sel,subToQ(r.sub),sel.status==="released"?{}:keep,{_full:true});if(ST.view==="queue")render();}});}
+    if(sel&&!sel._full&&!sel._loading&&!sel._failed){sel._loading=true;call("GET",`/subs/${encodeURIComponent(sel.id)}`).then(r=>{sel._loading=false;if(!r){sel._failed=true;staleQueue();return;}if(r){const keep={comment:sel.comment};Object.assign(sel,subToQ(r.sub),sel.status==="released"?{}:keep,{_full:true});if(ST.view==="queue")render();}});}
     if(sel)h=h.replace(/<div class="work( soft)?">/,m=>labEvidence(sel)+m);
     return h;};
   const _vSkills=vSkills;vSkills=()=>_vSkills().replace("Solid: you. Dashed: class average.","Built from your practice sets and weekly work.");
@@ -558,7 +563,7 @@ SUBMISSION:
       const student=SRV.snapshot.students.find(x=>x.id===t.dataset.rsec);
       t.disabled=true;
       const r=await post(`/students/${encodeURIComponent(t.dataset.rsec)}/section`,{section:t.value});
-      if(r){if(student)student.section=t.value;toast("Section updated");}
+      if(r){if(student)student.section=t.value;toast("Section updated");const id=t.dataset.rsec;refreshSnap(true).then(()=>{const el=document.querySelector(`[data-rsec="${CSS.escape(id)}"]`);if(el)el.focus();});}
       else if(student){t.value=student.section;}
       t.disabled=false;return;
     }

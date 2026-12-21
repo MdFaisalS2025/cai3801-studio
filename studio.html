@@ -126,6 +126,8 @@ body.out .side{display:none}
 @keyframes npopin{from{opacity:0;transform:translateY(16px) scale(.96)}}
 @media (prefers-reduced-motion:reduce){.npop{animation:none}}
 @media (max-width:480px){.bar{gap:8px;padding:0 12px}.bar h1{white-space:nowrap;font-size:18px}.bar .end{gap:6px}.bar .end .pill,.bar .end .btn{white-space:nowrap;font-size:13px}.bar .end .lvl{display:none}.bar .end .pill.g:last-child{display:none}}
+/* a long page title gives way so the bell and XP stay on screen on a phone */
+@media (max-width:480px){.bar h1{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.bar .end{flex:none}}
 .mission{border:1.5px solid var(--usf);border-left-width:6px;border-radius:12px;padding:14px 16px;background:color-mix(in srgb,var(--lime) 14%,var(--sheet));display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
 .mhead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}.mcase{font-weight:700;color:var(--usf)}.mmsg{margin:0;font-size:16px;line-height:1.5;font-style:italic}
 .dotsays{display:flex;gap:10px;align-items:flex-start;border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px}.dotsays.reply{border-style:solid;border-color:var(--usf)}
@@ -812,7 +814,7 @@ body.student-ui,.student-ui .side,.student-ui .bar{background-image:none}
 .course-home{max-width:1120px;margin-inline:auto}
 .course-cover{background:#06563f;color:#fff;padding:clamp(22px,4vw,48px);border-radius:14px}
 .course-cover p{margin:0 0 8px;color:#c5e7d8}
-.course-cover h2{font-size:clamp(26px,4vw,42px);line-height:1.12;margin:0 0 20px}
+.course-cover h2{color:#fff;font-size:clamp(26px,4vw,42px);line-height:1.12;margin:0 0 20px}
 .course-cover .btn{background:white;color:#06563f;border:1px solid white;box-shadow:none}
 .course-weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
 .course-week{display:grid;align-content:start;gap:5px;min-height:100px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--sheet);color:var(--ink);text-align:left}
@@ -3461,7 +3463,8 @@ const NUDGES={
   playful:["{review} questions you missed are back for a rematch. Two minutes?","Rematch time: {review} earlier questions are waiting. Getting them right now is how they stick."],
   plain:["{review} missed questions are ready to review."]}};
 function nFill(t,c){const m={dueText:c.daysLeft!=null&&c.daysLeft<0?`Week ${c.w} was due ${c.l?c.l.due:""}`:`Week ${c.w} is due ${c.when}`,first:c.first,w:c.w,w1:c.w+1,when:c.when,left:c.left,s:c.left===1?"":"s",next:c.next||"the next step",day:c.day,streak:c.streak,review:c.review,
-  topic:c.l?c.l.t:"",danaShort:(c.dana.split(/(?<=[.!?])\s/)[0]||"").slice(0,140)};return t.replace(/\{(\w+)\}/g,(x,k)=>m[k]!=null?String(m[k]):x);}
+  topic:c.l?c.l.t:"",danaShort:(c.dana.split(/(?<=[.!?])\s/)[0]||"").slice(0,140)};/* a title that ends in "?" before the template's own period reads "Agent?.": keep just the "?" */
+  return t.replace(/\{(\w+)\}/g,(x,k)=>m[k]!=null?String(m[k]):x).replace(/([?!])\./g,"$1");}
 /* At most one reminder a day and four a week; wording not repeated within the last three of a kind. */
 function nMaybeNudge(){if(ST.persona!=="student")return null;const P=nPrefs();if((P.mute||[]).includes("reminders"))return null;
   const today=nToday();if(ST.nday===today)return null;const log=ST.nlog||(ST.nlog=[]);const weekAgo=Date.now()-7*86400000;
@@ -3718,6 +3721,9 @@ if(SRV)(function(){
   const VIEWS=new Set(PERSONAS[ROLE].nav.map(n=>n[0]).concat(ROLE==="student"?["prompt","trainer","agent","role","verify","lab","week","build","myprompts","myactivity","library","review"]:[]));
   ST=Object.assign({view:PERSONAS[ROLE].nav[0][0],week:NOW,done:{},quiz:{},reflect:{},events:[],queue:[],settings:{llm:"server",mcp:{}},opened:{},sel:null,seenStart:false},SRV.state.studio||{},{persona:ROLE,seeded:true,queueV2:1,queue:[]});
   if(!VIEWS.has(ST.view)&&ST.view!=="tutor")ST.view=PERSONAS[ROLE].nav[0][0];
+  /* Work the server has is submitted, even if this browser's last progress save never arrived. */
+  if(ROLE==="student")(SRV.grades||[]).forEach(g=>{ST.done[g.key]=true;ST.reflect=ST.reflect||{};
+    if(/-(build|reflect)$/.test(g.key)&&g.text&&!String(ST.reflect[g.key]||"").trim())ST.reflect[g.key]=String(g.text).split("\n\n---\n")[0];});
 
   /* ---- saving: to the server, never to this browser (shared computers) ----
      Each save says which revision it builds on. If another tab or device saved since, the server refuses
@@ -3785,7 +3791,9 @@ if(SRV)(function(){
      ${c.agent&&c.agent.length?`<details><summary class="small"><b>Agent decisions</b> (${c.agent.filter(a=>a.you===a.policy).length} of ${c.agent.length} match the policy)</summary><div class="tw"><table class="t"><tr><th>Request</th><th>Agent</th><th>Student</th><th>Policy</th></tr>${c.agent.map(a=>`<tr><td class="small">${esc(a.sub)} ${Math.round(a.req*100)}%${a.trap?` <span class="tiny soft">· ${esc(a.trap)}</span>`:""}</td><td class="small">${esc(a.agent||"–")}</td><td class="small ${a.you===a.policy?"ok":"bad"}">${esc(a.you||"undecided")}</td><td class="small">${esc(a.policy)}</td></tr>`).join("")}</table></div></details>`:""}
      <p class="small soft">Judgment items for you: ${man.map(i=>esc(i.label)+" ("+i.max+")").join(", ")}. Score them with the rubric below.</p>
      ${q.history&&q.history.length>1?`<details><summary class="tiny soft">History</summary><ul class="tiny">${q.history.map(h=>`<li>${esc(new Date(h.at).toLocaleString())}: ${esc(h.action)}${h.name?" · "+esc(h.name):""}</li>`).join("")}</ul></details>`:""}</div>`;}
-  let snapAt=Date.now();
+  let snapAt=Date.now(),staleAt=0;
+  /* A submission this page can't open or grade any more (moved to another section, or changed): reload the class data, at most every 10 seconds. */
+  function staleQueue(){if(Date.now()-staleAt<10000)return;staleAt=Date.now();refreshSnap(true);}
   function applySnapshot(S){SRV.snapshot=S;snapAt=Date.now();SRV.class=S.class;
     const real=S.students.filter(s=>!s.disabled).map(s=>{const weeks=padWeeks(s.weeks);return {id:s.id,name:s.name,email:s.email,weeks,lastActive:s.lastActive,tutorQ:s.tutorQ,
       missed:weeks.slice(Math.max(0,joinWeek(s.createdAt)-1),NOW-1).filter(x=>x<2).length,drop:0,lastSeen:s.lastSeen,createdAt:s.createdAt,comps:compsFrom(weeks,w=>s.quiz["w"+w+"-practice"])};});
@@ -3807,7 +3815,7 @@ if(SRV)(function(){
   qApprove=async function(advance,useAI){const sel=ST.queue.find(s=>s.id===ST.sel);const fb=$("#fb").value.trim();
     if(fb.length<10){toast("Add feedback first. Tap a chip to start.");$("#fb").focus();return;}
     const scores={};if(useAI)sel.crit.forEach(c=>{scores[c.id]=c.ai;});else document.querySelectorAll("[data-score]").forEach(i=>{scores[i.dataset.score]=clamp(parseInt(i.value)||1,1,5);});
-    const r=await post(`/subs/${encodeURIComponent(sel.id)}/review`,{scores,comment:fb,acceptedAI:!!useAI,rev:sel.rev});if(!r){sel._full=false;render();return;}
+    const r=await post(`/subs/${encodeURIComponent(sel.id)}/review`,{scores,comment:fb,acceptedAI:!!useAI,rev:sel.rev});if(!r){sel._full=false;render();staleQueue();return;}
     Object.assign(sel,subToQ(r.sub));toast(sel.status==="faculty"?"Sent to faculty: "+sel.why:"Approved and released to the student");
     if(advance){const l=qList();const i=l.findIndex(s=>s.id===sel.id);const next=l.slice(i+1).concat(l.slice(0,i)).find(s=>s.status==="ai_suggested");if(next)ST.sel=next.id;}
     save();render();};
@@ -3854,12 +3862,12 @@ SUBMISSION:
   const _vTaHome=vTaHome;vTaHome=()=>_vTaHome().replace("Hi Alex","Hi "+esc(FIRST)).replace("Week 11 brief. AI scored first; you decide.","Weekly submissions. Run the AI first pass if you like; you decide.");
   const _vP=vPInsights;vPInsights=()=>_vP().replace(/Simulated class data, plus Maya's real prompts from this browser\./,"Real prompts from your class.").replace(/; Maya fact-checked [^<`]*/,"").replace(/Maya: \d+ disclosures?[^<]*/,"See each student's drill-down");
   const _vQ=vQueue;vQueue=function(){if(!ST.queue.length)return `<div class="page"><h2>Grading queue</h2><section class="card"><p>No submissions yet. When students submit their weekly work, it shows up here.</p><button class="btn sm alt" data-srefresh>Check again</button></section></div>`;
-    let h=_vQ().replace(/Week 11 · Design brief: workflow or agent\? · /,"Weekly submissions · ").replace(/ <span class="tiny soft">\(\)<\/span>/g,"");
+    let h=_vQ().replace(/Week 11 · Design brief: workflow or agent\? · /,"Weekly submissions · ").replace(">Simulated AI scores. ",(ST.queue.find(s=>s.id===ST.sel)||{}).noAI?">No AI first pass yet; score it yourself. ":">AI first pass scores. ").replace(/ <span class="tiny soft">\(\)<\/span>/g,"");
     /* Graded work arrives without its text (keeps the class data small); fetch it when opened. */
     const sel=ST.queue.find(s=>s.id===ST.sel);
     if(sel&&sel.text==null)h=h.replace('<div class="work"></div>','<div class="work soft">Loading the submission…</div>');
     // Opening a submission fetches its full record: text, lab case and checks, history and revision.
-    if(sel&&!sel._full&&!sel._loading){sel._loading=true;call("GET",`/subs/${encodeURIComponent(sel.id)}`).then(r=>{sel._loading=false;if(r){const keep={comment:sel.comment};Object.assign(sel,subToQ(r.sub),sel.status==="released"?{}:keep,{_full:true});if(ST.view==="queue")render();}});}
+    if(sel&&!sel._full&&!sel._loading&&!sel._failed){sel._loading=true;call("GET",`/subs/${encodeURIComponent(sel.id)}`).then(r=>{sel._loading=false;if(!r){sel._failed=true;staleQueue();return;}if(r){const keep={comment:sel.comment};Object.assign(sel,subToQ(r.sub),sel.status==="released"?{}:keep,{_full:true});if(ST.view==="queue")render();}});}
     if(sel)h=h.replace(/<div class="work( soft)?">/,m=>labEvidence(sel)+m);
     return h;};
   const _vSkills=vSkills;vSkills=()=>_vSkills().replace("Solid: you. Dashed: class average.","Built from your practice sets and weekly work.");
@@ -4256,7 +4264,7 @@ SUBMISSION:
       const student=SRV.snapshot.students.find(x=>x.id===t.dataset.rsec);
       t.disabled=true;
       const r=await post(`/students/${encodeURIComponent(t.dataset.rsec)}/section`,{section:t.value});
-      if(r){if(student)student.section=t.value;toast("Section updated");}
+      if(r){if(student)student.section=t.value;toast("Section updated");const id=t.dataset.rsec;refreshSnap(true).then(()=>{const el=document.querySelector(`[data-rsec="${CSS.escape(id)}"]`);if(el)el.focus();});}
       else if(student){t.value=student.section;}
       t.disabled=false;return;
     }

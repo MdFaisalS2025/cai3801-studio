@@ -40,6 +40,58 @@ test("every item is well formed", () => {
   });
 });
 
+// Activities built from the curriculum gap analysis (COURSE-DESIGN.md): an objective, evidence, a worked number,
+// the tempting wrong answer and a TA debrief, with an answer key that agrees with the evidence table.
+const money = (c) => Number(String(c).replace(/[$,]/g, ""));
+const ACTIVITIES = Object.entries(LSETS).flatMap(([w, set]) => set.map((it, i) => ({ w: +w, i, it }))).filter((x) => x.it.obj);
+
+test("item ids are unique and never reuse an activity id", () => {
+  const ids = Object.values(LSETS).flat().filter((it) => it.id).map((it) => it.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ids) assert.ok(!/^w\d+-(read|practice|build|lab|reflect)$/.test(id), id);
+});
+
+test("every gap-analysis activity has an objective, evidence, a worked number, the tempting answer and a TA debrief", () => {
+  assert.ok(ACTIVITIES.length >= 1);
+  for (const { w, it } of ACTIVITIES) {
+    const at = `week ${w} ${it.id}`;
+    assert.ok(it.id, at + ": needs an id");
+    assert.ok(it.obj.length > 40, at + ": objective");
+    const t = it.table;
+    assert.ok(t && t.cap && /synthetic/i.test(t.cap), at + ": synthetic figures are labeled");
+    assert.ok(t.rows.length >= 2 && t.rows.every((r) => r.length === t.head.length), at + ": table shape");
+    assert.equal(it.calc.q.split("___").length, 2, at + ": one blank");
+    assert.ok(Number.isFinite(it.calc.n.v) && it.calc.n.tol > 0 && it.calc.w.length > 20, at + ": calc");
+    assert.ok(it.trap && it.trap.length > 120, at + ": explains the plausible wrong answer");
+    assert.ok(it.ai.pick !== it.a, at + ": the AI argues for the tempting answer");
+    const d = it.debrief;
+    assert.ok(d && d.look.length > 40 && d.errors.length >= 2, at + ": debrief");
+    assert.ok(d.ask.length >= 2 && d.ask.length <= 3, at + ": 2 or 3 discussion questions");
+  }
+});
+
+test("Hold back a year: the answer key agrees with the evidence table", () => {
+  const it = LSETS[6].find((x) => x.id === "w6-holdout");
+  assert.ok(it, "the Week 6 activity exists");
+  // appended after Dot's item, so saved answers for items 1 to 7 keep their keys
+  assert.equal(LSETS[6].indexOf(it), LSETS[6].length - 1);
+  assert.equal(LSETS[6][LSETS[6].length - 2].k, "teach");
+  const row = (re) => it.table.rows.find((r) => re.test(r[0]));
+  const naive = row(/naive/i), A = row(/Model A/), B = row(/Model B/);
+  const fit = (r) => money(r[1]), held = (r) => money(r[2]);
+  // B looks best on the months it learned from and worst on the held-back year
+  assert.ok(fit(B) < fit(A) && fit(B) < fit(naive));
+  assert.ok(held(B) > held(naive) && held(A) < held(naive));
+  // the worked number is B's held-back ratio to the naive guess, and A's ratio is quoted correctly
+  assert.ok(Math.abs(held(B) / held(naive) - it.calc.n.v) <= it.calc.n.tol);
+  assert.match(it.calc.w, new RegExp((held(A) / held(naive)).toFixed(2)));
+  // "about 12 times" in the case and the AI's claim matches the table
+  assert.equal(Math.round(fit(A) / fit(B)), 12);
+  // the right option is Model A, the AI and the trap argue for Model B
+  assert.match(it.o[it.a], /^Model A/);
+  assert.match(it.o[it.ai.pick], /^Model B/);
+});
+
 test("the AI is right in some decisions and wrong in others", () => {
   const calls = Object.values(LSETS).flat().filter((it) => it.k === "call");
   assert.ok(calls.some((c) => c.ai.pick === c.a) && calls.some((c) => c.ai.pick !== c.a));

@@ -17,6 +17,15 @@ const DAY = 86400000;
 // Days from the term start to each week's due date (the course calendar; week 14 follows the Thanksgiving gap).
 export const DUE_DAY = Array.from({ length: 14 }, (_, i) => (i === 13 ? 104 : (i + 1) * 7 - 1));
 export const KINDS = ['grades', 'replies', 'announce', 'reminders', 'staff'];
+// The browsers' push services. The server only ever sends to these, so a made-up "subscription"
+// can't point it at another address (SSRF).
+const PUSH_HOSTS = ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'push.services.mozilla.com', 'web.push.apple.com', 'push.apple.com', 'notify.windows.com'];
+export function pushEndpointOk(endpoint) {
+  let u;
+  try { u = new URL(String(endpoint || '')); } catch { return false; }
+  const h = u.hostname.toLowerCase().replace(/\.$/, '');
+  return u.protocol === 'https:' && !u.port && !u.username && !u.password && PUSH_HOSTS.some((d) => h === d || h.endsWith('.' + d));
+}
 
 /* Words, in two tones the student picks. Fun is short and specific, never guilt. */
 const T = {
@@ -71,6 +80,7 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
     await vapid();
     let sent = 0;
     for (const s of subs) {
+      if (!pushEndpointOk(s.sub?.endpoint)) { await store.del('pushsubs', s.id); continue; }
       try { await send(s.sub, JSON.stringify({ ...payload, url: payload.url || '/' }), { TTL: 86400 }); sent += 1; }
       catch (e) {
         // 404 and 410 mean the browser dropped the subscription; forget it.

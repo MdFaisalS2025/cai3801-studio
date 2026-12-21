@@ -23,7 +23,7 @@ import {
   normEmail, validEmail, parseCookies, sessionCookie, rateLimiter,
 } from './security.js';
 import { rubricFor, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
-import { createNotifier, KINDS as NOTE_KINDS } from './notify.js';
+import { createNotifier, pushEndpointOk, KINDS as NOTE_KINDS } from './notify.js';
 import { PART_DEFAULT, cleanParticipation, participation, standing, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
 
 // The Discount Desk's scoring code (core/case-core.js) is the same file the lab page and the bulk grader
@@ -545,9 +545,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/push/key', auth(), async (req, res) => res.json({ publicKey: (await notes.vapid()).publicKey }));
   api.post('/me/push', auth(), async (req, res) => {
     const sub = req.body?.subscription;
-    let host = '';
-    try { host = new URL(String(sub?.endpoint || '')).protocol; } catch { /* checked below */ }
-    if (host !== 'https:' || !sub?.keys?.p256dh || !sub?.keys?.auth || JSON.stringify(sub).length > 2000) throw bad('That browser subscription is not valid.');
+    if (!pushEndpointOk(sub?.endpoint) || !sub?.keys?.p256dh || !sub?.keys?.auth || JSON.stringify(sub).length > 2000) throw bad('That browser subscription is not valid.');
     await store.put('pushsubs', sha256(sub.endpoint), { userId: req.user.id, classId: req.user.classId, sub: { endpoint: sub.endpoint, keys: { p256dh: str(sub.keys.p256dh, 200), auth: str(sub.keys.auth, 100) } }, at: new Date().toISOString() });
     const u = await store.get('users', req.user.id); u.notify = { ...(u.notify || {}), push: true };
     if (Number.isInteger(req.body?.tz) && Math.abs(req.body.tz) <= 840) u.notify.tz = req.body.tz;
@@ -560,7 +558,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     await store.put('users', u.id, u);
     res.json({ prefs: notePrefs(u) });
   });
+  const pushTestLimit = rateLimiter({ max: 5, windowMs: 60 * 60_000 });
   api.post('/me/push/test', auth(), async (req, res) => {
+    if (!pushTestLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Five test messages an hour is the limit.');
     const n = await notes.push(req.user, { title: 'CAI 3801', body: 'Notifications work on this device. Dot says hi.', tag: 'test' });
     res.json({ sent: n });
   });

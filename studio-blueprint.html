@@ -1,12 +1,12 @@
 <title>CAI 3801 Studio Blueprint</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,500;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 /* A design brief for a USF course platform: green masthead, numbered decisions with evidence, citations as footnotes. */
 :root{
   --bg:#f5f6f4; --sheet:#ffffff; --ink:#1b1f1d; --muted:#59605c; --line:#dde2df; --usf:#006747; --usf-d:#00543a; --gold:#cfc493; --gold-l:#f3f0dd; --gold-t:#6f6527; --warn:#955a00; --bad:#b3342a;
-  --h:"Archivo",ui-sans-serif,system-ui,sans-serif; --b:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif; --m:"IBM Plex Mono",ui-monospace,monospace;
+  --h:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif; --b:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",ui-sans-serif,system-ui,sans-serif; --m:"IBM Plex Mono",ui-monospace,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111412;--sheet:#181c1a;--ink:#e8ebe9;--muted:#a3aba6;--line:#2c322f;--usf:#3fae80;--usf-d:#2f9e6f;--gold-l:#2b2a1d;--gold-t:#cfc493;--warn:#f0b05a;--bad:#ef7d70;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#111412;--sheet:#181c1a;--ink:#e8ebe9;--muted:#a3aba6;--line:#2c322f;--usf:#3fae80;--usf-d:#2f9e6f;--gold-l:#2b2a1d;--gold-t:#cfc493;--warn:#f0b05a;--bad:#ef7d70;color-scheme:dark}
@@ -16,7 +16,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.62 var(--b);-web
 header.mast{background:#006747;color:#fff;margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 44px);padding-bottom:40px}
 header.mast .k{color:#dbe442;font-weight:600;font-size:14px}
 header.mast h1{font:800 clamp(30px,4.6vw,48px)/1.08 var(--h);margin:10px 0 14px;color:#fff;text-wrap:balance}
-header.mast p{max-width:62ch;margin:0;font-size:17px;opacity:.93}
+header.mast p{max-width:62ch;margin:0;font-size:18px;opacity:.93}
 .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .links a{display:inline-flex;align-items:center;gap:8px;background:#cfc493;color:#003d2a;font-weight:600;text-decoration:none;padding:10px 16px;border-radius:7px}
 .links a.alt{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
@@ -38,25 +38,25 @@ h3{font:700 18px/1.25 var(--h);margin:8px 0 0}
 p{margin:0;max-width:72ch}
 ul,ol{margin:0;padding-left:22px;max-width:76ch}li{margin:4px 0}
 a{color:var(--usf)}
-sup a{text-decoration:none;font-size:12px;font-weight:600;padding:0 1px}
-.lead{font-size:17.5px}
+sup a{text-decoration:none;font-size:13px;font-weight:600;padding:0 1px}
+.lead{font-size:18px}
 .box{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
 .callout{border-left:4px solid #cfc493;background:var(--gold-l);padding:12px 16px;border-radius:0 8px 8px 0;max-width:78ch}
 .callout.risk{border-left-color:var(--bad)}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--sheet)}
-table{border-collapse:collapse;width:100%;font-size:14.5px}
+table{border-collapse:collapse;width:100%;font-size:16px}
 th{text-align:left;font-weight:600;font-size:13px;color:var(--muted);background:var(--bg);padding:9px 12px;border-bottom:1px solid var(--line)}
 td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
 td.c{text-align:center}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--usf)}
-code{font:500 13.5px var(--m);background:var(--bg);border:1px solid var(--line);padding:1px 5px;border-radius:4px}
+code{font:500 14px var(--m);background:var(--bg);border:1px solid var(--line);padding:1px 5px;border-radius:4px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .box h3{margin-top:0}
-.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--muted)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--muted)}
 .tag.ok{color:var(--usf);border-color:var(--usf)}
 pre.mermaid{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;margin:0}
-ol.src{font-size:13.5px;color:var(--muted);columns:2;column-gap:32px}
+ol.src{font-size:14px;color:var(--muted);columns:2;column-gap:32px}
 ol.src li{break-inside:avoid;margin:0 0 6px}
 ol.src a{word-break:break-all}
 @media (max-width:760px){.grid2,.grid3{grid-template-columns:1fr}ol.src{columns:1}}
@@ -174,7 +174,7 @@ ol.src a{word-break:break-all}
 <p>The professor asked to see how students prompt AI and how they can get better. Three pieces in the Studio answer that.</p>
 <ol><li><b>App Builder.</b> Modelled on Stanford's Probability for AI, where students build a portfolio of apps with a code agent and must explain their reasoning live to a section leader.<sup><a href="#s70">70</a><a href="#s71">71</a></sup> Students describe an analytics app; the agent sees only the function name and the data, so the rules behind the tests must come from the student's prompt. A vague prompt fails the edge-case tests, the page names what was missing, and the next prompt fixes it. Every version is kept. When all tests pass the student explains how the app decides and what could break it, Piech's test of "growing alongside the AI".<sup><a href="#s72">72</a></sup> Apps run in a sandboxed frame with no access to the page or the network.</li>
 <li><b>My prompting (student).</b> Every prompt is scored on six parts: Task, Context, References, Format, Rules and Iterate, adapted from Google's Prompting Essentials (Task, Context, References, Evaluate, Iterate).<sup><a href="#s73">73</a></sup> A coach picks the student's weakest recent prompt and rescores the rewrite as they type. Automated prompt assessment is an active research area with promising early results.<sup><a href="#s76">76</a><a href="#s77">77</a></sup></li>
-<li><b>Prompt insights (TA and faculty).</b> Class trends by part, a "teach this next" card, the topics students ask the tutor about (themes rather than raw counts, as Toronto's tools summarise them), a searchable prompt gallery, each student's timeline and App Builder attempts, a CSV export, and an AI-drafted coaching note the TA edits before sending.<sup><a href="#s74">74</a><a href="#s75">75</a></sup> Teachers in a prompt-dashboard study found frequency charts hard to act on, so each view ends in a teaching action.<sup><a href="#s75">75</a></sup></li></ol>
+<li><b>Prompt insights (TA and faculty).</b> Class trends by part, a "teach this next" card, the topics students ask the tutor about (themes rather than raw counts, as Toronto's tools summarize them), a searchable prompt gallery, each student's timeline and App Builder attempts, a CSV export, and an AI-drafted coaching note the TA edits before sending.<sup><a href="#s74">74</a><a href="#s75">75</a></sup> Teachers in a prompt-dashboard study found frequency charts hard to act on, so each view ends in a teaching action.<sup><a href="#s75">75</a></sup></li></ol>
 <p><b>Round two.</b> Three more ideas from current research. <i>Try first</i>: for why and how questions the tutor asks for the student's guess before explaining, because the tutors that help most require an attempt before help, while a default answer-giving tutor lowered grades by 0.37 standard deviations in a 2,379-student trial.<sup><a href="#s83">83</a><a href="#s84">84</a></sup> <i>You first, then AI, then compare</i> in the Prompt Lab, after a business-course study of that reflective cycle.<sup><a href="#s85">85</a></sup> An <i>AI-use log</i> students download and submit with the final project, as in Lehigh's AI literacy course.<sup><a href="#s86">86</a></sup> Prompt insights also maps the class onto Anthropic's 4D AI Fluency framework: Delegation, Description, Discernment and Diligence.<sup><a href="#s87">87</a></sup></p>
 <p><b>Round three.</b> Two more, aimed at checking and remembering. <i>Fact-check the AI</i>: students label each sentence of an AI answer as true, false or can't tell from the data, then see why. It follows classroom "human validator" and claim-by-claim reality-check exercises, which reward careful checking over simply disagreeing with the AI.<sup><a href="#s88">88</a><a href="#s89">89</a></sup> <i>Spaced quick review with a confidence check</i>: earlier weeks come back on a Leitner schedule (a miss returns tomorrow, a confident right answer after up to 30 days), and students say how sure they are before the options show. An AI tutor built on spaced retrieval was linked to higher exam grades, though that study was not randomized; practice with feedback improves calibration; and errors made with high confidence are the ones people correct best.<sup><a href="#s90">90</a><a href="#s91">91</a><a href="#s92">92</a></sup> Fact-check results now feed the Discernment row of the 4D card.</p>
 <p><b>Rules:</b> students are told their prompts are visible; scores coach and never grade, as in Texas State's non-punitive deployment.<sup><a href="#s78">78</a></sup> Questions to the tutor count only for intent (learning or answer-seeking), not the six-part score. Human contact still matters most: in Code in Place trials, 10 minutes with a person raised completion by 10 points, while chatbot access alone lowered it by 3.<sup><a href="#s71">71</a></sup> Even CS50's tutor, told not to, still gives code blocks up to a quarter of the time, so the course keeps a human check on learning.<sup><a href="#s79">79</a></sup></p></section>
@@ -204,7 +204,7 @@ ol.src a{word-break:break-all}
 <p>Built on the published agent-building guidance from Anthropic and OpenAI, OWASP's LLM risk list and NIST's guidance on human oversight.<sup><a href="#s35">35</a><a href="#s36">36</a><a href="#s37">37</a><a href="#s38">38</a></sup></p>
 <div class="tw"><table><tr><th>Skill</th><th>What students do</th><th>Week</th></tr>
 <tr><td>Workflow or agent</td><td>Choose the simplest design that works; justify it by the task's variability and risk</td><td>11</td></tr>
-<tr><td>Tool design</td><td>Specify a tool: name, inputs, outputs, failure behaviour</td><td>4, 11</td></tr>
+<tr><td>Tool design</td><td>Specify a tool: name, inputs, outputs, failure behavior</td><td>4, 11</td></tr>
 <tr><td>Instructions and policy</td><td>Write the agent's instructions and the policy it must follow</td><td>11</td></tr>
 <tr><td>Guardrails</td><td>Treat request text as data; resist prompt injection (OWASP LLM01) and excessive agency (LLM06)</td><td>12</td></tr>
 <tr><td>Human approval</td><td>Put a person before every consequential action; log overrides</td><td>12, 14</td></tr>
@@ -233,14 +233,14 @@ ol.src a{word-break:break-all}
 <p>Google renamed Vertex AI to <b>Gemini Enterprise Agent Platform</b> in April 2026, and Agent Engine is now <b>Agent Runtime</b>.<sup><a href="#s39">39</a></sup> The backend uses Cloud Run, Firestore, Pub/Sub to BigQuery, Cloud Storage and Secret Manager, deployed by Terraform.</p></section>
 
 <section id="models"><h2><span class="n">Ask 7</span>Model options</h2>
-<div class="tw"><table><tr><th>Option</th><th>Licence</th><th>Use</th></tr>
+<div class="tw"><table><tr><th>Option</th><th>License</th><th>Use</th></tr>
 <tr><td>Gemini Flash on Agent Platform (3.5 or 3.8)</td><td>Google Cloud terms</td><td>Default tutor and grading suggestions; 1M-token context, structured output<sup><a href="#s40">40</a></sup></td></tr>
 <tr><td>Gemma 4 (E2B to 31B)</td><td>Apache 2.0</td><td>Open option, served from Model Garden or Cloud Run with GPUs<sup><a href="#s41">41</a></sup></td></tr>
 <tr><td>gpt-oss 120B / 20B</td><td>Apache 2.0</td><td>Open option, managed on Agent Platform<sup><a href="#s42">42</a></sup></td></tr>
-<tr><td>Llama 4</td><td>Llama 4 Community License (attribution and naming rules)</td><td>Possible, but the licence is not open source<sup><a href="#s43">43</a></sup></td></tr>
+<tr><td>Llama 4</td><td>Llama 4 Community License (attribution and naming rules)</td><td>Possible, but the license is not open source<sup><a href="#s43">43</a></sup></td></tr>
 <tr><td>USF-provided or self-hosted model</td><td>Varies</td><td>Any OpenAI-compatible endpoint (vLLM on GKE or a USF GPU cluster)</td></tr></table></div>
 <p class="callout"><b>Running locally now:</b> Llama 3.1 8B through Ollama on a laptop powers the Studio's tutor, Prompt Lab, client meeting and grading suggestions, and the backend API. Student work never leaves the machine. Small local models hallucinate more (Llama 3.1 8B: 54% on a hard summarization benchmark, vs 39% for GPT-4o) and grade overconfidently, so the human checks stay.<sup><a href="#s93">93</a></sup></p>
-<p class="callout"><b>What USF provides today:</b> Microsoft Copilot Chat for all students and staff, which USF calls data-protected.<sup><a href="#s44">44</a></sup> No USF licence for Gemini, ChatGPT Edu or Claude for Education was found. Research Computing lists about 170 GPUs available for instruction by reservation.<sup><a href="#s45">45</a></sup></p></section>
+<p class="callout"><b>What USF provides today:</b> Microsoft Copilot Chat for all students and staff, which USF calls data-protected.<sup><a href="#s44">44</a></sup> No USF license for Gemini, ChatGPT Edu or Claude for Education was found. Research Computing lists about 170 GPUs available for instruction by reservation.<sup><a href="#s45">45</a></sup></p></section>
 
 <section id="mcp"><h2><span class="n">Ask 6</span>MCP: course data for agents</h2>
 <ul><li><b>Spec:</b> MCP revision 2026-07-28 (stateless), stdio and Streamable HTTP transports, OAuth 2.1 for remote servers.<sup><a href="#s46">46</a><a href="#s47">47</a></sup></li>
@@ -270,7 +270,7 @@ ol.src a{word-break:break-all}
 
 <section id="open"><h2>Questions to settle</h2>
 <ol><li>Which identity provider USF uses for NetID (Entra ID or Shibboleth), and whether IT will register the Studio.</li>
-<li>Whether USF has, or will get, an enterprise licence for Gemini for Education or another model.</li>
+<li>Whether USF has, or will get, an enterprise license for Gemini for Education or another model.</li>
 <li>Whether a USF GPU cluster can host an open model for coursework.</li>
 <li>The department's position on AI-assisted grading and disclosure.</li>
 <li>Whether grades stay in Canvas (sync over LTI) or the Studio becomes the record.</li>
@@ -361,7 +361,7 @@ ol.src a{word-break:break-all}
 <li id="s80">Robertson &amp; Zaragoza (2009), The Probabilistic Relevance Framework: BM25 and Beyond, Foundations and Trends in Information Retrieval.</li>
 <li id="s81">Cormack, Clarke &amp; Buettcher (2009), Reciprocal Rank Fusion outperforms Condorcet and individual rank learning methods, SIGIR.</li>
 <li id="s82">Nussbaum et al. (2024), Nomic Embed: Training a Reproducible Long Context Text Embedder. https://arxiv.org/abs/2402.01613</li>
-<li id="s83">Kestin et al. (2025), AI tutoring outperforms in-class active learning, Scientific Reports (Harvard physics RCT), as summarised in 2026 reviews.</li>
+<li id="s83">Kestin et al. (2025), AI tutoring outperforms in-class active learning, Scientific Reports (Harvard physics RCT), as summarized in 2026 reviews.</li>
 <li id="s84">The Effects of Course-Integrated AI Tutoring on Student Performance and Engagement: A Randomized University Trial (2026), EdWorkingPapers ai26-1598. https://edworkingpapers.com/ai26-1598</li>
 <li id="s85">You Do It, AI Does It, You Compare and Reflect: Exploring Reflective Learning With Generative AI in Principles of Marketing. https://www.researchgate.net/publication/394066809</li>
 <li id="s86">A Discipline-Agnostic AI Literacy Course for Academic Research: Architecture, Pedagogy, and Implementation (2026). https://arxiv.org/abs/2604.27225</li>

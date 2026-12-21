@@ -246,10 +246,13 @@ SUBMISSION:
         <td class="n"><button class="link small" data-rreset="${esc(s.id)}">Reset link</button>${isFac?` · <button class="link small" data-ractive='${JSON.stringify({id:s.id,active:!!s.disabled})}'>${s.disabled?"Turn on":"Turn off"}</button> · <button class="link small" data-rdel="${esc(s.id)}">Delete</button>`:""}</td></tr>`).join("")}</table></div>`:`<p class="soft">${rosterQuery?"No matching students. Try another name, email or section.":S.students.length?"No students in this section.":"No students here yet. Share the class code."}</p>`}
       ${pages>1?`<div class="row"><button class="btn sm alt" data-rpage="-1" ${rosterPage===0?"disabled":""}>Previous</button><span class="small">Page ${rosterPage+1} of ${pages}</span><button class="btn sm alt" data-rpage="1" ${rosterPage===pages-1?"disabled":""}>Next</button></div>`:""}
       <div id="rout"></div></section>
-    ${isFac?`<section class="card"><h3>Teaching team</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Role</th><th>Email</th><th>Sections</th></tr>${S.staff.map(s=>`<tr><td>${esc(s.name)}${s.disabled?" (off)":""}</td><td>${s.role==="faculty"?"Faculty":"TA"}</td><td class="small">${esc(s.email)}</td><td>${s.role==="ta"?secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-tasec="${esc(s.id)}" value="${esc(x)}" ${(s.sections||[]).includes(x)?"checked":""}> ${esc(x)}</label>`).join(""):'<span class="soft small">All</span>'}</td></tr>`).join("")}</table></div>
-      <div class="row"><button class="btn sm" data-rta>Invite a TA</button><span class="tiny soft">The link works once and expires in 7 days. Tick a TA's sections so their queue opens on their students.</span></div><div id="rtaout"></div></section>`:""}</div>`;}
+    ${isFac?`<section class="card"><h3>Teaching team</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Role</th><th>Email</th><th>Sections</th></tr>${S.staff.map(s=>`<tr><td>${esc(s.name)}${s.disabled?" (off)":""}</td><td>${s.role==="faculty"?"Faculty":"TA"}</td><td class="small">${esc(s.email)}</td><td>${s.role==="ta"?`<fieldset class="tascope"><legend class="sr-only">Sections for ${esc(s.name)}</legend><label class="small" style="margin-right:8px"><input type="checkbox" data-taall="${esc(s.id)}" ${s.allSections?"checked":""}> All sections</label>${secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-tasec="${esc(s.id)}" value="${esc(x)}" ${s.allSections?"disabled":""} ${!s.allSections&&(s.sections||[]).includes(x)?"checked":""}> ${esc(x)}</label>`).join("")}${!s.allSections&&!(s.sections||[]).length?'<span class="tiny" style="color:var(--bad,#b3342a)">No sections: this TA sees no students.</span>':""}</fieldset>`:'<span class="soft small">All</span>'}</td></tr>`).join("")}</table></div>
+      <fieldset class="tascope" style="margin-top:12px"><legend class="small"><b>New TA invite: which students can they see?</b></legend><label class="small" style="margin-right:8px"><input type="checkbox" id="rtaall"> All sections</label>${secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-rtasec value="${esc(x)}"> ${esc(x)}</label>`).join("")}</fieldset>
+      <div class="row"><button class="btn sm" data-rta>Create TA invite link</button><span class="tiny soft">Send it privately. It works once and expires in 7 days.</span></div><div id="rtaout"></div><div id="rtapending" aria-live="polite"></div></section>`:""}</div>`;}
+  async function loadTaInvites(){const box=$("#rtapending");if(!box)return;const r=await call("GET","/class/ta-invites");if(!r||!box.isConnected)return;
+    box.innerHTML=r.invites.length?`<p class="small" style="margin-top:10px"><b>Pending invites</b></p><ul class="small">${r.invites.map(i=>`<li>${i.all?"All sections":"Sections "+esc(i.sections.join(", "))}, expires ${esc(new Date(i.expires).toLocaleDateString())} <button class="link small" data-rtarevoke="${esc(i.id)}">Cancel invite</button></li>`).join("")}</ul>`:"";}
   const _render=render;render=function(){
-    if(ST.persona&&ST.view==="roster"&&ROLE!=="student"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Roster & access");showPane("view");$("#view").innerHTML=vRoster();bindView();return;}
+    if(ST.persona&&ST.view==="roster"&&ROLE!=="student"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Roster & access");showPane("view");$("#view").innerHTML=vRoster();bindView();if(ROLE==="faculty")loadTaInvites();return;}
     if(ST.persona&&ST.view==="help"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Help");showPane("view");$("#view").innerHTML=vHelp();bindView();return;}
     if(ROLE!=="student"&&ST.view==="queue"){syncQueueFilters();
       // keep keyboard focus on the filter, search box or page button while the page of results reloads
@@ -302,7 +305,10 @@ SUBMISSION:
       if(target.id==="rout2"){const cell=rr.parentNode;rr.remove();cell.insertAdjacentHTML("beforeend",'<span class="small soft">Link made</span>');}
       showLink(target,r.link,`Password reset link for ${s?s.name:"this student"} (48 hours)`);return;}
     const ra=t.closest("[data-ractive]");if(ra){stop();const x=JSON.parse(ra.dataset.ractive);const s=SRV.snapshot.students.find(y=>y.id===x.id);if(!x.active&&!confirm(`Turn off ${s?s.name:"this account"}? They won't be able to sign in. Their work is kept.`))return;const r=await post(`/students/${encodeURIComponent(x.id)}/active`,{active:x.active});if(r){refreshSnap(true);}return;}
-    if(t.closest("[data-rta]")){stop();const r=await post("/class/ta-invite");if(r)showLink($("#rtaout"),r.link,"TA invite link (7 days)");return;}
+    if(t.closest("[data-rta]")){stop();const all=!!($("#rtaall")||{}).checked,sections=[...document.querySelectorAll("[data-rtasec]")].filter(x=>x.checked).map(x=>x.value);
+      if(!all&&!sections.length){toast("Choose the TA's sections, or All sections.");return;}
+      const r=await post("/class/ta-invite",{all,sections});if(r){showLink($("#rtaout"),r.link,"TA invite link (7 days)");loadTaInvites();}return;}
+    if(t.closest("[data-rtarevoke]")){stop();const r=await post("/class/ta-invites/revoke",{id:t.closest("[data-rtarevoke]").dataset.rtarevoke});if(r){toast("Invite canceled");loadTaInvites();}return;}
   },true);
 
   /* ---- AI key: everyone brings their own key, from the provider they choose ---- */
@@ -365,10 +371,10 @@ SUBMISSION:
     for(const k of Object.keys(Q_TAS))delete Q_TAS[k];tas.forEach(t=>{Q_TAS[t.name]=t.name;});
     if(!ST.qf){ST.qf={sec:"all",ta:"all",sort:"conf",q:"",todo:true,status:"todo",week:"all"};}}
   qSection=s=>s.section||"–";
-  qTA=s=>{const t=((SRV.snapshot&&SRV.snapshot.staff)||[]).filter(x=>x.role==="ta"&&(x.sections||[]).includes(s.section)).map(x=>x.name);return t.join(", ")||"Unassigned";};
+  qTA=s=>{const t=((SRV.snapshot&&SRV.snapshot.staff)||[]).filter(x=>x.role==="ta"&&(x.allSections||(x.sections||[]).includes(s.section))).map(x=>x.name);return t.join(", ")||"Unassigned";};
   // With the paged queue the server has already filtered and sorted this page.
   qList=function(){if(QS.data)return ST.queue.slice();const f=(ST.qf=ST.qf||{sec:"all",ta:"all",sort:"conf",q:"",todo:false});const staffAll=(SRV.snapshot&&SRV.snapshot.staff)||[];
-    const taSecs=f.ta==="all"?null:((staffAll.find(x=>x.name===f.ta)||{}).sections||[]);
+    const taRow=staffAll.find(x=>x.name===f.ta);const taSecs=f.ta==="all"||(taRow&&taRow.allSections)?null:((taRow||{}).sections||[]);
     let l=ST.queue.filter(s=>(f.sec==="all"||s.section===f.sec)&&(!taSecs||taSecs.includes(s.section))&&(!f.todo||s.status==="ai_suggested"));
     const by={conf:(a,b)=>qMinConf(a)-qMinConf(b),name:(a,b)=>a.name.localeCompare(b.name),date:(a,b)=>String(a.submittedIso).localeCompare(String(b.submittedIso))}[f.sort]||(()=>0);return l.slice().sort(by);};
 
@@ -624,7 +630,7 @@ SUBMISSION:
       else if(student){t.value=student.section;}
       t.disabled=false;return;
     }
-    if(t.dataset&&t.dataset.tasec){const id=t.dataset.tasec;const secs=[...document.querySelectorAll(`[data-tasec="${CSS.escape(id)}"]`)].filter(x=>x.checked).map(x=>x.value);const r=await post(`/students/${encodeURIComponent(id)}/section`,{sections:secs});if(r){const s=SRV.snapshot.staff.find(x=>x.id===id);if(s)s.sections=secs;toast("TA sections saved");}return;}
+    if(t.dataset&&(t.dataset.tasec||t.dataset.taall)){const id=t.dataset.tasec||t.dataset.taall;const all=!!(document.querySelector(`[data-taall="${CSS.escape(id)}"]`)||{}).checked;const secs=all?[]:[...document.querySelectorAll(`[data-tasec="${CSS.escape(id)}"]`)].filter(x=>x.checked).map(x=>x.value);const r=await post(`/students/${encodeURIComponent(id)}/section`,{sections:secs,all});if(r){const s=SRV.snapshot.staff.find(x=>x.id===id);if(s){s.sections=secs;s.allSections=all;}toast(all?"TA covers all sections":secs.length?"TA sections saved":"TA has no sections now");render();}return;}
   });
   vTaHome=withStatQueue(vTaHome);vFacHome=withStatQueue(vFacHome);vCalib=withStatQueue(vCalib);
 })();

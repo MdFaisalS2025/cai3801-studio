@@ -65,7 +65,7 @@ async function main(){
   if(p[0]==="join")return join(p[1]||"");
   if(p[0]==="forgot")return forgot();
   if(p[0]==="privacy")return privacy();
-  if(p[0]==="reset"||p[0]==="invite")return token(p[1]||"");
+  if(p[0]==="reset"||p[0]==="invite"){/* new links carry the token after #, which is never sent to the server or its logs */const tk=decodeURIComponent(location.hash.slice(1))||p[1]||"";try{history.replaceState(null,"","/"+p[0]);}catch(_){}return token(tk);}
   return login();
 }
 function login(){form("Sign in","Use the email and password you joined with.",F.email()+F.pw(false),"Sign in",`<div class="links"><a href="/join">I have a class code</a><a href="/forgot">Forgot your password?</a></div>`);
@@ -96,9 +96,9 @@ function privacy(){$("#card").innerHTML=`<h1>Privacy</h1><p class="sub">What the
   <p><b>Your choices.</b> You can download all your data from your Account page. Ask your instructor to delete your account at any time. Course accounts are deleted after the term ends.</p>
   <p><b>Cookies.</b> One cookie keeps you signed in. No ads, no tracking.</p><div class="links"><a href="/login">Sign in</a></div>`;}
 async function token(t){
-  let info;try{info=await api("/token/"+encodeURIComponent(t));}catch(e){$("#card").innerHTML=`<h1>Link expired</h1><p class="sub">${esc(e.message)}</p><div class="links"><a href="/login">Sign in</a></div>`;return;}
-  if(info.kind==="reset"){form("Set a new password",`For ${esc(info.email)}.`,F.pw(true),"Save and sign in");bind(()=>api("/token/"+encodeURIComponent(t),{password:val("pw")}));}
-  else{form("Join as a TA",`You've been invited to help with ${esc(info.className)}.`,F.name()+F.email()+F.pw(true),"Create TA account");bind(()=>api("/token/"+encodeURIComponent(t),{name:val("name"),email:val("email"),password:val("pw")}));}}
+  let info;try{info=await api("/link/info",{token:t});}catch(e){$("#card").innerHTML=`<h1>Link expired</h1><p class="sub">${esc(e.message)}</p><div class="links"><a href="/login">Sign in</a></div>`;return;}
+  if(info.kind==="reset"){form("Set a new password",`For ${esc(info.email)}.`,F.pw(true),"Save and sign in");bind(()=>api("/link/use",{token:t,password:val("pw")}));}
+  else{form("Join as a TA",`You've been invited to help with ${esc(info.className)}.`,F.name()+F.email()+F.pw(true),"Create TA account");bind(()=>api("/link/use",{token:t,name:val("name"),email:val("email"),password:val("pw")}));}}
 function setup(){form("Set up your course","First run. This creates the faculty account and the class. Use the configured setup code or the code printed at local startup.",
   `<label for="tok">Setup code</label><input type="text" id="tok" autocomplete="off" required>`+F.name()+F.email()+F.pw(true)+
   `<label for="cn">Class name</label><input type="text" id="cn" value="CAI 3801: AI &amp; Analytics for Organizations"><label for="term">Term</label><input type="text" id="term" placeholder="e.g. Spring 2027" required><label for="ts">First day of week 1</label><input type="date" id="ts" required><div class="hint">Sets which week the Studio shows as "this week".</div>`,"Create course");

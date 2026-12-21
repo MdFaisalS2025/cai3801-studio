@@ -63,7 +63,9 @@ const SORTS = {
  * many rows choosing that option would show.
  */
 export function queuePage(snap, f) {
-  const taSecs = f.ta ? (snap.staff.find((x) => x.role === 'ta' && x.name === f.ta)?.sections || []) : null;
+  const taRow = f.ta ? snap.staff.find((x) => x.role === 'ta' && x.name === f.ta) : null;
+  // A TA who covers all sections filters to everything; an unknown TA name filters to nothing.
+  const taSecs = !f.ta ? null : !taRow ? [] : taRow.allSections ? null : (taRow.sections || []);
   const tests = {
     section: (s) => !f.section || s.section === f.section,
     ta: (s) => !taSecs || taSecs.includes(s.section),

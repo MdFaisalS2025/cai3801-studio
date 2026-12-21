@@ -78,8 +78,8 @@ test('setup: faculty, two sections, a TA for each, a student in each', async () 
   assert.equal(weekOf(termStart), 12);
   P.code = r.data.class.joinCode;
   for (const [c, name, email] of [[ta1, 'Casey Lin', 'casey@example.edu'], [ta2, 'Drew Patel', 'drew@example.edu']]) {
-    const link = (await prof.post('/api/c/class/ta-invite')).data.link;
-    assert.equal((await c.post('/api/c/token/' + link.split('/').pop(), { email, name, password: PW })).status, 200);
+    const link = (await prof.post('/api/c/class/ta-invite', { all: true })).data.link;
+    assert.equal((await c.post('/api/c/token/' + link.split('#').pop(), { email, name, password: PW })).status, 200);
   }
   const staff = (await prof.get('/api/c/class/snapshot')).data.staff;
   P.ta1 = staff.find((s) => s.name === 'Casey Lin').id; P.ta2 = staff.find((s) => s.name === 'Drew Patel').id;

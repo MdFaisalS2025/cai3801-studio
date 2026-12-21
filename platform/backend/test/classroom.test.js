@@ -137,8 +137,8 @@ test('students save state, events, prompts and submissions; cannot reach staff r
 });
 
 test('faculty invites a TA with a one-time link', async () => {
-  const r = await fac.post('/api/c/class/ta-invite');
-  const token = r.data.link.split('/invite/')[1];
+  const r = await fac.post('/api/c/class/ta-invite', { all: true });
+  const token = r.data.link.split('#')[1];
   assert.equal((await anon.get('/api/c/token/' + token)).data.kind, 'ta-invite');
   const made = await ta.post('/api/c/token/' + token, { name: 'Alex Rivera', email: 'alex@example.edu', password: 'ta password long enough' });
   assert.equal(made.data.user.role, 'ta');
@@ -256,7 +256,7 @@ test('grades export as CSV, safe against formula injection', async () => {
 
 test('reset links let a student set a new password and end old sessions', async () => {
   const r = await ta.post('/api/c/students/' + studentId + '/reset-link');
-  const token = r.data.link.split('/reset/')[1];
+  const token = r.data.link.split('#')[1];
   const c = client();
   assert.equal((await c.post('/api/c/token/' + token, { password: 'brand new password here' })).status, 200);
   assert.equal((await stu.get('/api/c/session')).status, 401, 'old session ended');
@@ -629,8 +629,8 @@ test('one account per email, even when two sign-ups arrive together; deleting fr
 });
 
 test('a one-time link works once, even when used twice at the same moment', async () => {
-  const r = await fac.post('/api/c/class/ta-invite');
-  const token = r.data.link.split('/').pop();
+  const r = await fac.post('/api/c/class/ta-invite', { all: true });
+  const token = r.data.link.split('#').pop();
   const body = (e) => ({ email: e, name: 'Twin TA', password: 'another long password ok' });
   const rs = await Promise.all([client().post('/api/c/token/' + token, body('ta1@example.edu')), client().post('/api/c/token/' + token, body('ta2@example.edu'))]);
   assert.deepEqual(rs.map((x) => x.status).sort(), [200, 404]);

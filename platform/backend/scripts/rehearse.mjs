@@ -30,7 +30,7 @@ const fac = client(), ta = client(), stu = client();
 await must('server is fresh', async () => { const r = await fac('GET', '/setup'); ok(r.data.needsSetup, 'already set up: this script only runs on a throwaway server'); ok(setupToken, 'pass the setup code'); });
 const cls = await must('faculty sets up the class', async () => { const r = await fac('POST', '/setup', { setupToken, email: 'prof@rehearsal.test', name: 'Rehearsal Prof', password: pw, className: 'Rehearsal' }); ok(r.status === 201, JSON.stringify(r.data)); return r.data.class; });
 await must('faculty invites a TA; the TA accepts', async () => {
-  const inv = await fac('POST', '/class/ta-invite'); const token = inv.data.link.split('/').pop();
+  const inv = await fac('POST', '/class/ta-invite', { all: true }); const token = inv.data.link.split('#').pop();
   const r = await ta('POST', '/token/' + token, { email: 'ta@rehearsal.test', name: 'Rehearsal TA', password: pw }); ok(r.status === 200, JSON.stringify(r.data));
   ok((await ta('POST', '/token/' + token, { email: 'ta2@rehearsal.test', name: 'Second Use', password: pw })).status === 404, 'link worked twice');
 });

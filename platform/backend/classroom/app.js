@@ -8,7 +8,7 @@
 //
 // Pages
 //   GET /            the Studio, with this user's data injected (or a redirect to /login)
-//   GET /login, /join/:code, /reset/:token, /invite/:token, /setup   the sign-in page
+//   GET /login, /join/:code, /reset, /invite (token after #), /setup   the sign-in page
 //   everything else in SITE_DIR is static (lab, companion, blueprint)
 //
 // API (all under /api/c, JSON). State-changing calls need the header x-cai-csrf: 1.
@@ -138,7 +138,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // promptConsent: true or false once the student has chosen; null for accounts made before the choice existed
   // (their sign-up consent already covered prompts, so their prompts are kept until they turn it off).
   const notePrefs = (u) => ({ push: !!u.notify?.push, quiet: u.notify?.quiet !== false, tone: u.notify?.tone === 'plain' ? 'plain' : 'playful', mute: u.notify?.mute || [] });
-  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, classId: u.classId, section: u.section || null, sections: u.sections || [], promptConsent: typeof u.promptConsent === 'boolean' ? u.promptConsent : null, notify: notePrefs(u) });
+  // Class-wide reach for a TA: set explicitly, or a TA from before the setting existed with no sections.
+  const taAll = (u) => u.role === 'ta' && (u.allSections === true || (u.allSections === undefined && !(u.sections || []).length));
+  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, classId: u.classId, section: u.section || null, sections: u.sections || [], allSections: taAll(u), promptConsent: typeof u.promptConsent === 'boolean' ? u.promptConsent : null, notify: notePrefs(u) });
   async function classOf(u) { return u.classId ? store.get('classes', u.classId) : null; }
   // { "1": "2026-08-30", ... }: week numbers 1 to 14, real calendar dates; anything else is dropped.
   const cleanDues = (d) => {
@@ -292,6 +294,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const email = normEmail(req.body.email), name = str(req.body.name, 80);
     if (!validEmail(email)) throw bad('Enter a valid email.');
     if (name.length < 2) throw bad('Enter your name as your instructor knows it.');
+    // STUDENT_EMAIL_DOMAIN=usf.edu: the Canvas export matches students by the part of their email before @,
+    // so a personal email would not match. Optional; off unless set.
+    const dom = String(env.STUDENT_EMAIL_DOMAIN || '').trim().toLowerCase().replace(/^@/, '');
+    if (dom && !email.endsWith('@' + dom)) throw bad(`Use your @${dom} email, so your grades match Canvas.`);
     const p = passwordProblem(req.body.password, email); if (p) throw bad(p);
     if (!req.body.consent) throw bad('Please confirm you have read how your data is used.');
     if ((await store.find('users', { email })).length) throw new HttpError(409, 'exists', 'That email already has an account. Sign in, or ask your TA for a reset link.');
@@ -309,15 +315,19 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
 
   // one-time links: password reset (any user) and TA invite
-  api.get('/token/:t', async (req, res) => {
-    const t = await store.get('tokens', sha256(req.params.t));
-    if (!t || t.used || t.exp < Date.now() || await store.get('tokenuse', sha256(req.params.t))) throw new HttpError(404, 'bad_token', 'This link has expired or was already used. Ask for a new one.');
+  // The sign-in page sends the token in the request body (/link/info, /link/use) and links carry it after
+  // '#', so it never appears in a URL the host writes to its request logs. /token/:t stays for scripts.
+  const linkToken = (req) => str(req.params.t || req.body?.token, 200);
+  async function linkInfo(req, res) {
+    const raw = linkToken(req);
+    const t = await store.get('tokens', sha256(raw));
+    if (!t || t.used || t.exp < Date.now() || await store.get('tokenuse', sha256(raw))) throw new HttpError(404, 'bad_token', 'This link has expired or was already used. Ask for a new one.');
     const u = t.userId ? await store.get('users', t.userId) : null;
     const c = await store.get('classes', t.classId);
     res.json({ kind: t.kind, email: u?.email || null, name: u?.name || null, className: c?.name || '' });
-  });
-  api.post('/token/:t', async (req, res) => {
-    const id = sha256(req.params.t);
+  }
+  async function linkUse(req, res) {
+    const id = sha256(linkToken(req));
     const t = await store.get('tokens', id);
     if (!t || t.used || t.exp < Date.now()) throw new HttpError(404, 'bad_token', 'This link has expired or was already used. Ask for a new one.');
     let u;
@@ -338,22 +348,28 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (name.length < 2) throw bad('Enter your name.');
       const p = passwordProblem(req.body.password, email); if (p) throw bad(p);
       if ((await store.find('users', { email })).length) throw new HttpError(409, 'exists', 'That email already has an account.');
-      u = { id: newId('usr'), email, name, role: 'ta', classId: t.classId, sections: [], pw: await hashPassword(req.body.password), createdAt: new Date().toISOString() };
+      // The invite decides the TA's reach: the sections the professor chose, or the whole class.
+      u = { id: newId('usr'), email, name, role: 'ta', classId: t.classId, sections: Array.isArray(t.sections) ? t.sections : [], allSections: t.all === true, pw: await hashPassword(req.body.password), createdAt: new Date().toISOString() };
       await claimEmail(email, u.id, 'That email already has an account.');
       try { await consume(); } catch (e) { await releaseEmail(email, u.id); throw e; }
       await store.put('users', u.id, u);
     } else throw bad('Unknown link.');
     t.used = new Date().toISOString();
     await store.put('tokens', id, t);
+    dropSnap(t.classId); // a new TA shows on the roster right away
     await startSession(res, req, u);
     res.json({ user: publicUser(u) });
-  });
+  }
+  api.get('/token/:t', linkInfo);
+  api.post('/token/:t', linkUse);
+  api.post('/link/info', linkInfo);
+  api.post('/link/use', linkUse);
   async function makeLink(req, kind, extra, hours) {
     const token = newToken(24);
     if (kind === 'reset') await revokeLinks(req.user.classId, (x) => x.kind === 'reset' && x.userId === extra.userId);
-    await store.put('tokens', sha256(token), { kind, classId: req.user.classId, by: req.user.id, exp: Date.now() + hours * 3600_000, ...extra });
+    await store.put('tokens', sha256(token), { kind, classId: req.user.classId, by: req.user.id, at: new Date().toISOString(), exp: Date.now() + hours * 3600_000, ...extra });
     const base = env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
-    return `${base.replace(/\/+$/, '')}/${kind === 'reset' ? 'reset' : 'invite'}/${token}`;
+    return `${base.replace(/\/+$/, '')}/${kind === 'reset' ? 'reset' : 'invite'}#${token}`;
   }
 
   const resetLimit = rateLimiter({ max: 200, windowMs: 60 * 60_000 });
@@ -632,7 +648,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (!announceLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Ten announcements an hour is the limit.');
     const text = str(req.body?.text, 280); if (text.length < 5) throw bad('Write a little more.');
     const section = req.body?.section ? String(req.body.section) : null;
-    if (req.user.role === 'ta' && (req.user.sections || []).length && (!section || !req.user.sections.includes(section))) throw bad('Pick one of your sections.');
+    const mine = taSections(req.user);
+    if (mine && (!section || !mine.includes(section))) throw bad('Pick one of your sections.');
     const users = (await store.find('users', { classId: req.user.classId })).filter((u) => u.role === 'student' && !u.disabled && (!section || u.section === section));
     for (const u of users) await notes.event(u, 'announce', 'announce', { from: req.user.name, text, about: req.user.id }, { view: 'home' });
     res.json({ sent: users.length });
@@ -701,8 +718,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const gz = await new Promise((ok, fail) => zlib.gzip(body, { level: 5 }, (e, b) => (e ? fail(e) : ok(b))));
     res.type('json').vary('Accept-Encoding').set('Content-Encoding', 'gzip').send(gz);
   }
-  // TAs with assigned sections see and act on those sections only. A TA with none assigned covers the class.
-  const taSections = (user) => (user.role === 'ta' && (user.sections || []).length ? user.sections : null);
+  // A TA's reach is explicit: all sections, or the sections the professor ticked (none ticked = no students).
+  // TAs made before this setting existed keep the class-wide reach they had (no allSections field, no sections).
+  const taSections = (user) => (user.role !== 'ta' || taAll(user) ? null : (user.sections || []));
   const inMySections = (user, section) => { const secs = taSections(user); return !secs || secs.includes(section || null); };
   async function snapshot(user) {
     const base = await classSnapshot(user.classId);
@@ -733,7 +751,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
         part: (() => { const p = participation(st, now, P); return { weeks: p.weeks.map((x) => x.pts), readMin: p.weeks.map((x) => x.readMin), total: p.total, max: p.max }; })(),
       };
     });
-    const staffList = users.filter((u) => u.role !== 'student').map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, sections: u.sections || [], disabled: !!u.disabled }));
+    const staffList = users.filter((u) => u.role !== 'student').map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, sections: u.sections || [], allSections: taAll(u), disabled: !!u.disabled }));
     const sectionOf = new Map(users.map((u) => [u.id, u.section || null]));
     const data = {
       class: publicClass(cls, true), students, staff: staffList,
@@ -792,11 +810,12 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       Object.assign(s, await editUser(s.id, (v) => { if (v.section !== String(req.body.section)) delete v.dgroup; v.section = String(req.body.section); }));
     } else {
       if (req.user.role !== 'faculty') throw new HttpError(403, 'forbidden', 'Only faculty assign TAs.');
-      const next = (Array.isArray(req.body.sections) ? req.body.sections : []).map(String).filter((x) => secs.includes(x));
-      const was = JSON.stringify(s.sections || []);
-      Object.assign(s, await editUser(s.id, (v) => { v.sections = next; }));
+      const all = req.body.all === true;
+      const next = all ? [] : (Array.isArray(req.body.sections) ? req.body.sections : []).map(String).filter((x) => secs.includes(x));
+      const was = JSON.stringify([taAll(s), s.sections || []]);
+      Object.assign(s, await editUser(s.id, (v) => { v.sections = next; v.allSections = all; }));
       // Reset links a TA made for their old sections stop working when their sections change.
-      if (was !== JSON.stringify(next)) await revokeLinks(s.classId, (t) => t.kind === 'reset' && t.by === s.id);
+      if (was !== JSON.stringify([all, next])) await revokeLinks(s.classId, (t) => t.kind === 'reset' && t.by === s.id);
     }
     for (const sub of await store.find('subs', { userId: s.id })) if (s.role === 'student') { sub.section = s.section; await store.put('subs', sub.id, sub); }
     dropSnap(s.classId);
@@ -841,7 +860,24 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json(out);
   });
   api.post('/class/ta-invite', auth('faculty'), async (req, res) => {
-    res.json({ link: await makeLink(req, 'ta-invite', {}, 7 * 24), expiresInHours: 168 });
+    const c = await classOf(req.user), secs = c.sections && c.sections.length ? c.sections : ['001'];
+    const all = req.body?.all === true;
+    const chosen = all ? [] : (Array.isArray(req.body?.sections) ? req.body.sections : []).map(String).filter((x) => secs.includes(x));
+    if (!all && !chosen.length) throw bad('Choose the TA\'s sections, or All sections.');
+    res.json({ link: await makeLink(req, 'ta-invite', { sections: chosen, all }, 7 * 24), expiresInHours: 168 });
+  });
+  // Pending TA invites (unused, not expired), so the professor can see and cancel them.
+  api.get('/class/ta-invites', auth('faculty'), async (req, res) => {
+    const now = Date.now();
+    const list = (await store.find('tokens', { classId: req.user.classId })).filter((t) => t.kind === 'ta-invite' && !t.used && t.exp > now)
+      .map((t) => ({ id: t.id.slice(0, 12), at: t.at || null, expires: new Date(t.exp).toISOString(), all: t.all === true, sections: t.sections || [] }));
+    res.json({ invites: list });
+  });
+  api.post('/class/ta-invites/revoke', auth('faculty'), async (req, res) => {
+    const id = str(req.body?.id, 12);
+    if (id.length < 12) throw bad('Unknown invite.');
+    await revokeLinks(req.user.classId, (t) => t.kind === 'ta-invite' && t.id.startsWith(id));
+    res.json({ ok: true });
   });
   api.post('/class/settings', auth('faculty'), async (req, res) => {
     const c = await classOf(req.user);
@@ -1251,7 +1287,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/class/discuss/:week', staff, async (req, res) => {
     const w = dWeek(req.params.week), cls = await classOf(req.user);
     let posts = await store.find('posts', { classId: cls.id, week: w });
-    if (req.user.role === 'ta' && (req.user.sections || []).length) posts = posts.filter((p) => req.user.sections.includes(p.section));
+    const mine = taSections(req.user); if (mine) posts = posts.filter((p) => mine.includes(p.section));
     const groups = {};
     // Screenshots are fetched one at a time when opened (a week of a full class is several MB of images).
     const slim = (p) => ({ ...postView(p, '', true), screenshot: null, hasScreenshot: !!p.screenshot });
@@ -1285,7 +1321,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const p = await store.get('posts', str(req.body?.id, 40));
     if (!p || p.classId !== req.user.classId) throw bad('Post not found.');
     // TAs with assigned sections can only remove posts in those sections, same as what they can see.
-    if (req.user.role === 'ta' && (req.user.sections || []).length && !req.user.sections.includes(p.section)) throw bad('Post not found.');
+    if (!inMySections(req.user, p.section)) throw bad('Post not found.');
     await store.del('posts', p.id);
     res.json({ ok: true });
   });
@@ -1368,7 +1404,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.send(body);
   }
   const loginPage = (req, res) => { res.set('Cache-Control', 'no-store'); const e = cached('login.html'); sendBody(req, res, 'html', e.raw, e.gz); };
-  for (const p of ['/login', '/setup', '/join', '/join/:code', '/reset/:t', '/invite/:t', '/forgot', '/privacy']) app.get(p, loginPage);
+  for (const p of ['/login', '/setup', '/join', '/join/:code', '/reset', '/invite', '/reset/:t', '/invite/:t', '/forgot', '/privacy']) app.get(p, loginPage);
   async function studio(req, res) {
     const u = await whoIs(req);
     if (!u) return res.redirect(302, '/login');

@@ -675,3 +675,24 @@ test('the lab scoring code loads (it must not depend on the folder\'s module typ
   assert.ok(CASE && Array.isArray(CASE.RUBRIC) && typeof CASE.scoreCase === 'function');
   assert.equal(LAB_AUTO_MAX, 69);
 });
+
+test('first visits fill pods in parallel and section transfers assign a new pod', async () => {
+  const students = [];
+  for (let i = 0; i < 5; i++) {
+    students.push(await newStudent('Pod Member ' + i, 'pod' + i + '@example.edu', { section: '002' }));
+  }
+  const views = await Promise.all(students.map(({ c }) => c.get('/api/c/me/discuss/1')));
+  const counts = new Map();
+  for (const { status, data } of views) {
+    assert.equal(status, 200);
+    counts.set(data.group, (counts.get(data.group) || 0) + 1);
+  }
+  assert.ok(Math.max(...counts.values()) <= 4);
+  const { c, user } = students[0];
+  const route = '/api/c/students/' + user.id + '/section';
+  assert.equal((await ta.post(route, { section: '001' })).status, 403);
+  assert.equal((await fac.post(route, { section: '001' })).status, 200);
+  assert.match((await c.get('/api/c/me/discuss/1')).data.group, /^001-/);
+  const faculty = (await fac.get('/api/c/class/snapshot')).data.staff.find((u) => u.role === 'faculty');
+  assert.equal((await ta.get('/api/c/students/' + faculty.id + '/state/studio')).status, 404);
+});

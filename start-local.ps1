@@ -14,10 +14,17 @@ $backend = Join-Path $root 'platform\backend'
 
 Write-Host 'Building the site...'
 node (Join-Path $root 'build-site.js') | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'The site build failed.' }
 
 if (-not (Test-Path (Join-Path $backend 'node_modules'))) {
   Write-Host 'Installing server packages (first run only)...'
-  Push-Location $backend; npm install --no-audit --no-fund; Pop-Location
+  Push-Location $backend
+  try {
+    npm ci --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw 'The classroom dependencies could not be installed.' }
+  } finally {
+    Pop-Location
+  }
 }
 
 $env:PORT = "$Port"

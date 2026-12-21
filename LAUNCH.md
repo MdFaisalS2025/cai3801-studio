@@ -1,95 +1,48 @@
-# Taking the CAI 3801 Studio live
+# Launching the CAI 3801 classroom
 
-Everything below is free. It takes about an hour the first time. The parts marked **you** need
-your own sign-in; nothing here needs a password shared with anyone.
+Share the hosted classroom URL in Canvas. Students sign in to the classroom server, which stores their submissions and progress. For a rehearsal on one laptop, follow [TESTING.md](TESTING.md) and use fictional accounts. A static site preview is suitable for exploring the lessons.
 
-## What you get
+## Prepare the pilot
 
-- A web address students open on any device. Each student joins with the class code and their own
-  email and password, picks their section, and connects their own free Gemini key.
-- TAs get an invite link from the instructor, see their own sections' grading queue first, and
-  make password-reset links when students ask.
-- The instructor sets sections, invites TAs, signs off routed grades, sees problem reports,
-  exports grades as a CSV for Canvas, and downloads a full backup.
+1. Confirm the institution's approved hosting, data retention and support arrangements with the instructor before collecting student records. Review the app's privacy page at `/privacy` and [backend overview](BACKEND.md).
+2. Create a hosted libSQL database. Record its URL, generate a database-scoped write token, and choose a long random setup token. Restrict hosting-console and log access to authorized operators. Check provider pricing, quotas and the backup window for the selected plan. [Turso documentation](https://docs.turso.tech/introduction)
+3. Run `node build-site.js` from the repository root for local testing. Hosted Docker builds run this step inside the build image. Start the pilot with `LLM_PROVIDER=none`. Students can join and practice without an AI key. Decide separately which provider and data the instructor approves for live AI activities.
 
-## Just want to try it with the team first?
+## Deploy over HTTPS
 
-Run it from this laptop with a temporary public link: see `TESTING.md` (one command,
-`.\start-local.ps1 -Share`). Use that for a test session, not for real students.
+**Cloud Run.** Deploy the repository root as a source deployment using the included Dockerfile. Select a region near the database, configure billing alerts and start with a maximum of one instance because some server coordination is process-local. The service can scale to zero between requests. Its local filesystem is disposable. Set the following on the service revision. [Cloud Run overview](https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run)
 
-## Before you start
+| Setting | Pilot value |
+|---|---|
+| Public access | Allow requests to reach the login and join pages. Classroom accounts control access to student records. |
+| CLASS_STORE | libsql |
+| TURSO_DATABASE_URL | Hosted database URL |
+| TURSO_AUTH_TOKEN, SETUP_TOKEN | Bind each variable to a Secret Manager secret version. Give the service identity access to those secrets. |
+| COOKIE_SECURE | on |
+| LLM_PROVIDER | none |
+| PUBLIC_URL | The service's public HTTPS origin. Once the URL is assigned, update the revision before copying invitation links. |
 
-1. **USF check (instructor).** Ask USF IT or the registrar whether a course tool hosted outside
-   USF may store student names, emails, work and grades. Share `platform/backend/classroom/README.md`
-   and the privacy page (`/privacy`) with them.
-2. **Build the site** on this computer: from the `cai` folder run `node build-site.js`.
+Google documents deployment permissions, Dockerfile detection and secret binding. [Source deployments](https://cloud.google.com/run/docs/deploying-source-code) · [Cloud Run secrets](https://cloud.google.com/run/docs/configuring/services/secrets)
 
-## Step 1. Database: Turso (free, no card)
+**Render.** Import the repository using `render.yaml`, select the pilot branch you tested and fill in the same database, setup and public URL settings. Check the selected plan's sleep behavior and resource limits before scheduling class.
 
-1. **You:** sign up at turso.tech and create a database (any name, region near Florida).
-2. Copy two values from its page: the database URL (`libsql://...`) and an auth token.
+## Verify the hosted pilot
 
-## Step 2. Server: pick one
+Run `node platform/backend/scripts/smoke.mjs https://YOUR-SERVICE` from the repository root. Check that health reports libSQL. This read-only check covers routing, health and basic access controls. Exercise the following with fictional accounts on the pilot service before inviting a section.
 
-**A. Google Cloud Run (recommended).** Always on, HTTPS address, free tier. Google asks for a
-card on file even though this stays free.
+| Person | Walkthrough |
+|---|---|
+| Professor | Open `/setup` with the setup token, create the instructor account and enter the course name, term and start date. Save the section list under **Roster & access**. Create one TA invite per person and deliver it privately. Assign sections after each TA registers. An empty TA section list grants class-wide coverage. |
+| Student | Open the professor's join link, create a classroom account, select a section, read a lesson and finish a check. Submit work, sign out and sign back in from another browser to verify the submission persists. |
+| TA | Use the private invite to register. Check the assigned sections, grade a sample submission and route one to the professor. Verify the student's identity through the course's support channel before issuing a private reset link. |
+| Professor and student | Review the routed work, release a grade, then sign in as the student to check what they see. Preview the Canvas CSV import and check that the roster identifiers match. |
 
-1. **You:** create a Google Cloud project and turn on billing. Set a budget alert at $1.
-2. Install the Google Cloud CLI, then from the `cai` folder:
-   ```
-   gcloud run deploy cai3801 --source . --region us-east1 --max-instances 1 --memory 512Mi \
-     --allow-unauthenticated \
-     --set-env-vars CLASS_STORE=libsql,LLM_PROVIDER=none,COOKIE_SECURE=on \
-     --set-env-vars TURSO_DATABASE_URL=<url>,TURSO_AUTH_TOKEN=<token>,SETUP_TOKEN=<long random text>
-   ```
-   (For real use, put the token and setup code in Secret Manager and use `--set-secrets`.)
-3. When it prints the service URL, run the same command again adding `PUBLIC_URL=<that URL>`.
+## Expand enrollment
 
-**B. Render (no card).** The free server sleeps after 15 quiet minutes; the next visitor waits
-up to a minute. `render.yaml` is ready: **you** connect the repository on render.com (after the
-GitHub push you're holding until the meeting), then paste the Turso values, a setup code and
-`PUBLIC_URL` when it asks.
+Have one section use the pilot through a full assignment and grading cycle. Record slow joins, failed saves, submission errors and support requests. Rehearse the expected deadline burst against a separate staging database with fictional students. Check response times, error counts, persisted submissions and the staff queue after the burst. Local tests alone cannot establish hosted capacity. When the pilot meets the course team's targets, post the student invite in the other sections' Canvas announcements. Close joining after the enrollment window.
 
-## Step 3. Check it
+## Recovery and end of term
 
-```
-cd platform/backend
-node scripts/smoke.mjs https://<your address>
-```
-All checks should pass.
+The class JSON export omits credentials and has no restore operation. Use the database provider's backups for disaster recovery. Before enrollment, create a restore point containing a fictional account, submission and released grade. Restore into a separate database, connect a private staging service to it and verify sign-in, submission history and the grade. Document who can perform the restore, the measured recovery time, the oldest recoverable point and where any separately retained copies are stored.
 
-## Step 4. Set up the course (instructor, about 10 minutes)
-
-1. Open `https://<your address>/setup`, enter the setup code, your name, email and a password.
-   Set the class name, term and the first day of week 1.
-2. **Roster & access:** enter your sections (for example `001, 002, 003`) and press Save.
-3. **Invite a TA** for each TA; send each link privately. Tick each TA's sections.
-4. **Copy invite message** and post it in Canvas. Close joining after week 2.
-
-## Step 5. Pilot before everyone (recommended)
-
-Run one section for two weeks first, the way Harvard rolled out CS50's tutor. Ask students to use
-**Report a problem** freely; reports appear at the top of Roster & access. Then open it to all.
-
-## Every week
-
-- TAs grade from **Grading queue** (their sections open first).
-- Instructor signs off routed work in **Grading calibration**.
-- Export grades (CSV) and import to the Canvas gradebook.
-- Download **Full backup (JSON)** now and then. Turso also keeps a 1-day restore point.
-
-## End of term
-
-Export grades and a final backup, then delete student accounts from **Roster & access**
-(the privacy page promises this).
-
-## Tested on this computer
-
-- 95 automated tests (accounts, roles, CSRF, sections, grading, routing, flagged work, CSV, resets, reports, gzip,
-  deletion, rate limits, three database types).
-- A full trial as instructor, TA and students on the libSQL database.
-- The production Docker image under Cloud Run's limits (512 MB, 1 CPU): 600 students joining,
-  saving, logging and submitting, 40 at a time, with 0 errors. Sign-up took about 3.7 s at the
-  median (password hashing on one CPU), saves about 1 s, the TA class view under 0.1 s.
-  Memory stayed near 53 MB.
-- Not yet tested: a real Gemini key end to end, and a real Turso or Cloud Run deployment.
+Export released grades for Canvas and confirm the import against the roster. Handle class exports, remaining accounts, backups and eventual deletion according to the institution's agreed retention schedule.

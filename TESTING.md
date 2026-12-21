@@ -72,7 +72,7 @@ the second one. Everyone connects their own AI key under Account & AI key: Gemin
 **Dr. Uddin, last 10 minutes**
 1. Grading calibration: sign off on anything routed to you.
 2. A student asks for a human review on a released grade; mark it reviewed.
-3. Export grades (CSV). Open it in Excel. Download Full backup (JSON).
+3. Export grades (CSV). Open it in Excel. Download Export class records (JSON) and confirm it contains the sample class.
 4. Read the problem reports. Mark them fixed as they are handled.
 
 ## 4. What to check
@@ -103,10 +103,18 @@ while the server is stopped) before the real class.
 - **Week 8 Tableau lab.** Steps, an answer check (set one in the Lesson planner first) and a link
   to your work. The TA sees all of it with the submission.
 - **Canvas import file** on Roster & access (professor).
-- **Discussion (new page in the menu).** Students are put in groups of up to 7 from their section.
+- **Discussion (new page in the menu).** Students are put in groups of up to 4 from their section.
   Post your own answer first (40+ words, no AI), then you see your group and reply to 2 classmates.
   The professor can change each week's question; staff see who took part and can remove a post.
 - **Edit wording (professor).** Lesson planner, open "Edit the wording students see" under any
   activity: change its title, the task text, or write your own quick-check question with options.
 - **New look.** Graph-paper theme, Dot the mascot, a progress line on each home page (student, TA,
   professor), sliding page changes. Tell us if anything is hard to read or find.
+
+## Local classroom capacity check
+
+On December 20, 2026, a single Node 24 process on Windows served 600 fictional students across six sections using a disposable on-disk SQLite database. The load script ran 40 student workflows concurrently. Each student joined, signed out and back in, saved three times, logged activity and submitted. All 600 completed in 61.2 seconds with zero request failures. The TA snapshot held 600 students and 600 submissions, and the same counts survived reopening the database.
+
+The 95th-percentile join took 2.07 seconds, sign-in took 2.11 seconds, saves took 14 ms and submissions took 17 ms. The first TA snapshot took 50 ms. Network latency, hosted database performance, live AI and a semester of accumulated work require separate testing.
+
+To repeat, start a fresh local classroom with a disposable SQLite file and a setup code. From `platform/backend`, run `node scripts/loadtest.mjs http://127.0.0.1:PORT SETUP_CODE 600`. The script creates the faculty, TA and student accounts.

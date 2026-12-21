@@ -17,7 +17,7 @@ node "$root/build-site.js" > /dev/null
 
 if [ ! -d "$backend/node_modules" ]; then
   echo "Installing server packages (first run only)..."
-  (cd "$backend" && npm install --no-audit --no-fund)
+  (cd "$backend" && npm ci --no-audit --no-fund)
 fi
 
 export PORT="$port" HOST=127.0.0.1 CLASS_STORE=sqlite LLM_PROVIDER=none

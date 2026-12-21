@@ -30,6 +30,17 @@ connect. Written 1 December 2026 for the team taking over content and features.
 | [Day of AI](https://openlearning.mit.edu/news/day-ai-teaches-k-12-students-about-artificial-intelligence-mit-way) (MIT RAISE) | Free 30 to 60 minute activities where students build something small | The App Builder: build a small app, then test it. |
 | Stanford's course (the reference Dr. Uddin asked the team to explore; screenshots still to be shared) | As described in the team's notes: students build apps with a code agent and explain their reasoning. Not confirmed from a public page. | The App Builder's test lights and the two "explain" questions. |
 
+## Teaching business prediction in CAI 3801
+
+USF lists CAI 3801, *Artificial Intelligence and Analytics for Organizations*, as a three-credit Muma College of Business course. Students summarize business data, visualize patterns and apply predictive methods across functions. The catalog gives Excel, Tableau and Python as example tools. The Studio's 14-week sequence is the project team's implementation. The professor's section syllabus determines assignments and grades. [USF course inventory](https://cloud.usf.edu/academic-programs/details/prefix/CAI/code/3801)
+
+| Teaching decision | Where students do it | University example |
+|---|---|---|
+| Compare a prediction to a simple rule on the same evidence. | Week 6 introduces the naive forecast. In Week 13 the student compares an assistant to the existing purchasing shortcut. | MIT Sloan's *The Analytics Edge* builds a baseline before evaluating an election forecast. [MIT recitation](https://ocw.mit.edu/courses/15-071-the-analytics-edge-spring-2017/pages/logistic-regression/election-forecasting-predicting-the-winner-before-any-votes-are-cast-recitation/video-3-a-sophisticated-baseline-method/) |
+| Count mistakes separately for the cases that need intervention. | Week 13 asks whether a buyer should pilot an assistant when missed approvals are rare and reviews take staff time. | Harvard CS50 AI's Shopping project measures sensitivity and specificity on customer data. [Harvard project](https://cs50.harvard.edu/ai/projects/4/shopping/) |
+
+**Ten-minute Week 13 discussion.** Students make the purchasing decision individually in Check, then compare with the simulated assistant's advice. In pairs, draw four boxes for required versus routine approvals and flagged versus cleared orders. Fill them with 4, 1, 6 and 89 in the corresponding cells. The TA asks each pair to point to one missed approval and one unnecessary review on its diagram. The professor then reduces the buyer's capacity to six reviews and asks which evidence the team needs before selecting four flags to defer. For an exit ticket, each student writes a pilot condition and names a measurement that could change their recommendation. The exercise uses fictional counts and works without a model account.
+
 ## The weekly format
 
 Every week has the same four steps, in order (meeting of 28 November: "read before the assignment"):

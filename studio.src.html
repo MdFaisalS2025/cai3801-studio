@@ -1482,6 +1482,24 @@ Reply with only JSON: {"criteria":[{"id":"c1","score":3,"evidence":"exact quote"
   const lm=$("#lm");if(lm)lm.onchange=()=>{ST.settings.localModel=lm.value;AI.model=lm.value;AI.label=lm.value.replace(/:.*/,"")+" on this laptop";save();toast("Local model: "+lm.value);render();};
   const rr=document.querySelectorAll('input[name="llm"]');rr.forEach(r=>r.onchange=()=>{ST.settings.llm=r.value;save();toast("Model setting saved");});
   document.querySelectorAll("[data-mcp]").forEach(cb=>cb.onchange=()=>{ST.settings.mcp[cb.dataset.mcp]=cb.checked;save();});}
+function readActivityDraft(id){
+  const txt=$("#txt").value.trim();
+  if(txt.length<15){toast("Write a little more first");return null;}
+  const problem=id.endsWith("build")?guidedProblem(id):"";
+  if(problem){toast(problem);$("#gev")?.focus();return null;}
+  return {id,txt,evidence:$("#gev")?.value.trim(),aiuse:document.querySelector('input[name="aiuse"]:checked')?.value||"None",
+    missing:runChecks(id.endsWith("build")?"build":"reflect",txt).filter(c=>!c.ok).length};
+}
+function finishActivity({id,txt,evidence,aiuse,missing}){
+  if(evidence!==undefined)(ST.gev=ST.gev||{})[id]=evidence;
+  ST.reflect[id]=txt;(ST.aiuse=ST.aiuse||{})[id]=aiuse;
+  const w=+id.split("-")[0].slice(1);
+  if(!ST.done[id]){
+    ST.done[id]=true;logEvent(id.endsWith("build")?"submitted":"completed",id,w);
+    toast(`+${actXP(id)} XP`+(missing?` · ${missing} checklist item${missing>1?"s":""} open, you can still edit`:""));
+  }else toast("Saved");
+  ST.opened[w]=null;save();render();
+}
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-close]");if(t){t.closest("dialog").close();return;}
   const a=e.target.closest("[data-act]");if(a){const k=a.dataset.act;if(k==="about"){$("#aboutDlg").showModal();return;}if(k==="tour"){$("#tourList").innerHTML=tourHTML();$("#tourFb").textContent=CMT?" To comment on a page, use Leave feedback at the top. After posting, click the speech-bubble icon at the top right to leave comment mode.":"";$("#tourDlg").showModal();return;}
@@ -1524,9 +1542,7 @@ document.addEventListener("click",e=>{
 REFLECTION: """${txt}"""
 Give ONE short, friendly tip (max 2 sentences) that would make it more specific or more honest. Do not rewrite it for them, do not grade it, do not praise generically. Plain text only.`,{modelTier:"quick"})).then(r=>{const t=String(r&&r.text||r||"").trim().replace(/\u2014/g,", ");(ST.wfb=ST.wfb||{})[k]=t;save();out.textContent=t;wf.disabled=false;})
     .catch(()=>{out.textContent="The AI didn't answer. Use the checklist above.";wf.disabled=false;});return;}
-  const sv=e.target.closest("[data-savetxt]");if(sv){const id=sv.dataset.savetxt;const txt=$("#txt").value.trim();if(txt.length<15){toast("Write a little more first");return;}const gp=id.endsWith("build")?guidedProblem(id):"";if(gp){toast(gp);const ge=$("#gev");if(ge)ge.focus();return;}if($("#gev"))(ST.gev=ST.gev||{})[id]=$("#gev").value.trim();ST.reflect[id]=txt;(ST.aiuse=ST.aiuse||{})[id]=(document.querySelector('input[name="aiuse"]:checked')||{}).value||"None";const w=+id.split("-")[0].slice(1);
-    const miss=runChecks(id.endsWith("build")?"build":"reflect",txt).filter(c=>!c.ok).length;
-    if(!ST.done[id]){ST.done[id]=true;logEvent(id.endsWith("build")?"submitted":"completed",id,w);toast(`+${actXP(id)} XP`+(miss?` · ${miss} checklist item${miss>1?"s":""} open, you can still edit`:""));}else toast("Saved");ST.opened[w]=null;save();render();return;}
+  const sv=e.target.closest("[data-savetxt]");if(sv){const draft=readActivityDraft(sv.dataset.savetxt);if(draft)finishActivity(draft);return;}
   const ty=e.target.closest("[data-try]");if(ty){const x=JSON.parse(ty.dataset.try);if(x.ptask)(ST.prompt=ST.prompt||{}).cur=x.ptask;if(x.tr)(ST.trainer=ST.trainer||{}).cur=x.tr;if(x.bp)(ST.build=ST.build||{}).cur=x.bp;go(x.v);return;}
   const ff=e.target.closest("[data-ff]");if(ff){ST.ffilter=ff.dataset.ff;save();render();return;}
   if(reviewClick(e)||verifyClick(e))return;

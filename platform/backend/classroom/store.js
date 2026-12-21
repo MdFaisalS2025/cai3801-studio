@@ -47,6 +47,8 @@ export function createMemoryDocStore() {
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS docs (coll TEXT NOT NULL, id TEXT NOT NULL, class_id TEXT, user_id TEXT, data TEXT NOT NULL, PRIMARY KEY (coll, id))',
   'CREATE INDEX IF NOT EXISTS docs_class ON docs (coll, class_id)',
+  "CREATE INDEX IF NOT EXISTS docs_email ON docs (coll, json_extract(data, '$.email')) WHERE coll = 'users'",
+  "CREATE INDEX IF NOT EXISTS docs_pod ON docs (coll, class_id, json_extract(data, '$.week'), json_extract(data, '$.group')) WHERE coll = 'posts'",
   'CREATE INDEX IF NOT EXISTS docs_user ON docs (coll, user_id)',
 ];
 // Added later: seq is the write order. Older rows have none and sort by rowid behind newer ones.
@@ -62,6 +64,18 @@ function selectFor(coll, where, opts) {
   let sql = 'SELECT data FROM docs WHERE coll = ?'; const args = [coll];
   if (where.userId) { sql += ' AND user_id = ?'; args.push(where.userId); }
   else if (where.classId) { sql += ' AND class_id = ?'; args.push(where.classId); }
+  if (coll === 'users' && typeof where.email === 'string') {
+    sql += " AND coll = 'users' AND json_extract(data, '$.email') = ?";
+    args.push(where.email);
+  }
+  if (coll === 'posts' && where.week !== undefined) {
+    sql += " AND coll = 'posts' AND json_extract(data, '$.week') = ?";
+    args.push(where.week);
+    if (typeof where.group === 'string') {
+      sql += " AND json_extract(data, '$.group') = ?";
+      args.push(where.group);
+    }
+  }
   if (opts.newest) {
     sql += ' ORDER BY COALESCE(seq, 0) DESC, rowid DESC';
     // Other conditions are checked after the rows come back, so only limit here when there are none;

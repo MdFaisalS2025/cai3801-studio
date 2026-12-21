@@ -196,7 +196,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   api.post('/setup', async (req, res) => {
     if ((await store.find('users')).length) throw new HttpError(409, 'done', 'Setup is already done. Sign in instead.');
-    if (!setupToken || str(req.body.setupToken, 200) !== setupToken) throw new HttpError(403, 'bad_token', 'The setup code is wrong. It is printed in the server log when the server starts.');
+    if (!setupToken || str(req.body.setupToken, 200) !== setupToken) throw new HttpError(403, 'bad_token', 'The setup code is incorrect. Check SETUP_TOKEN in the server configuration, or the startup log for an automatically generated code.');
     const email = normEmail(req.body.email), name = str(req.body.name, 80);
     if (!validEmail(email)) throw bad('Enter a valid email.');
     if (!name) throw bad('Enter your name.');
@@ -615,7 +615,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/students/:uid/state/:app', staff, async (req, res) => {
     if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
     const who = await sameClass(req, req.params.uid);
-    if (who.role === 'student' && !inMySections(req.user, who.section)) throw new HttpError(404, 'not_found', 'No such student in your sections.');
+    if (who.role !== 'student' || !inMySections(req.user, who.section)) throw new HttpError(404, 'not_found', 'No such student in your sections.');
     const s = await store.get('state', `${req.params.uid}:${req.params.app}`);
     const data = s?.data && who.promptConsent === false && s.data.plog ? { ...s.data, plog: undefined } : s?.data ?? null;
     res.json({ data, updatedAt: s?.updatedAt ?? null });
@@ -645,6 +645,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (s.role === 'student') {
       if (!inMySections(req.user, s.section)) throw new HttpError(404, 'not_found', 'No such student in your sections.');
       if (!secs.includes(String(req.body.section))) throw bad('Unknown section.');
+      if (!inMySections(req.user, String(req.body.section))) throw new HttpError(403, 'forbidden', 'Only faculty can move students outside your sections.');
+      if (s.section !== String(req.body.section)) delete s.dgroup;
       s.section = String(req.body.section);
     } else {
       if (req.user.role !== 'faculty') throw new HttpError(403, 'forbidden', 'Only faculty assign TAs.');
@@ -847,13 +849,26 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   }
 
   async function dGroupOf(u) {
-    if (u.dgroup) return u.dgroup;
-    const mates = (await store.find('users', { classId: u.classId })).filter((x) => x.role === 'student' && !x.disabled && (x.section || null) === (u.section || null) && x.dgroup);
-    const n = {}; for (const m of mates) n[m.dgroup] = (n[m.dgroup] || 0) + 1;
-    const pre = `${u.section || 'all'}-`;
-    let i = 1; while ((n[pre + i] || 0) >= DGROUP) i += 1;
-    const fresh = await store.get('users', u.id); fresh.dgroup = pre + i; await store.put('users', u.id, fresh);
-    return fresh.dgroup;
+    const prefix = `${u.section || 'all'}-`;
+    const assigned = (group) => group && group.startsWith(prefix) && /^[1-9]\d*$/.test(group.slice(prefix.length));
+    if (assigned(u.dgroup)) return u.dgroup;
+    return withLock(`pod:${u.classId}:${u.section || ''}`, async () => {
+      const fresh = await store.get('users', u.id);
+      if (!fresh || fresh.disabled || fresh.section !== u.section) throw new HttpError(409, 'changed', 'Your enrollment changed. Refresh your page.');
+      if (assigned(fresh.dgroup)) return fresh.dgroup;
+      const classmates = await store.find('users', { classId: u.classId });
+      const counts = new Map();
+      for (const mate of classmates) {
+        if (mate.role === 'student' && mate.section === u.section && mate.dgroup) {
+          counts.set(mate.dgroup, (counts.get(mate.dgroup) || 0) + 1);
+        }
+      }
+      let i = 1;
+      while ((counts.get(prefix + i) || 0) >= DGROUP) i++;
+      fresh.dgroup = prefix + i;
+      await store.put('users', u.id, fresh);
+      return fresh.dgroup;
+    });
   }
 
   const postView = (p, me, unlocked = true) => ({
@@ -880,7 +895,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const ssPosted = checkins.some((p) => p.userId === req.user.id && !!p.screenshot);
     const activeCheckinUsers = new Set(checkins.filter((p) => !!p.screenshot).map((p) => p.userId));
     const podMembers = (await store.find('users', { classId: req.user.classId }))
-      .filter((x) => x.role === 'student' && !x.disabled && x.dgroup === group)
+      .filter((x) => x.role === 'student' && !x.disabled && x.section === req.user.section && x.dgroup === group)
       .map((x) => ({ id: x.id, name: x.name }));
     const visible = posts
       .filter((p) => posted || p.kind === 'ping' || (p.replyTo && posts.some((root) => root.id === p.replyTo && root.kind === 'ping')))
@@ -1096,13 +1111,20 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // Out of 100. For the lab, the server's automatic points count with the TA's judgment points.
   const pct = (s) => { const lab = /-lab$/.test(s.key), o = s.checks?.objective; const max = s.rubric.reduce((a, c) => a + c.max, 0) + (lab ? LAB_AUTO_MAX : 0), got = s.rubric.reduce((a, c) => a + (s.ta?.[c.id] || 0), 0) + (lab && o ? o.pts : 0); return Math.round((got / max) * 100); };
   const gradedKeys = (snap) => [...new Set(snap.subs.map((s) => s.key))].sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)));
-  const released = (snap, st, k) => snap.subs.find((x) => x.userId === st.id && x.key === k && x.status === 'released');
+  function releasedGrades(submissions) {
+    const grades = new Map();
+    for (const sub of submissions) {
+      if (sub.status === 'released') grades.set(`${sub.userId}:${sub.key}`, pct(sub));
+    }
+    return grades;
+  }
   api.get('/class/export.csv', staff, async (req, res) => {
     const snap = await snapshot(req.user);
     const keys = gradedKeys(snap);
+    const grades = releasedGrades(snap.subs);
     const nWeeks = snap.students[0]?.part?.weeks.length || 0;
     const head = ['Student', 'Email', 'Section', ...keys.map((k) => `${k} (out of 100)`), 'Participation total', 'Participation possible', ...Array.from({ length: nWeeks }, (_, i) => `Participation week ${i + 1}`), 'Last active (days ago)'];
-    const rows = snap.students.map((st) => [st.name, st.email, st.section || '', ...keys.map((k) => { const s = released(snap, st, k); return s ? pct(s) : ''; }),
+    const rows = snap.students.map((st) => [st.name, st.email, st.section || '', ...keys.map((k) => grades.get(`${st.id}:${k}`) ?? ''),
       st.part?.total ?? '', st.part?.max ?? '', ...(st.part?.weeks || []), st.lastActive]);
     sendCsv(res, 'cai3801-grades', [head, ...rows]);
   });
@@ -1111,11 +1133,12 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/class/export-canvas.csv', auth('faculty'), async (req, res) => {
     const snap = await snapshot(req.user);
     const keys = gradedKeys(snap);
+    const grades = releasedGrades(snap.subs);
     const label = (k) => { const m = /^w(\d+)-(\w+)$/.exec(k); return m ? `Studio W${m[1]} ${m[2] === 'lab' ? 'lab' : m[2] === 'build' ? 'assignment' : m[2]}` : k; };
     const head = ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', 'Studio participation', ...keys.map(label)];
     const possible = ['    Points Possible', '', '', '', '', snap.students[0]?.part?.max ?? '', ...keys.map(() => 100)];
     const rows = snap.students.filter((st) => !st.disabled).map((st) => [st.name, '', '', String(st.email).split('@')[0], st.section || '', st.part?.total ?? '',
-      ...keys.map((k) => { const s = released(snap, st, k); return s ? pct(s) : ''; })]);
+      ...keys.map((k) => grades.get(`${st.id}:${k}`) ?? '')]);
     sendCsv(res, 'cai3801-canvas-import', [head, possible, ...rows]);
   });
 
@@ -1160,7 +1183,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     };
     const LSEP = String.fromCharCode(0x2028), PSEP = String.fromCharCode(0x2029);
     const json = JSON.stringify(boot).split('<').join('\\u003c').split(LSEP).join('\\u2028').split(PSEP).join('\\u2029');
-    const html = read('studio.html').replace('<head>', `<head><script>window.CAI_BOOT=${json};</script>`);
+    const html = read('studio.html').replace('<head>', () => `<head><script>window.CAI_BOOT=${json};</script>`);
     res.set('Cache-Control', 'no-store');
     sendBody(req, res, 'html', Buffer.from(html));
   }

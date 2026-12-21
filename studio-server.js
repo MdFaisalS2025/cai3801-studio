@@ -171,11 +171,17 @@ SUBMISSION:
 
   /* ---- Roster & access (TAs and faculty) ---- */
   const isFac=ROLE==="faculty";
+  let rosterQuery="",rosterPage=0;
   function vRoster(){const S=SRV.snapshot||{students:[],staff:[],class:SRV.class,resets:[],reports:[]};const C=S.class;const joinURL=location.origin+"/join/"+C.joinCode;
     const secs=C.sections||["001"];const rf=ST.rf||"all";const mine=ROLE==="ta"&&(U.sections||[]).length?U.sections:null;
     const ago=d=>d==null?"never":d<=0?"today":d===1?"yesterday":d+" days ago";
-    const invite=`Join CAI 3801 in the Studio: ${joinURL}\nClass code: ${C.joinCode}\nUse your own email and a password you choose. Please don't share your account.`;
-    const list=S.students.filter(s=>rf==="all"||(rf==="mine"?mine&&mine.includes(s.section):s.section===rf));
+    const invite=`Join ${C.name} in the Studio: ${joinURL}\nClass code: ${C.joinCode}\nUse your own email and a password you choose. Please don't share your account.`;
+    const sectionStudents=S.students.filter(s=>rf==="all"||(rf==="mine"?mine&&mine.includes(s.section):s.section===rf));
+    const needle=rosterQuery.toLowerCase();
+    const matches=sectionStudents.filter(s=>!needle||[s.name,s.email].some(v=>String(v||"").toLowerCase().includes(needle)));
+    const pageSize=25,pages=Math.max(1,Math.ceil(matches.length/pageSize));
+    rosterPage=Math.min(rosterPage,pages-1);
+    const list=matches.slice(rosterPage*pageSize,(rosterPage+1)*pageSize);
     const resets=S.resets||[],reports=S.reports||[];
     return `<div class="page"><h2>Roster &amp; access</h2><p class="soft lede">${esc(C.name)} · ${esc(C.term)} · week ${C.now} of 14 · ${S.students.filter(s=>!s.disabled).length} students in ${secs.length} section${secs.length>1?"s":""}</p>
     ${resets.length?`<section class="card" style="border-color:var(--gold)"><h3>Password reset requests (${resets.length})</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Email</th><th>Section</th><th>Asked</th><th></th></tr>${resets.map(r=>`<tr><td>${esc(r.name)}</td><td class="small">${esc(r.email)}</td><td>${esc(r.section||"–")}</td><td class="small">${esc(new Date(r.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}</td><td class="n"><button class="btn sm" data-rreset="${esc(r.userId)}">Make link</button></td></tr>`).join("")}</table></div><p class="tiny soft">Send the link privately (USF email or a Canvas message). It works once and lasts 48 hours.</p><div id="rout2"></div></section>`:""}
@@ -183,17 +189,19 @@ SUBMISSION:
     <div class="grid2"><section class="card"><h3>Class code</h3><p style="font:700 28px/1 var(--mono,monospace);letter-spacing:.08em;margin:6px 0">${esc(C.joinCode)}</p>
       <p class="small">${C.joinOpen?"Open: students can join with this code.":"<b>Closed:</b> nobody can join right now."}</p>
       <div class="row"><button class="btn sm" data-rcopy>Copy invite message</button>${isFac?`<button class="btn sm alt" data-rset='{"joinOpen":${!C.joinOpen}}'>${C.joinOpen?"Close joining":"Open joining"}</button><button class="btn sm alt" data-rset='{"newCode":true}'>New code</button>`:""}</div>
-      <textarea id="rinvite" class="small" rows="3" readonly style="width:100%;margin-top:10px">${esc(invite)}</textarea>
+      <textarea id="rinvite" aria-label="Student invitation message" class="small" rows="3" readonly style="width:100%;margin-top:10px">${esc(invite)}</textarea>
       <p class="tiny soft">Post this in Canvas or email it. Each student makes their own account. Close joining after week 2.</p></section>
-    <section class="card"><h3>Grades and data</h3><p class="small">Export released scores as a CSV, then import it into the Canvas gradebook.</p><div class="row"><a class="btn sm" href="/api/c/class/export.csv" download>Export grades (CSV)</a>${isFac?`<a class="btn sm alt" href="/api/c/class/export-canvas.csv" download title="Matches students on SIS Login ID (the part of their email before the @). Check Canvas's preview before importing.">Canvas import file</a><a class="btn sm alt" href="/api/c/class/export.json" download>Full backup (JSON)</a>`:""}<button class="btn sm alt" data-srefresh>Refresh</button></div>
+    <section class="card"><h3>Grades and data</h3><p class="small">Export released scores as a CSV, then import it into the Canvas gradebook.</p><div class="row"><a class="btn sm" href="/api/c/class/export.csv" download>Export grades (CSV)</a>${isFac?`<a class="btn sm alt" href="/api/c/class/export-canvas.csv" download title="Matches students on SIS Login ID (the part of their email before the @). Check Canvas's preview before importing.">Canvas import file</a><a class="btn sm alt" href="/api/c/class/export.json" download>Export class records (JSON)</a>`:""}<button class="btn sm alt" data-srefresh>Refresh</button></div>
       <p class="tiny soft">Class data updated ${new Date(snapAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. Pages refresh it every minute or two.</p>
       ${isFac?`<h3 style="margin-top:14px">Settings</h3>${SRV.ai?`<label class="small">Course AI requests per student per day <input type="number" id="rlimit" min="0" max="1000" value="${C.aiDailyLimit}" style="width:90px"></label><br>`:`<p class="tiny soft">AI runs on each person's own AI key, so there is no AI bill or limit to set.</p>`}
         <label class="small">Sections (comma separated) <input type="text" id="rsecs" value="${esc(secs.join(", "))}" style="width:180px"></label><br><label class="small">Week 1 starts <input type="date" id="rstart" value="${esc(C.termStart)}"></label> <button class="btn sm alt" data-rsave>Save</button>`:""}</section></div>
-    <section class="card"><div class="hd"><h3>Students (${list.length})</h3><label class="small">Show <select id="rfilter"><option value="all" ${rf==="all"?"selected":""}>All sections</option>${mine?`<option value="mine" ${rf==="mine"?"selected":""}>My sections</option>`:""}${secs.map(x=>`<option value="${esc(x)}" ${rf===x?"selected":""}>Section ${esc(x)}</option>`).join("")}</select></label></div>
+    <section class="card"><div class="hd"><h3>Students (${matches.length})</h3><label class="small">Show <select id="rfilter"><option value="all" ${rf==="all"?"selected":""}>All sections</option>${mine?`<option value="mine" ${rf==="mine"?"selected":""}>My sections</option>`:""}${secs.map(x=>`<option value="${esc(x)}" ${rf===x?"selected":""}>Section ${esc(x)}</option>`).join("")}</select></label></div>
+      <form id="rostersearch" class="row" style="margin:12px 0"><label class="small" for="rosterterm">Find a student</label><input type="search" id="rosterterm" value="${esc(rosterQuery)}" placeholder="Name or email"><button class="btn sm">Search</button>${rosterQuery?'<button type="button" class="btn sm alt" data-rclear>Clear search</button>':""}</form>
       ${list.length?`<div class="tw"><table class="t"><tr><th>Name</th><th>Email</th><th>Section</th><th>Joined</th><th>Last active</th><th class="n">Weeks with work</th><th class="n" title="Participation points so far, and active reading minutes this week">Participation</th><th></th></tr>${list.map(s=>`<tr class="${s.disabled?"soft":""}"><td><b>${esc(s.name)}</b>${s.disabled?' <span class="chip">Off</span>':""}</td><td class="small">${esc(s.email)}</td>
-        <td><select data-rsec="${esc(s.id)}" aria-label="Section for ${esc(s.name)}">${secs.map(x=>`<option ${x===s.section?"selected":""}>${esc(x)}</option>`).join("")}${s.section&&!secs.includes(s.section)?`<option selected>${esc(s.section)}</option>`:""}</select></td>
+        <td><select data-rsec="${esc(s.id)}" aria-label="Section for ${esc(s.name)}">${(mine ? secs.filter(x=>mine.includes(x)) : secs).map(x=>`<option ${x===s.section?"selected":""}>${esc(x)}</option>`).join("")}${s.section&&!secs.includes(s.section)?`<option selected>${esc(s.section)}</option>`:""}</select></td>
         <td class="small">${esc(String(s.createdAt).slice(0,10))}</td><td class="small">${ago(s.lastActive)}</td><td class="n">${s.weeks.filter(x=>x>0).length}</td><td class="n small">${s.part?`<b>${s.part.total}</b>/${s.part.max}<div class="tiny soft">${s.part.readMin[C.now-1]||0} min read this wk</div>`:"–"}</td>
-        <td class="n"><button class="link small" data-rreset="${esc(s.id)}">Reset link</button>${isFac?` · <button class="link small" data-ractive='${JSON.stringify({id:s.id,active:!!s.disabled})}'>${s.disabled?"Turn on":"Turn off"}</button> · <button class="link small" data-rdel="${esc(s.id)}">Delete</button>`:""}</td></tr>`).join("")}</table></div>`:`<p class="soft">No students here yet. Share the class code.</p>`}
+        <td class="n"><button class="link small" data-rreset="${esc(s.id)}">Reset link</button>${isFac?` · <button class="link small" data-ractive='${JSON.stringify({id:s.id,active:!!s.disabled})}'>${s.disabled?"Turn on":"Turn off"}</button> · <button class="link small" data-rdel="${esc(s.id)}">Delete</button>`:""}</td></tr>`).join("")}</table></div>`:`<p class="soft">${rosterQuery?"No matching students. Try another name, email or section.":S.students.length?"No students in this section.":"No students here yet. Share the class code."}</p>`}
+      ${pages>1?`<div class="row"><button class="btn sm alt" data-rpage="-1" ${rosterPage===0?"disabled":""}>Previous</button><span class="small">Page ${rosterPage+1} of ${pages}</span><button class="btn sm alt" data-rpage="1" ${rosterPage===pages-1?"disabled":""}>Next</button></div>`:""}
       <div id="rout"></div></section>
     ${isFac?`<section class="card"><h3>Teaching team</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Role</th><th>Email</th><th>Sections</th></tr>${S.staff.map(s=>`<tr><td>${esc(s.name)}${s.disabled?" (off)":""}</td><td>${s.role==="faculty"?"Faculty":"TA"}</td><td class="small">${esc(s.email)}</td><td>${s.role==="ta"?secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-tasec="${esc(s.id)}" value="${esc(x)}" ${(s.sections||[]).includes(x)?"checked":""}> ${esc(x)}</label>`).join(""):'<span class="soft small">All</span>'}</td></tr>`).join("")}</table></div>
       <div class="row"><button class="btn sm" data-rta>Invite a TA</button><span class="tiny soft">The link works once and expires in 7 days. Tick a TA's sections so their queue opens on their students.</span></div><div id="rtaout"></div></section>`:""}</div>`;}
@@ -207,7 +215,11 @@ SUBMISSION:
     if(ROLE==="student"&&ST.view==="grades"&&Date.now()-gradesAt>30000){gradesAt=Date.now();call("GET","/me/grades").then(r=>{if(r){SRV.grades=r.subs;render();}});}};
   const _bind=bindView;bindView=function(){_bind();
     const ag=$("#aiAgain");if(ag){if(ST.queue.find(s=>s.id===ST.sel)?.noAI)ag.textContent="Get AI first pass";ag.onclick=()=>aiPass(ag);}};
-  function showLink(el,link,what){el.innerHTML=`<div class="panel" style="margin-top:10px"><p class="small"><b>${what}</b></p><input type="text" readonly value="${esc(link)}" style="width:100%" aria-label="Link"><div class="row"><button class="btn sm" data-copyval>Copy</button><span class="tiny soft">Send it privately. It works once.</span></div></div>`;}
+  document.addEventListener("submit",e=>{
+    if(e.target.id!=="rostersearch")return;
+    e.preventDefault();rosterQuery=$("#rosterterm").value.trim();rosterPage=0;render();$("#rosterterm").focus();
+  });
+  function showLink(el,link,what){el.innerHTML=`<div class="panel" style="margin-top:10px"><p class="small"><b>${esc(what)}</b></p><input type="text" readonly value="${esc(link)}" style="width:100%" aria-label="Link"><div class="row"><button class="btn sm" data-copyval>Copy</button><span class="tiny soft">Send it privately. It works once.</span></div></div>`;}
 
   /* ---- clicks that need the server; run before the demo handlers ---- */
   document.addEventListener("click",async e=>{
@@ -215,10 +227,19 @@ SUBMISSION:
     if(t.closest('[data-act="signout"]')){stop();await push();await post("/logout");location.href="/login";return;}
     if(t.closest('[data-act="switch"],[data-tour],[data-persona]')){stop();return;}
     const sv=t.closest("[data-savetxt]");
-    if(sv&&ROLE==="student"){const id=sv.dataset.savetxt;const raw=(($("#txt")||{}).value||"").trim();const txt=/-build$/.test(id)?composeSubmission(id):raw;
-      if(/-build$/.test(id)&&raw.length>=15&&!guidedProblem(id)){const aiuse=(document.querySelector('input[name="aiuse"]:checked')||{}).value||"None";
-        post("/me/submissions",{key:id,text:txt,aiuse}).then(r=>{if(r){toast("Submitted. Your TA will review it.");gradesAt=0;}});}
-      return;}
+    if(sv&&ROLE==="student"&&sv.dataset.savetxt.endsWith("-build")){
+      stop();
+      const id=sv.dataset.savetxt,draft=readActivityDraft(id);
+      if(!draft)return;
+      sv.disabled=true;sv.textContent="Submitting…";
+      const receipt=await post("/me/submissions",{key:id,text:composeSubmission(id),aiuse:draft.aiuse});
+      if(receipt){gradesAt=0;finishActivity(draft);toast("Submitted. Your TA will review it.");}
+      else{sv.disabled=false;sv.textContent="Retry submission";}
+      return;
+    }
+    const page=t.closest("[data-rpage]");
+    if(page){stop();rosterPage+=Number(page.dataset.rpage);render();$("#rosterterm").focus();return;}
+    if(t.closest("[data-rclear]")){stop();rosterQuery="";rosterPage=0;render();$("#rosterterm").focus();return;}
     if(t.closest("[data-srefresh]")){stop();refreshSnap();return;}
     const so=t.closest("[data-signoff]");if(so){stop();const q0=ST.queue.find(x=>x.id===so.dataset.signoff);const r=await post(`/subs/${encodeURIComponent(so.dataset.signoff)}/signoff`,{rev:q0?q0.rev:undefined});if(!r){refreshSnap(true);return;}if(r){const q=ST.queue.find(x=>x.id===so.dataset.signoff);if(q)q.status="released";toast("Signed off and released");render();}return;}
     const ad=t.closest("[data-appdone2]");if(ad){stop();const r=await post(`/subs/${encodeURIComponent(ad.dataset.appdone2)}/appeal-done`);if(r){const s=SRV.snapshot.subs.find(x=>x.id===ad.dataset.appdone2);if(s&&s.appeal)s.appeal.done=true;toast("Marked reviewed");render();}return;}
@@ -399,7 +420,7 @@ SUBMISSION:
   /* ---- help for each role ---- */
   const HELP={student:[["Find this week","The menu on the left opens on the current week with its four steps: Read, Check, Apply, Reflect. Click a step to go straight to it. Course schedule lists all 14 weeks; My activity shows what's done and what's next."],["Study with AI, your way","Free study tools that guide instead of answering: ChatGPT's Study mode, Gemini's Guided Learning and Claude's learning mode. NotebookLM can turn a reading you upload into flashcards, a quiz or a podcast-style audio overview. Use them to learn, not to do graded work: each activity shows its AI rule, and \"AI OK, disclose it\" means you say how you used it. Never upload classmates' work or your API key."],["What works without an AI key","Readings, practice sets, reflections, submissions, grades and the Discount Desk lab all work without a key. The tutor's full answers and some practice tools need one: connect it on Account & AI key when you get there (Gemini and Groq are free)."],["Submitting","Your weekly build goes to your TA when you submit it. In the Discount Desk lab, press Submit to TA on the last step; it says Submitted to TA once your TA has it. You can send updates until a TA grades it."],["Grades","Grades & feedback shows scores once your TA releases them. Ask for a human review on any grade; no penalty."],["AI rules","The tutor gives hints, not answers. Whether your instructor and TAs can see your prompts is your choice, under Privacy on Account & AI key. The prompt checklist never counts toward your grade."],["Problems","Use Report a problem in the menu. Forgot your password? Use the link on the sign-in page."]],
     ta:[["Your queue","Grading queue opens on your sections, oldest work first. Get AI first pass (with your own key), check every score, add feedback with the chips, then Approve & next."],["Routing","Low AI confidence, flags or a 2+ point gap send the work to the instructor. That's expected, not an error."],["Students","Roster & access shows reset requests at the top. Make a link and send it privately."],["Coaching","Prompt insights and Students to check on show who needs help. A flag is a reason to talk, never an automatic action."]],
-    faculty:[["Set up","Roster & access: set your sections, copy the invite message to Canvas, invite TAs and tick their sections. Close joining after week 2."],["Grading","Sign off on work routed to you in Grading calibration. Export grades (CSV), or the Canvas import file from Roster & access. Set AI rules, points, tries and tutor prompt limits for each activity in the Lesson planner."],["Data","Full backup (JSON) downloads everything except passwords. Delete accounts at the end of term."],["Testing","Problem reports from anyone land on Roster & access. Mark them fixed as you go."]]};
+    faculty:[["Set up","Roster & access: set your sections, copy the invite message to Canvas, invite TAs and tick their sections. Close joining after week 2."],["Grading","Sign off on work routed to you in Grading calibration. Export grades (CSV), or the Canvas import file from Roster & access. Set AI rules, points, tries and tutor prompt limits for each activity in the Lesson planner."],["Data","Export class records (JSON) downloads class settings, account details, activity, submissions and discussion posts. To restore the classroom after data loss, use a database backup. Delete accounts at the end of term."],["Testing","Problem reports from anyone land on Roster & access. Mark them fixed as you go."]]};
   function vHelp(){const h=HELP[ROLE]||HELP.student;return `<div class="page"><h2>Help</h2><p class="soft lede">The short version for ${ROLE==="faculty"?"faculty":ROLE==="ta"?"TAs":"students"}.</p>${h.map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("")}<section class="card"><h3>Still stuck?</h3><button class="btn sm" data-report>Report a problem</button></section></div>`;}
 
 
@@ -532,8 +553,15 @@ SUBMISSION:
     if(t.closest("[data-pwsave]")){stop();const m=$("#pwmsg");const r=await post("/me/password",{current:$("#pwcur").value,password:$("#pwnew").value});if(r){m.textContent="Password changed.";$("#pwcur").value="";$("#pwnew").value="";}return;}
   },true);
   document.addEventListener("change",async e=>{const t=e.target;
-    if(t.id==="rfilter"){ST.rf=t.value;save();render();return;}
-    if(t.dataset&&t.dataset.rsec){const r=await post(`/students/${encodeURIComponent(t.dataset.rsec)}/section`,{section:t.value});if(r){const s=SRV.snapshot.students.find(x=>x.id===t.dataset.rsec);if(s)s.section=t.value;toast("Section updated");}return;}
+    if(t.id==="rfilter"){ST.rf=t.value;rosterPage=0;save();render();return;}
+    if(t.dataset&&t.dataset.rsec){
+      const student=SRV.snapshot.students.find(x=>x.id===t.dataset.rsec);
+      t.disabled=true;
+      const r=await post(`/students/${encodeURIComponent(t.dataset.rsec)}/section`,{section:t.value});
+      if(r){if(student)student.section=t.value;toast("Section updated");}
+      else if(student){t.value=student.section;}
+      t.disabled=false;return;
+    }
     if(t.dataset&&t.dataset.tasec){const id=t.dataset.tasec;const secs=[...document.querySelectorAll(`[data-tasec="${CSS.escape(id)}"]`)].filter(x=>x.checked).map(x=>x.value);const r=await post(`/students/${encodeURIComponent(id)}/section`,{sections:secs});if(r){const s=SRV.snapshot.staff.find(x=>x.id===id);if(s)s.sections=secs;toast("TA sections saved");}return;}
   });
 })();

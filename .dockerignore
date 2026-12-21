@@ -1,4 +1,3 @@
-# Only platform/backend, core (the lab scoring code) and site are copied into the classroom image.
 **/node_modules
 **/.env
 **/.env.*
@@ -11,3 +10,12 @@ tests
 platform/backend/test
 platform/backend/data
 platform/backend/infra/terraform
+
+.git
+site/
+*.zip
+*.docx
+.playwright-mcp/
+submissions/
+grading-output/
+**/dev-accounts.json

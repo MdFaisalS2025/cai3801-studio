@@ -468,6 +468,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     }
     res.json({ ok: true });
   });
+  // The lab case carries the time it was exported, which differs on every click; compare without it.
+  const caseKey = (k) => (k ? JSON.stringify({ ...k, exportedAt: null }) : null);
+  const sameWork = (prev, text, aiuse, kase) => prev.text === text && prev.aiuse === aiuse && caseKey(prev.case) === caseKey(kase);
   api.post('/me/submissions', auth('student'), async (req, res) => {
     const key = str(req.body.key, 40);
     if (!/^w\d{1,2}-(build|reflect|lab)$/.test(key)) throw bad('Unknown activity.');
@@ -485,6 +488,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const sub = await withLock('sub:' + id, async () => {
       const prev = await store.get('subs', id);
       if (prev && prev.status === 'released') throw new HttpError(409, 'released', 'This was already graded. Ask for a human review instead.');
+      // The same work again (a double click, or a retry after the answer was lost) is not a new version.
+      if (prev && sameWork(prev, text, str(req.body.aiuse, 20) || 'None', kase)) return prev;
       const version = (prev?.version || 0) + 1, at = new Date().toISOString();
       const next = {
         ...(prev || {}), userId: req.user.id, classId: req.user.classId, name: req.user.name, section: req.user.section || null, key, week: Number(key.slice(1).split('-')[0]),
@@ -493,7 +498,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
         history: [...(prev?.history || []), { at, by: req.user.id, role: 'student', action: 'submitted', version }].slice(-40),
       };
       // Each version is written once and never changed, so what was submitted can always be shown.
-      await store.create('subver', `${id}:v${version}`, { userId: req.user.id, classId: req.user.classId, key, version, at, text, aiuse: next.aiuse, case: kase, checks });
+      // A record already there for this number is from a submit that failed before the submission was saved,
+      // so it was never this version; replace it.
+      const ver = { userId: req.user.id, classId: req.user.classId, key, version, at, text, aiuse: next.aiuse, case: kase, checks };
+      if (!await store.create('subver', `${id}:v${version}`, ver)) await store.put('subver', `${id}:v${version}`, ver);
       await store.put('subs', id, next);
       return next;
     });
@@ -1173,7 +1181,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ subs: subs.map(gradeView) });
   });
   const gradeView = (s) => ({
-    key: s.key, week: s.week, submittedAt: s.submittedAt, status: s.status === 'released' ? 'released' : 'pending',
+    key: s.key, week: s.week, submittedAt: s.submittedAt, status: s.status === 'released' ? 'released' : 'pending', text: s.text,
     ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s.key), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null,
       auto: /-lab$/.test(s.key) ? { pts: s.checks?.objective?.pts || 0, max: LAB_AUTO_MAX, items: (s.checks?.items || []).filter((i) => i.auto).map(({ label, pts, max, note }) => ({ label, pts, max, note })) } : null } : {}), appeal: s.appeal || null,
   });

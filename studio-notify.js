@@ -56,7 +56,8 @@ const NUDGES={
   playful:["{review} questions you missed are back for a rematch. Two minutes?","Rematch time: {review} earlier questions are waiting. Getting them right now is how they stick."],
   plain:["{review} missed questions are ready to review."]}};
 function nFill(t,c){const m={dueText:c.daysLeft!=null&&c.daysLeft<0?`Week ${c.w} was due ${c.l?c.l.due:""}`:`Week ${c.w} is due ${c.when}`,first:c.first,w:c.w,w1:c.w+1,when:c.when,left:c.left,s:c.left===1?"":"s",next:c.next||"the next step",day:c.day,streak:c.streak,review:c.review,
-  topic:c.l?c.l.t:"",danaShort:(c.dana.split(/(?<=[.!?])\s/)[0]||"").slice(0,140)};return t.replace(/\{(\w+)\}/g,(x,k)=>m[k]!=null?String(m[k]):x);}
+  topic:c.l?c.l.t:"",danaShort:(c.dana.split(/(?<=[.!?])\s/)[0]||"").slice(0,140)};/* a title that ends in "?" before the template's own period reads "Agent?.": keep just the "?" */
+  return t.replace(/\{(\w+)\}/g,(x,k)=>m[k]!=null?String(m[k]):x).replace(/([?!])\./g,"$1");}
 /* At most one reminder a day and four a week; wording not repeated within the last three of a kind. */
 function nMaybeNudge(){if(ST.persona!=="student")return null;const P=nPrefs();if((P.mute||[]).includes("reminders"))return null;
   const today=nToday();if(ST.nday===today)return null;const log=ST.nlog||(ST.nlog=[]);const weekAgo=Date.now()-7*86400000;

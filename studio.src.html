@@ -104,6 +104,8 @@ body.out .side{display:none}
 @keyframes npopin{from{opacity:0;transform:translateY(16px) scale(.96)}}
 @media (prefers-reduced-motion:reduce){.npop{animation:none}}
 @media (max-width:480px){.bar{gap:8px;padding:0 12px}.bar h1{white-space:nowrap;font-size:18px}.bar .end{gap:6px}.bar .end .pill,.bar .end .btn{white-space:nowrap;font-size:13px}.bar .end .lvl{display:none}.bar .end .pill.g:last-child{display:none}}
+/* a long page title gives way so the bell and XP stay on screen on a phone */
+@media (max-width:480px){.bar h1{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.bar .end{flex:none}}
 .mission{border:1.5px solid var(--usf);border-left-width:6px;border-radius:12px;padding:14px 16px;background:color-mix(in srgb,var(--lime) 14%,var(--sheet));display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
 .mhead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}.mcase{font-weight:700;color:var(--usf)}.mmsg{margin:0;font-size:16px;line-height:1.5;font-style:italic}
 .dotsays{display:flex;gap:10px;align-items:flex-start;border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px}.dotsays.reply{border-style:solid;border-color:var(--usf)}
@@ -784,7 +786,7 @@ body.student-ui,.student-ui .side,.student-ui .bar{background-image:none}
 .course-home{max-width:1120px;margin-inline:auto}
 .course-cover{background:#06563f;color:#fff;padding:clamp(22px,4vw,48px);border-radius:14px}
 .course-cover p{margin:0 0 8px;color:#c5e7d8}
-.course-cover h2{font-size:clamp(26px,4vw,42px);line-height:1.12;margin:0 0 20px}
+.course-cover h2{color:#fff;font-size:clamp(26px,4vw,42px);line-height:1.12;margin:0 0 20px}
 .course-cover .btn{background:white;color:#06563f;border:1px solid white;box-shadow:none}
 .course-weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
 .course-week{display:grid;align-content:start;gap:5px;min-height:100px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--sheet);color:var(--ink);text-align:left}

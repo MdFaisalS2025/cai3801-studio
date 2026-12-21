@@ -24,6 +24,7 @@ import {
 } from './security.js';
 import { rubricFor, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
 import { createNotifier, pushEndpointOk, KINDS as NOTE_KINDS } from './notify.js';
+import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
 import { PART_DEFAULT, cleanParticipation, participation, standing, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
 
 // The Discount Desk's scoring code (core/case-core.js) is the same file the lab page and the bulk grader
@@ -676,7 +677,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // multiply database reads. Any grading action clears it.
   const snapCache = new Map();
   const dropSnap = (cid) => { snapCache.delete(cid); totalsCache.delete(cid); };
-  api.get('/class/snapshot', staff, async (req, res) => res.json(await snapshot(req.user)));
+  // ?view=lite leaves out the submission list (the staff pages page through it with /class/queue).
+  api.get('/class/snapshot', staff, async (req, res) => { const snap = await snapshot(req.user); await sendJson(req, res, req.query.view === 'lite' ? liteSnapshot(snap) : snap); });
+  // The grading queue, a page at a time: ?section=&week=&status=all|todo|faculty|released|appeal&q=&ta=&sort=conf|date|name&limit=&cursor=
+  api.get('/class/queue', staff, async (req, res) => await sendJson(req, res, queuePage(await snapshot(req.user), queueFilters(req.query))));
+  // Large JSON goes out gzipped when the browser accepts it (staff lists at the end of term are megabytes raw).
+  async function sendJson(req, res, obj) {
+    const body = Buffer.from(JSON.stringify(obj));
+    if (body.length < 8192 || !wantsGzip(req)) return res.type('json').send(body);
+    const gz = await new Promise((ok, fail) => zlib.gzip(body, { level: 5 }, (e, b) => (e ? fail(e) : ok(b))));
+    res.type('json').vary('Accept-Encoding').set('Content-Encoding', 'gzip').send(gz);
+  }
   // TAs with assigned sections see and act on those sections only. A TA with none assigned covers the class.
   const taSections = (user) => (user.role === 'ta' && (user.sections || []).length ? user.sections : null);
   const inMySections = (user, section) => { const secs = taSections(user); return !secs || secs.includes(section || null); };
@@ -686,7 +697,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const reports = user.role === 'faculty' ? base.reports : base.reports.filter((r) => r.userId === user.id);
     if (!secs) return { ...base, reports };
     return { ...base, reports, students: base.students.filter((st) => secs.includes(st.section)), subs: base.subs.filter((x) => secs.includes(x.section)),
-      prompts: base.prompts.filter((p) => { const st = base.students.find((y) => y.id === p.userId); return st && secs.includes(st.section); }),
+      prompts: (() => { const mine = new Set(base.students.filter((y) => secs.includes(y.section)).map((y) => y.id)); return base.prompts.filter((p) => mine.has(p.userId)); })(),
       resets: base.resets.filter((r) => r.role !== 'student' || secs.includes(r.section)) };
   }
   async function classSnapshot(cid) {
@@ -1214,15 +1225,24 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     let posts = await store.find('posts', { classId: cls.id, week: w });
     if (req.user.role === 'ta' && (req.user.sections || []).length) posts = posts.filter((p) => req.user.sections.includes(p.section));
     const groups = {};
-    for (const p of posts.sort((a, b) => a.ts.localeCompare(b.ts))) (groups[p.group] = groups[p.group] || []).push({ ...postView(p, '', true), userId: p.userId });
+    // Screenshots are fetched one at a time when opened (a week of a full class is several MB of images).
+    const slim = (p) => ({ ...postView(p, '', true), screenshot: null, hasScreenshot: !!p.screenshot });
+    for (const p of posts.sort((a, b) => a.ts.localeCompare(b.ts))) (groups[p.group] = groups[p.group] || []).push({ ...slim(p), userId: p.userId });
     const people = {};
     for (const p of posts) {
       const o = (people[p.userId] = people[p.userId] || { name: p.name, group: p.group, posted: false, ssPosted: false, replies: 0 });
       if (p.replyTo) o.replies += 1;
       else if ((p.kind || 'checkin') === 'checkin') { o.posted = true; if (p.screenshot) o.ssPosted = true; }
     }
-    const escalated = posts.filter((p) => p.kind === 'ping' && p.status === 'escalated').map((p) => ({ ...postView(p, '', true), userId: p.userId, group: p.group, section: p.section }));
-    res.json({ week: w, prompt: dPrompt(cls, w), groups, people: Object.values(people), escalated });
+    const escalated = posts.filter((p) => p.kind === 'ping' && p.status === 'escalated').map((p) => ({ ...slim(p), userId: p.userId, group: p.group, section: p.section }));
+    await sendJson(req, res, { week: w, prompt: dPrompt(cls, w), groups, people: Object.values(people), escalated });
+  });
+
+  api.get('/class/discuss/shot/:id', staff, async (req, res) => {
+    const p = await store.get('posts', str(req.params.id, 40));
+    if (!p || p.classId !== req.user.classId || !inMySections(req.user, p.section) || !p.screenshot) throw new HttpError(404, 'not_found', 'No such screenshot.');
+    res.set('Cache-Control', 'private, max-age=600');
+    res.json({ id: p.id, screenshot: p.screenshot });
   });
 
   api.post('/class/discuss', auth('faculty'), async (req, res) => {
@@ -1328,7 +1348,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const boot = {
       user: publicUser(u), class: publicClass(c, isStaff), state: { studio: st?.data ?? null, companion: comp?.data ?? null, lab: lab?.data ?? null },
       revs: { studio: st?.rev ?? 0, companion: comp?.rev ?? 0, lab: lab?.rev ?? 0 },
-      snapshot: isStaff ? await snapshot(u) : null,
+      snapshot: isStaff ? liteSnapshot(await snapshot(u)) : null,
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
       ai: !!llm,
     };

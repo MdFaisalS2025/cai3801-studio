@@ -40,6 +40,7 @@ export function createMemoryDocStore() {
     async create(coll, id, doc) { if (c(coll).has(id)) return false; c(coll).set(id, clone({ ...doc, id })); return true; },
     async del(coll, id) { c(coll).delete(id); },
     async find(coll, where = {}, opts = {}) { let a = [...c(coll).values()].filter((d) => matches(d, where)); if (opts.newest) a = a.slice(-opts.newest); return a.map(clone); },
+    async batch(fn) { return fn(); },
     async close() {},
   };
 }
@@ -105,6 +106,9 @@ export async function createSqliteDocStore(file) {
     async create(coll, id, doc) { return qNew.run(...putArgs(coll, { ...doc, id })).changes === 1; },
     async del(coll, id) { qDel.run(coll, id); },
     async find(coll, where = {}, opts = {}) { const { sql, args } = selectFor(coll, where, opts); return finish(db.prepare(sql).all(...args), where, opts); },
+    // Many writes in one transaction, for scripts that load a lot of records (scripts/seed-term.mjs).
+    // Only for a script with the database to itself: other requests in the meantime would join the transaction.
+    async batch(fn) { db.exec('BEGIN'); try { const out = await fn(); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } },
     async close() { db.close(); },
   };
 }

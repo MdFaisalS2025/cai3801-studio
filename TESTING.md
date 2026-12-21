@@ -137,3 +137,5 @@ During this rehearsal the server logs two "another classroom server is using thi
 Both are expected: the restart comes within seconds of the abrupt stop, so the dead server's heartbeat
 is still fresh, and the restored copy carries the original server's heartbeat. On a real restore the
 warning stops once the old heartbeat is older than the lease timeout (see BACKEND.md).
+
+To test the staff pages late in the term, fill a new disposable SQLite file with a fictional 14-week class, then start a server on it and measure. From `platform/backend`: `node scripts/seed-term.mjs --fresh --db data-scale/scale.db` (600 students, 6 sections, 3 TAs, about 7,000 submissions), then `CLASS_STORE=sqlite CLASS_DB=data-scale/scale.db PORT=8822 node classroom/server.js` and `node scripts/measure-staff.mjs http://localhost:8822`. The seed script refuses to run without `--fresh`, on a file that already exists, or on a hosted database. Delete the file when you are done. `test/staff-scale.test.js` runs the same seed on a smaller class.

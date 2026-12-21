@@ -118,3 +118,17 @@ On December 20, 2026, a single Node 24 process on Windows served 600 fictional s
 The 95th-percentile join took 2.07 seconds, sign-in took 2.11 seconds, saves took 14 ms and submissions took 17 ms. The first TA snapshot took 50 ms. Network latency, hosted database performance, live AI and a semester of accumulated work require separate testing.
 
 To repeat, start a fresh local classroom with a disposable SQLite file and a setup code. From `platform/backend`, run `node scripts/loadtest.mjs http://127.0.0.1:PORT SETUP_CODE 600`. The script creates the faculty, TA and student accounts.
+
+## Local redeploy and restore rehearsal
+
+`cd platform/backend && node scripts/restore-rehearsal.mjs` runs the Week 12 rehearsal on a new
+throwaway SQLite file, stops the server abruptly and starts it again (a stand-in for a redeploy), takes
+an online backup, starts a second server on the copy and checks sign-in, the released grade, the
+submission and the Canvas import file on both. It also checks that invite links use `PUBLIC_URL`.
+Everything is fictional and the files are deleted at the end.
+
+This runs on one computer. It does not replace the hosted rehearsal in `LAUNCH.md`: a real host,
+its persistent disk or database, its backups and its restore time still need checking there.
+
+Measured on 20 December 2026 (Windows, Node 24): server start 0.3 to 0.4 s, restart after an abrupt
+stop 0.3 s with nothing lost, online backup 13 ms, whole rehearsal 3.1 s.

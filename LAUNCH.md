@@ -8,6 +8,19 @@ Share the hosted classroom URL in Canvas. Students sign in to the classroom serv
 2. Create a hosted libSQL database. Record its URL, generate a database-scoped write token, and choose a long random setup token. Restrict hosting-console and log access to authorized operators. Check provider pricing, quotas and the backup window for the selected plan. [Turso documentation](https://docs.turso.tech/introduction)
 3. Run `node build-site.js` from the repository root for local testing. Hosted Docker builds run this step inside the build image. Start the pilot with `LLM_PROVIDER=none`. Students can join and practice without an AI key. Decide separately which provider and data the instructor approves for live AI activities.
 
+## Before the first class
+
+The hosted classroom is the real course. The static site (`site/index.html` and the persona switcher) is only a preview, and the classroom server redirects its demo pages to the sign-in page.
+
+| Item | Where | Why |
+|---|---|---|
+| Term start date and sections | `/setup`, then **Roster & invitations** | Week numbers, reminders and due dates count from the term start. |
+| Due dates | **Course plan**, then **Due dates** | Students see a due date only for weeks you set. |
+| Lab resources | The `LAB_CONFIG` block in `build-site.js`, which writes `site/config.js` | The two Tableau links are examples by other authors and are labeled as examples. Replace them with the class workbook, or leave them empty to use the lab's built-in charts. Add the Discount Guardrail sheet link. |
+| TA invitations | **Roster & invitations** | One private link per TA. Assign sections after each TA registers. |
+| Student join link | **Roster & invitations** | Post it in Canvas. Close joining after the enrollment window. |
+
+
 ## Deploy over HTTPS
 
 **Cloud Run.** Deploy the repository root as a source deployment using the included Dockerfile. Select a region near the database, configure billing alerts and start with a maximum of one instance because some server coordination is process-local. The service can scale to zero between requests. Its local filesystem is disposable. Set the following on the service revision. [Cloud Run overview](https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run)

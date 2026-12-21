@@ -1375,6 +1375,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.set('Cache-Control', 'no-store');
     sendBody(req, res, 'html', Buffer.from(html));
   }
+  // The static site's demo pages (the Canvas mock-up and the design blueprint) are not part of the live classroom.
+  for (const p of ['/index.html', '/blueprint.html']) app.get(p, (req, res) => res.redirect(302, '/'));
   app.get('/', studio);
   app.get('/studio.html', studio);
   app.get(/\.(html|js|css|json)$/, (req, res, next) => {

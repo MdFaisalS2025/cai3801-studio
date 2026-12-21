@@ -132,3 +132,8 @@ its persistent disk or database, its backups and its restore time still need che
 
 Measured on 20 December 2026 (Windows, Node 24): server start 0.3 to 0.4 s, restart after an abrupt
 stop 0.3 s with nothing lost, online backup 13 ms, whole rehearsal 3.1 s.
+
+During this rehearsal the server logs two "another classroom server is using this database" warnings.
+Both are expected: the restart comes within seconds of the abrupt stop, so the dead server's heartbeat
+is still fresh, and the restored copy carries the original server's heartbeat. On a real restore the
+warning stops once the old heartbeat is older than the lease timeout (see BACKEND.md).

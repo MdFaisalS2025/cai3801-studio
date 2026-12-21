@@ -27,5 +27,9 @@ const app = createClassroomApp({ store, llm, env, siteDir, setupToken });
 const port = Number(env.PORT || 8080);
 app.listen(port, env.HOST || '0.0.0.0', () => {
   console.log(`classroom server on :${port} (store=${store.kind}, ai=${llm ? llm.id : 'off'}, site=${siteDir})`);
-  if (!users.length) console.log(`First run. Open /setup and use this setup code: ${setupToken}`);
+  if (!users.length) {
+    console.log(env.SETUP_TOKEN
+      ? 'First run. Open /setup and use SETUP_TOKEN from your server configuration.'
+      : `First run. Open /setup and use this setup code: ${setupToken}`);
+  }
 });

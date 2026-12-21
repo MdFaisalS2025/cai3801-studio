@@ -28,7 +28,17 @@ check AI-suggested scores before anything reaches a student.
   after the first professor account exists.
 
 The step-by-step test plan is in `TESTING.md`, and a printable version is
-`CAI3801-Studio-Testing-Guide.docx`. Going live for a real class (free hosting) is in `LAUNCH.md`. What the server uses, how it stores data and what to choose next is in `BACKEND.md`.
+`CAI3801-Studio-Testing-Guide.docx`. The [class launch guide](LAUNCH.md) covers hosting, section setup and a pilot before opening enrollment. What the server uses, how it stores data and what to choose next is in `BACKEND.md`.
+
+## A week in the classroom
+
+| Role | What to do |
+|---|---|
+| Student | Follow the class invite from Canvas, choose your section, then open the current week. Work through the reading and quick check, submit the build or lab, and open Grades & feedback for released scores and comments. |
+| TA | Accept your private invitation. Open the Grading queue, inspect the submitted evidence and rubric, and record your review. Use Roster & access to locate a student or help with a reset. |
+| Professor | Set the term and sections, assign TAs and share the student invite. Use the Lesson planner for activity rules, Grading calibration for routed reviews, and the Canvas CSV to transfer released scores. |
+
+The [course design notes](COURSE-DESIGN.md) connect the fourteen-week sequence and example teaching activities to university course materials.
 
 ## Which link is which
 

@@ -1,4 +1,3 @@
-# Only platform/backend and site are copied into the classroom image.
 **/node_modules
 **/.env
 **/.env.*
@@ -8,10 +7,15 @@
 grader
 sites
 tests
-core
 platform/backend/test
 platform/backend/data
 platform/backend/infra/terraform
 
-# gcloud also reads this file
-site/*.bak
+.git
+site/
+*.zip
+*.docx
+.playwright-mcp/
+submissions/
+grading-output/
+**/dev-accounts.json

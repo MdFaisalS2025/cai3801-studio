@@ -8,3 +8,4 @@ infra/terraform/*.tfstate*
 infra/terraform/terraform.tfvars
 data/
 data-scale/
+data-ui/

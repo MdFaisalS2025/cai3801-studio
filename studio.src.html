@@ -801,17 +801,98 @@ body.student-ui,.student-ui .side,.student-ui .bar{background-image:none}
 .course-links{display:flex;gap:8px;flex-wrap:wrap}
 .course-progress>summary,.week-extra>summary,.student-ui .side details>summary{cursor:pointer}
 .course-progress .grid2{margin-top:12px}
+/* ===== Redesign (Dec 2026): one menu per role, a task-first Home and week page ===== */
+.ux-skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--sheet);color:var(--ink);padding:10px 16px;border:2px solid var(--ink);border-radius:8px;font-weight:700}
+.ux-skip:focus{top:10px}
+#content{display:block;min-width:0}#content:focus{outline:none}
+/* menu: visible label, 44px target; the old minimize/restore toggles are gone */
+.menu.ux-menu{display:none;align-items:center;gap:8px;min-height:44px;min-width:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;font-weight:700;font-size:16px;color:var(--ink);background:var(--sheet)}
+.menu.ux-menu svg{width:20px;height:20px;transform:none!important}
+body .bar .menu.ux-menu{display:none;width:auto;height:auto}
+body.ux-collapsible .bar .menu.ux-menu{display:inline-flex}
+.ux-close{display:none}
+@media (max-width:820px){.ux-close{display:flex;border:1px solid rgba(255,255,255,.3)}
+  body.student-navigation:not(.navopen) #side{visibility:hidden}}
+@media (min-width:821px){body.student-navigation.sidebar-collapsed.navopen .app{grid-template-columns:var(--side) minmax(0,1fr)}body.student-navigation.sidebar-collapsed.navopen #side{display:flex}}
+.nvw{margin-left:auto;font-size:13px;opacity:.85;font-weight:600}
+.side .nv{min-height:44px}
+.bar .ux-bartitle{font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .end{flex-wrap:wrap;justify-content:flex-end;min-width:0}
+.ux-weekpill{cursor:pointer;min-height:32px}.ux-weekpill[disabled]{cursor:default;opacity:1}
+@media (max-width:560px){.ux-xp{display:none}.bar{gap:8px}}
+@media (max-width:380px){.ux-weekpill{display:none}}
+/* AI rules are information, not errors: neutral color, the words carry the rule */
+.airule,.airule.ok,.airule.no,.airule.lim{color:var(--ink);border-color:var(--line);background:var(--sheet)}
+/* states: draft, submitted, in review, feedback ready, done */
+.ux-state{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;border:1.5px solid var(--line);white-space:nowrap;color:var(--muted);background:var(--sheet)}
+.ux-state::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor}
+.ux-state.done,.ux-state.sub{color:var(--usf);border-color:color-mix(in srgb,var(--usf) 45%,var(--sheet))}
+.ux-state.done::before,.ux-state.sub::before{background:currentColor}
+.ux-state.rel{color:#1d2100;background:var(--lime);border-color:#1d2100}.ux-state.rel::before{background:currentColor}
+.ux-state.rev{color:var(--gold-t);border-color:var(--gold)}.ux-state.rev::before{border-style:dashed}
+.ux-state.draft{color:var(--ink);border-style:dashed}
+.ux-state.now{color:var(--ink);border-color:var(--ink)}
+.ux-k{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+/* Home */
+.ux-home{max-width:1060px;gap:20px}
+.menu.ux-menu svg{display:block;flex:none}
+.ux-today{background:var(--board);color:#fff;border-radius:16px;padding:clamp(18px,3.4vw,32px);display:flex;flex-direction:column;gap:12px}
+.ux-today .ux-k{color:#c5e7d8}.ux-today h3{color:#fff;font-size:clamp(22px,3.2vw,30px);line-height:1.15}
+.ux-today .ux-meta{color:#dfeee6;font-size:16px}
+.ux-steps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ux-steps button{width:100%;min-height:58px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:#fff}
+.ux-steps .ux-sn{font-weight:700}
+.ux-today :focus-visible{outline-color:var(--lime)}
+.ux-next{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:var(--sheet);color:var(--ink);border-radius:12px;padding:14px 16px}
+.ux-next .ux-k{width:100%;color:var(--muted)}.ux-next b{font-size:18px;flex:1 1 220px}
+.ux-next .btn{margin:0}
+.ux-open-week{color:#fff;align-self:flex-start;min-height:32px}
+.ux-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ux-catch{list-style:none;padding:0;display:flex;flex-direction:column;gap:8px}.ux-catch li{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ux-catch .btn{margin:0}
+/* course map */
+.ux-map{display:flex;flex-direction:column;gap:8px}.ux-map>h3{font-size:22px}
+.ux-phases{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;counter-reset:ph}
+.ux-phase{background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;position:relative}
+.ux-phase:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:14px;font-weight:800;color:var(--muted)}
+.ux-phase h4{font-size:16px}.ux-phase ul{list-style:none;padding:0;display:flex;flex-direction:column;gap:6px}
+.ux-wk{width:100%;display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);min-height:44px}
+.ux-wk .ux-wn{font-size:13px;color:var(--muted);font-weight:700}.ux-wk .ux-wt{grid-column:1;font-weight:600;font-size:14px}.ux-wk .ux-state{grid-column:2;grid-row:1/3;align-self:center}
+.ux-wk.now{border:2px solid var(--ink)}
+.ux-tag{background:var(--lime);color:#1d2100;border-radius:4px;padding:0 5px;font-size:12px}
+/* week page */
+.ux-week{max-width:960px}
+.ux-crumb{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.ux-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0}
+.ux-facts>div{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.ux-facts .ux-goal{grid-column:1/-1;border-left:5px solid var(--lime)}
+.ux-facts dt{font-size:13px;font-weight:700;color:var(--muted)}.ux-facts dd{margin:2px 0 0;font-size:16px}
+.ux-facts .ux-goal dd{font-size:18px;font-weight:600;max-width:65ch}
+.ux-nextline{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 10px}.ux-nextline .btn{margin:0}
+.ux-week .act .xp{display:none}
+.ux-pager{display:flex;gap:10px;flex-wrap:wrap}
+.ux-qwork{display:block;width:100%;color:var(--muted)}
+.ux-needs ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:10px}.ux-needs .btn{margin:0}
+.work[tabindex]:focus-visible{outline:3px solid var(--ink)}
+@media (max-width:1000px){.ux-phases{grid-template-columns:repeat(2,minmax(0,1fr))}.ux-phase:nth-child(2)::after{display:none}}
+@media (max-width:640px){.ux-two,.ux-phases{grid-template-columns:1fr}.ux-phase::after{display:none}.ux-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.act.next .ic,.dotm .eyes{animation:none!important}}
+.duegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.duegrid label{display:flex;flex-direction:column;gap:4px}
 </style>
 
+<a class="ux-skip" href="#content">Skip to content</a>
 <div class="app">
   <nav class="side" id="side" aria-label="Main"></nav>
   <div class="main">
     <header class="bar" id="bar"></header>
+    <main id="content" tabindex="-1">
     <div id="view"></div>
-    <section id="labView" class="hidden"><div id="deskSlot"></div></section>
-    <section id="readView" class="hidden"><div id="readBack" class="readback hidden"></div><iframe id="compFrame" title="Course companion and AI tutor"></iframe></section>
+    <section id="labView" class="hidden" aria-label="Discount Desk lab"><div id="deskSlot"></div></section>
+    <section id="readView" class="hidden" aria-label="Readings and tutor"><div id="readBack" class="readback hidden"></div><iframe id="compFrame" title="Course companion and AI tutor"></iframe></section>
+    </main>
   </div>
 </div>
+<div id="uxLive" class="sr-only" role="status" aria-live="polite"></div>
 <div id="signin"></div>
 <dialog id="aboutDlg" aria-labelledby="aboutH"><div class="dh"><h2 id="aboutH">About this prototype</h2><button class="btn sm" style="background:var(--gold);color:var(--usf-dd);border-color:var(--gold)" data-close>Close</button></div>
   <div class="db"><p><b>Real:</b> the lab, readings, AI tutor, practice tools, and the grading and recommendation rules.</p>
@@ -1442,6 +1523,7 @@ function vSettings(){const s=ST.settings;const LLM=[["vertex-gemini","Gemini Fla
    <div class="tw"><table class="t"><tr><th>Tool</th><th>What it does</th><th>Who may call it</th><th>On</th></tr>${TOOLS.map(([k,d,w])=>`<tr><td><code>${k}</code></td><td class="small">${esc(d)}</td><td class="small">${esc(w)}</td><td><input type="checkbox" data-mcp="${k}" title="Preview: saves the setting only" ${s.mcp[k]===false?"":"checked"} aria-label="Enable ${k}"></td></tr>`).join("")}</table></div></section>
   <section class="card"><h3>Data and privacy</h3><ul class="small"><li>Activity supports learning; it isn't graded.</li><li>Every flag shows its reason.</li><li>No AI grade is released without a person.</li><li>Data stays in USF's cloud; no model training on it.</li></ul></section></div>`;}
 
+/*__UX_JS__*/
 /*__AI_JS__*/
 /*__PRACTICE_JS__*/
 /*__PROMPTS_JS__*/

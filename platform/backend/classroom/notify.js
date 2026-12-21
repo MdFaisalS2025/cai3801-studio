@@ -109,8 +109,8 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
     let sent = 0;
     for (const cls of await store.find('classes')) {
       const w = weekOf(cls.termStart, new Date(now));
-      const start = Date.parse(cls.termStart + 'T00:00:00');
-      const due = start + DUE_DAY[w - 1] * DAY;
+      // The due date is a calendar day (term start + the week's offset), the same wherever the server runs.
+      const dueDay = Math.floor(Date.parse(cls.termStart + 'T00:00:00Z') / DAY) + DUE_DAY[w - 1];
       const users = (await store.find('users', { classId: cls.id })).filter((u) => u.role === 'student' && !u.disabled && u.notify?.push);
       for (const u of users) {
         const hour = localHour(u, now);
@@ -118,9 +118,9 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
         const stats = await store.get('stats', u.id);
         const left = Math.max(0, 4 - Math.min(4, (stats?.weeks?.[w] || []).length));
         if (!left) continue;
-        // local calendar days until the due date
+        // the student's local calendar day, compared with the due day
         const off = (Number.isFinite(u.notify?.tz) ? u.notify.tz : 300) * 60000;
-        const today = Math.floor((now - off) / DAY), dueDay = Math.floor((due - off) / DAY) ;
+        const today = Math.floor((now - off) / DAY);
         const tryOnce = async (key, template, data) => {
           if (muted(u, 'reminders')) return;
           if (!(await store.create('nudgelog', `${u.id}:${key}`, { userId: u.id, classId: cls.id, at: new Date(now).toISOString(), exp: now + 30 * DAY }))) return;

@@ -74,5 +74,6 @@ Never commit student data, `.env` files or anything under `platform/backend/data
 - `ROADMAP.md`: what is done and which features are open to pick.
 - `CONTENT-GUIDE.md`: the 14-week sequence, topic owners and how to write a topic.
 
-AI features use each person's own API key (Gemini, OpenAI, Claude, OpenRouter, Groq or Grok),
-kept in their browser. Gemini and Groq have free tiers.
+In the classroom, students can choose a provider and enter a model ID under **Account & AI key**.
+The [AI model guide](AI-MODELS.md) covers built-in providers, custom endpoints, and how each feature
+uses the model.

@@ -8,8 +8,12 @@ const GEMINI_FALLBACK="gemini-3.5-flash-lite";
 const AI={provider:null,model:null,label:"",models:[],sample:null};
 function pickLocalModel(names){const want=(ST.settings&&ST.settings.localModel)||"";if(want&&names.includes(want))return want;return names.find(n=>/llama3\.1|llama3|llama/i.test(n))||names[0]||null;}
 async function detectAI(){
-  if(window.CAI_BOOT){const p=getProvider(),k=getKey(p);if(k){AI.provider="byok";AI.vendor=p;AI.model=getModelPref(p)||(p==="gemini"?GEMINI_FALLBACK:"");AI.label=PROVIDERS[p].short+(AI.model?" ("+AI.model+")":"");window.CAI_AI_LABEL=PROVIDERS[p].short;if(AI.model)return;}
-    AI.vendor=null;window.CAI_AI_LABEL="";
+  if(window.CAI_BOOT){const p=getProvider(),k=getKey(p),base=providerBase(p);
+    const model=getModelPref(p)||(p==="gemini"?GEMINI_FALLBACK:"");
+    if(model&&(k||p==="custom"&&base)){
+      AI.provider="byok";AI.vendor=p;AI.model=model;AI.label=PROVIDERS[p].short+" ("+model+")";window.CAI_AI_LABEL=PROVIDERS[p].short;return;
+    }
+    AI.vendor=null;AI.model=null;window.CAI_AI_LABEL="";
     if(window.CAI_BOOT.ai){AI.provider="server";AI.label="Course AI";}else{AI.provider=null;AI.label="";}return;}
   if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),1800);
     const r=await fetch(OLLAMA+"/api/tags",{signal:ctl.signal});clearTimeout(t);
@@ -48,14 +52,31 @@ const PROVIDERS={
   groq:{name:"Groq (fast open models)",short:"Groq",kind:"openai",base:"https://api.groq.com/openai/v1",keyUrl:"https://console.groq.com/keys",site:"GroqCloud",cost:"Free tier, no credit card.",
     drop:/(whisper|guard|tts|playai|orpheus|distil|prompt-guard)/,prefer:[/llama-3\.3-70b/,/llama.*instant/,/llama/]},
   xai:{name:"xAI (Grok)",short:"Grok",kind:"openai",base:"https://api.x.ai/v1",keyUrl:"https://console.x.ai",site:"the xAI Console",cost:"Pay as you go, with occasional free credits.",
-    keep:/^grok/,drop:/(image|imagine|vision)/,prefer:[/mini.*fast|fast.*mini/,/mini/,/fast/,/^grok/]}};
-/* A pasted key usually says where it came from. Order matters: sk-ant and sk-or before plain sk-. */
-function guessProvider(k){k=String(k||"");if(/^AIza/.test(k))return "gemini";if(/^sk-ant-/.test(k))return "anthropic";if(/^sk-or-/.test(k))return "openrouter";
-  if(/^gsk_/.test(k))return "groq";if(/^xai-/.test(k))return "xai";if(/^sk-/.test(k))return "openai";return "";}
+    keep:/^grok/,drop:/(image|imagine|vision)/,prefer:[/mini.*fast|fast.*mini/,/mini/,/fast/,/^grok/]},
+  custom:{name:"Custom (OpenAI-compatible)",short:"Custom AI",kind:"openai",cost:"Use an endpoint you trust. It must accept browser requests."}};
 const uidPart=()=>((window.CAI_BOOT&&window.CAI_BOOT.user&&window.CAI_BOOT.user.id)||"demo");
 const provSlot=()=>"cai-ai-provider:"+uidPart();
 function getProvider(){try{const p=localStorage.getItem(provSlot());return PROVIDERS[p]?p:"gemini";}catch(e){return "gemini";}}
 function setProvider(p){try{if(PROVIDERS[p])localStorage.setItem(provSlot(),p);}catch(e){}}
+const endpointSlot=()=>"cai-ai-endpoint:"+uidPart();
+function getEndpoint(){try{return localStorage.getItem(endpointSlot())||"";}catch(e){return "";}}
+function setEndpoint(base){if(base)localStorage.setItem(endpointSlot(),base);else localStorage.removeItem(endpointSlot());}
+function cleanEndpoint(value){
+  let url;
+  try{url=new URL(value);}catch(e){throw {message:"Enter a complete API base URL, including https://."};}
+  const loopback=["localhost","127.0.0.1","[::1]"].includes(url.hostname);
+  if(!(url.protocol==="https:"||url.protocol==="http:"&&loopback)||url.username||url.password||url.search||url.hash)
+    throw {message:"Use an HTTPS API base URL, or HTTP on localhost. Leave out credentials, query strings and fragments."};
+  if(/\/(chat\/completions|models)\/?$/.test(url.pathname))
+    throw {message:"Enter the API base URL, without /models or /chat/completions."};
+  return url.href.replace(/\/+$/,"");
+}
+const providerBase=p=>p==="custom"?getEndpoint():PROVIDERS[p].base;
+function cleanModel(p,value){
+  const model=value.trim();
+  if(model.length>512||/[\u0000-\u001f\u007f]/.test(model))throw {message:"Enter a valid model ID."};
+  return p==="gemini"?model.replace(/^models\//,""):model;
+}
 /* Gemini keeps its original slot names so keys saved before this change still work. */
 const keySlot=p=>{p=p||getProvider();return (p==="gemini"?"cai-gemini-key:":"cai-"+p+"-key:")+uidPart();};
 const modelSlot=p=>{p=p||getProvider();return (p==="gemini"?"cai-gemini-model:":"cai-"+p+"-model:")+uidPart();};
@@ -72,17 +93,31 @@ function aiError(p,status,j){const P=PROVIDERS[p]||{short:"The AI"};const e=j&&j
   return {code:"upstream_error",message:msg||(P.short+" error "+status)};}
 function authHeaders(p,key){if(p==="gemini")return {"x-goog-api-key":key};
   if(p==="anthropic")return {"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"};
-  return {authorization:"Bearer "+key};}
-async function listModels(p,key){const P=PROVIDERS[p];if(!P)throw {code:"bad_provider",message:"Pick a provider first."};
-  const url=p==="gemini"?GEM+"/models?pageSize=200":P.base+"/models"+(p==="anthropic"?"?limit=100":"");
-  let r;try{r=await fetch(url,{headers:authHeaders(p,key)});}catch(e){throw {code:"upstream_error",message:"Couldn't reach "+P.short+". Check your connection."};}
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw aiError(p,r.status,j);
-  if(p==="gemini")return (j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>String(m.name).replace(/^models\//,"")).filter(n=>/^gemini/.test(n)&&!/(image|tts|live|audio|embedding|vision|learnlm)/.test(n));
-  let names=(j.data||[]).filter(m=>!(m.architecture&&m.architecture.output_modalities&&!m.architecture.output_modalities.includes("text"))).map(m=>String(m.id));
-  if(P.keep)names=names.filter(n=>P.keep.test(n));if(P.drop)names=names.filter(n=>!P.drop.test(n));
-  if(p==="openrouter")names.sort((a,b)=>(/:free$/.test(b)-/:free$/.test(a))||a.localeCompare(b));else if(p!=="anthropic")names.sort();
-  return names;}
-function pickModel(p,names){const pref=getModelPref(p);if(pref&&names.includes(pref))return pref;const P=PROVIDERS[p]||{prefer:[]};
+  return key?{authorization:"Bearer "+key}:{};}
+async function listModels(p,key,base=providerBase(p)){
+  const P=PROVIDERS[p],models=new Set(),cursors=new Set();
+  const url=new URL(p==="gemini"?GEM+"/models":base+"/models");
+  if(p==="gemini")url.searchParams.set("pageSize","200");
+  if(p==="anthropic")url.searchParams.set("limit","100");
+  for(;;){
+    let r;try{r=await fetch(url,{headers:authHeaders(p,key),credentials:"omit",redirect:"error",signal:AbortSignal.timeout(10000)});}
+    catch(e){throw {code:"upstream_error",message:"Couldn't load models from "+P.short+". You can enter a model ID directly."};}
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw aiError(p,r.status,j);
+    if(p==="gemini"){
+      for(const m of j.models||[])if(m.name&&m.supportedGenerationMethods?.includes("generateContent"))models.add(cleanModel(p,m.name));
+    }else{
+      for(const m of j.data||[])if(m.id&&(!m.architecture?.output_modalities||m.architecture.output_modalities.includes("text")))models.add(m.id);
+    }
+    const cursor=p==="gemini"?j.nextPageToken:p==="anthropic"&&j.has_more?j.last_id:null;
+    if(!cursor||cursors.has(cursor))break;
+    cursors.add(cursor);
+    url.searchParams.set(p==="gemini"?"pageToken":"after_id",cursor);
+  }
+  return [...models].sort((a,b)=>(p==="openrouter"?/:free$/.test(b)-/:free$/.test(a):0)||a.localeCompare(b));
+}
+function pickModel(p,names){const P=PROVIDERS[p];
+  const suggested=names.filter(n=>(!P.keep||P.keep.test(n))&&(!P.drop||!P.drop.test(n))&&(p!=="gemini"||!/(image|tts|live|audio|embedding)/.test(n)));
+  if(suggested.length)names=suggested;
   // newest version first, so a retired model is never the default when a newer one is listed
   const ver=n=>{const m=/(\d+(?:\.\d+)?)/.exec(n);return m?parseFloat(m[1]):0;};const byNew=[...names].sort((a,b)=>ver(b)-ver(a));
   for(const re of P.prefer||[]){const m=byNew.find(n=>re.test(n)&&!/(preview|exp|beta)/.test(n))||byNew.find(n=>re.test(n));if(m)return m;}return names[0]||null;}
@@ -92,29 +127,34 @@ function splitSystem(msgs){const sys=msgs.filter(m=>m.role==="system").map(m=>m.
   msgs.filter(m=>m.role!=="system").forEach(m=>{const role=m.role==="assistant"?"assistant":"user";const last=rest[rest.length-1];if(last&&last.role===role)last.content+="\n\n"+m.content;else rest.push({role,content:m.content});});
   if(!rest.length||rest[0].role!=="user")rest.unshift({role:"user",content:"(start)"});return {sys,rest};}
 async function postJSON(p,url,key,body,signal){const P=PROVIDERS[p];let r;
-  try{r=await fetch(url,{method:"POST",headers:Object.assign({"content-type":"application/json"},authHeaders(p,key)),body:JSON.stringify(body),signal});}
+  try{r=await fetch(url,{method:"POST",headers:Object.assign({"content-type":"application/json"},authHeaders(p,key)),body:JSON.stringify(body),signal:signal||AbortSignal.timeout(60000),credentials:"omit",redirect:"error"});}
   catch(e){if(e&&e.name==="AbortError")throw e;throw {code:"upstream_error",message:"Couldn't reach "+P.short+". Check your connection."};}
   const j=await r.json().catch(()=>({}));return {r,j};}
-async function byokChat(input,opts){opts=opts||{};const p=AI.vendor||getProvider(),P=PROVIDERS[p],key=getKey(p);
-  if(!key)throw {code:"no_key",message:"Add your AI key on the AI key page."};
+async function byokChat(input,opts,connection){
+  opts=opts||{};const p=connection?.provider||AI.vendor||getProvider(),P=PROVIDERS[p];
+  const {key,model,base}=connection||{key:getKey(p),model:AI.model,base:providerBase(p)};
+  if(!key&&p!=="custom")throw {code:"no_key",message:"Add your AI key on the AI key page."};
   const msgs=toMessages(input),temp=opts.json?0:0.4;let text="",truncated=false,blocked=false;
-  if(P.kind==="gemini"){const body={contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{temperature:temp}};
+  if(P.kind==="gemini"){const {sys,rest}=splitSystem(msgs);
+    const body={contents:rest.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]}))};
+    if(sys)body.systemInstruction={parts:[{text:sys}]};
+    body.generationConfig={temperature:temp};
     if(opts.json)body.generationConfig.responseMimeType="application/json";
-    const {r,j}=await postJSON(p,`${GEM}/models/${encodeURIComponent(AI.model||GEMINI_FALLBACK)}:generateContent`,key,body,opts.signal);if(!r.ok)throw aiError(p,r.status,j);
+    const {r,j}=await postJSON(p,`${GEM}/models/${encodeURIComponent(model)}:generateContent`,key,body,opts.signal);if(!r.ok)throw aiError(p,r.status,j);
     const c=j.candidates&&j.candidates[0];text=((c&&c.content&&c.content.parts)||[]).map(x=>x.text||"").join("");truncated=!!(c&&c.finishReason==="MAX_TOKENS");blocked=!!(j.promptFeedback&&j.promptFeedback.blockReason);}
-  else if(P.kind==="anthropic"){const {sys,rest}=splitSystem(msgs);const body={model:AI.model,max_tokens:4096,temperature:temp,messages:rest};
+  else if(P.kind==="anthropic"){const {sys,rest}=splitSystem(msgs);const body={model,max_tokens:4096,temperature:temp,messages:rest};
     if(opts.json)body.system=(sys?sys+"\n\n":"")+"Reply with JSON only, no other text.";else if(sys)body.system=sys;
     const {r,j}=await postJSON(p,P.base+"/messages",key,body,opts.signal);if(!r.ok)throw aiError(p,r.status,j);
     text=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");truncated=j.stop_reason==="max_tokens";blocked=j.stop_reason==="refusal";}
   else{/* OpenAI-style: OpenAI, OpenRouter, Groq, xAI */
-    const body={model:AI.model,messages:msgs.map(m=>({role:m.role==="assistant"?"assistant":m.role==="system"?"system":"user",content:m.content})),temperature:temp};
-    if(opts.json)body.response_format={type:"json_object"};
-    let {r,j}=await postJSON(p,P.base+"/chat/completions",key,body,opts.signal);
+    const body={model,messages:msgs.map(m=>({role:m.role==="assistant"?"assistant":m.role==="system"?"system":"user",content:m.content})),temperature:temp};
+    if(opts.json){body.messages.push({role:"user",content:"Reply with valid JSON only."});body.response_format={type:"json_object"};}
+    let {r,j}=await postJSON(p,base+"/chat/completions",key,body,opts.signal);
     /* Some models (reasoning models, some open models) refuse temperature or JSON mode. Retry once without them. */
-    if(!r.ok&&r.status===400&&/temperature|response_format|json/i.test(JSON.stringify(j))){delete body.temperature;delete body.response_format;({r,j}=await postJSON(p,P.base+"/chat/completions",key,body,opts.signal));}
+    if(!r.ok&&[400,422].includes(r.status)&&/temperature|response_format|json/i.test(JSON.stringify(j))){delete body.temperature;delete body.response_format;({r,j}=await postJSON(p,base+"/chat/completions",key,body,opts.signal));}
     if(!r.ok)throw aiError(p,r.status,j);
     const c=j.choices&&j.choices[0];text=(c&&c.message&&c.message.content)||"";truncated=!!(c&&c.finish_reason==="length");blocked=!!(c&&c.finish_reason==="content_filter");}
-  if(!String(text).trim())throw {code:"empty_completion",message:blocked?P.short+" declined this request.":P.short+" sent an empty reply."};
+  if(typeof text!=="string"||!text.trim())throw {code:"empty_completion",message:blocked?P.short+" declined this request.":P.short+" sent an empty reply."};
   if(typeof opts.onText==="function"){try{opts.onText({text,delta:text});}catch(e){}}
   return {text,truncated};}
 /* Re-check which AI to use, e.g. after someone adds or removes their key. */

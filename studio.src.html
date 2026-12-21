@@ -179,7 +179,7 @@ body.out .side{display:none}
 .pill.g{background:color-mix(in srgb,var(--usf) 10%,var(--sheet));color:var(--link);border-color:color-mix(in srgb,var(--usf) 35%,var(--sheet))}
 .page{padding:26px 28px 72px;max-width:1180px;display:flex;flex-direction:column;gap:22px}
 .page>h2{font-size:26px}
-.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;align-items:start}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;align-items:start}.grid2.qsplit{grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr)}@media (max-width:1000px){.grid2.qsplit{grid-template-columns:1fr}}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .card{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .card h3{font-size:18px}
@@ -1364,7 +1364,7 @@ function vQueue(){const all=ST.queue;const f=(ST.qf=ST.qf||{sec:"all",ta:"all",s
    <label class="small">Sort<select data-qf="sort">${opt("conf",f.sort,"Lowest AI confidence first")}${opt("date",f.sort,"Submitted, oldest first")}${opt("name",f.sort,"Student name")}</select></label>
    <label class="small grow">Search<input type="search" id="qsearch" placeholder="Student name" value="${esc(f.q)}" autocomplete="off"></label>
    <label class="small chk"><input type="checkbox" data-qtodo ${f.todo?"checked":""}> To review only</label></div>
-  <div class="grid2" style="grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr)"><div class="queue" id="qlist">${list.length?list.map(s=>{const mc=qMinConf(s);return `<button class="qi ${s.id===sel.id?"sel":""}" data-sel="${s.id}" data-name="${esc(s.name.toLowerCase())}" ${f.q&&!s.name.toLowerCase().includes(f.q.toLowerCase())?"hidden":""}><span><b>${esc(s.name)}</b><br><small class="soft">${s.week?"Week "+s.week+" · ":""}Sec ${qSection(s)} · ${s.submittedAt}${s.flags.length?" · flagged":""}</small><br><small class="${mc<Q_CHECK?"amber":"soft"}">${s.noAI?"No AI pass yet":"Lowest AI confidence "+Math.round(mc*100)+"%"}</small></span><span class="st">${stat(s)}</span></button>`;}).join(""):`<p class="small soft">No submissions match these filters.</p>`}<p class="small soft" id="qnone" hidden>No names match.</p></div>
+  <div class="grid2 qsplit"><div class="queue" id="qlist">${list.length?list.map(s=>{const mc=qMinConf(s);return `<button class="qi ${s.id===sel.id?"sel":""}" data-sel="${s.id}" data-name="${esc(s.name.toLowerCase())}" ${f.q&&!s.name.toLowerCase().includes(f.q.toLowerCase())?"hidden":""}><span><b>${esc(s.name)}</b><br><small class="soft">${s.week?"Week "+s.week+" · ":""}Sec ${qSection(s)} · ${s.submittedAt}${s.flags.length?" · flagged":""}</small><br><small class="${mc<Q_CHECK?"amber":"soft"}">${s.noAI?"No AI pass yet":"Lowest AI confidence "+Math.round(mc*100)+"%"}</small></span><span class="st">${stat(s)}</span></button>`;}).join(""):`<p class="small soft">No submissions match these filters.</p>`}<p class="small soft" id="qnone" hidden>No names match.</p></div>
   <section class="card"><div class="hd"><h3>${esc(sel.name)}</h3><span class="tiny soft">Section ${qSection(sel)} · ${esc(qTA(sel))}</span>${stat(sel)}</div>
    <div class="work">${esc(sel.text)}</div><p class="small">AI use, as disclosed: <b>${esc(sel.aiuse||["None","Ideas","Drafting","Checking"][sel.id.charCodeAt(sel.id.length-1)%4])}</b></p>
    ${sel.flags.length?`<div class="note"><b>Flag:</b> ${esc(sel.flags.join("; "))}. A flag means look closer, not guilty.</div>`:""}

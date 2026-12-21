@@ -10,6 +10,8 @@ import { createClassroomApp } from '../classroom/app.js';
 
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-ui-'));
 fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head><title>S</title></head><body>studio</body></html>');
+fs.writeFileSync(path.join(site, 'index.html'), '<!doctype html><title>Canvas demo</title>');
+fs.writeFileSync(path.join(site, 'blueprint.html'), '<!doctype html><title>Blueprint</title>');
 fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
 const store = createMemoryDocStore();
 const SETUP = 'ui-setup-code';
@@ -70,4 +72,13 @@ test('a submission moves through received, review and released, and the student 
   const done = await prof.post(`/api/c/subs/${id}/review`, { scores, comment: 'Clear what-if and a checked total.', rev: again.rev || 0 });
   assert.equal(done.status, 200, JSON.stringify(done.data));
   assert.deepEqual(await stage(), [['w7-build', 'released', 'released']]);
+});
+
+test('the static demo pages are not served by the live classroom', async () => {
+  const anon = client();
+  for (const p of ['/index.html', '/blueprint.html']) {
+    const r = await anon.get(p);
+    assert.equal(r.status, 302, p);
+    assert.doesNotMatch(String(r.data), /Canvas demo|Blueprint/);
+  }
 });

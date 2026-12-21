@@ -1006,6 +1006,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // other, earn +25 Pod XP when >= 3 members check in, or post a "Ping Pod" help request.
   const DGROUP = 4, POD_MIN = 3, dLimit = rateLimiter({ max: 40, windowMs: 10 * 60_000 });
   const MAX_SCREENSHOT_CHARS = 240_000; // ~180 KB compressed JPEG/PNG/WebP data URL
+  // Pod XP, the same amounts as shared/gamify.js POD_XP. Each event id is unique per reward, so a sum
+  // never counts one reward twice. Practice XP only: it never counts toward a grade.
+  const POD_XP = { 'pod-checkin-complete': 25, 'pod-ping-reply': 15, 'pod-ping-solved': 10 };
+  const podXpOf = async (userId) => (await store.find('podevents', { userId })).reduce((s, e) => s + (POD_XP[e.kind] || 0), 0);
+  const OPEN_PINGS = 2;
   const DEFAULT_PROMPT = 'In your own words: what was the most useful idea this week, and where could a business use it? Give one example.';
   const dWeek = (v) => { const w = Number(v); if (!Number.isInteger(w) || w < 1 || w > 20) throw bad('Unknown week.'); return w; };
   const dPrompt = (cls, w) => (cls.discuss && cls.discuss[w]) || DEFAULT_PROMPT;
@@ -1082,6 +1087,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       checkinCount: activeCheckinUsers.size,
       xpUnlocked: activeCheckinUsers.size >= POD_MIN,
       replies: mine.filter((p) => p.replyTo).length,
+      podXp: await podXpOf(req.user.id),
       members: new Set(posts.map((p) => p.userId)).size,
       posts: visible,
     });
@@ -1109,6 +1115,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       const minWords = to.kind === 'ping' ? 5 : 15;
       if (text.split(/\s+/).filter(Boolean).length < minWords) throw bad(`Write at least ${minWords} words in your reply.`);
     } else if (kind === 'ping') {
+      if (mine.filter((p) => p.kind === 'ping' && p.status === 'open').length >= OPEN_PINGS) throw bad('You already have two open questions this week. Mark one solved first.');
       if (text.split(/\s+/).filter(Boolean).length < 8) throw bad('Describe your error or formula issue (at least 8 words).');
     } else {
       if (mine.some((p) => !p.replyTo && (p.kind || 'checkin') === 'checkin')) {
@@ -1209,11 +1216,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (ping.userId !== req.user.id) throw new HttpError(403, 'forbidden', 'Only the student who asked can update this ping.');
     const action = str(req.body?.action, 20);
     if (action === 'solve') {
+      if (ping.status === 'solved') throw bad('This question is already marked solved.');
+      // The bonus goes to the podmate whose reply solved it, and only to someone who replied.
+      const replyId = str(req.body?.replyId, 40), helperArg = str(req.body?.helperUserId, 40);
+      const answers = (await store.find('posts', { classId: req.user.classId, week: w, group })).filter((p) => p.replyTo === ping.id && p.userId !== req.user.id);
+      const helped = replyId ? answers.find((p) => p.id === replyId) : helperArg ? answers.find((p) => p.userId === helperArg) : null;
+      if ((replyId || helperArg) && !helped) throw bad('Choose a podmate\'s reply to this question.');
       ping.status = 'solved';
-      const helperId = str(req.body?.helperUserId, 40);
-      if (helperId && helperId !== req.user.id) {
-        await store.create('podevents', `${helperId}:solved:${ping.id}`, {
-          userId: helperId,
+      ping.solvedBy = helped ? helped.userId : null;
+      if (helped) {
+        await store.create('podevents', `${helped.userId}:solved:${ping.id}`, {
+          userId: helped.userId,
           classId: req.user.classId,
           group,
           kind: 'pod-ping-solved',
@@ -1367,6 +1380,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       revs: { studio: st?.rev ?? 0, companion: comp?.rev ?? 0, lab: lab?.rev ?? 0 },
       snapshot: isStaff ? liteSnapshot(await snapshot(u)) : null,
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
+      podXp: isStaff ? 0 : await podXpOf(u.id),
       ai: !!llm,
     };
     const LSEP = String.fromCharCode(0x2028), PSEP = String.fromCharCode(0x2029);
@@ -1375,6 +1389,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.set('Cache-Control', 'no-store');
     sendBody(req, res, 'html', Buffer.from(html));
   }
+  // The static site's demo pages (the Canvas mock-up and the design blueprint) are not part of the live classroom.
+  for (const p of ['/index.html', '/blueprint.html']) app.get(p, (req, res) => res.redirect(302, '/'));
   app.get('/', studio);
   app.get('/studio.html', studio);
   app.get(/\.(html|js|css|json)$/, (req, res, next) => {

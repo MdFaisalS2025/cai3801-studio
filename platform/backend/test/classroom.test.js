@@ -738,9 +738,10 @@ test('notifications: feedback, replies and announcements reach the bell; prefere
   assert.ok((await b.get('/api/c/me/notes')).data.notes.some((n) => n.kind === 'announce' && /Thursday/.test(n.body)));
   // the section-002 TA can't announce to section 001
   assert.equal((await ta.post('/api/c/class/announce', { text: 'Hello section one, from the wrong TA.', section: '001' })).status, 400);
-  // push sign-up: only a real https subscription; off removes it
+  // push sign-up: only a browser push service; off removes it
   assert.equal((await a.post('/api/c/me/push', { subscription: { endpoint: 'http://evil.example/x', keys: { p256dh: 'a', auth: 'b' } } })).status, 400);
-  assert.equal((await a.post('/api/c/me/push', { subscription: { endpoint: 'https://push.example.com/abc', keys: { p256dh: 'BPk', auth: 'xyz' } }, tz: 300 })).data.prefs.push, true);
+  assert.equal((await a.post('/api/c/me/push', { subscription: { endpoint: 'https://internal.example/hook', keys: { p256dh: 'a', auth: 'b' } } })).status, 400, 'https but not a push service');
+  assert.equal((await a.post('/api/c/me/push', { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'BPk', auth: 'xyz' } }, tz: 300 })).data.prefs.push, true);
   assert.equal((await a.post('/api/c/me/push/off', {})).data.prefs.push, false);
   assert.ok((await a.get('/api/c/push/key')).data.publicKey.length > 40);
   // the reminder job is hidden without its token

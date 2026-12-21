@@ -87,7 +87,7 @@ test('push: no grades or names in the payload; a dropped subscription is forgott
   let now = Date.UTC(2026, 11, 5, 15); // 10 am Eastern
   const n = createNotifier({ store, clock: () => now, logger: { error() {} }, send: async (sub, body) => { if (fail) throw fail; sent.push({ sub, body: JSON.parse(body) }); } });
   const u = user('u1', { notify: { push: true, tz: 300 } });
-  await store.put('pushsubs', 's1', { userId: 'u1', sub: { endpoint: 'https://push.example/1', keys: { p256dh: 'p', auth: 'a' } } });
+  await store.put('pushsubs', 's1', { userId: 'u1', sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/1', keys: { p256dh: 'p', auth: 'a' } } });
   await n.event(u, 'grades', 'grades', { week: 5 });
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].body, { title: 'CAI 3801', body: 'Week 5 feedback is ready.', tag: 'grades', url: '/' });
@@ -114,4 +114,17 @@ test('the real push library encrypts a payload for a browser key with our server
   assert.equal(req.headers['Content-Encoding'], 'aes128gcm');
   assert.match(req.headers.Authorization, /^vapid t=.+, k=/);
   assert.ok(!req.body.toString('latin1').includes('feedback'), 'the body is encrypted');
+});
+
+test('push only goes to the browsers\' push services, never to another address', async () => {
+  const { pushEndpointOk } = await import('../classroom/notify.js');
+  for (const ok of ['https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-bl2p.notify.windows.com/w/?token=x']) assert.equal(pushEndpointOk(ok), true, ok);
+  for (const bad of ['http://fcm.googleapis.com/x', 'https://169.254.169.254/latest', 'https://localhost/x', 'https://evil.com/fcm.googleapis.com', 'https://fcm.googleapis.com.evil.com/x', 'https://notfcm.googleapis.com.evil/x', 'https://fcm.googleapis.com:8443/x', 'https://u:p@fcm.googleapis.com/x', 'not a url']) assert.equal(pushEndpointOk(bad), false, bad);
+  const store = createMemoryDocStore();
+  const sent = [];
+  const n = createNotifier({ store, clock: () => Date.UTC(2026, 11, 5, 15), logger: { error() {} }, send: async (sub) => { sent.push(sub.endpoint); } });
+  await store.put('pushsubs', 'x', { userId: 'u1', sub: { endpoint: 'https://internal.example/hook', keys: { p256dh: 'p', auth: 'a' } } });
+  await n.push(user('u1'), { title: 't', body: 'b' });
+  assert.deepEqual(sent, [], 'an old record pointing elsewhere is not sent to');
+  assert.equal(await store.get('pushsubs', 'x'), null, 'and it is removed');
 });

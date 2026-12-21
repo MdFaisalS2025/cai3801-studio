@@ -21,6 +21,7 @@ Share the hosted classroom URL in Canvas. Students sign in to the classroom serv
 | COOKIE_SECURE | on |
 | LLM_PROVIDER | none |
 | PUBLIC_URL | The service's public HTTPS origin. Once the URL is assigned, update the revision before copying invitation links. |
+| COURSE_TZ | Optional. The course time zone used to date export file names. Defaults to America/New_York. |
 
 Google documents deployment permissions, Dockerfile detection and secret binding. [Source deployments](https://cloud.google.com/run/docs/deploying-source-code) · [Cloud Run secrets](https://cloud.google.com/run/docs/configuring/services/secrets)
 

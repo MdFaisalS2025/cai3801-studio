@@ -1254,7 +1254,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const csvCell = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };
   const sendCsv = (res, name, rows) => {
     res.set('Content-Type', 'text/csv; charset=utf-8');
-    res.set('Content-Disposition', `attachment; filename="${name}-${today()}.csv"`);
+    // Named by the course's calendar date (servers run in UTC, which is a day ahead in the evening).
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: env.COURSE_TZ || 'America/New_York' });
+    res.set('Content-Disposition', `attachment; filename="${name}-${day}.csv"`);
     res.send(rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n');
   };
   // Out of 100. For the lab, the server's automatic points count with the TA's judgment points.

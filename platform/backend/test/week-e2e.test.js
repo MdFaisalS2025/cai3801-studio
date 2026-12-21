@@ -302,3 +302,23 @@ test('the built Studio carries the fixes from the browser walk-through', () => {
   // on a phone, a long page title gives way so the bell stays on screen
   assert.ok(/\.bar h1\{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis\}/.test(html), 'narrow top bar');
 });
+
+test('export files are named by the course calendar date, not the UTC date', async () => {
+  const { createClassroomApp } = await import('../classroom/app.js');
+  const { createMemoryDocStore } = await import('../classroom/store.js');
+  // Pick a zone whose date differs from UTC right now (UTC+14 or UTC-11; one of them always does).
+  const utc = new Date().toISOString().slice(0, 10);
+  const tz = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find((z) => new Date().toLocaleDateString('en-CA', { timeZone: z }) !== utc);
+  const app = createClassroomApp({ store: createMemoryDocStore(), env: { NODE_ENV: 'test', COURSE_TZ: tz }, siteDir: '.', setupToken: 'tz-setup' });
+  const server = app.listen(0); await new Promise((r) => server.once('listening', r));
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/c';
+  try {
+    const r = await fetch(base + '/setup', { method: 'POST', headers: { 'content-type': 'application/json', 'x-cai-csrf': '1' }, body: JSON.stringify({ setupToken: 'tz-setup', email: 'tz@example.edu', name: 'Tz Prof', password: 'tz-' + Math.random().toString(36).slice(2, 12), className: 'Tz' }) });
+    assert.equal(r.status, 201);
+    const cookie = /cai_s=[^;]*/.exec(r.headers.get('set-cookie'))[0];
+    const csv = await fetch(base + '/class/export-canvas.csv', { headers: { cookie, 'x-cai-csrf': '1' } });
+    assert.equal(csv.status, 200);
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: tz });
+    assert.match(csv.headers.get('content-disposition'), new RegExp('cai3801-canvas-import-' + day + '\\.csv'));
+  } finally { server.close(); }
+});

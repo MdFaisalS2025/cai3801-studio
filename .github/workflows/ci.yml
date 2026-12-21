@@ -21,13 +21,16 @@ jobs:
       - name: Build the site (site/ is not in git)
         run: node build-site.js
       - name: Site and grader tests
-        run: node --test tests/core.test.js tests/grader.test.js tests/lessons.test.js
+        run: node --test tests/*.test.js
       - name: Server packages
         working-directory: platform/backend
         run: npm ci
       - name: Server tests
         working-directory: platform/backend
         run: npm test
+      - name: Redeploy and restore rehearsal (SQLite, fictional data)
+        working-directory: platform/backend
+        run: node scripts/restore-rehearsal.mjs
       - name: Build the classroom container
         run: docker build -t cai3801-classroom .
       - name: Start it (throwaway, in-memory)

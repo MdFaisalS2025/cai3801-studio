@@ -965,7 +965,7 @@ const ACT_DEFAULT={
  "w10-build":{steps:["Export the Tableau crosstab to Google Sheets.","In Make, build the scenario: Sheets to the AI model to a Google Doc.","Add a check step that stops the run if a total is missing.","Remove a total on purpose and show that the run stops. Say which steps finished and which you can't be sure about.","Say how you'd run it again without sending the report twice.","Write a three-line incident note: what happened, who owns it, what happens next.","Put the total back, run it once and copy the link to the report it made."],evidence:true}};
 /* who can see a student's prompts, in plain words; follows the student's own choice in a real class */
 function promptVisibility(){const saved=LS.promptsSaved();
-  const team=saved===false?"You chose not to save your prompts, so your instructor and TAs can't see them. They stay in this browser only.":"Your instructor and TAs can see the prompts you write in the Studio, so they can coach the class."+(saved===null?"":" You can change this on Account & AI key.");
+  const team=saved===false?"You chose not to save your prompts, so your instructor and TAs can't see them. They stay in this browser only.":"Your instructor and TAs can see the prompts you write in the Studio, so they can coach the class."+(saved===null?"":" You can change this on your Account page.");
   return team+" Separately, each prompt goes to the AI provider whose key you connected, to get an answer.";}
 /* the week's quick check: the instructor's own question if set in Course plan, otherwise the reading's */
 /* The Read step counts as done after 2 active minutes on the week's main reading (the reader's own rule). */

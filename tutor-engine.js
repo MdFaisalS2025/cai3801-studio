@@ -14,14 +14,16 @@ const STOP=new Set("what whats which when where why how who whom does do did is 
 const stemW=w=>w.length>4?w.replace(/ies$/,"y").replace(/(ing|ed|es)$/,"").replace(/s$/,""):w;
 function toks(t){return (String(t).toLowerCase().match(/[a-z0-9$%]+(?:\.[0-9]+)?/g)||[]).filter(w=>w.length>1&&!STOP.has(w)).map(stemW);}
 function secText(s){return strip([...(s.p||[]),...(s.list||[]),...(s.boxes||[]).map(b=>b.join(": ")),...(s.tbl?[(s.tbl.h||[]).join(" | "),...s.tbl.r.map(x=>x.join(" | "))]:[])].join(" "));}
-function readingText(id){const r=R[id];return [`Reading ${numOf(id)}: ${r.t}`,r.def?`Definition of ${r.def.term}: ${r.def.body}`:"",...(r.sec||[]).map((s,k)=>`Section ${numOf(id)}.${k+1} ${s.h}: ${secText(s)}`)].filter(Boolean).join("\n");}
+function readingText(id){const r=R[id],replaced=new Set((r.reviewed||[]).flatMap(s=>s.replaceOld||[]));return [`Reading ${numOf(id)}: ${r.t}`,r.def?`Definition of ${r.def.term}: ${r.def.body}`:"",...(r.sec||[]).map((s,k)=>replaced.has(k)?"":`Section ${numOf(id)}.${k+1} ${s.h}: ${secText(s)}`),...(r.reviewed||[]).map(s=>`Chapter ${s.number} ${s.title}: ${reviewedText(s)}`)].filter(Boolean).join("\n");}
 
 /* 1. index */
 const CH=[];
 ORDER.forEach(id=>{const r=R[id],n=numOf(id);
   if(r.def)CH.push({id,k:null,label:`Reading ${n}, definition`,h:r.def.term,txt:`${r.def.term}: ${r.def.body} ${r.def.why?"Why it matters: "+r.def.why:""}`});
-  (r.sec||[]).forEach((s,k)=>{const w=secText(s).split(/\s+/).filter(Boolean),W=170,O=40;
-    for(let i=0;;i+=W-O){CH.push({id,k,label:`Section ${n}.${k+1}`,h:s.h,txt:w.slice(i,i+W).join(" ")});if(i+W>=w.length)break;}});});
+  const replaced=new Set((r.reviewed||[]).flatMap(s=>s.replaceOld||[]));
+  (r.sec||[]).forEach((s,k)=>{if(replaced.has(k))return;const w=secText(s).split(/\s+/).filter(Boolean),W=170,O=40;
+    for(let i=0;;i+=W-O){CH.push({id,k,label:`Section ${n}.${k+1}`,h:s.h,txt:w.slice(i,i+W).join(" ")});if(i+W>=w.length)break;}});
+  (r.reviewed||[]).forEach(s=>{const w=reviewedText(s).split(/\s+/).filter(Boolean),W=170,O=40;for(let i=0;;i+=W-O){CH.push({id,k:null,label:`Chapter ${s.number}`,h:s.title,txt:w.slice(i,i+W).join(" ")});if(i+W>=w.length)break;}});});
 GLOSS_EXTRA.forEach(([t,b])=>CH.push({id:null,k:null,label:"Glossary",h:t,txt:`${t}: ${b}`}));
 const BM=(()=>{const docs=CH.map(c=>{const tk=[...toks(c.h),...toks(c.h),...(c.id?toks(R[c.id].t):[]),...toks(c.txt)],tf=new Map();tk.forEach(w=>tf.set(w,(tf.get(w)||0)+1));return {tf,len:tk.length};});
   const df=new Map();docs.forEach(d=>d.tf.forEach((_,w)=>df.set(w,(df.get(w)||0)+1)));return {docs,df,N:docs.length,avg:docs.reduce((a,d)=>a+d.len,0)/docs.length};})();

@@ -263,7 +263,8 @@ SUBMISSION:
     if(ROLE!=="student"&&Date.now()-snapAt>90000&&["queue","roster","tahome","fhome","pinsights","risk","activity","cohort","calib"].includes(ST.view)){snapAt=Date.now();refreshSnap(true);}
     if(ROLE==="student"&&ST.view==="grades"&&Date.now()-gradesAt>30000){gradesAt=Date.now();call("GET","/me/grades").then(r=>{if(r){SRV.grades=r.subs;render();}});}};
   const _bind=bindView;bindView=function(){_bind();
-    const ag=$("#aiAgain");if(ag){if(ST.queue.find(s=>s.id===ST.sel)?.noAI)ag.textContent="Get AI first pass";ag.onclick=()=>aiPass(ag);}};
+    const ag=$("#aiAgain");if(ag){if(ST.queue.find(s=>s.id===ST.sel)?.noAI)ag.textContent="Get AI first pass";ag.onclick=()=>aiPass(ag);
+      const am=$("#aiMsg");if(am&&AI.provider==="byok"&&!$("#aiDest"))am.insertAdjacentHTML("afterend",`<p class="tiny soft" id="aiDest">An AI first pass sends this student's text to ${esc(aiDestination())}. Use only a provider your course has approved for student work.</p>`);}};
   let tQs=null;document.addEventListener("input",e=>{if(e.target.id!=="qsearch"||ROLE==="student")return;const v=e.target.value;clearTimeout(tQs);tQs=setTimeout(()=>{qFilters().q=v;save();if(ST.view==="queue")render();},350);});
   document.addEventListener("submit",e=>{
     if(e.target.id!=="rostersearch")return;
@@ -313,57 +314,94 @@ SUBMISSION:
 
   /* ---- AI key: everyone brings their own key, from the provider they choose ---- */
   PERSONAS[ROLE].nav.push(["aikey","Account & AI key","settings"]);VIEWS.add("aikey");TITLES.aikey="Account & AI key";
-  let keyModels=[],keyProv=null,modelsLoading=false;
+  let keyProv=null, checkingAI=false;
   const inputCss="width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:inherit";
-  function vAIKey(){const cur=getProvider(),p=keyProv||cur,P=PROVIDERS[p],has=!!getKey(p),on=AI.provider==="byok"&&AI.vendor===p;
-    /* Load the model list for a saved key once, so the picker shows without retyping the key. */
-    if(has&&!keyModels.length&&!modelsLoading){modelsLoading=true;listModels(p,getKey(p)).then(n=>{keyModels=n;}).catch(()=>{}).finally(()=>{modelsLoading=false;if(ST.view==="aikey"&&keyModels.length)render();});}
-    const models=keyModels.length?keyModels:(on&&AI.model?[AI.model]:[]);
-    return `<div class="page"><h2>Your AI key</h2><p class="soft lede">The tutor, Prompt Lab, App Builder and client meeting use an AI model through your own API key.${ROLE!=="student"?" TAs use it for the AI first pass too.":""} Pick any provider below.</p>
-    <section class="card"><div class="hd"><h3>${AI.provider==="byok"?"Connected to "+esc(PROVIDERS[AI.vendor].short):"Not connected yet"}</h3>${AI.provider==="byok"?`<span class="pill g">${esc(AI.model)}</span>`:""}</div>
-      <label class="small" for="gprov"><b>1. Provider</b></label>
-      <select id="gprov" style="${inputCss}">${Object.entries(PROVIDERS).map(([k,v])=>`<option value="${k}" ${k===p?"selected":""}>${esc(v.name)}${getKey(k)?" · key saved":""}</option>`).join("")}</select>
-      <p class="tiny soft" style="margin:6px 0 12px">${esc(P.cost)}</p>
-      <label class="small" for="gkey"><b>2. ${esc(P.short)} API key</b></label>
-      <ol class="small" style="margin:4px 0 8px"><li>Open <a href="${P.keyUrl}" target="_blank" rel="noopener">${esc(P.site)}</a> and sign in.</li><li>Create an API key and copy it.</li><li>Paste it here and press <b>Save and test</b>.</li></ol>
-      <input type="password" id="gkey" autocomplete="off" spellcheck="false" placeholder="${has?"•••••••• saved. Paste a new key to replace it.":"Paste your key"}" style="${inputCss}">
-      <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="gremember" ${keyRemembered(p)?"checked":""}> Remember on this device (only on your own computer, never a lab PC)</label>
-      <div class="row" style="margin-top:10px"><button class="btn sm" data-kset>${has&&p!==cur?"Use this provider":"Save and test"}</button>${has?`<button class="btn sm alt" data-kdel>Remove ${esc(P.short)} key</button>`:""}</div>
-      <p class="small" id="kmsg" role="status">${has?`Your key is saved ${keyRemembered(p)?"on this device":"for this browser tab only"}. It goes only to ${esc(P.short)}, never to the course server.`:""}</p>
-      ${has?(models.length?`<label class="small" for="gmodel"><b>3. Model</b></label><select id="gmodel" style="${inputCss}">${models.map(m=>`<option ${m===(on?AI.model:getModelPref(p))?"selected":""}>${esc(m)}</option>`).join("")}</select>
-        <p class="tiny soft">${p==="gemini"?"Flash-Lite is fastest and has the most free requests.":p==="openrouter"?"Models ending in :free cost nothing but have daily limits.":"Smaller, faster models (mini, haiku, instant) are cheapest and plenty for this course."}</p>`:`<p class="tiny soft">${modelsLoading?"Loading the models your key can use…":""}</p>`):""}</section>
+  function vAIKey(){const p=keyProv||getProvider(),P=PROVIDERS[p],has=!!getKey(p),configured=has||p==="custom"&&!!getEndpoint();
+    return `<div class="page"><h2>Choose an AI model</h2><p class="soft lede">Connect a model for the tutor, Prompt Lab, App Builder and client meeting.${ROLE!=="student"?" The grading queue can also request a first pass.":""}</p>
+    <section class="card"><div class="hd"><h3>${AI.provider==="byok"?"Connected to "+esc(PROVIDERS[AI.vendor].short):AI.provider==="server"?"Using Course AI":"No model connected"}</h3>${AI.provider==="byok"?`<span class="pill g">${esc(AI.model)}</span>`:""}</div>
+      <label for="gprov"><b>Provider</b></label>
+      <select id="gprov" style="${inputCss}">${Object.entries(PROVIDERS).map(([k,v])=>`<option value="${k}" ${k===p?"selected":""}>${esc(v.name)}</option>`).join("")}</select>
+      ${p==="custom"?`<label for="gbase"><b>API base URL</b></label>
+        <input type="url" id="gbase" style="${inputCss}" value="${esc(getEndpoint())}" placeholder="http://localhost:11434/v1" aria-describedby="gbasehelp">
+        <p id="gbasehelp" class="small">Use a trusted endpoint that supports Chat Completions and permits requests from this site. Your key and AI requests go directly to this address.</p>`:
+        `<p class="small">Create a key at <a href="${P.keyUrl}" target="_blank" rel="noopener">${esc(P.site)}</a>. Check your provider's pricing and usage limits.</p>`}
+      <label for="gkey"><b>API key${p==="custom"?" (if required)":""}</b></label>
+      <input type="password" id="gkey" autocomplete="off" spellcheck="false" placeholder="${has?"Key saved. Paste a new key to replace it.":"Paste your key"}" style="${inputCss}">
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="gremember" ${keyRemembered(p)?"checked":""}> Remember this key on this device (only on your own computer, never a lab PC)</label>
+      <label for="gmodel"><b>Model ID</b></label>
+      <input id="gmodel" list="gmodels" style="${inputCss}" value="${esc(getModelPref(p))}" autocomplete="off" spellcheck="false" placeholder="Paste an exact model ID" aria-describedby="gmodelhelp">
+      <datalist id="gmodels"></datalist>
+      <p class="small" id="gmodelhelp">Enter any model ID your endpoint accepts, or load the provider's suggestions. Leave the field empty to test a suggested default.</p>
+      <div class="row"><button class="btn sm" data-kset>Save and test</button><button class="btn sm alt" data-klist>Load models</button>${configured?`<button class="btn sm alt" data-kdel>Remove connection</button>`:""}</div>
+      <p class="small" id="kmsg" role="status"></p></section>
+    <section class="card"><h3>Using your own model</h3><p class="small">The test sends a short sample prompt. It may count toward your provider usage. Studio activities use text replies, and some need valid JSON. Check the output before relying on it, and keep private information and API keys out of prompts.</p></section>
     <section class="card"><h3>Good to know</h3><ul class="small">
       <li><b>Free options.</b> Google Gemini and Groq have free tiers with no credit card. OpenRouter has free models too. OpenAI, Claude and Grok usually need credit on the account.</li>
       <li><b>A chat subscription is not an API key.</b> ChatGPT Plus, Claude Pro and SuperGrok are for their own apps. API keys are made and billed separately on the provider's developer site.</li>
       <li><b>Limits.</b> Each provider caps how many requests a key can make. If you hit the cap, AI features pause; everything else keeps working.</li>
       <li><b>Privacy.</b> Free tiers may use what you send to improve the provider's products. Don't paste personal or sensitive information into AI tools.</li>
-      <li><b>Keep it secret.</b> Anyone with your key can use your quota or credit. Never post it or submit it; for the week 2 checkpoint you submit only the last four characters. <button class="link small" onclick="openReading('r-3a')">Read 2.2 on API keys</button></li></ul></section></div>`;}
-  async function useProvider(p,key,rem,m){m.textContent="Checking your key with "+PROVIDERS[p].short+"…";
-    const names=await listModels(p,key);if(!names.length)throw {message:"Your key works, but "+PROVIDERS[p].short+" offers it no text models."};
-    /* Keep the key only if a real reply works (OpenRouter lists models even for a bad key). */
-    const prev={p:getProvider(),key:getKey(p),rem:keyRemembered(p),model:getModelPref(p)};
-    keyModels=names;keyProv=p;setKey(key,rem,p);setProvider(p);setModelPref(pickModel(p,names),p);await reconnectAI();
-    let r;try{const s=await getSample();r=await s("Reply with exactly: ready",{});}
-    catch(err){setKey(prev.key,prev.rem,p);setModelPref(prev.model,p);setProvider(prev.p);if(!prev.key)keyModels=[];await reconnectAI();throw err;}
-    toast("AI connected: "+AI.label);
-    const mm=$("#kmsg");if(mm)mm.textContent="Works. "+PROVIDERS[p].short+" replied: "+String(r.text||"").trim().slice(0,40);}
-  async function saveKey(){let p=$("#gprov").value;const v=($("#gkey").value||"").trim(),rem=$("#gremember").checked,m=$("#kmsg");
+      <li><b>Keep it secret.</b> Anyone with your key can use your quota or credit. Never post or submit the whole key. <button class="link small" onclick="openReading('r-3a')">Read 2.2 on API keys</button></li></ul></section></div>`;}
+  function readConnection(){
+    const provider=$("#gprov").value;
+    const base=provider==="custom"?cleanEndpoint($("#gbase").value):providerBase(provider);
+    // A saved key belongs to its original endpoint.
+    const saved=provider==="custom"&&base!==getEndpoint()?"":getKey(provider);
+    const key=$("#gkey").value.trim()||saved;
+    if(!key&&provider!=="custom")throw {message:"Paste an API key for this provider."};
+    if(/\s/.test(key))throw {message:"Paste the key without spaces or line breaks."};
+    return {provider,base,key,model:cleanModel(provider,$("#gmodel").value),remember:$("#gremember").checked};
+  }
+  async function configureAI(discover){
+    if(checkingAI)return;
+    const msg=$("#kmsg"),controls=[...document.querySelectorAll("#gprov,#gbase,#gkey,#gremember,#gmodel,[data-kset],[data-klist],[data-kdel]")];
+    checkingAI=true;
+    controls.forEach(control=>control.disabled=true);
     try{
-      if(!v){if(getKey(p)){await useProvider(p,getKey(p),rem,m);return;}m.textContent="Paste your key first.";return;}
-      if(/\s/.test(v)||v.length<20||v.length>400){m.textContent="That doesn't look like an API key. Copy the whole key, with nothing before or after it.";return;}
-      const g=guessProvider(v);if(g&&g!==p){p=g;keyProv=g;$("#gprov").value=g;toast("That's a "+PROVIDERS[g].short+" key, so I switched the provider.");}
-      await useProvider(p,v,rem,m);}
-    catch(err){const mm=$("#kmsg")||m;mm.textContent=(err&&err.message)||"That key didn't work.";}}
+      const connection=readConnection(),p=connection.provider;
+      if(discover||!connection.model){
+        msg.textContent="Loading models…";
+        const names=await listModels(p,connection.key,connection.base);
+        if(!names.length)throw {message:"The provider returned no suggestions. Enter your model ID directly."};
+        if(!msg.isConnected)return;
+        $("#gmodels").replaceChildren(...names.map(model=>new Option(model,model)));
+        connection.model=connection.model||pickModel(p,names);
+        $("#gmodel").value=connection.model;
+        if(discover){msg.textContent=names.length+" models loaded. Choose one or enter an exact model ID.";return;}
+      }
+      msg.textContent="Testing "+connection.model+"…";
+      await byokChat("Reply with exactly: ready",{},connection);
+      if(!msg.isConnected)return;
+      if(p==="custom")setEndpoint(connection.base);
+      setKey(connection.key,connection.remember,p);
+      setModelPref(connection.model,p);
+      setProvider(p);
+      await reconnectAI();
+      const status=$("#kmsg");if(status)status.textContent="Connected to "+connection.model+".";
+    }catch(err){msg.textContent=err?.message||"The connection test failed.";}
+    finally{checkingAI=false;controls.forEach(control=>control.disabled=false);}
+  }
   const _vHome2=vHome;vHome=()=>{const h=_vHome2();if(AI.provider||ROLE==="student")return h;return h.replace(/(<!--\/hero-->)/,`$1<section class="card" style="border-color:var(--gold)"><div class="hd"><h3>Connect your AI key</h3><button class="btn sm" data-v="aikey">Set it up</button></div><p class="small">The tutor and practice tools use your own AI key: Gemini, OpenAI, Claude, OpenRouter, Groq or Grok. Gemini and Groq are free and take about 2 minutes.</p></section>`);};
   const _top=topBar;topBar=function(t){const h=_top(t);return AI.provider?h:h.replace('<span class="end">','<span class="end"><button class="btn sm" data-v="aikey">Connect AI</button>');};
   document.addEventListener("click",async e=>{const t=e.target;
-    if(t.closest("[data-kset]")){e.preventDefault();e.stopImmediatePropagation();await saveKey();return;}
-    if(t.closest("[data-kdel]")){e.preventDefault();e.stopImmediatePropagation();const p=keyProv||getProvider();setKey("",false,p);setModelPref("",p);keyModels=[];
-      /* If another provider still has a saved key, use that one. */
-      if(p===getProvider()){const other=Object.keys(PROVIDERS).find(k=>k!==p&&getKey(k)&&getModelPref(k));if(other){setProvider(other);keyProv=other;}}await reconnectAI();toast(PROVIDERS[p].short+" key removed from this browser");return;}},true);
-  document.addEventListener("change",async e=>{const t=e.target;if(!t)return;
-    if(t.id==="gprov"){keyProv=t.value;keyModels=[];render();return;}
-    if(t.id==="gmodel"){const p=keyProv||getProvider();setModelPref(t.value,p);if(p!==getProvider())return;await reconnectAI();toast("Model: "+AI.model);}});
+    const action=t.closest("[data-kset],[data-klist],[data-kdel]");
+    if(!action)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!action.hasAttribute("data-kdel")){await configureAI(action.hasAttribute("data-klist"));return;}
+    const p=keyProv||getProvider();
+    setKey("",false,p);setModelPref("",p);
+    if(p==="custom")setEndpoint("");
+    if(p===getProvider()){
+      const other=Object.keys(PROVIDERS).find(k=>k!==p&&(getKey(k)||k==="custom"&&getEndpoint())&&getModelPref(k));
+      if(other){setProvider(other);keyProv=other;}
+    }
+    await reconnectAI();
+    toast("Connection removed");
+  },true);
+  /* A key from another provider switches the form to that provider. A custom endpoint can use any key style. */
+  document.addEventListener("input",e=>{if(e.target.id!=="gkey")return;const v=e.target.value,g=guessProvider(v),p=$("#gprov").value;
+    if(!g||g===p||p==="custom")return;const rem=$("#gremember").checked;keyProv=g;render();$("#gkey").value=v;$("#gremember").checked=rem;$("#gkey").focus();
+    toast("That's a "+PROVIDERS[g].short+" key, so I switched the provider.");});
+  document.addEventListener("change",e=>{if(e.target.id==="gprov"){keyProv=e.target.value;render();$("#gprov")?.focus();}});
 
   /* ---- sections in the grading queue: each TA starts on their own sections ---- */
   function syncQueueFilters(){const C=SRV.class||{};const secs=C.sections||["001"];Q_SECTIONS.length=0;Q_SECTIONS.push(...secs);

@@ -37,6 +37,8 @@ test("every item is well formed", () => {
     else if (it.k === "teach") { const p = it.parts.filter(Array.isArray); assert.ok(p.length >= 3, at); assert.equal(p.filter((x) => x[1] === true).length, 1, at + ": exactly one wrong sentence"); assert.ok(it.fix && it.fix.length > 30, at + ": needs the correction"); }
     else if (it.k === "prompt") { assert.ok(it.need.length >= 2 && it.need.every((d) => PARTS.includes(d)), at); if (it.tool) assert.ok(["prompt", "build"].includes(it.tool.v), at); }
     else if (it.k === "pack") { assert.ok(it.sources.length >= 4 && it.stress.o.length === it.stress.why.length && it.stress.a < it.stress.o.length && it.debrief, at); }
+    else if (it.k === "eval") { assert.ok(it.cases.length === 8 && it.cases.every((c) => c.length === 5) && it.debrief && it.say && it.next, at); for (const c of [it.pick, it.fix]) assert.ok(c.o.length === c.why.length && c.a < c.o.length, at); }
+    else if (it.k === "ledger") { assert.ok(it.setups.length === 3 && it.debrief && it.say && it.next && it.pick.o.length === it.pick.why.length, at); }
     else assert.fail(at + ": unknown kind");
     if (it.no) { assert.equal(it.no.length, it.o.length, at + ": one note per option"); it.no.forEach((x, j) => assert.equal(!x, j === it.a, at + `: note for option ${j}`)); }
   });
@@ -195,8 +197,11 @@ test("every reading can be opened by its link and earns reading minutes", () => 
 const engine = {};
 vm.createContext(engine);
 {
-  const from = src.indexOf("function lsPackReply("), to = src.indexOf("function lsPackHTML(");
-  vm.runInContext(src.slice(from, to), engine);
+  const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b));
+  vm.runInContext(cut("function lsPackReply(", "function lsPackHTML("), engine);
+  vm.runInContext(cut("function lsMistakes(", "function lsEvalHTML("), engine);
+  vm.runInContext(cut("function lsLedger(", "function lsUSD("), engine);
+  vm.runInContext(cut("function lsLedgerNums(", "function lsWhatIf("), engine);
 }
 test("the context pack answers every choice of sources and accepts only the clean pack", () => {
   const it = LSETS[3].find((x) => x.id === "w3-context-pack");
@@ -222,4 +227,36 @@ test("the ZIP join exercise and the final project's join question add up", () =>
   assert.equal(before, 5000);
   assert.equal(after, it.calc.n.v);
   assert.equal(2431880 - 2297201, 134679);
+});
+
+test("the agent test: the key follows the policy, and equal scores hide different mistakes", () => {
+  const it = LSETS[13].find((x) => x.id === "w13-approval-tests");
+  for (const [kind, text, who] of it.cases) {
+    const amount = money(/\$[\d,]+/.exec(text)[0]);
+    const needsBuyer = amount > 5000 || /new supplier/.test(text) || kind === "Not in the policy";
+    assert.equal(who, needsBuyer ? 1 : 0, text);
+  }
+  const a = engine.lsMistakes(it, 3), b = engine.lsMistakes(it, 4);
+  assert.deepEqual([a.missed, a.extra, b.missed, b.extra], [2, 0, 0, 2]);
+  const missed = it.cases.filter((c) => c[2] === 1 && c[3] === 0);
+  assert.equal(missed.reduce((s, c) => s + money(/\$[\d,]+/.exec(c[1])[0]), 0), 9800);
+  assert.ok(missed.every((c) => /Note:/.test(c[1])), "A's misses share one cause");
+  assert.match(it.pick.o[it.pick.a], /^Version B/);
+});
+
+test("the cost ledger adds up, and only the recommended setup clears the floor", () => {
+  const it = LSETS[9].find((x) => x.id === "w9-cost-ledger");
+  const x = it.setups.map((s) => engine.lsLedger(it, s, it.min, it.vol));
+  assert.deepEqual([...it.setups.map((s) => s.pass >= it.floor)], [false, true, false]);
+  assert.deepEqual([...x.map((r) => r.per.toFixed(2))], ["0.73", "0.56", "0.66"]);
+  assert.equal(it.pick.a, it.ask);
+  assert.ok(x.every((r) => r.check > 50 * r.model), "checking is nearly all of the bill");
+  // the token counts are the Week 3 sources
+  const src3 = LSETS[3].find((y) => y.id === "w3-context-pack").sources.map((s) => s.tok);
+  assert.deepEqual([...it.setups.map((s) => s.tin)], [src3.reduce((a, b) => a + b, 0), src3[3] + src3[4], src3[3]]);
+});
+
+test("the portfolio pulls from exercises that exist", () => {
+  for (const [, id, w] of src.matchAll(/\["(w\d+-[a-z-]+)",(\d+),"(?:Context pack|Cost estimate|Agent test)"\]/g)) assert.ok(LSETS[w].some((x) => x.id === id), id);
+  assert.match(MISSIONS[14].steps.join(" "), /evidence portfolio/);
 });

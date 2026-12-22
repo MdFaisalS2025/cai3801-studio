@@ -55,6 +55,9 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | Discussion points | | Count "posted + 2 replies" toward participation if Dr. Uddin wants it. The data is already there. |
 | Class standing extras | | Weekly badges or streaks tied to participation. Keep it kind: no public leaderboard. |
 | Agentic AI for one business function (marketing, operations, supply chain, management) | | A second agent lab in week 13. |
+| Week 2: three prompt patterns | | Direct, ask-me-first and with-examples prompts on the same table, then one unseen row. Prepared replies when no AI is connected. |
+| Week 6: forecast workbook | | Monthly rows in Excel or Sheets, commit to a baseline, then reveal the actuals. An optional Python notebook with the same data and question. |
+| Dana pushes back in the Client Meeting | | She asks for the source, another option and a stop rule. Scripted, so it works without AI. Then a Study Pod debrief with buyer, analyst and manager roles. |
 | Canvas integration (LTI) | | Only if USF IT approves. Ask Dr. Uddin. |
 | Share Stanford course screenshots | Faisal | Reference for the build lab. |
 | UX: Account connection states | | Sections are in place. Left: show which features work without a key, and clear Checking / Connected / Couldn't connect states. |

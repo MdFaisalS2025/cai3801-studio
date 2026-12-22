@@ -10,7 +10,7 @@ the point of the course.
 |---|---|---|---|---|
 | 1 | AI and analytics for business: terms, the difference, the map | 1.1 (draft), 1.2–1.4 | Classify five business systems | |
 | 2 | **Prompt Engineering for Business**: system vs user prompts, tests, a change log | 2.1 (draft), 2.2 API key | Prompt Lab: improve one prompt three times, then test it | |
-| 3 | **Context Engineering for Business**: what the model reads, tokens, grounding, use in companies | 3.5 (draft), 3.1, 3.2, 3.3 (draft), 3.4 | Build a context pack; compare before and after | |
+| 3 | **Context Engineering for Business**: what the model reads, tokens, grounding, use in companies | 3.5 (draft), 3.1, 3.2, 3.3 (draft), 3.4 | Build a context pack; compare before and after (the practice set has a no-account version) | |
 | 4 | Descriptive analytics with an LLM | 4.1, 4.3 | Control totals, then an AI summary you checked | |
 | 5 | Diagnostic analytics: asking why | 4.2 | Descriptive and diagnostic lab | |
 | 6 | Predictive analytics: forecasting | 5.1 | Forecast against target | |

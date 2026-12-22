@@ -164,8 +164,8 @@ tr.hit td:first-child::before{content:"→ ";color:var(--gold)}
 
 /* brief */
 .inbox{background:var(--sheet);border:1px solid var(--line);box-shadow:0 1px 0 var(--line),0 18px 40px -28px rgba(0,0,0,.35);max-width:760px}
-.inbox .bar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--line);font:500 13px/1.3 var(--body);color:var(--muted)}
-.inbox .bar b{color:var(--loss);font-weight:600}
+.inbox .bar{position:static;height:auto;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--line);font:500 13px/1.3 var(--body);color:var(--muted)}
+.inbox .bar b{color:var(--ink);font-weight:600}
 .inbox .body{padding:18px 22px 22px;display:flex;flex-direction:column;gap:12px}
 .inbox .hd{font-size:14px;color:var(--muted);display:grid;grid-template-columns:70px 1fr;gap:2px 10px}
 .inbox .hd b{font-weight:500;color:var(--ink)}
@@ -518,7 +518,7 @@ function demoState(){const d=blank();Object.assign(d,{stage:2,unlocked:6,name:"E
 function stBrief(){const st=S.state;
   LAST_HINT=st?"Next: read the memo, then start":"Next: enter your details to get your state";
   const inbox=st?`<div class="inbox" role="article" aria-label="Memo from the VP of Sales">
-     <div class="bar"><span>From: VP of Sales</span><span><b>Needs a decision by Friday</b></span></div>
+     <div class="bar"><span>From: VP of Sales</span><span><b>Scenario: 2018 sales planning</b></span></div>
      <div class="body"><div class="hd"><span>To</span><b>Analyst, ${esc(st)}</b><span>Subject</span><b>2018 sales target and discount losses</b></div>
      <p>${esc(st)} ${D[st].tot[1]<0?`lost <span class="hl">${money(-D[st].tot[1])}</span> over the last four years on ${money(D[st].tot[0])} in sales`:`made ${money(D[st].tot[1])} over the last four years, but some products still lose money`}. Next year's target is <span class="hl">${money(D[st].target)} a month</span>.</p>
      <p>Will we reach it? And how do we stop the losses without losing sales? I'll ask where every number came from.</p>

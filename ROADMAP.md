@@ -7,33 +7,33 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 
 | What the meeting asked for | Where it is now |
 |---|---|
-| Any AI provider, not just Gemini; pick a provider, then a model from a list | Account & AI key: Gemini, OpenAI, Claude, OpenRouter, Groq and xAI Grok. Keys stay in the browser. |
+| Any AI provider, not just Gemini; pick a provider, then a model from a list | Account: Gemini, OpenAI, Claude, OpenRouter, Groq and xAI Grok. Keys stay in the browser. |
 | Students' names must match Canvas | Join page asks for the name exactly as in Canvas. |
-| Consent before prompts are saved | Join page asks yes or no; students can change it on Account & AI key. If no, the server doesn't store their prompt text. The tutor shows whether prompts are saved. |
+| Consent before prompts are saved | Join page asks yes or no; students can change it on Account. If no, the server doesn't store their prompt text. The tutor shows whether prompts are saved. |
 | Tutor for course questions only | Said on the join page, the account page and under the tutor's name. |
-| AI-use rule for each assignment, set by the instructor | Lesson planner: AI rule, points, tries, tutor prompt limit and a note for every activity. Students see them on every activity. |
-| Limit tutor prompts for an assignment ("only 3 prompts") | Lesson planner, per assignment. The reader shows how many are left; only answered prompts count. |
-| How many tries on a question | Lesson planner, per quick check (1 to 5). |
+| AI-use rule for each assignment, set by the instructor | Course plan: AI rule, points, tries, tutor prompt limit and a note for every activity. Students see them on every activity. |
+| Limit tutor prompts for an assignment ("only 3 prompts") | Course plan, per assignment. The reader shows how many are left; only answered prompts count. |
+| How many tries on a question | Course plan, per quick check (1 to 5). |
 | Clear order: learn, test yourself, then the assignment | Each week labels the steps Learn, Test yourself, Assignment, Reflect, with filters. |
 | Reading timer that is easy to see, counts only real activity | Sticky timer on each reading (green while counting, red when paused), time per section, the week's goal, and a timer in the reader's top bar. Pauses after a minute without scrolling, moving or typing. |
-| Participation points, explained openly | Each week: reading time, quick check and reflection. Rules are set in the Lesson planner and shown to students under Help. On the student home page, staff roster and exports. |
+| Participation points, explained openly | Each week: reading time, quick check and reflection. Rules are set in Course plan and shown to students under Help. On the student home page, staff roster and exports. |
 | Class standing (gamification) | Student home and top bar: Top 10%, Top 25%, Top half, Lower half or Bottom 20%. Only shown when a class has 5 or more students. |
 | Tutor only answered about the open reading | It now favours the whole week's readings, knows the week's plan and AI rules, and gives a clearly labelled general answer when the readings don't cover a course-related question. |
 | Tableau lab: steps in the tool, then a question only a finished worksheet can answer | Guided lab on assignments: steps checklist, an answer check (the answer stays on the server), and a link to the work. |
 | Screenshots would fill the database | Labs ask for a link (Tableau Public, OneDrive, Google Drive) instead of an upload. |
-| Grades into Canvas | "Canvas import file" on Roster & access, matched on SIS Login ID. Direct Canvas integration still needs USF IT approval. |
+| Grades into Canvas | "Canvas import file" on Roster & invitations, matched on SIS Login ID. Direct Canvas integration still needs USF IT approval. |
 | AI grading help for TAs | Works with whichever AI key the TA connected. TAs approve every score. |
 | Course sequence (Dr. Uddin) | 14 weeks in the new order; 5 new draft readings marked "Draft". See `CONTENT-GUIDE.md`. |
 | A look that is less "AI template", more memorable for students | Graph-paper notebook theme in USF green with a lime highlighter. Dot, a data point with eyes, is the mascot. The home page shows each student's own progress line across the 14 weeks. The App Builder is a workbench: test lights, Dot as a coach, the app in a browser frame. Theme notes are at the top of the "Theme" block in `studio.src.html`. |
 | Discussion at 500+ students (Sasank) | New Discussion page: groups of up to 7 per section, post first in your own words, then reply to 2 classmates. Text only, so it stays inside the free database. Staff see who took part; faculty set the weekly question. |
-| Faculty can't change content without code (Azimjon) | Lesson planner: "Edit the wording students see" changes any activity's title, task text and the quick-check question. New weeks and new readings still need code (see CONTENT-GUIDE.md). |
+| Faculty can't change content without code (Azimjon) | Course plan: "Edit the wording students see" changes any activity's title, task text and the quick-check question. New weeks and new readings still need code (see CONTENT-GUIDE.md). |
 | Security review fixes | Reading time can't grow faster than the clock; answer-check tries are counted on the server; saying no to saved prompts deletes the ones saved before. |
 | Audit of 29 November: Discount Desk said "done" before the TA had it | The lab's last step has Submit to TA, with Draft saved, Submitting and Submitted to TA. The lab counts as done only once the server has it, and it shows in the TA queue. The download stays for the standalone lab. |
 | Audit: dashboards claimed trends with no data | Faculty prompt trend shows how many prompts each side has and says rose, fell or stayed flat; with no prompts it says so. Skills with no work say "Not assessed yet" and name the weeks they come from. |
 | Audit: prompt wording ignored the student's choice | My prompting and Help follow the student's save-prompts choice, and say separately what the AI provider receives. "Prompt score" is now "prompt checklist". |
 | Audit: week labels disagreed | App Builder labels come from the lesson (Forecast week 6, Reconciler week 4, Captions week 9). The reader takes the week from the Studio; on its own it shows the unit you're reading. Checks and reflections are counted separately. |
 | Audit: lab details | The policy line uses the same rule that decides the outcome (near-match names escalate). Both charts have a "See the numbers" table for keyboard and touch. Phones show "All 7 steps" instead of a rail running off screen. Same fonts as the Studio. |
-| Audit: copy and layout | Join page explains name and email separately; distinct page titles; Practice grouped by Check evidence, Test an AI workflow, Explain a decision; App Builder test lights named and openable; Grades show Draft, Waiting for review, Released with times; Discussion shows your week and group; Lesson planner rows are compact with labelled participation fields; Features is staff-only; blueprint contents fold on phones. |
+| Audit: copy and layout | Join page explains name and email separately; distinct page titles; Practice grouped by Check evidence, Test an AI workflow, Explain a decision; App Builder test lights named and openable; Grades show Draft, Waiting for review, Released with times; Discussion shows your week and group; Course plan rows are compact with labelled participation fields; Features is staff-only; blueprint contents fold on phones. |
 | Audit: one interaction that explains the course | The demo opens with "Make one call": three discount requests, a policy, a confident AI suggestion. You decide, then see the profit and why. No AI key needed. |
 | Systems thinking as a skill | Added to the skills map and to the weeks that build it. |
 
@@ -51,18 +51,18 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | Write the content for your 2 topics | everyone | See `CONTENT-GUIDE.md`. Replace demo assignments with real ones. |
 | Hint ladder improvements | | Make hints more step-by-step for weak students. |
 | Stanford-style build lab: worked example first, then students build, with a test checklist | | Start from the App Builder. Points by checks passed. |
-| Full content editor | | Add or reorder weeks and write readings in the browser. Wording edits already work in the Lesson planner. Big job. |
+| Full content editor | | Add or reorder weeks and write readings in the browser. Wording edits already work in Course plan. Big job. |
 | Discussion points | | Count "posted + 2 replies" toward participation if Dr. Uddin wants it. The data is already there. |
 | Class standing extras | | Weekly badges or streaks tied to participation. Keep it kind: no public leaderboard. |
 | Agentic AI for one business function (marketing, operations, supply chain, management) | | A second agent lab in week 13. |
 | Canvas integration (LTI) | | Only if USF IT approves. Ask Dr. Uddin. |
 | Share Stanford course screenshots | Faisal | Reference for the build lab. |
-| UX: Account & AI key in sections | | Profile & password, AI connection (provider and model on top, which features work without a key, Checking / Connected / Couldn't connect states), Privacy & data. |
+| UX: Account in sections | | Profile & password, AI connection (provider and model on top, which features work without a key, Checking / Connected / Couldn't connect states), Privacy & data. |
 | UX: Desk Tutor labels and context | | Open tutor / Close tutor; "Search course materials" in search mode; show the reading, its AI rule and prompts left; keep the place after a citation. |
 | UX: My Notes by week | | Group notes by week, "Jump to passage", a keyboard Add note button. |
 | UX: Discussion checklist | | Open on the current week; "Your post" and "Replies 0 of 2"; say when group replies become visible; moderation dialog shows the post and "Remove post". |
 | UX: Discount Desk contents panel | | "All 7 steps" opens Current / Complete / locked steps; preview a backup before restoring. |
-| UX: Lesson planner per week | | One week's four activities with student wording, AI rule, points, tries and tolerance together; Preview as student; unsaved-changes state; term-wide participation in its own section. |
+| UX: Course plan per week | | One week's four activities with student wording, AI rule, points, tries and tolerance together; Preview as student; unsaved-changes state; term-wide participation in its own section. |
 | UX: Roster in three tabs | | Students, Teaching team, Class settings; copy buttons with expiry on invites and reset links; explain each export; delete and disable in a row menu with named confirm dialogs. |
 | UX: TA review surface | | Evidence, rubric and feedback on one screen; Save draft / Send to faculty / Release kept separate; routed grades show why and who acts next. |
 | Case-file finale: an escape-room week | | Week 7 or 14: a timed breakout where each lock is a practice item from earlier weeks (control total, MASE, cap, injection). Evidence is promising but thin; pilot with one section. |

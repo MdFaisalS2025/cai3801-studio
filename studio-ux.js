@@ -146,7 +146,7 @@ vHome=function(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(
     <p class="ux-meta">${ws.n} of ${ws.of} steps done${due?` · due ${esc(due)}`:""}</p>
     <ol class="ux-steps" aria-label="This week's steps">${l.acts.map(a=>`<li><button ${stepOpen(a)}><span class="ux-sn">${STEP_NAME[a[1]]}</span>${stateChip(stepState(a))}</button></li>`).join("")}</ol>
     ${nextHTML}
-    <button class="link ux-open-week" data-go='{"view":"week","week":${NOW}}'>Open the full week ${NOW} page</button>
+    <button class="link ux-open-week" data-go='{"view":"week","week":${NOW}}'>View Week ${NOW}</button>
    </section>
    <div class="ux-two">
     <section class="card" aria-labelledby="uxFb"><h3 id="uxFb">Grades &amp; feedback</h3>${fb}<button class="btn sm ${rel.length||!UX.live()?"":"alt"}" data-v="grades">${rel.length?"Read your feedback":"Open grades & feedback"}</button></section>
@@ -174,18 +174,17 @@ vWeek=function(){const w=ST.week||NOW,l=LV(w),nx=nextStep(w),ws=weekState(w),due
   return `<div class="page ux-week">
    <nav class="ux-crumb" aria-label="Breadcrumb"><button class="link" data-v="lessons">Schedule</button> <span aria-hidden="true">›</span> <span>${esc(ph?ph.n:"")}</span></nav>
    <h2>Week ${w}: ${esc(l.t)}</h2>
-   <dl class="ux-facts">
-    <div class="ux-goal"><dt>By the end of the week you can</dt><dd>${esc(WEEK_GOAL[w]||"")}</dd></div>
-    <div><dt>Deliverable</dt><dd>${esc(actSet(apply[0]).title||apply[2])}</dd></div>
-    <div><dt>AI use on the assignment</dt><dd><span class="airule ${AI_CLS[ar]}">${esc(AI_LABEL[ar])}</span></dd></div>
-    ${due?`<div><dt>Due</dt><dd>${esc(due)}</dd></div>`:""}
+   <p class="ux-goalline"><span class="sr-only">Goal: </span>${esc(WEEK_GOAL[w]||"")}</p>
+   <dl class="ux-factrow">
     <div><dt>Progress</dt><dd>${ws.n} of ${ws.of} steps${ws.done?" · complete":""}</dd></div>
+    ${due?`<div><dt>Due</dt><dd>${esc(due)}</dd></div>`:""}
+    <div><dt>AI on the assignment</dt><dd><span class="airule ${AI_CLS[ar]}">${esc(AI_LABEL[ar])}</span></dd></div>
    </dl>
-   <section aria-labelledby="uxSkl" class="sklbox"><h3 id="uxSkl">Three skills you show this week</h3>${skillLinesHTML(w)}</section>
    ${weekDone(w)}
-   <section aria-labelledby="uxReq"><h3 id="uxReq">Required: four steps, in order</h3>
+   <section aria-labelledby="uxReq"><h3 id="uxReq">This week's steps</h3>
     ${nx&&!ws.done?`<p class="ux-nextline"><span>Next: <b>${STEP_NAME[nx[1]]}</b>, ${esc(actSet(nx[0]).title||nx[2])}</span> <button class="btn sm" ${stepOpen(nx)}>${STEP_VERB[nx[1]]}</button></p>`:""}
     <div class="acts">${l.acts.map((a,i)=>actRow(l,a,i,i===l.acts.indexOf(nx))).join("")}</div></section>
+   <details class="week-extra sklbox"><summary>How the assignment is graded: three skills</summary>${skillLinesHTML(w)}</details>
    ${weekPractice(w)?`<section aria-labelledby="uxOpt"><h3 id="uxOpt">Optional practice</h3>${weekPractice(w)}</section>`:""}
    <details class="week-extra"><summary>Skills this week builds</summary><div class="chips">${l.comps.map(compChip).join(" ")}${l.ag.map(a=>`<span class="chip">${esc(AGN[a])}</span>`).join("")}</div></details>
    <div class="ux-pager">${w>1?`<button class="btn alt" data-go='{"view":"week","week":${w-1}}'>← Week ${w-1}</button>`:""}${w<14?`<button class="btn alt" data-go='{"view":"week","week":${w+1}}'>Week ${w+1} →</button>`:""}</div></div>`;};
@@ -246,15 +245,16 @@ const _uxTa=vTaHome;
 vTaHome=function(){return _uxTa().replace('<button class="btn alt" data-v="risk">Students to check on</button>',m=>m+(UX.live()?'<button class="btn alt" data-v="roster">My students</button>':""));};
 
 /* =================== every page: a title, a main landmark, a single visible heading, focus =================== */
-const UX_TITLES={signoff:"Awaiting sign-off",roster:"Roster",discuss:"Study Pod",help:"Help",aikey:"Account & AI key"};
+const UX_TITLES={signoff:"Awaiting sign-off",roster:"Roster & invitations",discuss:"Study Pod",help:"Help",aikey:"Account"};
 function uxTitle(){if(ST.view==="week")return `Week ${ST.week||NOW}`;if(ST.view==="queue"&&ST.qf&&ST.qf.status==="faculty"&&UX.role()==="faculty")return "Awaiting sign-off";return TITLES[ST.view]||UX_TITLES[ST.view]||"Home";}
 const _uxRender=render;
 render=function(){const hadPanel=document.activeElement&&document.activeElement.id==="qpanel";if(ST.persona&&!UX.hashDone){const v0=ST.view,w0=ST.week;uxHashStart();if(ST.view!==v0||ST.week!==w0){setTimeout(()=>render(),0);}}_uxRender();if(!ST.persona){document.title="Sign in · CAI 3801 Studio";return;}
-  const t=uxTitle();document.title=`${t} · CAI 3801 Studio`;
-  /* the bar title is visible only where the page has no heading of its own (the reader and the lab) */
-  const h2=$("#view:not(.hidden) .page>h2");const bt=$(".ux-bartitle");if(bt){bt.classList.toggle("sr-only",!!h2);if(h2&&bt.textContent.trim()===h2.textContent.trim())h2.setAttribute("aria-hidden","false");}
+  uxTitles();
   if(ST.view==="queue"&&(hadPanel||UX.focusPanel||Date.now()<(UX.focusUntil||0))){const p=$("#qpanel");const typing=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if(p&&!typing){const first=UX.focusPanel;UX.focusPanel=false;if(first||!hadPanel)p.scrollIntoView({block:compactNavigation.matches?"start":"nearest"});p.focus({preventScroll:true});}}};
+/* one visible title per page: the bar's title is for screen readers wherever the page shows its own */
+function uxTitles(){const t=uxTitle();document.title=`${t} · CAI 3801 Studio`;
+  const h2=$("#view:not(.hidden) .page>h2"),bt=$(".ux-bartitle");if(bt)bt.classList.toggle("sr-only",!!h2||ST.view==="tutor"||ST.view==="lab");}
 /* the address follows the page, so Back works and a page can be bookmarked */
 const UX_ROUTE_OK=v=>!!(TITLES[v]||UX_TITLES[v]);
 const _uxGo=go;

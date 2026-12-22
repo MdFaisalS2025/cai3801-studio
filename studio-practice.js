@@ -289,7 +289,7 @@ const FEATURES=[
  ["Grading","Bulk grader","Grades a Canvas submissions zip on your computer.","Live","Faculty"],
  ["Insight","Class activity","Heatmap of work done each week.","Simulated","TA"],
  ["Insight","Students to check on","Readable rules and a drafted check-in.","Simulated","TA"],
- ["Insight","Lesson planner","Which skills each week builds.","Live","Faculty"],
+ ["Insight","Course plan","Which skills each week builds.","Live","Faculty"],
  ["Insight","Cohort insights","Weekly activity, skill bands, tutor topics.","Simulated","Faculty"],
  ["Platform","Model choice","Local model now; Gemini, Gemma or USF model on Google Cloud.","Live","Faculty"],
  ["Platform","MCP tools","Seven permissioned course tools for AI agents.","Built, not deployed","Faculty"],

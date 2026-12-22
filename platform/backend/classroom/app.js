@@ -321,7 +321,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   async function linkInfo(req, res) {
     const raw = linkToken(req);
     const t = await store.get('tokens', sha256(raw));
-    if (!t || t.used || t.exp < Date.now() || await store.get('tokenuse', sha256(raw))) throw new HttpError(404, 'bad_token', 'This link has expired or was already used. Ask for a new one.');
+    if (!t || t.used || t.exp < Date.now() || await store.get('tokenuse', sha256(raw))) throw new HttpError(404, 'bad_token', 'It may have expired, been used already, or been copied incompletely.');
     const u = t.userId ? await store.get('users', t.userId) : null;
     const c = await store.get('classes', t.classId);
     res.json({ kind: t.kind, email: u?.email || null, name: u?.name || null, className: c?.name || '' });
@@ -938,7 +938,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       // and cleanFirstPass still checks every quote against the submission.
       json = req.body.json;
     } else {
-      if (!llm) throw new HttpError(503, 'no_ai', 'This server has no AI. Add your own AI key on the AI key page.');
+      if (!llm) throw new HttpError(503, 'no_ai', 'This server has no AI. Add your own AI key on the Account page.');
       try { json = (await llm.complete({ messages: [{ role: 'user', content: firstPassPrompt(rubric, s.text) }], json: true })).json; }
       catch (err) { logger.error('first pass', err?.message || err); throw new HttpError(502, 'ai_error', 'The AI did not answer. Try again.'); }
     }

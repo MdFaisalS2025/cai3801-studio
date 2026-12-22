@@ -35,8 +35,8 @@ The step-by-step test plan is in `TESTING.md`, and a printable version is
 | Role | What to do |
 |---|---|
 | Student | Follow the class invite from Canvas, choose your section, then open the current week. Work through the reading and quick check, submit the build or lab, and open Grades & feedback for released scores and comments. |
-| TA | Accept your private invitation. Open the Grading queue, inspect the submitted evidence and rubric, and record your review. Use Roster & access to locate a student or help with a reset. |
-| Professor | Set the term and sections, assign TAs and share the student invite. Use the Lesson planner for activity rules, Grading calibration for routed reviews, and the Canvas CSV to transfer released scores. |
+| TA | Accept your private invitation. Open the Grading queue, inspect the submitted evidence and rubric, and record your review. Use My students to find a student or help with a reset. |
+| Professor | Set the term and sections, assign TAs and share the student invite. Use Course plan for activity rules, Grading calibration for routed reviews, and the Canvas CSV to transfer released scores. |
 
 The [course design notes](COURSE-DESIGN.md) connect the fourteen-week sequence and example teaching activities to university course materials. The [feature and course review](docs/COURSE-FEATURE-REVIEW.md) maps the role views, readings, assignments, and tools to a prioritized backlog.
 
@@ -74,6 +74,6 @@ Never commit student data, `.env` files or anything under `platform/backend/data
 - `ROADMAP.md`: what is done and which features are open to pick.
 - `CONTENT-GUIDE.md`: the 14-week sequence, topic owners and how to write a topic.
 
-In the classroom, students can choose a provider and enter a model ID under **Account & AI key**.
+In the classroom, students can choose a provider and enter a model ID under **Account**.
 The [AI model guide](AI-MODELS.md) covers built-in providers, custom endpoints, and how each feature
 uses the model.

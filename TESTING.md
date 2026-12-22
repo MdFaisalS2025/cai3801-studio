@@ -39,17 +39,17 @@ Use test accounts and made-up work only on option A. No real student data on a l
 | Who | Role | How they get in |
 |---|---|---|
 | Dr. Uddin | Faculty | Opens `/setup` with the setup code from the server window |
-| One teammate | TA | Invite link from Dr. Uddin (Roster & access, Invite a TA) |
+| One teammate | TA | Invite link from Dr. Uddin (Roster & invitations, Invite a TA) |
 | Everyone else | Students | Class code from Dr. Uddin, on `/join` |
 
 Each person uses their own browser. To play two roles on one computer, open a private window for
-the second one. Everyone connects their own AI key under Account & AI key: Gemini, OpenAI, Claude, OpenRouter, Groq or Grok. Gemini and Groq are free and take about 2 minutes.
+the second one. Everyone connects their own AI key under Account: Gemini, OpenAI, Claude, OpenRouter, Groq or Grok. Gemini and Groq are free and take about 2 minutes.
 
 ## 3. Script
 
 **Dr. Uddin (faculty), first 10 minutes**
 1. `/setup`: name, email, password, class name, first day of week 1.
-2. Roster & access: sections `001, 002`, Save. Invite a TA and send the link. Tick the TA's section.
+2. Roster & invitations: sections `001, 002`, Save. Invite a TA and send the link. Tick the TA's section.
 3. Copy invite message and share the class code with the students.
 
 **Students, 20 minutes**
@@ -66,7 +66,7 @@ the second one. Everyone connects their own AI key under Account & AI key: Gemin
 1. Accept the invite. Connect your AI key (any provider).
 2. Grading queue opens on your sections. Pick a submission, Get AI first pass, change at least one
    score, tap feedback chips, Approve & next.
-3. Roster & access: one student uses Forgot your password on the sign-in page; make the reset
+3. Roster & invitations: one student uses Forgot your password on the sign-in page; make the reset
    link and send it to them.
 
 **Dr. Uddin, last 10 minutes**
@@ -86,27 +86,27 @@ Write findings in Report a problem so they're all in one list.
 
 ## 5. After testing
 
-Delete the test accounts from Roster & access (or delete `platform/backend/data/classroom.db`
+Delete the test accounts from Roster & invitations (or delete `platform/backend/data/classroom.db`
 while the server is stopped) before the real class.
 
 ## New since the 28 November meeting: please also test
 
-- **Any AI key.** Account & AI key: pick a provider (Gemini, OpenAI, Claude, OpenRouter, Groq or
+- **Any AI key.** Account: pick a provider (Gemini, OpenAI, Claude, OpenRouter, Groq or
   Grok), paste the key, then pick a model.
 - **Join page.** It asks for your name as it appears in Canvas, and whether to save your AI prompts.
-  Change that choice later on Account & AI key.
-- **Lesson planner (professor).** Change an activity's AI rule, points, tries, tutor prompt limit or
+  Change that choice later on Account.
+- **Course plan (professor).** Change an activity's AI rule, points, tries, tutor prompt limit or
   answer check. The student sees the change after a page reload.
 - **Week page (student).** Learn, Practice and Assignment filters; each activity shows its AI rule.
 - **Reading timer.** Green while you scroll or move, red after a minute idle. Each section shows
   its time. Home shows participation points and, with 5+ students, class standing.
-- **Week 8 Tableau lab.** Steps, an answer check (set one in the Lesson planner first) and a link
+- **Week 8 Tableau lab.** Steps, an answer check (set one in Course plan first) and a link
   to your work. The TA sees all of it with the submission.
-- **Canvas import file** on Roster & access (professor).
+- **Canvas import file** on Roster & invitations (professor).
 - **Discussion (new page in the menu).** Students are put in groups of up to 4 from their section.
   Post your own answer first (40+ words, no AI), then you see your group and reply to 2 classmates.
   The professor can change each week's question; staff see who took part and can remove a post.
-- **Edit wording (professor).** Lesson planner, open "Edit the wording students see" under any
+- **Edit wording (professor).** Course plan, open "Edit the wording students see" under any
   activity: change its title, the task text, or write your own quick-check question with options.
 - **New look.** Graph-paper theme, Dot the mascot, a progress line on each home page (student, TA,
   professor), sliding page changes. Tell us if anything is hard to read or find.

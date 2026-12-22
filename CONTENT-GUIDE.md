@@ -51,10 +51,10 @@ them, then removes `draft:true`.
    it.
 2. **Test yourself.** The first check question becomes the week's quick check.
 3. **The assignment or lab.** Steps in the outside tool, an answer check only a finished piece of
-   work can answer, and a link to the work. Set these in the Lesson planner.
+   work can answer, and a link to the work. Set these in Course plan.
 4. **Reflection.** One question in the student's own words.
 5. **AI rule** for each activity (AI OK, AI tutor OK, AI OK but disclose, No AI), set in the
-   Lesson planner.
+   Course plan.
 
 ## The competencies
 

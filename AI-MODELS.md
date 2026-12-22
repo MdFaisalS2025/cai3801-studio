@@ -1,6 +1,6 @@
 # AI models in CAI 3801 Studio
 
-Open **Account & AI key** in the signed-in classroom. Choose Gemini, OpenAI, Anthropic, OpenRouter, Groq, xAI, or **Custom (OpenAI-compatible)**. Enter the provider's exact model ID, or use **Load models** to browse suggestions. **Save and test** makes a sample text request before switching the active connection. A manual ID works even if model discovery is restricted or unavailable.
+Open **Account** in the signed-in classroom. Choose Gemini, OpenAI, Anthropic, OpenRouter, Groq, xAI, or **Custom (OpenAI-compatible)**. Enter the provider's exact model ID, or use **Load models** to browse suggestions. **Save and test** makes a sample text request before switching the active connection. A manual ID works even if model discovery is restricted or unavailable.
 
 For a custom service, enter its API base URL, such as `http://localhost:11434/v1` for local Ollama, and add a key if the service needs one. The service must accept Chat Completions requests from the classroom's browser origin. Remote endpoints require HTTPS. Native Gemini and Anthropic use their own APIs. The browser sends credentials directly to the selected provider and keeps keys per user and provider in the tab by default. A key saved for a custom endpoint is reused only with that endpoint.
 

@@ -99,6 +99,8 @@ test("Week 10 recovers the existing draft after an unconfirmed write", () => {
   assert.equal(activity.table.rows.find(([step]) => step === "Look up W10-014")[1], "One matching draft found");
   assert.equal(activity.calc.n.v, 2);
   assert.match(activity.o[activity.a], /Verify the existing draft/);
+  // a counting question must not show the default hints, which are about dividing
+  assert.ok(activity.calc.hint && activity.calc.miss && !/divid/i.test(activity.calc.hint + activity.calc.miss));
   assert.match(activity.o[activity.ai.pick], /Create a fresh draft/);
 });
 

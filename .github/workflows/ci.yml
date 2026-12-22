@@ -20,6 +20,10 @@ jobs:
           cache-dependency-path: platform/backend/package-lock.json
       - name: Build the site (site/ is not in git)
         run: node build-site.js
+      # studio.html and waypoint.html are committed build output. If a source changed and the page was
+      # not rebuilt, the build changes them here and this step fails: run node build-site.js and commit.
+      - name: Committed pages match their sources
+        run: git diff --exit-code --ignore-cr-at-eol --stat -- studio.html waypoint.html
       - name: Site and grader tests
         run: node --test tests/*.test.js
       - name: Server packages

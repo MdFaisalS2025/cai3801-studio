@@ -31,9 +31,9 @@ const fac = client();
 const setup = await fac('POST', '/api/c/setup', { setupToken, name: 'Load Faculty', email: 'load.faculty@example.test', password: 'load-test-faculty-1', termStart: '2026-08-24' });
 await fac('POST', '/api/c/class/settings', { sections: '001,002,003,004,005,006' });
 const code = setup.class.joinCode;
-const invitation = await fac('POST', '/api/c/class/ta-invite');
+const invitation = await fac('POST', '/api/c/class/ta-invite', { all: true });
 const ta = client();
-await ta('POST', '/api/c/token/' + invitation.link.split('/').pop(), {
+await ta('POST', '/api/c/token/' + invitation.link.split('#').pop(), {
   name: 'Load TA', email: 'load.ta@example.test', password: 'load-test-assistant-1',
 });
 console.log(`Starting ${N} students, ${CONC} at a time`);

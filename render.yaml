@@ -22,3 +22,5 @@ services:
         sync: false
       - key: PUBLIC_URL
         sync: false
+      - key: STUDENT_EMAIL_DOMAIN
+        value: usf.edu

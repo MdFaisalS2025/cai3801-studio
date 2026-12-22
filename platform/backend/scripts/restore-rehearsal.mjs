@@ -72,10 +72,10 @@ try {
   execFileSync(process.execPath, ['scripts/rehearse.mjs', `http://127.0.0.1:${ports.a}`, setupToken], { cwd: backend, env: { ...process.env, REHEARSAL_PASSWORD: pw }, stdio: 'inherit' });
   const fac = client(ports.a);
   await fac('POST', '/login', { email: 'prof@rehearsal.test', password: pw });
-  const inv = await fac('POST', '/class/ta-invite');
+  const inv = await fac('POST', '/class/ta-invite', { all: true });
   const link = inv.data.link || '';
   if (!link.startsWith(PUBLIC_URL + '/')) fail('invite link does not use PUBLIC_URL: ' + link);
-  const token = link.split('/').pop();
+  const token = link.split('#').pop();
   log('3. invite link uses PUBLIC_URL: ' + link.replace(token, '<token>'));
   log('4. stop the server abruptly (SIGKILL), then start it again on the same file');
   a.kill('SIGKILL'); await new Promise((r) => a.once('exit', r));

@@ -10,6 +10,8 @@ Share the hosted classroom URL in Canvas. Students sign in to the classroom serv
 
 ## Before the first class
 
+For the first hosted run, work through the one-page [staging pilot checklist](docs/STAGING-CHECKLIST.md).
+
 The hosted classroom is the real course. The static site (`site/index.html` and the persona switcher) is only a preview, and the classroom server redirects its demo pages to the sign-in page.
 
 | Item | Where | Why |
@@ -17,7 +19,7 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 | Term start date and sections | `/setup`, then **Roster & invitations** | Week numbers, reminders and due dates count from the term start. |
 | Due dates | **Course plan**, then **Due dates** | Students see a due date only for weeks you set. |
 | Lab resources | The `LAB_CONFIG` block in `build-site.js`, which writes `site/config.js` | The two Tableau links are examples by other authors and are labeled as examples. Replace them with the class workbook, or leave them empty to use the lab's built-in charts. Add the Discount Guardrail sheet link. |
-| TA invitations | **Roster & invitations** | One private link per TA. Assign sections after each TA registers. |
+| TA invitations | **Roster & invitations** | Tick the TA's sections (or All sections), then create one private link per TA. A TA with no sections sees no students. Cancel unused invites from the pending list. |
 | Student join link | **Roster & invitations** | Post it in Canvas. Close joining after the enrollment window. |
 
 
@@ -34,6 +36,7 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 | COOKIE_SECURE | on |
 | LLM_PROVIDER | none |
 | PUBLIC_URL | The service's public HTTPS origin. Once the URL is assigned, update the revision before copying invitation links. |
+| STUDENT_EMAIL_DOMAIN | usf.edu. Students must join with that email, so the Canvas export matches the roster. |
 | COURSE_TZ | Optional. The course time zone used to date export file names. Defaults to America/New_York. |
 
 Google documents deployment permissions, Dockerfile detection and secret binding. [Source deployments](https://cloud.google.com/run/docs/deploying-source-code) · [Cloud Run secrets](https://cloud.google.com/run/docs/configuring/services/secrets)
@@ -46,7 +49,7 @@ Run `node platform/backend/scripts/smoke.mjs https://YOUR-SERVICE` from the repo
 
 | Person | Walkthrough |
 |---|---|
-| Professor | Open `/setup` with the setup token, create the instructor account and enter the course name, term and start date. Save the section list under **Roster & access**. Create one TA invite per person and deliver it privately. Assign sections after each TA registers. An empty TA section list grants class-wide coverage. |
+| Professor | Open `/setup` with the setup token, create the instructor account and enter the course name, term and start date. Save the section list under **Roster & access**. Choose each TA's sections (or All sections), create one invite per person and deliver it privately. Check each TA's row after they register. |
 | Student | Open the professor's join link, create a classroom account, select a section, read a lesson and finish a check. Submit work, sign out and sign back in from another browser to verify the submission persists. |
 | TA | Use the private invite to register. Check the assigned sections, grade a sample submission and route one to the professor. Verify the student's identity through the course's support channel before issuing a private reset link. |
 | Professor and student | Review the routed work, release a grade, then sign in as the student to check what they see. Preview the Canvas CSV import and check that the roster identifiers match. |

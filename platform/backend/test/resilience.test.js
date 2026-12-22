@@ -76,14 +76,14 @@ async function join(name, email, section, extra = {}) {
   return { c, id: r.data.user.id, email, name };
 }
 async function inviteTa(name, email, sections) {
-  const link = (await fac.post('/class/ta-invite')).data.link;
+  const link = (await fac.post('/class/ta-invite', { all: true })).data.link;
   const c = client(M.base);
-  const r = await c.post('/token/' + link.split('/invite/')[1], { name, email, password: PW });
+  const r = await c.post('/token/' + link.split('#')[1], { name, email, password: PW });
   assert.equal(r.status, 200, r.text);
   assert.equal((await fac.post(`/students/${r.data.user.id}/section`, { sections })).status, 200);
   return { c, id: r.data.user.id };
 }
-const tokenOf = (link) => link.split('/').pop();
+const tokenOf = (link) => link.split('#').pop();
 const resetLink = async (who, forId) => (await who.post(`/students/${forId}/reset-link`)).data.link;
 const allDocs = async (s) => { const out = []; for (const c of s.colls) for (const d of await s.find(c)) out.push({ coll: c, d }); return out; };
 

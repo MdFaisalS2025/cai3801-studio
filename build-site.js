@@ -22,7 +22,7 @@ function page(body) {
 // Every AI feature on the local site runs on Ollama (Llama on this laptop) when it is running.
 fs.copyFileSync(path.join(dir, "ollama-shim.js"), path.join(out, "ollama-shim.js"));
 // push notifications: service worker at the site root, a manifest (home-screen app on phones) and its icon
-for (const f of ["sw.js", "manifest.webmanifest", "icon.svg"]) fs.copyFileSync(path.join(dir, f), path.join(out, f));
+for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "graphs.js", "graphs.css", "reviewed-reading-content.js"]) fs.copyFileSync(path.join(dir, f), path.join(out, f));
 fs.copyFileSync(path.join(dir, "login.html"), path.join(out, "login.html"));
 // The blueprint is a page fragment like the others: give it a charset and a phone viewport, or "·" shows as "Â·"
 fs.writeFileSync(path.join(out, "blueprint.html"), '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n</head>\n<body>\n' + fs.readFileSync(path.join(dir, "studio-blueprint.html"), "utf8") + "\n</body>\n</html>\n");

@@ -3,6 +3,9 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="graphs.css">
+<script src="reviewed-reading-content.js"></script>
+<script src="graphs.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,500;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
 <style>
 /* Layout: a three-pane course reader. Black top bar with personal stats, unit menu on the left, a serif reading column in the middle, the tutor on the right. Two typefaces: Plex Sans for the interface, Source Serif for reading. */
@@ -821,6 +824,9 @@ const R={
  ex:[{q:"Which is part of what a strong final project proves?",o:["The most advanced model available","Human approval before any consequential action","The longest report","A dashboard with every chart type"],a:1,w:"The course grades control and evidence, not model sophistication."}]}};
 
 const GLOSS_EXTRA=[["Copilot","An assistant that proposes inside a human task; the person verifies and acts."],["Automation","Software that executes fixed rules: same input, same output, nothing learned."],["Temperature","A setting that controls how varied a model's outputs are. It doesn't make answers more or less true."],["Context window","Everything the model can see when it answers: instructions, documents and conversation."],["Escalation","Routing a case to a person because policy can't decide it safely."],["Likely range","The shaded band around a forecast where most outcomes are expected to fall."],["Superstore dataset","The course dataset: 9,993 order lines, 2014–2017, with sales, discount and profit by state and sub-category."]];
+const REVIEWED=(window.CAI_REVIEWED&&window.CAI_REVIEWED.readings)||{};
+Object.entries(REVIEWED).forEach(([id,sections])=>{if(R[id])R[id].reviewed=sections;});
+const REVIEW_CASES=(window.CAI_REVIEWED&&window.CAI_REVIEWED.cases)||{};
 const REFS=[["Moffatt v. Air Canada, 2024 BCCRT 149","British Columbia Civil Resolution Tribunal, 14 February 2024.","1c"],["Stanford HAI, AI Index Report 2026, ch. 4","Reporting McKinsey, The State of AI 2025 (n = 1,993). As cited in the Week 1 deck.","1a"],["McKinsey, The State of AI 2025","Published 5 November 2025. As cited in the Week 1 deck.","1a"],["Spotify Newsroom, Wrapped methodology","5 December 2025. As cited in the Week 1 deck.","1c"],["Visa, AI fraud detection (Decision Manager)","2023 figures. As cited in the Week 1 deck.","1c"],["USPS Facts: address recognition and Remote Encoding Center volume","Fiscal year 2025. As cited in the Week 1 deck.","1c"],["Klarna press release (Feb 2024); Q3 2025 earnings call","As cited in the Week 1 deck.","1c"],["OpenAI, Introducing deep research","2 February 2025, including its stated limitations. As cited in the Week 1 deck.","1c"],["NYC Office of Management and Budget, FY2025 expense budget","Course home page example.","1a"],["CAI 3801, How to Get Your AI Model Access (API Key)","Setup guide, Fall 2026.","3a"],["CAI 3801 lab sheets: Descriptive & Diagnostic; Predictive & Prescriptive; Dashboard","Fall 2026.","5b"],["Superstore sales dataset (superstore_sales_processed.csv)","Course dataset, 9,993 rows.","3b"]];
 /* Claims a reviewer should confirm. status: data = checked against the course CSV; deck = copied from the Week 1 deck, original not checked; course = from course pages or rubrics, instructor to confirm; example = illustrative, not a real company; policy = provider terms that change. */
 const CLAIMS=[
@@ -936,7 +942,7 @@ function termCheck(id){const idx=ORDER.indexOf(id);const earlier=ORDER.slice(0,i
   const body=String(pick[1]).split(/(?<=\.)\s/)[0];return {q:"Which term matches this? “"+body+"”",o:opts,a:opts.indexOf(pick[0]),from:pick[2],term:pick[0]};}
 function keyTerms(id){const r=R[id];const STOPW=new Set("everything nothing something anything really think things about after before their there these those which while would could should where other being using under every between because first second third".split(" "));
   const t=new Set();if(r.def)r.def.term.split(/[^A-Za-z]+/).forEach(w=>{if(w.length>=4)t.add(w.toLowerCase());});
-  (r.sec||[]).forEach(x=>String(x.h).split(/[^A-Za-z]+/).forEach(w=>{if(w.length>=5&&!STOPW.has(w.toLowerCase()))t.add(w.toLowerCase());}));
+  const replaced=replacedOldSections(r);(r.sec||[]).forEach((x,k)=>{if(replaced.has(k))return;String(x.h).split(/[^A-Za-z]+/).forEach(w=>{if(w.length>=5&&!STOPW.has(w.toLowerCase()))t.add(w.toLowerCase());});});(r.reviewed||[]).forEach(x=>String(x.title+" "+reviewedText(x)).split(/[^A-Za-z]+/).forEach(w=>{if(w.length>=5&&!STOPW.has(w.toLowerCase()))t.add(w.toLowerCase());}));
   return [...t].slice(0,10);}
 function refCheck(id,text){const w=(text.match(/[A-Za-z0-9'%$]+/g)||[]).length;const low=text.toLowerCase();const keys=keyTerms(id);const hits=keys.filter(k=>low.includes(k.slice(0,Math.max(4,k.length-2))));
   const use=/\b(i would|i'd|i will|i'll|use it|apply|at work|my job|in my|for my|next time|when i|if i|our team|my team|the lab|in the lab)\b/i.test(text);return {w,words:w>=15,hits,ref:hits.length>0,use};}
@@ -1058,9 +1064,38 @@ function furtherReading(items){
   return `<section class="check" aria-label="Further reading"><h3>Further reading and viewing</h3><ul>
     ${items.map(([publisher,title,url,note])=>`<li>${esc(note)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(publisher)}: ${esc(title)}</a></li>`).join("")}</ul></section>`;
 }
+function reviewedInline(value){
+  return esc(value)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g,"<em>$1</em>")
+    .replace(/`([^`]+)`/g,"<code>$1</code>");
+}
+function reviewedBlockHTML(b){
+  if(b.type==="p")return `<p>${reviewedInline(b.text)}</p>`;
+  if(b.type==="heading")return `<h4>${reviewedInline(b.text)}</h4>`;
+  if(b.type==="quote")return `<blockquote class="quote">${reviewedInline(b.text)}</blockquote>`;
+  if(b.type==="list"){const tag=b.ordered?"ol":"ul";return `<${tag}>${b.items.map(x=>`<li>${reviewedInline(x)}</li>`).join("")}</${tag}>`;}
+  if(b.type==="table")return `<div class="tbl"><table><thead><tr>${b.head.map(x=>`<th>${reviewedInline(x)}</th>`).join("")}</tr></thead><tbody>${b.rows.map(row=>`<tr>${row.map(x=>`<td>${reviewedInline(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  if(b.type==="graph"&&Number.isInteger(b.id)&&b.id>=1&&b.id<=14)return `<div data-cai-graph="${b.id}" aria-label="Interactive business graph"></div>`;
+  return "";
+}
+function reviewedText(section){return (section.blocks||[]).map(b=>b.type==="table"?[...(b.head||[]),...(b.rows||[]).flat()].join(" "):b.type==="list"?(b.items||[]).join(" "):b.text||"").join(" ");}
+function replacedOldSections(r){return new Set((r.reviewed||[]).flatMap(s=>s.replaceOld||[]));}
+function reviewedSectionsHTML(id,r){
+  const offset=(r.sec||[]).length;
+  return (r.reviewed||[]).map((s,k)=>s.mergeOld!==undefined?"":`<section class="sec reviewed-sec" data-sec="${offset+k}" id="reviewed-${id}-${k}"><h3><span class="t">${fmtT(ST.sec[id+"/"+(offset+k)]||0)}</span>${esc(s.number)} · ${esc(s.title)}</h3>${(s.blocks||[]).map(reviewedBlockHTML).join("")}</section>`).join("");
+}
+function optionalCaseHTML(id,u){
+  const ids=u.sessions.flatMap(s=>s.r),questions=REVIEW_CASES[String(u.n)];
+  if(id!==ids[ids.length-1]||!Array.isArray(questions)||!questions.length)return "";
+  return `<section class="check optional-case" aria-label="Optional ungraded case discussion"><h3>Optional case discussion · ungraded</h3><ol>${questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ol></section>`;
+}
 function reading(id){const r=R[id],u=unitOf(id),unitIds=u.sessions.flatMap(s=>s.r),cw=weeklyFocusWeek?courseWeek():null,weekIds=cw&&Array.isArray(cw.reads)?cw.reads.filter(x=>R[x]):[];const unitI=unitIds.indexOf(id),ids=weekIds.includes(id)?weekIds:unitIds;const i=ids.indexOf(id);const sess=u.sessions.find(s=>s.r.includes(id));
   const prev=weeklyFocusWeek?(ids[i-1]||null):ORDER[ORDER.indexOf(id)-1],next=weeklyFocusWeek?(ids[i+1]||null):ORDER[ORDER.indexOf(id)+1];
-  const secs=(r.sec||[]).map((s,k)=>`<section class="sec" data-sec="${k}" id="s-${id}-${k}"><h3><span class="t">${fmtT(ST.sec[id+"/"+k]||0)}</span>${numOf(id)}.${k+1} ${esc(s.h)}</h3>${(s.p||[]).map(p=>`<p>${p}</p>`).join("")}${s.list?`<ul>${s.list.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}${s.tbl?`<div class="tbl"><table><tr>${s.tbl.h.map(x=>`<th>${x}</th>`).join("")}</tr>${s.tbl.r.map(rr=>`<tr>${rr.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>`:""}${s.chain?chainHTML(s.chain):""}${s.boxes?`<div class="boxes">${s.boxes.map(([h,b])=>`<div><h4>${h}</h4><p>${b}</p></div>`).join("")}</div>`:""}${s.fig?figure(s.fig):""}${s.call?callHTML(id,k,s.call):""}${id==="4a"&&k===0?reconcileReading():""}</section>`).join("");
+  const replaced=replacedOldSections(r);
+  const secs=(r.sec||[]).map((s,k)=>{if(replaced.has(k))return "";const merged=(r.reviewed||[]).filter(x=>x.mergeOld===k);
+    return `<section class="sec" data-sec="${k}" id="s-${id}-${k}"><h3><span class="t">${fmtT(ST.sec[id+"/"+k]||0)}</span>${esc(s.h)}</h3>${(s.p||[]).map(p=>`<p>${p}</p>`).join("")}${s.list?`<ul>${s.list.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}${s.tbl?`<div class="tbl"><table><tr>${s.tbl.h.map(x=>`<th>${x}</th>`).join("")}</tr>${s.tbl.r.map(rr=>`<tr>${rr.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>`:""}${s.chain?chainHTML(s.chain):""}${s.boxes?`<div class="boxes">${s.boxes.map(([h,b])=>`<div><h4>${h}</h4><p>${b}</p></div>`).join("")}</div>`:""}${s.fig?figure(s.fig):""}${s.call?callHTML(id,k,s.call):""}${id==="4a"&&k===0?reconcileReading():""}${merged.map(x=>(x.blocks||[]).map(reviewedBlockHTML).join("")).join("")}</section>`;}).join("");
   const exOne=(e,k,inl)=>{const a=ST.ex[id+"/"+k];return `<div class="ex ${inl?"icheck":""}">${inl?`<span class="lbl">${esc(inl)}</span>`:""}<p class="q">${inl?"":(k+1)+". "}${esc(e.q)}</p><div class="opts">${e.o.map((o,j)=>`<button data-ans="${id}/${k}/${j}" ${a?"disabled":""} class="${a?(j===e.a?"right":j===a.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${a?`<p class="why"><b class="${a.ok?"ok":"bad"}">${a.ok?"Correct. +10 points.":"Not quite."}</b> ${esc(e.w)}</p>`:""}</div>`;};
   const tc=termCheck(id),ta=ST.ex["tc/"+id];
   const tcHTML=`<div class="ex icheck"><span class="lbl">Quick check · from an earlier reading</span><p class="q">${esc(tc.q)}</p><div class="opts">${tc.o.map((o,j)=>`<button data-tc="${id}/${j}" ${ta?"disabled":""} class="${ta?(j===tc.a?"right":j===ta.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${ta?`<p class="why"><b class="${ta.ok?"ok":"bad"}">${ta.ok?"Correct. +10 points.":"Not quite. It's "+esc(tc.term)+"."}</b> ${tc.from?`<button class="linkish" data-read="${tc.from}">Review ${numOf(tc.from)} ${esc(R[tc.from].t)}</button>`:""}</p>`:""}</div>`;
@@ -1068,7 +1103,7 @@ function reading(id){const r=R[id],u=unitOf(id),unitIds=u.sessions.flatMap(s=>s.
   const secArr=secs.split('</section>').filter(x=>x.trim()).map(x=>x+'</section>');const mid=Math.max(0,Math.ceil(secArr.length/2)-1);
   if(ex0&&!hasVid&&secArr.length)secArr[mid]+=exOne(ex0,0,"Concept check");
   if(secArr.length)secArr[hasVid||!ex0?mid:secArr.length-1]+=tcHTML;
-  const secsInl=secArr.join("")||tcHTML;const vidCheck=hasVid&&ex0?exOne(ex0,0,"Watched the video? Check yourself"):"";
+  const secsInl=secArr.join("")||((ex0&&!hasVid?exOne(ex0,0,"Concept check"):"")+tcHTML);const vidCheck=hasVid&&ex0?exOne(ex0,0,"Watched the video? Check yourself"):"";
   const exs=(r.ex||[]).slice(1).map((e,k0)=>{const k=k0+1;const a=ST.ex[id+"/"+k];return `<div class="ex"><p class="q">${k+1}. ${esc(e.q)}</p><div class="opts">${e.o.map((o,j)=>`<button data-ans="${id}/${k}/${j}" ${a?"disabled":""} class="${a?(j===e.a?"right":j===a.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${a?`<p class="why"><b class="${a.ok?"ok":"bad"}">${a.ok?"Correct.":"Not quite."}</b> ${esc(e.w)}</p>`:""}</div>`;}).join("");
   const fb=ST.fb[id];
   return `<div class="uhead"><span class="eyebrow">Chapter ${u.n} · ${esc(u.wk)}</span><h1>${esc(u.t)}</h1>${unitI===0?`<p>${esc(u.intro)}</p>`:""}</div>
@@ -1077,7 +1112,9 @@ function reading(id){const r=R[id],u=unitOf(id),unitIds=u.sessions.flatMap(s=>s.
     ${r.quote?`<blockquote class="quote">“${esc(r.quote.q)}”<footer>${esc(r.quote.who)} <span>· ${esc(r.quote.src)}</span></footer></blockquote>`:""}
     ${r.def?`<div class="def"><span class="k">Definition</span><h3>${esc(r.def.term)}</h3><span class="sub">${esc(r.def.sub)}</span><p>${esc(r.def.body)}</p><p class="why"><b>Why it matters:</b> ${esc(r.def.why)}</p></div>`:""}
     ${unitI===0?canvasBox(u.n)+vidCheck:""}${r.tools?toolsBox(r.tools):""}${r.lab?`<div class="lab"><div><span class="eyebrow">Lab</span><b style="display:block;margin-top:4px">${esc(r.lab.t)}</b><span class="muted">${esc(r.lab.d)}</span></div><a class="btn" href="${r.lab.href==="@lab"?LAB_URL:r.lab.href}" target="_blank" rel="noopener">${esc(r.lab.cta)} ↗</a></div>`:""}
+    ${reviewedSectionsHTML(id,r)}
     ${secsInl}
+    ${optionalCaseHTML(id,u)}
     ${labUse(id)}
     ${exs?`<div class="check"><h3>Check your understanding</h3>${exs}</div>`:""}
     ${sourceNotes(id)}
@@ -1102,6 +1139,7 @@ function notesV(){const by={};ST.notes.forEach((n,i)=>{(by[n.r]=by[n.r]||[]).pus
 
 function show(scroll){renderTop();renderNav();
   const v=ST.view;view.innerHTML=v==="read"&&ST.rid?reading(ST.rid):v==="glossary"?glossary():v==="refs"?refsV():v==="materials"?materialsV():v==="figs"?figsV():v==="examples"?examplesV():v==="practice"?practiceV():v==="map"?mapV():v==="notes"?notesV():v==="claims"?claimsV():home();
+  if(window.mountCaiReadingGraphs)window.mountCaiReadingGraphs(view);
   if(scroll!==false)main.scrollTop=0;body.classList.remove("navopen");bindView();observe();tutorContext();
   view.querySelectorAll(".tbl,.fb").forEach(t=>{if(t.scrollWidth>t.clientWidth+1&&!t.querySelector("a[href],button,input,select,textarea")){t.tabIndex=0;t.setAttribute("role","region");t.setAttribute("aria-label","Table or figure, scrolls sideways");}});
   save();}
@@ -1210,14 +1248,16 @@ const STOP=new Set("what whats which when where why how who whom does do did is 
 const stemW=w=>w.length>4?w.replace(/ies$/,"y").replace(/(ing|ed|es)$/,"").replace(/s$/,""):w;
 function toks(t){return (String(t).toLowerCase().match(/[a-z0-9$%]+(?:\.[0-9]+)?/g)||[]).filter(w=>w.length>1&&!STOP.has(w)).map(stemW);}
 function secText(s){return strip([...(s.p||[]),...(s.list||[]),...(s.boxes||[]).map(b=>b.join(": ")),...(s.tbl?[(s.tbl.h||[]).join(" | "),...s.tbl.r.map(x=>x.join(" | "))]:[])].join(" "));}
-function readingText(id){const r=R[id];return [`Reading ${numOf(id)}: ${r.t}`,r.def?`Definition of ${r.def.term}: ${r.def.body}`:"",...(r.sec||[]).map((s,k)=>`Section ${numOf(id)}.${k+1} ${s.h}: ${secText(s)}`)].filter(Boolean).join("\n");}
+function readingText(id){const r=R[id],replaced=new Set((r.reviewed||[]).flatMap(s=>s.replaceOld||[]));return [`Reading ${numOf(id)}: ${r.t}`,r.def?`Definition of ${r.def.term}: ${r.def.body}`:"",...(r.sec||[]).map((s,k)=>replaced.has(k)?"":`Section ${numOf(id)}.${k+1} ${s.h}: ${secText(s)}`),...(r.reviewed||[]).map(s=>`Chapter ${s.number} ${s.title}: ${reviewedText(s)}`)].filter(Boolean).join("\n");}
 
 /* 1. index */
 const CH=[];
 ORDER.forEach(id=>{const r=R[id],n=numOf(id);
   if(r.def)CH.push({id,k:null,label:`Reading ${n}, definition`,h:r.def.term,txt:`${r.def.term}: ${r.def.body} ${r.def.why?"Why it matters: "+r.def.why:""}`});
-  (r.sec||[]).forEach((s,k)=>{const w=secText(s).split(/\s+/).filter(Boolean),W=170,O=40;
-    for(let i=0;;i+=W-O){CH.push({id,k,label:`Section ${n}.${k+1}`,h:s.h,txt:w.slice(i,i+W).join(" ")});if(i+W>=w.length)break;}});});
+  const replaced=new Set((r.reviewed||[]).flatMap(s=>s.replaceOld||[]));
+  (r.sec||[]).forEach((s,k)=>{if(replaced.has(k))return;const w=secText(s).split(/\s+/).filter(Boolean),W=170,O=40;
+    for(let i=0;;i+=W-O){CH.push({id,k,label:`Section ${n}.${k+1}`,h:s.h,txt:w.slice(i,i+W).join(" ")});if(i+W>=w.length)break;}});
+  (r.reviewed||[]).forEach(s=>{const w=reviewedText(s).split(/\s+/).filter(Boolean),W=170,O=40;for(let i=0;;i+=W-O){CH.push({id,k:null,label:`Chapter ${s.number}`,h:s.title,txt:w.slice(i,i+W).join(" ")});if(i+W>=w.length)break;}});});
 GLOSS_EXTRA.forEach(([t,b])=>CH.push({id:null,k:null,label:"Glossary",h:t,txt:`${t}: ${b}`}));
 const BM=(()=>{const docs=CH.map(c=>{const tk=[...toks(c.h),...toks(c.h),...(c.id?toks(R[c.id].t):[]),...toks(c.txt)],tf=new Map();tk.forEach(w=>tf.set(w,(tf.get(w)||0)+1));return {tf,len:tk.length};});
   const df=new Map();docs.forEach(d=>d.tf.forEach((_,w)=>df.set(w,(df.get(w)||0)+1)));return {docs,df,N:docs.length,avg:docs.reduce((a,d)=>a+d.len,0)/docs.length};})();

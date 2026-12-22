@@ -57,13 +57,13 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | Agentic AI for one business function (marketing, operations, supply chain, management) | | A second agent lab in week 13. |
 | Canvas integration (LTI) | | Only if USF IT approves. Ask Dr. Uddin. |
 | Share Stanford course screenshots | Faisal | Reference for the build lab. |
-| UX: Account in sections | | Profile & password, AI connection (provider and model on top, which features work without a key, Checking / Connected / Couldn't connect states), Privacy & data. |
+| UX: Account connection states | | Sections are in place. Left: show which features work without a key, and clear Checking / Connected / Couldn't connect states. |
 | UX: Desk Tutor labels and context | | Open tutor / Close tutor; "Search course materials" in search mode; show the reading, its AI rule and prompts left; keep the place after a citation. |
 | UX: My Notes by week | | Group notes by week, "Jump to passage", a keyboard Add note button. |
 | UX: Discussion checklist | | Open on the current week; "Your post" and "Replies 0 of 2"; say when group replies become visible; moderation dialog shows the post and "Remove post". |
 | UX: Discount Desk contents panel | | "All 7 steps" opens Current / Complete / locked steps; preview a backup before restoring. |
-| UX: Course plan per week | | One week's four activities with student wording, AI rule, points, tries and tolerance together; Preview as student; unsaved-changes state; term-wide participation in its own section. |
-| UX: Roster in three tabs | | Students, Teaching team, Class settings; copy buttons with expiry on invites and reset links; explain each export; delete and disable in a row menu with named confirm dialogs. |
+| UX: Course plan preview | | Weeks now save on their own with an unsaved-changes warning. Left: Preview as student. |
+| UX: Roster row actions | | Tabs are in place. Left: delete and disable in a row menu with named confirm dialogs, and a stacked roster table on phones. |
 | UX: TA review surface | | Evidence, rubric and feedback on one screen; Save draft / Send to faculty / Release kept separate; routed grades show why and who acts next. |
 | Case-file finale: an escape-room week | | Week 7 or 14: a timed breakout where each lock is a practice item from earlier weeks (control total, MASE, cap, injection). Evidence is promising but thin; pilot with one section. |
 | Audio recap per week | | A 3-minute podcast-style recap of each reading (NotebookLM or a script read by the team), linked from the week. Check accessibility: transcript on the page. |

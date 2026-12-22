@@ -72,6 +72,7 @@ html.embedded .top .wk{display:none}
 .mbadges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 16px}.mbadges div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}.mbadges div.on{border-color:#cfc493;background:color-mix(in srgb,#cfc493 18%,transparent)}.mbadges small{display:block;color:var(--muted)}
 .top .hi{font-size:14px;opacity:.8;white-space:nowrap;margin-left:6px}
 .top .grow{flex:1}
+@media (max-width:1600px){html:not(.embedded) .top .hi,html:not(.embedded) .top .wk,html:not(.embedded) .top .long{display:none}}
 .pill{background:none;border:1px solid color-mix(in srgb,var(--bar-ink) 28%,transparent);color:inherit;border-radius:6px;height:34px;padding:0 11px;font:500 13px/1 var(--ui);cursor:pointer;white-space:nowrap;display:inline-flex;gap:8px;align-items:center}
 .pill:hover{border-color:#cfc493}
 .pill.stats span+span{padding-left:9px;border-left:1px solid color-mix(in srgb,var(--bar-ink) 22%,transparent)}
@@ -665,7 +666,7 @@ const R={
  ex:[{q:"Which caption meets the standard?",o:["Sales by category, colored by profit.","Furniture is unprofitable.","Furniture sold $742K but earned just $19K (2.6%), mostly lost on Tables; review Tables discounts first.","Technology is the best category."],a:2,w:"It has a number, the key comparison and an implication."}]},
 "5a":{t:"Reading a Forecast",ic:"↗",min:7,tools:["tableau"],
  def:{term:"MASE",sub:"mean absolute scaled error",body:"A forecast's average error divided by the average error of a naive forecast that just repeats last period's value. That is the comparison Tableau uses. Below 1 means the forecast beats that guess.",why:"A forecast with a MASE above 1 is no better than “same as last month”, and should be presented that way."},
- further:[["Hyndman and Athanasopoulos","Forecasting: Principles and Practice — The forecaster’s toolbox","https://otexts.com/fpp3/toolbox.html","Read about forecast accuracy, prediction intervals, and baseline forecasts."]],
+ further:[["Hyndman and Athanasopoulos","Forecasting: Principles and Practice, The forecaster’s toolbox","https://otexts.com/fpp3/toolbox.html","Read about forecast accuracy, prediction intervals, and baseline forecasts."]],
  sec:[
   {h:"Use the forecast to frame a decision",p:[
    "Maria wants $110,000 in sales next month. Your illustrative state forecast centers on $104,000 with an $88,000 to $120,000 prediction interval. The central estimate is $6,000 short, and the target is inside the stated range. A decision-maker needs both observations before choosing whether to plan a promotion.",
@@ -679,7 +680,7 @@ const R={
  ex:[{q:"Your forecast has a MASE of 0.61. What does that mean?",o:["61% of months will hit target","Its errors are smaller than a naive forecast's","It is 61% accurate","It should be discarded"],a:1,w:"MASE below 1 means it beats the naive “same as last period” forecast."}]},
 "5b":{t:"What-If: The Discount Cap",ic:"%",min:7,tools:["tableau"],
  def:{term:"What-if analysis",sub:"prescriptive analytics in one parameter",body:"Recalculating results under a decision you haven't made yet, here a maximum discount, to compare options before acting.",why:"It turns “we should discount less” into a specific cap with a specific effect on profit and sales."},
- further:[["Hyndman and Athanasopoulos","Forecasting: Principles and Practice — The forecaster’s toolbox","https://otexts.com/fpp3/toolbox.html","Read about forecast accuracy, prediction intervals, and baseline forecasts."]],
+ further:[["Hyndman and Athanasopoulos","Forecasting: Principles and Practice, The forecaster’s toolbox","https://otexts.com/fpp3/toolbox.html","Read about forecast accuracy, prediction intervals, and baseline forecasts."]],
  sec:[
   {h:"Compute what the promotion has to earn back",p:[
    "Superstore’s pricing team considers cutting a $100 product to $90. For this simplified exercise, its variable cost is $70, and the baseline is 100 units per month. The baseline contributes $3,000. Under the discount, each unit contributes $20. The team would need 150 units for the same monthly contribution.",
@@ -1043,7 +1044,7 @@ function bindReconcileReading(){
 function furtherReading(items){
   if(!items?.length)return "";
   return `<section class="check" aria-label="Further reading"><h3>Further reading and viewing</h3><ul>
-    ${items.map(([publisher,title,url,note])=>`<li>${esc(note)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(publisher)} — ${esc(title)}</a></li>`).join("")}</ul></section>`;
+    ${items.map(([publisher,title,url,note])=>`<li>${esc(note)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(publisher)}: ${esc(title)}</a></li>`).join("")}</ul></section>`;
 }
 function reading(id){const r=R[id],u=unitOf(id),unitIds=u.sessions.flatMap(s=>s.r),cw=weeklyFocusWeek?courseWeek():null,weekIds=cw&&Array.isArray(cw.reads)?cw.reads.filter(x=>R[x]):[];const unitI=unitIds.indexOf(id),ids=weekIds.includes(id)?weekIds:unitIds;const i=ids.indexOf(id);const sess=u.sessions.find(s=>s.r.includes(id));
   const prev=weeklyFocusWeek?(ids[i-1]||null):ORDER[ORDER.indexOf(id)-1],next=weeklyFocusWeek?(ids[i+1]||null):ORDER[ORDER.indexOf(id)+1];
@@ -1089,7 +1090,9 @@ function notesV(){const by={};ST.notes.forEach((n,i)=>{(by[n.r]=by[n.r]||[]).pus
 
 function show(scroll){renderTop();renderNav();
   const v=ST.view;view.innerHTML=v==="read"&&ST.rid?reading(ST.rid):v==="glossary"?glossary():v==="refs"?refsV():v==="materials"?materialsV():v==="figs"?figsV():v==="examples"?examplesV():v==="practice"?practiceV():v==="map"?mapV():v==="notes"?notesV():v==="claims"?claimsV():home();
-  if(scroll!==false)main.scrollTop=0;body.classList.remove("navopen");bindView();observe();tutorContext();save();}
+  if(scroll!==false)main.scrollTop=0;body.classList.remove("navopen");bindView();observe();tutorContext();
+  view.querySelectorAll(".tbl,.fb").forEach(t=>{if(t.scrollWidth>t.clientWidth+1&&!t.querySelector("a[href],button,input,select,textarea")){t.tabIndex=0;t.setAttribute("role","region");t.setAttribute("aria-label","Table or figure, scrolls sideways");}});
+  save();}
 function go(v,rid){ST.view=v;if(rid){ST.rid=rid;ST.open[unitOf(rid).n]=true;}show();const h=view.querySelector("h2,h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}}
 
 function bindView(){

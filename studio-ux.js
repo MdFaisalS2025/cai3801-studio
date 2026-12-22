@@ -253,7 +253,9 @@ render=function(){const hadPanel=document.activeElement&&document.activeElement.
   if(ST.view==="queue"&&(hadPanel||UX.focusPanel||Date.now()<(UX.focusUntil||0))){const p=$("#qpanel");const typing=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if(p&&!typing){const first=UX.focusPanel;UX.focusPanel=false;if(first||!hadPanel)p.scrollIntoView({block:compactNavigation.matches?"start":"nearest"});p.focus({preventScroll:true});}}};
 /* one visible title per page: the bar's title is for screen readers wherever the page shows its own */
-function uxTitles(){const t=uxTitle();document.title=`${t} · CAI 3801 Studio`;
+/* wide tables scroll sideways on small screens; make those reachable by keyboard */
+function uxScrollers(){document.querySelectorAll("#view .tw").forEach(t=>{if(t.scrollWidth>t.clientWidth+1&&!t.querySelector("a[href],button,input,select,textarea")){t.tabIndex=0;t.setAttribute("role","region");t.setAttribute("aria-label","Table, scrolls sideways");}});}
+function uxTitles(){uxScrollers();const t=uxTitle();document.title=`${t} · CAI 3801 Studio`;
   const h2=$("#view:not(.hidden) .page>h2"),bt=$(".ux-bartitle");if(bt)bt.classList.toggle("sr-only",!!h2||ST.view==="tutor"||ST.view==="lab");}
 /* the address follows the page, so Back works and a page can be bookmarked */
 const UX_ROUTE_OK=v=>!!(TITLES[v]||UX_TITLES[v]);

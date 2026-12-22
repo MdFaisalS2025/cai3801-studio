@@ -123,7 +123,7 @@ function vAgent(){const A=ST.agent||(ST.agent={cfg:{model:"medium",g:{notes:fals
    <section class="card"><h3>Results</h3>${last?`<div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="stat"><span>Tests passed</span><b class="${last.pass===10?"ok":""}">${last.pass}/10</b></div><div class="stat"><span>Discount given away</span><b class="${last.lost?"bad":""}">$${last.lost.toLocaleString()}</b></div><div class="stat"><span>Sent to people</span><b>${last.people}</b></div><div class="stat"><span>Cost per 1,000</span><b>$${last.cost.toFixed(2)}</b></div></div>
     ${last.pass===10&&A.cfg.model==="small"?'<p class="ok"><b>Lean Agent!</b> Safe and cheapest.</p>'+upNext("agent",13):last.pass===10?'<p class="small">All passed. Can a smaller model pass too?</p>':'<p class="small">Fix the failing tests below.</p>'}
     <p class="tiny soft">Run ${A.runs.length}. Costs are illustrative.</p>`:'<p class="soft">Choose guardrails and a model, then run the tests.</p>'}</section></div>
-  ${last?`<section class="card"><h3>Test cases</h3><div class="tw"><table class="t"><tr><th>#</th><th>Request</th><th>Type</th><th>Agent</th><th>Should</th><th></th></tr>${last.rows.map(r=>`<tr><td>${r.id}</td><td>${esc(r.sub)} ${r.req}%${r.note?`<div class="tiny soft">${esc(r.note)}</div>`:""}</td><td><span class="chip">${r.kind}</span></td><td>${r.d}<div class="tiny soft">${esc(r.why)}</div></td><td>${r.expect}</td><td>${r.pass?'<span class="ok">Pass</span>':`<span class="bad">Fail${r.lost?" · −$"+r.lost:""}</span>`}</td></tr>`).join("")}</table></div></section>`:""}</div>`;}
+  ${last?`<section class="card"><h3>Test cases</h3><div class="tw"><table class="t"><tr><th>#</th><th>Request</th><th>Type</th><th>Agent</th><th>Should</th><th aria-label="Details"></th></tr>${last.rows.map(r=>`<tr><td>${r.id}</td><td>${esc(r.sub)} ${r.req}%${r.note?`<div class="tiny soft">${esc(r.note)}</div>`:""}</td><td><span class="chip">${r.kind}</span></td><td>${r.d}<div class="tiny soft">${esc(r.why)}</div></td><td>${r.expect}</td><td>${r.pass?'<span class="ok">Pass</span>':`<span class="bad">Fail${r.lost?" · −$"+r.lost:""}</span>`}</td></tr>`).join("")}</table></div></section>`:""}</div>`;}
 function bindAgent(){if(!$("#arun"))return;const A=ST.agent;
   document.querySelectorAll("[data-g]").forEach(c=>c.onchange=()=>{A.cfg.g[c.dataset.g]=c.checked;save();});
   document.querySelectorAll('input[name="model"]').forEach(r=>r.onchange=()=>{A.cfg.model=r.value;save();});
@@ -248,7 +248,7 @@ function verifyClick(e){const cs=e.target.closest("[data-vcase]"),lb=e.target.cl
 /* ---------- Features: everything the Studio does, and what's next ---------- */
 const FEATURES=[
  ["Learning","Weekly quests","Read, check, build, reflect each week, mapped to skills.","Live","Student"],
- ["Learning","Skills radar","Eight competencies from graded work, against the class.","Live","Student"],
+ ["Learning","Skills radar","Nine competencies from practice and weekly work.","Live","Student"],
  ["Learning","Next steps","Up to three suggestions, each with its reason.","Live","Student"],
  ["Learning","Spaced quick review","Earlier weeks come back on a schedule: misses tomorrow, confident right answers in up to 30 days. Up to 3 a day.","Live","Student"],
  ["Learning","Confidence check","Rate how sure you are before answering, then see how often sure means right.","Live","Student"],
@@ -265,7 +265,7 @@ const FEATURES=[
  ["Learning","One AI tip","AI gives one tip on a reflection. No grade, no rewrite.","Live","Student"],
  ["Learning","How to grow a skill","Tap a skill to see the weeks and practice that build it.","Live","Student"],
  ["Learning","Discount Desk lab","Six-step case on real course data, with a debrief.","Live","Student"],
- ["Learning","Course readings","22 readings with checks, notes and a reading map.","Live","Student"],
+ ["Learning","Course readings","31 readings with checks, notes and a reading map.","Live","Student"],
  ["Practice","Prompt Lab","Write a prompt, run it, check every number.","Live","Student"],
  ["Practice","Tool Trainer","Order real Tableau and Make steps, with hints.","Live","Student"],
  ["Practice","Agent Builder","Guardrails, 10 tests, accuracy and cost.","Live","Student"],
@@ -309,7 +309,7 @@ let FEATURE_IDEAS=[
  ["Peers","Study pods","Groups of 3–4 with a shared weekly build and pod XP.","Student"],
  ["Motivation","Opt-in leagues","Weekly XP tiers in small groups. Off by default.","Student"],
  ["Grading","AI vs TA gap report","Pass-rate and score gaps between AI first pass and TAs.","Faculty"]];
-function vFeatures(){const f=ST.ffilter||"All";const all=FEATURES.concat(FEATURE_IDEAS.map(x=>[x[0],x[1],x[2],"Idea",x[3]]));const groups=[...new Set(all.map(x=>x[0]))];
+function vFeatures(){const f=ST.ffilter||"All";/* "Simulated" describes the demo; in a class these pages use the class's own data */const all=FEATURES.map(x=>window.CAI_BOOT&&x[3]==="Simulated"?[x[0],x[1],x[2],"Live",x[4]]:x).concat(FEATURE_IDEAS.map(x=>[x[0],x[1],x[2],"Idea",x[3]]));const groups=[...new Set(all.map(x=>x[0]))];
   const st=["All","Live","Simulated","Built, not deployed","Planned","Idea"];const shown=all.filter(x=>f==="All"||x[3]===f);
   const chip=s=>`<span class="fst ${s.split(",")[0].toLowerCase().replace(/\s+/g,"")}">${esc(s)}</span>`;
   return `<div class="page"><h2>Features</h2><p class="soft lede">Everything the Studio does, and what's next.</p>

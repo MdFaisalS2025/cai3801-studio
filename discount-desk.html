@@ -18,14 +18,14 @@
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --paper:#121211; --sheet:#1a1a18; --ink:#ecebe5; --muted:#a3a198; --line:#2f2e2a; --grid:transparent;
-  --desk:#2f9e6f; --desk-ink:#ffffff; --desk-soft:#1d2a24; --gold:#cfc493; --gold-soft:#4a4520;
-  --brand:#2f9e6f; --brand-ink:#ffffff; --brand-soft:#173a2b;
+  --desk:#2f9e6f; --desk-ink:#06170f; --desk-soft:#1d2a24; --gold:#cfc493; --gold-soft:#4a4520;
+  --brand:#2f9e6f; --brand-ink:#06170f; --brand-soft:#173a2b;
   --fc:#8fb6e0; --fc-soft:#1b2836;
   --gain:#62c98a; --loss:#ef7d70; --neutral:#2a2925; --warn:#f0b05a; --warn-soft:#3a2b12; --loss-soft:#3b1e1a; --gain-soft:#163222; color-scheme:dark}}
 :root[data-theme="dark"]{
   --paper:#121211; --sheet:#1a1a18; --ink:#ecebe5; --muted:#a3a198; --line:#2f2e2a; --grid:transparent;
-  --desk:#2f9e6f; --desk-ink:#ffffff; --desk-soft:#1d2a24; --gold:#cfc493; --gold-soft:#4a4520;
-  --brand:#2f9e6f; --brand-ink:#ffffff; --brand-soft:#173a2b;
+  --desk:#2f9e6f; --desk-ink:#06170f; --desk-soft:#1d2a24; --gold:#cfc493; --gold-soft:#4a4520;
+  --brand:#2f9e6f; --brand-ink:#06170f; --brand-soft:#173a2b;
   --fc:#8fb6e0; --fc-soft:#1b2836;
   --gain:#62c98a; --loss:#ef7d70; --neutral:#2a2925; --warn:#f0b05a; --warn-soft:#3a2b12; --loss-soft:#3b1e1a; --gain-soft:#163222; color-scheme:dark}
 *{box-sizing:border-box}
@@ -219,7 +219,7 @@ tr.hit td:first-child::before{content:"→ ";color:var(--gold)}
 .assume{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);background:var(--sheet);padding:10px 14px;font-size:14px;max-width:760px}
 .assume i{flex:none;width:22px;height:14px;margin-top:3px;background:repeating-linear-gradient(135deg,var(--muted) 0 2px,transparent 2px 5px);border:1px solid var(--muted)}
 .cap{display:flex;align-items:center;gap:16px;max-width:680px}
-.cap input{flex:1;accent-color:var(--ink);height:28px}
+.cap input{flex:1;min-width:0;accent-color:var(--ink);height:28px}
 .cap output{font:800 32px/1 var(--display);min-width:3.2ch;text-align:right}
 .totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--ink);max-width:900px}
 .totals div{padding:10px 16px 10px 0;display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -629,7 +629,7 @@ const EMB=(typeof CTX!=="undefined")&&!!(CTX&&CTX.name);
 const TOUR=(typeof CTX!=="undefined")&&!!(CTX&&CTX.tour);
 const REDUCED=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* Hosted = running on a normal web server or inside Canvas, not in the claude.ai viewer. Only hosted pages can show outside sites. */
-const HOSTED=!(window.claude&&window.claude.use);
+const HOSTED=!(window.claude&&window.claude.use)||!!window.claude.local;
 const CFG=Object.assign({tableauOverview:"",tableauOverviewTitle:"",tableauOverviewCredit:"",tableauOverviewIsExample:false,tableauSubcat:"",tableauSubcatTitle:"",tableauSubcatCredit:"",tableauSubcatIsExample:false,guardrailSheet:"",makeScenario:""},window.LAB_CONFIG||{});
 function embedUrl(u){if(/public\.tableau\.com\/views\//.test(u)&&!/:embed=/.test(u))return u+(u.includes("?")?"&":"?")+":showVizHome=no&:embed=true";return u;}
 function embed(url,title,credit,isExample,fallback){

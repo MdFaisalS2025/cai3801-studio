@@ -24,7 +24,7 @@ nav.toc{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:va
 nav.toc .wrap{display:flex;gap:4px 18px;overflow-x:auto;padding-block:10px;font-size:14px;white-space:nowrap}
 nav.toc a{color:var(--muted);text-decoration:none;padding:6px 0;display:inline-block}
 /* wide tables scroll inside their own box on phones instead of widening the page */
-@media (max-width:700px){table{display:block;overflow-x:auto;max-width:100%}}
+@media (max-width:700px){:not(.tw)>table{display:block;overflow-x:auto;max-width:100%}}
 ol.src li{overflow-wrap:anywhere}
 /* phones: the long contents list folds into one Contents control */
 .tocm{display:none}
@@ -84,7 +84,7 @@ ol.src a{word-break:break-all}
 </section>
 
 <section id="decisions"><h2><span class="n">The eleven asks</span>Decisions at a glance</h2>
-<div class="tw"><table><tr><th>Ask</th><th>Decision</th><th>In the prototype</th></tr>
+<div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table><tr><th>Ask</th><th>Decision</th><th>In the prototype</th></tr>
 <tr><td>1. Practical, industry-aligned learning</td><td>Every week is a client-style brief with a workplace deliverable (memo, dashboard, automation, demo) feeding a portfolio. Skills mirror employer demand: analytical thinking, AI and data literacy, communication, automation.<sup><a href="#s14">14</a><a href="#s15">15</a></sup></td><td><span class="tag ok">Weekly quests</span></td></tr>
 <tr><td>2. Gamification</td><td>XP, levels, badges and week-based streaks; feedback is the main reward. No public individual leaderboard; team quests and a season refresh around week 5.</td><td><span class="tag ok">XP, levels, badges, quest rings</span></td></tr>
 <tr><td>3. Student, TA, faculty</td><td>Three role-based views on one data model, with permissions enforced on the server.</td><td><span class="tag ok">All three personas</span></td></tr>
@@ -99,7 +99,7 @@ ol.src a{word-break:break-all}
 </table></div></section>
 
 <section id="peers"><h2><span class="n">What leading schools do</span>Ideas borrowed, and where they live</h2>
-<div class="tw"><table><tr><th>School</th><th>What they do</th><th>In the Studio</th></tr>
+<div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table><tr><th>School</th><th>What they do</th><th>In the Studio</th></tr>
 <tr><td>Harvard CS50</td><td>Course-grounded "Duck" tutor with guardrails; staff can endorse or fix AI answers; 88% of course answers correct; about $1.90 per student a month<sup><a href="#s55">55</a></sup></td><td>AI tutor grounded in readings; TA sees tutor topics</td></tr>
 <tr><td>Harvard Business School</td><td>Required AI course; students design and deploy their own agents<sup><a href="#s56">56</a></sup></td><td>Agent Builder</td></tr>
 <tr><td>Wharton</td><td>AI role-play simulations, always followed by a debrief: what happened, what would you change<sup><a href="#s57">57</a></sup></td><td>Client meeting with an AI-played VP</td></tr>
@@ -108,7 +108,7 @@ ol.src a{word-break:break-all}
 <tr><td>Berkeley CS 61A</td><td>One- or two-sentence hints, never answers; forum questions fell 75%, but 20% of hints were wrong<sup><a href="#s62">62</a></sup></td><td>Tutor gives hints; TA checks</td></tr>
 <tr><td>Georgia Tech</td><td>Jill Watson answers only from verified course content: 79% correct vs 31% for a generic assistant<sup><a href="#s63">63</a></sup></td><td>Tutor answers only from readings</td></tr></table></div>
 <h3>Practice tools, and why</h3>
-<div class="tw"><table><tr><th>Tool</th><th>What students do</th><th>Evidence</th></tr>
+<div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table><tr><th>Tool</th><th>What students do</th><th>Evidence</th></tr>
 <tr><td>Prompt Lab</td><td>Write a prompt for a real brief, run it, then check every number in the answer</td><td>Teaching clear requirements gave a 20% gain; prompt tricks gave 1%<sup><a href="#s64">64</a></sup></td></tr>
 <tr><td>Tool Trainer</td><td>Put real Tableau and Make steps in order; a hint locks the first step after two misses</td><td>Step-ordering (Parsons) practice is as effective as building from scratch, and faster<sup><a href="#s65">65</a></sup></td></tr>
 <tr><td>Agent Builder</td><td>Switch guardrails, pick a model, run 10 tests, compare accuracy, money lost and cost</td><td>Start simple, test with real failure cases, track cost<sup><a href="#s66">66</a><a href="#s67">67</a></sup></td></tr>
@@ -117,7 +117,7 @@ ol.src a{word-break:break-all}
 
 <section id="lessons"><h2><span class="n">Ask 9</span>Weekly lessons that build competencies</h2>
 <p>Every week has the same rhythm: read, check, build, reflect. The build is the graded evidence. Each week names the competencies it builds, so students and faculty can see coverage across the term.</p>
-<div class="tw"><table><tr><th>Competency</th><th>Weekly evidence a grader can see</th><th>Framework</th></tr>
+<div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table><tr><th>Competency</th><th>Weekly evidence a grader can see</th><th>Framework</th></tr>
 <tr><td>Critical thinking</td><td>An assumptions log for each forecast or what-if: two assumptions, their data source, one alternative explanation</td><td>AAC&amp;U VALUE<sup><a href="#s16">16</a></sup></td></tr>
 <tr><td>Critical design</td><td>A stakeholder need statement, a prototype (dashboard sketch or Make flow), one round of feedback and the change made</td><td>d.school modes<sup><a href="#s17">17</a></sup></td></tr>
 <tr><td>Computational thinking</td><td>The workflow broken into steps, a debugging log (bug, cause, fix), a reused component credited</td><td>Wing; Brennan &amp; Resnick<sup><a href="#s18">18</a></sup></td></tr>
@@ -180,7 +180,7 @@ ol.src a{word-break:break-all}
 <p><b>Rules:</b> students are told their prompts are visible; scores coach and never grade, as in Texas State's non-punitive deployment.<sup><a href="#s78">78</a></sup> Questions to the tutor count only for intent (learning or answer-seeking), not the six-part score. Human contact still matters most: in Code in Place trials, 10 minutes with a person raised completion by 10 points, while chatbot access alone lowered it by 3.<sup><a href="#s71">71</a></sup> Even CS50's tutor, told not to, still gives code blocks up to a quarter of the time, so the course keeps a human check on learning.<sup><a href="#s79">79</a></sup></p></section>
 
 <section id="grading"><h2><span class="n">Ask 10</span>Hybrid grading with a human touch</h2>
-<pre class="mermaid">flowchart LR
+<pre tabindex="0" class="mermaid">flowchart LR
   A[Student submits] --> B[Objective items scored by code]
   A --> C[AI first pass per criterion<br/>quote + confidence]
   C --> D{TA reviews every score}
@@ -202,7 +202,7 @@ ol.src a{word-break:break-all}
 
 <section id="agentic"><h2><span class="n">Ask 5</span>Agentic AI skills</h2>
 <p>Built on the published agent-building guidance from Anthropic and OpenAI, OWASP's LLM risk list and NIST's guidance on human oversight.<sup><a href="#s35">35</a><a href="#s36">36</a><a href="#s37">37</a><a href="#s38">38</a></sup></p>
-<div class="tw"><table><tr><th>Skill</th><th>What students do</th><th>Week</th></tr>
+<div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table><tr><th>Skill</th><th>What students do</th><th>Week</th></tr>
 <tr><td>Workflow or agent</td><td>Choose the simplest design that works; justify it by the task's variability and risk</td><td>11</td></tr>
 <tr><td>Tool design</td><td>Specify a tool: name, inputs, outputs, failure behavior</td><td>4, 11</td></tr>
 <tr><td>Instructions and policy</td><td>Write the agent's instructions and the policy it must follow</td><td>11</td></tr>
@@ -215,7 +215,7 @@ ol.src a{word-break:break-all}
 <p>The week 12 Discount Desk lab already teaches guardrails, prompt injection, name mismatches and the human gate on real course data.</p></section>
 
 <section id="arch"><h2><span class="n">Asks 6–8</span>Architecture on Google Cloud</h2>
-<pre class="mermaid">flowchart TB
+<pre tabindex="0" class="mermaid">flowchart TB
   U[Students, TAs, faculty] -->|USF sign-in via Identity Platform| W[Studio web app<br/>Cloud Run]
   W --> API[Studio API<br/>Cloud Run]
   API --> FS[(Firestore<br/>courses, submissions, grades)]
@@ -233,7 +233,7 @@ ol.src a{word-break:break-all}
 <p>Google renamed Vertex AI to <b>Gemini Enterprise Agent Platform</b> in April 2026, and Agent Engine is now <b>Agent Runtime</b>.<sup><a href="#s39">39</a></sup> The backend uses Cloud Run, Firestore, Pub/Sub to BigQuery, Cloud Storage and Secret Manager, deployed by Terraform.</p></section>
 
 <section id="models"><h2><span class="n">Ask 7</span>Model options</h2>
-<div class="tw"><table><tr><th>Option</th><th>License</th><th>Use</th></tr>
+<div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table><tr><th>Option</th><th>License</th><th>Use</th></tr>
 <tr><td>Gemini Flash on Agent Platform (3.5 or 3.8)</td><td>Google Cloud terms</td><td>Default tutor and grading suggestions; 1M-token context, structured output<sup><a href="#s40">40</a></sup></td></tr>
 <tr><td>Gemma 4 (E2B to 31B)</td><td>Apache 2.0</td><td>Open option, served from Model Garden or Cloud Run with GPUs<sup><a href="#s41">41</a></sup></td></tr>
 <tr><td>gpt-oss 120B / 20B</td><td>Apache 2.0</td><td>Open option, managed on Agent Platform<sup><a href="#s42">42</a></sup></td></tr>
@@ -256,7 +256,7 @@ ol.src a{word-break:break-all}
 <li>Students can see and correct their own records; AI-generated records are part of that.<sup><a href="#s53">53</a></sup></li></ul></section>
 
 <section id="plan"><h2>Build plan and cost</h2>
-<div class="tw"><table><tr><th>Phase</th><th>When</th><th>What</th></tr>
+<div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table><tr><th>Phase</th><th>When</th><th>What</th></tr>
 <tr><td>0. Approvals</td><td>Weeks 0–2</td><td>FERPA and data-governance review with USF IT; USF sign-in registration; a GCP project with budget alerts</td></tr>
 <tr><td>1. Pilot</td><td>Weeks 3–8</td><td>One unit, 20–40 students: tutor grounded on readings, activity to BigQuery, TA view</td></tr>
 <tr><td>2. Grading</td><td>Weeks 9–14</td><td>AI first pass with TA review; calibration gate; MCP tools; compare Gemini with Gemma 4 or gpt-oss</td></tr>

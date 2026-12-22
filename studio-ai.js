@@ -54,6 +54,11 @@ const PROVIDERS={
   xai:{name:"xAI (Grok)",short:"Grok",kind:"openai",base:"https://api.x.ai/v1",keyUrl:"https://console.x.ai",site:"the xAI Console",cost:"Pay as you go, with occasional free credits.",
     keep:/^grok/,drop:/(image|imagine|vision)/,prefer:[/mini.*fast|fast.*mini/,/mini/,/fast/,/^grok/]},
   custom:{name:"Custom (OpenAI-compatible)",short:"Custom AI",kind:"openai",cost:"Use an endpoint you trust. It must accept browser requests."}};
+/* A pasted key usually says where it came from. Order matters: sk-ant and sk-or before plain sk-. */
+function guessProvider(k){k=String(k||"").trim();if(/^AIza/.test(k))return "gemini";if(/^sk-ant-/.test(k))return "anthropic";if(/^sk-or-/.test(k))return "openrouter";
+  if(/^gsk_/.test(k))return "groq";if(/^xai-/.test(k))return "xai";if(/^sk-/.test(k))return "openai";return "";}
+/* Where requests go, in words a person can check. */
+function aiDestination(){const p=AI.vendor||getProvider();let host="";try{host=new URL(p==="gemini"?GEM:providerBase(p)).host;}catch(e){}return PROVIDERS[p].short+(host?" ("+host+")":"");}
 const uidPart=()=>((window.CAI_BOOT&&window.CAI_BOOT.user&&window.CAI_BOOT.user.id)||"demo");
 const provSlot=()=>"cai-ai-provider:"+uidPart();
 function getProvider(){try{const p=localStorage.getItem(provSlot());return PROVIDERS[p]?p:"gemini";}catch(e){return "gemini";}}

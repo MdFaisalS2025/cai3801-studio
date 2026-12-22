@@ -4166,24 +4166,44 @@ if(SRV)(function(){
   function showStale(){if(staleShown)return;staleShown=true;const b=document.createElement("div");b.className="stalebar";b.setAttribute("role","alert");
     b.innerHTML='<span><b>This course was saved in another tab or on another device.</b> Reload to get the latest. Changes on this page are no longer saved.</span><button class="btn sm" type="button">Reload</button>';
     b.querySelector("button").onclick=()=>location.reload();document.body.appendChild(b);}
+  /* Browsers refuse a keepalive request over 64 KB. A bigger save goes as a normal request, sent before the page leaves. */
+  const fitsKeepalive=d=>new TextEncoder().encode(JSON.stringify(d)).length<60000;
+  /* Leaving the page sends whatever is unsaved. A reload can still load before that save lands, so the page
+     leaves a note (revision numbers only, no student work) and the next load waits for the newer copy. */
+  const LEFT="cai-left:"+U.id;const pending={},busy={};
+  function flushAll(){Object.values(pending).forEach(f=>f());const apps=Object.keys(busy).filter(a=>busy[a]);if(!apps.length||staleShown)return;
+    try{sessionStorage.setItem(LEFT,JSON.stringify(Object.fromEntries(apps.map(a=>[a,REV[a]]))));}catch(e){}
+    return Promise.all(apps.map(a=>chains[a])).catch(()=>{});}
+  (function(){let left=null;try{left=JSON.parse(sessionStorage.getItem(LEFT)||"null");sessionStorage.removeItem(LEFT);}catch(e){}
+    const late=left?Object.keys(left).filter(a=>a in REV&&REV[a]<=left[a]):[];if(!late.length)return;
+    let touched=false;const mark=()=>{touched=true;};["pointerdown","keydown"].forEach(t=>addEventListener(t,mark,{once:true,capture:true}));
+    const check=(async()=>{for(const ms of [100,300,700,1500]){await new Promise(r=>setTimeout(r,ms));
+      for(const a of late){const r=await fetch("/api/c/me/state/"+a,{headers:H}).catch(()=>null);const j=r&&r.ok?await r.json().catch(()=>null):null;
+        if(j&&j.rev>REV[a]){if(touched)showStale();else{staleShown=true;location.reload();}return;}}}})();
+    late.forEach(a=>{chains[a]=check;});})();// saves wait for the check, so an old copy never goes first
   function putState(app,data,keep){if(staleShown)return Promise.resolve(false);
-    const run=async()=>{if(staleShown)return false;const r=await fetch("/api/c/me/state/"+app,{method:"PUT",headers:H,body:JSON.stringify({data,baseRev:REV[app]}),keepalive:!!keep});
+    const run=async()=>{if(staleShown)return false;const r=await fetch("/api/c/me/state/"+app,{method:"PUT",headers:H,body:JSON.stringify({data,baseRev:REV[app]}),keepalive:!!keep&&fitsKeepalive(data)});
       if(r.status===401){location.href="/login";return false;}if(r.status===409){showStale();return false;}if(!r.ok)throw 0;const j=await r.json().catch(()=>({}));if(Number.isInteger(j.rev))REV[app]=j.rev;return true;};
     // one save at a time per app, so two quick saves from this page don't look like two tabs
-    const p=(chains[app]||Promise.resolve()).catch(()=>{}).then(run);chains[app]=p;return p;}
+    const p=(chains[app]||Promise.resolve()).catch(()=>{}).then(run);chains[app]=p;busy[app]=(busy[app]||0)+1;const done=()=>{busy[app]--;};p.then(done,done);return p;}
   const SKIP=new Set(["queue","persona","sel"]);let tSave=null;
   function payload(){const o={};for(const k in ST)if(!SKIP.has(k))o[k]=ST[k];if(U.promptConsent===false)delete o.plog;if(Array.isArray(o.events)&&o.events.length>600)o.events=o.events.slice(-600);if(Array.isArray(o.plog)&&o.plog.length>400)o.plog=o.plog.slice(-400);return o;}
   async function push(keep){clearTimeout(tSave);tSave=null;
     try{await putState("studio",payload(),keep);warned=false;}
     catch(e){if(!warned){warned=true;toast("Your progress didn't save. Check your connection; we'll retry.");}tSave=setTimeout(push,15000);}}
-  save=function(){clearTimeout(tSave);tSave=setTimeout(push,4000);};
-  addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&tSave)push(true);});
-  addEventListener("pagehide",()=>{if(tSave)push(true);});
+  save=function(){clearTimeout(tSave);tSave=setTimeout(push,1500);};
+  pending.studio=()=>{if(!tSave)return false;push(true);return true;};
+  addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAll();});
+  // beforeunload runs before a reload asks for the new page; pagehide covers browsers that skip it
+  addEventListener("beforeunload",()=>{flushAll();});
+  addEventListener("pagehide",()=>{flushAll();});
 
   /* ---- companion progress rides along with the account ---- */
   let tComp=null;
   LS.compState=()=>SRV.state.companion;
-  LS.saveComp=d=>{SRV.state.companion=d;clearTimeout(tComp);tComp=setTimeout(()=>putState("companion",d,true).catch(()=>{}),1500);};
+  LS.saveComp=d=>{SRV.state.companion=d;clearTimeout(tComp);tComp=setTimeout(sendComp,1500);};
+  function sendComp(){clearTimeout(tComp);tComp=null;putState("companion",SRV.state.companion,true).catch(()=>{});}
+  pending.companion=()=>{if(!tComp)return false;sendComp();return true;};
 
   /* ---- events, prompts and submissions go to the class record ---- */
   const evq=[];let tEv=null;const _logEvent=logEvent;
@@ -4409,7 +4429,7 @@ SUBMISSION:
   /* ---- clicks that need the server; run before the demo handlers ---- */
   document.addEventListener("click",async e=>{
     const t=e.target;const stop=()=>{e.preventDefault();e.stopImmediatePropagation();};
-    if(t.closest('[data-act="signout"]')){stop();await push();await post("/logout");location.href="/login";return;}
+    if(t.closest('[data-act="signout"]')){stop();await flushAll();await push();await post("/logout");location.href="/login";return;}
     if(t.closest('[data-act="switch"],[data-tour],[data-persona]')){stop();return;}
     const sv=t.closest("[data-savetxt]");
     if(sv&&ROLE==="student"&&sv.dataset.savetxt.endsWith("-build")){
@@ -4773,12 +4793,13 @@ SUBMISSION:
 
   /* ---- Discount Desk lab: progress saved to the account; the memo goes to the TA ---- */
   let tLab=null;
+  function sendLab(){clearTimeout(tLab);tLab=null;putState("lab",SRV.state.lab,true).catch(()=>{});}
+  pending.lab=()=>{if(!tLab)return false;sendLab();return true;};
   window.CAI_LAB={load:()=>SRV.state.lab||null,
-    save:S=>{SRV.state.lab=JSON.parse(JSON.stringify(S));clearTimeout(tLab);tLab=setTimeout(()=>putState("lab",SRV.state.lab,true).catch(()=>{}),2500);
-      },
+    save:S=>{SRV.state.lab=JSON.parse(JSON.stringify(S));clearTimeout(tLab);tLab=setTimeout(sendLab,1500);},
     // The lab's "Submit to TA" button: saves progress now, sends the memo, and reports success only when the server has it.
     submit:async (S,kase)=>{if(ROLE!=="student")return null;const memo=String((S.memo&&S.memo.text)||"").trim();const rf=String(S.reflect||"").trim();const text=[memo,rf?"Reflection: "+rf:""].filter(Boolean).join("\n\n");
-      clearTimeout(tLab);SRV.state.lab=JSON.parse(JSON.stringify(S));await putState("lab",SRV.state.lab).catch(()=>{});
+      clearTimeout(tLab);tLab=null;SRV.state.lab=JSON.parse(JSON.stringify(S));await putState("lab",SRV.state.lab).catch(()=>{});
       const r=await post("/me/submissions",{key:"w12-lab",text,aiuse:"See lab",case:kase||null});if(!r)return null;
       if(!ST.done["w12-lab"]){ST.done["w12-lab"]=true;logEvent("completed","w12-lab",12);}save();gradesAt=0;toast("Submitted to your TA. +150 XP");return {at:r.submittedAt||new Date().toISOString()};}};
 

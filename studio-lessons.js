@@ -396,7 +396,7 @@ const MISSIONS={
   steps:["Watch the setup videos in this week's course materials.",
    "Tableau: open the course dataset and write down the number of rows and total Sales.",
    "Make: build a scenario that reads one sample row from a Google Sheet, run it once, and note the result.",
-   "AI key: follow Reading 4.1, then ask one test question. Never add billing.",
+   "AI key: follow Reading 4.1, then ask one test question. Never add billing. Reading 4.2 says when each tool counts as ready.",
    "Check that you can sign in to Canvas, the Studio and your course Google account.",
    "Record each result in a table: tool, what you did, what you saw, ready or not.",
    "For anything that isn't ready, write the exact message and what you tried, and ask for help this week.",
@@ -461,7 +461,7 @@ const MISSIONS={
   steps:["Pick a function (marketing, operations, supply chain or finance) and the agent's one job.",
    "Write eight cases and set the answers before you run anything: two normal, two at a limit, two attacks, two it must refuse.",
    "Run them, or use the prepared logs in this week's practice set. Report passes over total tests, and count missed approvals and unnecessary reviews apart.",
-   "For one failure, look at the source it read, the tool it called, the error, the time and the cost.",
+   "For one failure, read the run log (Reading 11.4): look at the source it read, the tool it called, the error, the time and the cost.",
    "Now the money. Setup A: 12,000 input and 1,000 output tokens, 80 of 100 pass. Setup B: 3,000 and 600, 78 of 100 pass. At $0.80 and $3.20 per million, work out the cost per usable result for each.",
    "Our quality floor is 80 of 100. Plan 5,000 runs a month: set a budget, and say what happens if we hit it or quality drops.",
    "Work out the return: the staff hours it saves, what an hour is worth, and the full cost including checking.",
@@ -473,7 +473,7 @@ const MISSIONS={
   steps:["Connect Sales Data and Zip Code, and check that total Sales is $2,297,201 before you filter to your region.",
    "Pick one KPI. Follow it from Tableau to the Sheet, to Make, to the report and to its approval record. Write down the value at each step.",
    "If a value changes, fix the first step where it does, and run everything after it again.",
-   "Lay out the dashboard for one reader and one decision. Reading 13.2 lists what it needs.",
+   "Lay out the dashboard for one reader and one decision. Reading 5.5 lists what it needs.",
    "Fill in the checklist: control total, trace, test results, who approves, who can pause it, what is logged.",
    "Name one mismatch or risk you found and your plan to fix it. If you found none, say what you checked.",
    "Submit the checklist and links, and three sentences telling me the biggest risk left."]},
@@ -483,7 +483,7 @@ const MISSIONS={
    "Build the five sheets and the dashboard, and answer Q1 to Q8.",
    "Part 2: set the policy from your what-if, build the Pricing Desk agent and run the three tests. Add two of your own: a quote exactly at the minimum, and a product with no policy.",
    "Fill in the evidence portfolio below and add it to your submission.",
-   "Rehearse with a classmate: the decision, the results, one failed test and what a person did about it. Time it at five minutes or less.",
+   "Rehearse with a classmate: the decision, the results, one failed test and what a person did about it. Time it at five minutes or less. Reading 14.2 has a plan.",
    "Record a 3 to 5 minute briefing: headline, a map click, one live request, one decision you'd keep for a person, and one limitation you can defend.",
    "Submit the documents and the video link as the Final Project assignments ask."]}};
 const MISSION_FROM={name:"Dana Reyes",role:"VP of Sales, Superstore",note:"Superstore is the fictional retailer in the course dataset."};
@@ -492,7 +492,7 @@ if(typeof ACT_DEFAULT!=="undefined")Object.entries(MISSIONS).forEach(([w,m])=>{c
 /* Course prompt templates: good examples the student can open, study, copy or reuse. */
 const PROMPT_LIBRARY=[
  {id:"t-caption",week:5,title:"Caption a chart for a VP",tool:{v:"prompt",id:"caption"},text:"Write a 2-sentence caption for our regional VP using only the table below. Name the comparison that matters most and one action to take. If a number isn't in the table, don't use it.\n\n[paste the table]"},
- {id:"t-grounded",week:2,title:"Answer only from the evidence",text:"Using only the document below, answer: [question]. Quote the line you used. If the document can't answer it, reply \"insufficient evidence\" and say what data would settle it.\n\n[paste the document]"},
+ {id:"t-grounded",week:6,title:"Answer only from the evidence",text:"Using only the document below, answer: [question]. Quote the line you used. If the document can't answer it, reply \"insufficient evidence\" and say what data would settle it.\n\n[paste the document]"},
  {id:"t-system",week:3,title:"A system prompt for a class assistant",text:"You help business students check their analysis. Always cite the table or reading you used. Keep answers under 120 words. Never invent numbers; say when the data is missing. Give hints and questions, not final answers to graded work."},
  {id:"t-forecast",week:8,title:"Brief a VP on a forecast",tool:{v:"prompt",id:"forecast"},text:"Write three bullets for the VP of Sales on whether [state] will reach its $[target] monthly target next year. Use only these numbers: [typical month], [MASE], [months at or above target]. End with what the forecast can't tell us."},
  {id:"t-test",week:9,title:"Design a fair test",text:"I'm proposing a [cap] discount cap on [product]. The what-if assumes every customer still buys. Design a 1-quarter pilot to test that: which cities, the comparison group, what to measure, and what result would make us stop. Answer as a numbered list."},

@@ -8,7 +8,7 @@ const vm = require("vm");
 const src = fs.readFileSync(path.join(__dirname, "..", "studio-lessons.js"), "utf8");
 // only the data and plain functions: stop before the event listeners and tool wrappers
 const dataPart = src.split("/* the tools say which week they belong to")[0];
-const box = { PROMPT_TASKS: [{ id: "caption", week: 7 }, { id: "forecast", week: 8 }, { id: "reply", week: 12 }], TRAINERS: [{ id: "reconcile", week: 5 }], PERSONAS: { student: { nav: [["home"], ["myprompts"]] } } };
+const box = { PROMPT_TASKS: [{ id: "caption", week: 7 }, { id: "forecast", week: 6 }, { id: "reply", week: 12 }], TRAINERS: [{ id: "reconcile", week: 4 }, { id: "forecast", week: 6 }, { id: "whatif", week: 7 }, { id: "make", week: 4 }], PERSONAS: { student: { nav: [["home"], ["myprompts"]] } } };
 vm.createContext(box);
 vm.runInContext(dataPart + "\nthis.LSETS=LSETS;this.PROMPT_LIBRARY=PROMPT_LIBRARY;this.TOOL_WEEK=TOOL_WEEK;this.MISSIONS=MISSIONS;", box);
 const { LSETS, PROMPT_LIBRARY, MISSIONS } = box;
@@ -135,7 +135,10 @@ test("templates have the parts a business prompt needs, and point at real weeks 
 
 test("tools are moved to the week that teaches them", () => {
   assert.equal(box.PROMPT_TASKS.find((t) => t.id === "caption").week, 5);
-  assert.equal(box.TRAINERS.find((t) => t.id === "reconcile").week, 5);
+  assert.equal(box.PROMPT_TASKS.find((t) => t.id === "forecast").week, 8);
+  assert.equal(box.PROMPT_TASKS.find((t) => t.id === "reply").week, 12);
+  assert.deepEqual(box.TRAINERS.map((t) => [t.id, t.week]), [["reconcile", 5], ["forecast", 8], ["whatif", 9], ["make", 10]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(PROMPT_LIBRARY.map((t) => [t.id, t.week]))), [["t-caption", 5], ["t-grounded", 6], ["t-system", 3], ["t-forecast", 8], ["t-test", 9], ["t-headlines", 14], ["t-make", 10], ["t-rulebook", 12], ["t-tests", 11], ["t-app", 12]]);
   assert.deepEqual(box.PERSONAS.student.nav.map((n) => n[0]), ["home", "library", "myprompts"]);
 });
 
@@ -149,12 +152,12 @@ const CORE3 = ["critical", "design", "communication"];
 const shell = fs.readFileSync(path.join(__dirname, "..", "studio.src.html"), "utf8");
 const weekLine = (w) => shell.split(/\r?\n/).find((l) => l.startsWith(` L(${w},"`));
 
-test("the four named topics are weeks 3, 6, 10 and 11, each with a reading of that name", () => {
-  const topics = { 3: ["Prompt Engineering for Business", "2d"], 6: ["Context Engineering for Business", "2f"], 11: ["Tokonomics for Business", "6e"], 10: ["Agentic AI for Business", "7a"] };
+test("the four named pillars are subchapters in weeks 3, 6, 10 and 11", () => {
+  const topics = { 3: ["Prompt Engineering for Business", "2d"], 6: ["Context Engineering for Business", "2f"], 10: ["Agentic AI for Business", "7a"], 11: ["Tokonomics for Business", "6e"] };
   const comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
   for (const [w, [title, id]] of Object.entries(topics)) {
-    assert.ok(weekLine(w).startsWith(` L(${w},"${title}"`), "week " + w);
     assert.ok(weekLine(w).includes(`{id:"${id}"`), "week " + w + " opens its topic reading");
+    assert.ok(comp.includes(`h:"${w}.1 · ${title}"`), "week " + w + " has a dedicated numbered subchapter");
     assert.ok(comp.includes(`"${id}":{t:"${title}`), id);
   }
 });
@@ -266,11 +269,13 @@ test("the weeks follow the course guide, and each week opens its own unit's read
   const comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
   const units = new Function(comp.slice(comp.indexOf("const UNITS=["), comp.indexOf("const R={")) + ";return UNITS")();
   assert.equal(units.length, 14);
-  const titles = [/agents/i, /fail/i, /Prompt Engineering/, /setup week/i, /Descriptive/, /Context Engineering/, /Diagnostic/, /Predictive/, /Prescriptive/, /Agentic AI/, /Tokonomics/, /Governance/, /Capstone/, /Executive/];
+  const titles = [/Introduction/, /How Generative AI/, /Prompting/, /Setup/, /Descriptive/, /Context/, /Diagnostic/, /Predictive/, /Prescriptive/, /Agents/, /Cost/, /Governance/, /Capstone/, /Executive/];
   const all = [];
   titles.forEach((re, i) => {
     const w = i + 1, line = weekLine(w), ids = units[i].sessions.flatMap((s) => s.r);
     assert.match(line, re);
+    assert.ok(line.includes(`"${units[i].t}"`), "the schedule and the readings use the same title");
+    assert.ok(!units[i].pending, "no missing topics in week " + w);
     const [, id, n, more] = /\{id:"(\w+)",n:"([\d.]+)",t:"[^"]*"(?:,more:(\[[^\]]*\]))?/.exec(line);
     assert.equal(n, w + ".1");
     assert.equal(ids[0], id);

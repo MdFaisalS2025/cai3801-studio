@@ -22,7 +22,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { hashPassword, newJoinCode } from '../classroom/security.js';
-import { rubricFor } from '../classroom/rubrics.js';
+import { rubricFor, RUBRIC_VERSION } from '../classroom/rubrics.js';
 import { PART_DEFAULT } from '../classroom/participation.js';
 
 // Fictional test passwords for the seeded accounts (a fresh disposable database only).
@@ -160,7 +160,7 @@ export async function seedTerm(store, opts = {}) {
         const key = w === 12 ? 'w12-lab' : `w${w}-build`;
         if (submits) {
           done.push(key);
-          const rubric = rubricFor(key);
+          const rubric = rubricFor({ key, rubricVer: RUBRIC_VERSION });
           const status = statusFor(w);
           const at = ws + int(1, 6) * DAY + int(0, 23) * 3600_000;
           const text = memo(int(8, 18));
@@ -181,7 +181,7 @@ export async function seedTerm(store, opts = {}) {
             reviewedBy: graded ? ta.name : undefined, reviewedAt: graded ? iso(reviewedAt) : undefined, acceptedAI: false,
             why: status === 'faculty' ? pick(['low AI confidence', 'TA and AI differ by 2+', 'flagged']) : null,
             releasedAt: status === 'released' ? iso(reviewedAt) : undefined, rubricId: graded ? rubric.map((c) => c.id + ':' + c.name).join('|') : undefined,
-            case: null, checks: null, version: 1, rev: history.length, history,
+            case: null, checks: null, version: 1, rubricVer: RUBRIC_VERSION, rev: history.length, history,
           };
           if (key === 'w12-lab') {
             const pts = int(30, 69);

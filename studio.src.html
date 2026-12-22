@@ -865,6 +865,10 @@ body.ux-collapsible .bar .menu.ux-menu{display:inline-flex}
 .ux-crumb{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .ux-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0}
 .ux-facts>div{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.skl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0}
+.skl>div{border-left:4px solid var(--lime);padding:2px 0 2px 10px}
+.skl dt{font-size:14px;font-weight:700}.skl dd{margin:2px 0 0;font-size:15px}
+.sklbox{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .ux-facts .ux-goal{grid-column:1/-1;border-left:5px solid var(--lime)}
 .ux-facts dt{font-size:13px;font-weight:700;color:var(--muted)}.ux-facts dd{margin:2px 0 0;font-size:16px}
 .ux-facts .ux-goal dd{font-size:18px;font-weight:600;max-width:65ch}
@@ -914,7 +918,8 @@ function bootDesk(R,CTX){
 </script>
 <script>
 /* =================== course model =================== */
-const COMPS=[["critical","Critical thinking"],["design","Design thinking"],["computational","Computational thinking"],["systems","Systems thinking"],["creativity","Creativity"],["communication","Communication"],["aiconcepts","AI & analytics concepts"],["agentic","Agentic AI skills"],["responsible","Responsible AI"]];
+/*__SKILLS_JS__*/
+const COMPS=[["critical","Critical thinking"],["design","Critical design"],["computational","Computational thinking"],["systems","Systems thinking"],["creativity","Creativity"],["communication","Communication"],["aiconcepts","AI & analytics concepts"],["agentic","Agentic AI skills"],["responsible","Responsible AI"]];
 const CN=Object.fromEntries(COMPS);
 const AGENTIC=[["ag-tools","Design a tool an agent can call"],["ag-instructions","Write agent instructions and policy"],["ag-guardrails","Guardrails against injected instructions"],["ag-hitl","Human approval before consequential actions"],["ag-eval","Test sets: normal, edge, adversarial, refusal"],["ag-trace","Audit trails and reading traces"],["ag-cost","Measure cost and latency"],["ag-mcp","Connect an agent to data through MCP"]];
 const AGN=Object.fromEntries(AGENTIC);
@@ -926,26 +931,26 @@ const L=(w,t,comps,ag,read,build,reflect,due)=>({w,t,comps,ag,due,acts:[
   [w===12?"w12-lab":`w${w}-build`,w===12?"lab":"build",build,w===12?150:100,{}],
   [`w${w}-reflect`,"reflect",reflect,20,{}]]});
 const LESSONS=[
- L(1,"AI and analytics for business",["critical","aiconcepts","systems"],[],{id:"1d",n:"1.1",t:"AI and Analytics: The Map",more:["1a","1b","1c"]},"Classify five business systems: analytics, AI, automation or agent?","Where have you already met AI at work or in school?","Aug 30"),
- L(2,"Generative AI and prompting",["creativity","communication","aiconcepts"],[],{id:"2d",n:"2.1",t:"Prompting Basics: System and User Prompts",more:["3a"]},"Prompt Lab: improve one business prompt three times","Which change to your prompt made the biggest difference?","Sep 6"),
- L(3,"Inside large language models",["critical","computational","aiconcepts","responsible"],[],{id:"2a",n:"3.1",t:"Tokens, Context and Temperature",more:["2b","2e","2c"]},"Same task, two settings: compare and explain the difference","When would a company not want an LLM in the loop?","Sep 13"),
- L(4,"Descriptive analytics with an LLM",["critical","computational"],[],{id:"4a",n:"4.1",t:"Reconcile Before You Chart",more:["4c"]},"Control totals for your state, then an AI summary you checked","Describe a time a total fooled you.","Sep 20"),
- L(5,"Diagnostic analytics: asking why",["critical","systems","aiconcepts"],[],{id:"4b",n:"4.2",t:"Why Furniture Loses Money",more:["4d"]},"Lab: rebuild three charts, add a Profit KPI card, caption each one","Which 'why' question surprised you?","Sep 27"),
- L(6,"Predictive analytics: forecasting",["aiconcepts","critical","computational"],[],{id:"5a",n:"5.1",t:"Reading a Forecast"},"Forecast your state against its target","How confident should a VP be in your forecast?","Oct 4"),
- L(7,"Prescriptive analytics: what-if",["computational","design","systems"],[],{id:"5b",n:"5.2",t:"What-If: The Discount Cap",more:["5c"]},"Lab: predictive and prescriptive","Which assumption worries you most?","Oct 11"),
- L(8,"Building the dashboard",["design","computational","creativity"],[],{id:"6a",n:"6.1",t:"Design Before You Build",more:["6b","6c"]},"Dashboard lab: wireframe, build, then a 3 to 5 minute video","Who is your dashboard for, and what do they decide?","Oct 18"),
- L(9,"Storytelling for leadership",["communication","creativity","critical"],[],{id:"6d",n:"6.4",t:"Telling the Story to Leadership",more:["4c"]},"Write the one-page brief for your VP","What did you leave out of the story, and why?","Oct 25"),
- L(10,"Automating the workflow",["computational","systems","design"],["ag-tools"],{id:"3b",n:"7.1",t:"Tableau and Make: Who Does What",more:["3c"]},"Make lab: chart to AI report, with a check step","Where in the pipeline would you add a check?","Nov 1"),
- L(11,"Workflows vs agents",["agentic","aiconcepts","design"],["ag-tools","ag-instructions"],{id:"7a",n:"7.3",t:"Workflow or Agent?"},"Design brief: workflow or agent?","Where does your design need a person?","Nov 8"),
- L(12,"Guardrails and the human gate",["agentic","critical","responsible"],["ag-guardrails","ag-hitl"],{id:"7b",n:"7.4",t:"Guardrails and the Human Gate",more:["7d","7c"]},"Guardrail agent in Make, then the Discount Desk lab","Where did your judgment change the outcome?","Nov 15"),
- L(13,"Agents across the business",["agentic","systems","critical"],["ag-eval","ag-trace","ag-cost","ag-mcp"],{id:"9a",n:"8.1",t:"Agents Across the Business",more:["2c"]},"Pick a business function and build a test set for its agent","Which failure would hurt that function most?","Nov 22"),
- L(14,"Final project demo",["communication","creativity","agentic"],["ag-hitl","ag-eval"],{id:"8a",n:"9.1",t:"What a Strong Project Proves"},"Final project: brief your manager, then the Pricing Desk agent","What would you build next?","Dec 6")];
+ L(1,"AI and analytics for business",["critical","design","communication","aiconcepts","systems"],[],{id:"1d",n:"1.1",t:"AI and Analytics: The Map",more:["1a","1b","1c"]},"Classify five business systems: analytics, AI, automation or agent?","Where have you already met AI at work or in school?","Aug 30"),
+ L(2,"Prompt Engineering for Business",["critical","design","communication","creativity","aiconcepts"],[],{id:"2d",n:"2.1",t:"Prompt Engineering for Business",more:["3a"]},"Prompt Lab: improve one business prompt three times","Which change to your prompt made the biggest difference?","Sep 6"),
+ L(3,"Context Engineering for Business",["critical","design","communication","computational","aiconcepts","responsible"],[],{id:"2f",n:"3.5",t:"Context Engineering for Business",more:["2a","2b","2e","2c"]},"Build a context pack and test it: same question, before and after","When would a company not want an LLM in the loop?","Sep 13"),
+ L(4,"Descriptive analytics with an LLM",["critical","design","communication","computational"],[],{id:"4a",n:"4.1",t:"Reconcile Before You Chart",more:["4c"]},"Control totals for your state, then an AI summary you checked","Describe a time a total fooled you.","Sep 20"),
+ L(5,"Diagnostic analytics: asking why",["critical","design","communication","systems","aiconcepts"],[],{id:"4b",n:"4.2",t:"Why Furniture Loses Money",more:["4d"]},"Lab: rebuild three charts, add a Profit KPI card, caption each one","Which 'why' question surprised you?","Sep 27"),
+ L(6,"Predictive analytics: forecasting",["critical","design","communication","aiconcepts","computational"],[],{id:"5a",n:"5.1",t:"Reading a Forecast"},"Forecast your state against its target","How confident should a VP be in your forecast?","Oct 4"),
+ L(7,"Prescriptive analytics: what-if",["critical","design","communication","computational","systems"],[],{id:"5b",n:"5.2",t:"What-If: The Discount Cap",more:["5c"]},"Lab: predictive and prescriptive","Which assumption worries you most?","Oct 11"),
+ L(8,"Building the dashboard",["critical","design","communication","computational","creativity"],[],{id:"6a",n:"6.1",t:"Design Before You Build",more:["6b","6c"]},"Dashboard lab: wireframe, build, then a 3 to 5 minute video","Who is your dashboard for, and what do they decide?","Oct 18"),
+ L(9,"Tokonomics for Business",["critical","design","communication","computational","aiconcepts"],[],{id:"6e",n:"6.5",t:"Tokonomics for Business",more:["6d","4c"]},"Write a one-page AI cost brief for Finance","What did you leave out of the brief, and why?","Oct 25"),
+ L(10,"Automating the workflow",["critical","design","communication","computational","systems"],["ag-tools"],{id:"3b",n:"7.1",t:"Tableau and Make: Who Does What",more:["3c"]},"Make lab: chart to AI report, with a check step","Where in the pipeline would you add a check?","Nov 1"),
+ L(11,"Agentic AI for Business",["critical","design","communication","agentic","aiconcepts"],["ag-tools","ag-instructions"],{id:"7a",n:"7.3",t:"Agentic AI for Business: Workflow or Agent?"},"Design brief: workflow or agent?","Where does your design need a person?","Nov 8"),
+ L(12,"Guardrails and the human gate",["critical","design","communication","agentic","responsible"],["ag-guardrails","ag-hitl"],{id:"7b",n:"7.4",t:"Guardrails and the Human Gate",more:["7d","7c"]},"Guardrail agent in Make, then the Discount Desk lab","Where did your judgment change the outcome?","Nov 15"),
+ L(13,"Agents across the business",["critical","design","communication","agentic","systems"],["ag-eval","ag-trace","ag-cost","ag-mcp"],{id:"9a",n:"8.1",t:"Agents Across the Business",more:["2c"]},"Pick a business function and build a test set for its agent","Which failure would hurt that function most?","Nov 22"),
+ L(14,"Final project demo",["critical","design","communication","creativity","agentic"],["ag-hitl","ag-eval"],{id:"8a",n:"9.1",t:"What a Strong Project Proves"},"Final project: brief your manager, then the Pricing Desk agent","What would you build next?","Dec 6")];
 const LV=w=>LESSONS[w-1];
 /* What each activity allows. Defaults here; the instructor changes them in the Lesson planner (classroom server). */
 const AI_LABEL={ok:"AI OK",tutor:"AI tutor OK",disclose:"AI OK, disclose it",no:"No AI"},AI_CLS={ok:"ok",tutor:"ok",disclose:"lim",no:"no"};
 const ACT_DEFAULT={
- "w8-build":{steps:["Open the course workbook in Tableau Desktop.","Build the views your dashboard needs (Reading 6.3 lists them).","Add the filters and check the totals still match your control totals.","Publish to Tableau Public, or save the .twbx to OneDrive, and copy the link."],evidence:true},
- "w10-build":{steps:["Export the Tableau crosstab to Google Sheets.","In Make, build the scenario: Sheets to the AI model to a Google Doc.","Add a check step that stops the run if a total is missing.","Run it once and copy the link to the report it made."],evidence:true}};
+ "w8-build":{steps:["Open the course workbook in Tableau Desktop.","Sketch the screen for one reader and one decision. Show it to someone and note what you changed.","Build the views your dashboard needs (Reading 6.3 lists them).","Add the filters and check the totals still match your control totals.","Give each chart a headline, and write the main point in two sentences for someone who can't see the screen.","Publish to Tableau Public, or save the .twbx to OneDrive, and copy the link."],evidence:true},
+ "w10-build":{steps:["Export the Tableau crosstab to Google Sheets.","In Make, build the scenario: Sheets to the AI model to a Google Doc.","Add a check step that stops the run if a total is missing.","Remove a total on purpose and show that the run stops. Say which steps finished and which you can't be sure about.","Say how you'd run it again without sending the report twice.","Write a three-line incident note: what happened, who owns it, what happens next.","Put the total back, run it once and copy the link to the report it made."],evidence:true}};
 /* who can see a student's prompts, in plain words; follows the student's own choice in a real class */
 function promptVisibility(){const saved=LS.promptsSaved();
   const team=saved===false?"You chose not to save your prompts, so your instructor and TAs can't see them. They stay in this browser only.":"Your instructor and TAs can see the prompts you write in the Studio, so they can coach the class."+(saved===null?"":" You can change this on Account & AI key.");
@@ -978,9 +983,9 @@ function promptLimit(w){w=w||(ST.readFrom&&ST.readFrom.week)||ST.week||NOW;const
 
 
 /* rubrics for hybrid grading (criteria map to competencies) */
-const RUBRIC_W11=[{id:"c1",name:"Problem framing",comp:"critical",max:5,d:"States the business decision, the users and what counts as success."},
- {id:"c2",name:"Workflow vs agent choice",comp:"agentic",max:5,d:"Justifies the choice with the task's variability and risk; names the tools and the human gate."},
- {id:"c3",name:"Communication",comp:"communication",max:5,d:"Clear, specific, numbers traceable; a VP could act on it."}];
+const RUBRIC_W11=weekRubric(11);
+/* the three skills every week, on the week page and in the assignment */
+function skillLinesHTML(w){const R=weekRubric(w);return R?`<dl class="skl">${R.map(c=>`<div><dt>${esc(c.name)}</dt><dd>${esc(c.d)}</dd></div>`).join("")}</dl>`:"";}
 
 /* =================== tiny utilities =================== */
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1332,14 +1337,14 @@ function vHome(){const xp=myXP(),lv=level(xp),comps=myComps(),earned=BADGES.filt
    <section class="card"><div class="hd"><h3>Skills snapshot</h3><button class="link small" data-v="skills">All skills</button></div><div class="radar">${radar(comps,300)}</div></section>
   </div></div></details></div>`;}
 function actRow(l,a,i,next){let [id,type,t,xp,ex]=a;t=actSet(id).title||t;const done=!!ST.done[id];const isOpen=ST.opened[l.w]===id;
-  const sub=type==="read"?"Read":type==="practice"?(typeof LSETS!=="undefined"&&LSETS[l.w]?lsItems(l.w).length+" items, about 10 minutes":"1 question"):type==="lab"?"Lab":type==="build"?"Submit your work":"2–3 sentences";
+  const sub=type==="read"?"Read":type==="practice"?(typeof LSETS!=="undefined"&&LSETS[l.w]?lsItems(l.w).length+" items, about "+lsMinutes(l.w)+" minutes":"1 question"):type==="lab"?"Lab":type==="build"?"Submit your work":"2–3 sentences";
   const S=actSet(id),rule=actRule(id,type),ai=[AI_CLS[rule],type==="reflect"&&rule==="no"?"Your own words":AI_LABEL[rule]],phase=STEP_NAME[type];xp=actPoints(a);
   const label=done?(isOpen?"Close":type==="read"?"Read":"Review"):type==="read"?"Read":type==="practice"?"Start":type==="lab"?"Open lab":type==="build"?"Open":"Write";
   return `<div class="act ${done?"done":""} ${next?"next":""} ${isOpen?"open":""}"><span class="ic">${done?ICON_OK:`<span class="num">${i+1}</span>`}</span><span class="t"><b>${esc(t)}${next?' <span class="nextpill">Next</span>':""}</b><small><span class="phase">${phase}</span> · ${sub}${type==="read"&&ex.more&&ex.more.length?` + ${ex.more.length} more in the reader`:""}${done?" · done":""} <span class="airule ${ai[0]}">${ai[1]}</span>${S.maxPrompts?` <span class="airule lim" title="Tutor prompts allowed while you work on this">Tutor: ${S.maxPrompts} prompts</span>`:""}${S.note?`<span class="actnote">${esc(S.note)}</span>`:""}</small></span><span class="xp">+${xp} XP</span>
    <button class="btn sm ${done||!next?"alt":""}" data-open="${id}" aria-expanded="${isOpen}">${isOpen&&!done?"Close":label}</button></div>${isOpen?actPanel(l,a):""}`;}
 const ICON_OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 /* starters and live checks for written work: instant feedback, no grade */
-const STARTERS={reflect:["At first I thought…","The moment that changed my mind was…","I decided to… because…","Next time I would…"],build:["I built…","The link is…","One check I ran was…","AI helped me with…"]};
+const STARTERS={reflect:["At first I thought…","The moment that changed my mind was…","I decided to… because…","Next time I would…"],build:["I built…","I chose… over… because…","The link is…","One check I ran was…","AI helped me with…"]};
 const WCHECKS={reflect:[["A specific moment or number",/\d|“|"|\b(when|row|order|request|case|chart|total|step)\b/i],["What you decided",/\b(i|we)\s+(chose|decided|picked|changed|flagged|rejected|escalated|kept|checked|stopped|caught|questioned|overrode|trusted)\b|\bdecid/i],["What you would do next time",/next time|\bwould\b|\binstead\b|\blearn|\bwill\b/i],["At least 30 words",t=>words(t)>=30]],
  build:[["A link or file name",/https?:\/\/|\.(twbx|twb|pdf|xlsx|csv|docx|png|json)\b|tableau public|make\.com/i],["What you built",t=>words(t)>=20],["One check you ran",/check|verif|test|reconcil|compar|control total|match/i],["What is still unsure",/unsure|not sure|limit|risk|would test|next|didn.?t|missing/i]]};
 function words(t){return (String(t).trim().match(/\S+/g)||[]).length;}
@@ -1355,7 +1360,7 @@ function actPanel(l,a){const w=l.w;
   if(a[1]==="reflect"||a[1]==="build"){const k=a[0],kind=a[1],txt=ST.reflect[k]||"";
     const S=actSet(k),gs=(ST.gs||{})[k]||{},gc=(ST.gc||{})[k],gAtt=S.attempts||3;
     const guided=kind==="build"&&(S.steps||S.check||S.evidence)?`<div class="guided">${S.steps?`<p class="small"><b>Steps</b> <span class="soft">· do these in the tool, then come back</span></p><ol class="gsteps">${S.steps.map((x,j)=>`<li><label><input type="checkbox" data-gstep="${k}|${j}" ${gs[j]?"checked":""}> ${esc(x)}</label></li>`).join("")}</ol>`:""}${S.check?`<p class="small" style="margin-top:8px"><b>Check your result:</b> ${esc(S.check.q)}</p><div class="row"><input type="text" id="gans" aria-label="${esc(S.check.q)}" value="${gc?esc(gc.v):""}" ${gc&&(gc.ok||gc.tries>=gAtt)?"disabled":""} style="max-width:240px"><button class="btn sm alt" data-gcheck="${k}" ${gc&&(gc.ok||gc.tries>=gAtt)?"disabled":""}>Check</button></div><p class="small" aria-live="polite">${gc?(gc.ok?'<b class="ok">Correct.</b> That matches a finished worksheet.':gc.tries>=gAtt?'<b class="bad">Not this time.</b> Your TA will see your answer; explain what you found in your write-up.':`<b class="bad">Not quite.</b> Recheck the steps. ${gAtt-gc.tries} ${gAtt-gc.tries===1?"try":"tries"} left.`):""}</p>`:""}${S.evidence?`<label class="small" for="gev" style="display:block;margin-top:8px"><b>Link to your work</b> (Tableau Public, OneDrive or Google Drive). Links instead of uploads keep the course free.</label><input type="url" id="gev" placeholder="https://" value="${esc((ST.gev||{})[k]||"")}" style="width:100%">`:""}</div>`:"";
-    return `<div class="panel inl">${S.task?`<p class="task">${esc(S.task)}</p>`:""}${guided}<p class="small soft">${kind==="build"?(guided?"Then say what you did and what you checked.":"Paste a link and say what you did."):"Two or three sentences in your own words."} Tap a starter to begin.</p>
+    return `<div class="panel inl">${S.task?`<p class="task">${esc(S.task)}</p>`:""}${guided}${kind==="build"?`<div class="sklbox"><p class="small"><b>Your work must show</b> <span class="soft">· graded on these three, 5 points each</span></p>${skillLinesHTML(w)}</div>`:""}<p class="small soft">${kind==="build"?(guided?"Then say what you did and what you checked.":"Paste a link and say what you did."):"Two or three sentences in your own words."} Tap a starter to begin.</p>
      <div class="starters">${STARTERS[kind].map(s=>`<button class="chip" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div>
      <textarea id="txt" data-kind="${kind}" aria-label="${esc(a[2])}">${esc(txt)}</textarea>
      <div class="wcheck"><span class="tiny soft" id="wc">${words(txt)} words</span><ul id="wchecks" aria-live="polite">${checksHTML(kind,txt)}</ul></div>
@@ -1363,7 +1368,7 @@ function actPanel(l,a){const w=l.w;
      <div class="row"><button class="btn" data-savetxt="${k}">${kind==="build"?"Submit":"Save reflection"}</button>${sampleOK&&kind==="reflect"?`<button class="btn alt" data-wfb="${k}">Ask AI for one tip</button>`:""}</div><p class="small" id="wfb" aria-live="polite">${ST.wfb&&ST.wfb[k]?esc(ST.wfb[k]):""}</p></div>`;}
   return "";}
 function weekDone(w){const l=LV(w);if(weekProgress(w)<1)return "";const n=LESSONS.find(x=>x.w===w+1);
-  return `<section class="card wdone"><div class="burst" aria-hidden="true">★</div><div><h3>Week ${w} done</h3><p class="small">You practiced ${l.comps.map(k=>esc(CN[k])).join(" and ")}. Your skills chart moved.</p>
+  return `<section class="card wdone"><div class="burst" aria-hidden="true">★</div><div><h3>Week ${w} done</h3><p class="small">You practiced ${esc(l.comps.map(k=>CN[k]).join(", ").replace(/, ([^,]*)$/," and $1"))}. Your skills chart moved.</p>
    <div class="row">${n?`<button class="btn sm" data-go='{"view":"week","week":${w+1}}'>Preview week ${w+1}</button>`:""}<button class="btn sm alt" data-v="skills">See my skills</button><button class="btn sm alt" data-v="practice">Practice more</button></div></div></section>`;}
 function vWeek(){const w=ST.week||NOW,l=LV(w);const nextI=l.acts.findIndex(a=>!ST.done[a[0]]);
   return `<div class="page"><div style="display:flex;flex-direction:column;gap:8px"><span class="soft small">Week ${w} of 14 · due ${l.due}</span><h2 style="font-size:26px">${esc(l.t)}</h2>
@@ -1428,11 +1433,7 @@ function qList(){const f=(ST.qf=ST.qf||{sec:"all",ta:"all",sort:"conf",q:"",todo
   let l=ST.queue.filter(s=>(f.sec==="all"||qSection(s)===f.sec)&&(f.ta==="all"||qTA(s)===f.ta)&&(!f.todo||s.status==="ai_suggested"));
   const by={conf:(a,b)=>qMinConf(a)-qMinConf(b),name:(a,b)=>a.name.localeCompare(b.name),date:(a,b)=>a.submittedAt.localeCompare(b.submittedAt)||a.id.localeCompare(b.id)}[f.sort]||(()=>0);
   return l.slice().sort(by);}
-function qChips(sel){const out=[];const RUB=sel.rubric||RUBRIC_W11;if(RUB!==RUBRIC_W11){RUB.forEach(c=>{const x=sel.crit.find(y=>y.id===c.id);const v=sel.ta?sel.ta[c.id]:(x.ai??3);out.push(v>=4?[c.name+" ✓","Strong on "+c.name.toLowerCase()+": "+c.d.charAt(0).toLowerCase()+c.d.slice(1)]:[c.name+" ↑","Next time, work on "+c.name.toLowerCase()+": "+c.d.charAt(0).toLowerCase()+c.d.slice(1)]);});out.push(["Quote evidence","Point to the exact numbers or lines that support each claim."],["Say what is uncertain","Name one thing the data can't tell you yet."]);return out;}RUBRIC_W11.forEach(c=>{const x=sel.crit.find(y=>y.id===c.id);const v=sel.ta?sel.ta[c.id]:x.ai;
-    if(v>=4)out.push([c.name+" ✓",{c1:"You name the decision, the users and what success looks like.",c2:"Your workflow-or-agent choice is justified by the task's variability and risk.",c3:"Clear and specific; a VP could act on this."}[c.id]]);
-    else out.push([c.name+" ↑",{c1:"Name the business decision, who uses it, and how you'll know it worked.",c2:"Say why a workflow or an agent fits, name the tools, and where a person approves.",c3:"Tighten the writing and make every number traceable to its source."}[c.id]]);});
-  out.push(["Quote evidence","Point to the exact line in your brief that supports each choice."],["Add a test set","Add a small test set: normal, edge and adversarial requests."],["Human gate","Say who approves before anything goes out."]);
-  return out;}
+function qChips(sel){const out=[];const RUB=sel.rubric||RUBRIC_W11;RUB.forEach(c=>{const x=sel.crit.find(y=>y.id===c.id);const v=sel.ta?sel.ta[c.id]:(x.ai??3);out.push(v>=4?[c.name+" ✓","Strong on "+c.name.toLowerCase()+". The goal was: "+c.d.charAt(0).toLowerCase()+c.d.slice(1)]:[c.name+" ↑","Next time, work on "+c.name.toLowerCase()+": "+c.d.charAt(0).toLowerCase()+c.d.slice(1)]);});out.push(["Quote evidence","Point to the exact numbers or lines that support each claim."],["Say what is uncertain","Name one thing the data can't tell you yet."]);return out;}
 function vQueue(){const all=ST.queue;const f=(ST.qf=ST.qf||{sec:"all",ta:"all",sort:"conf",q:"",todo:false});const list=qList();
   const sel=list.find(s=>s.id===ST.sel)||list.find(s=>s.status==="ai_suggested")||list[0]||all[0];ST.sel=sel.id;const route=routeToFaculty(sel);const open=sel.status==="ai_suggested";const RUB=sel.rubric||RUBRIC_W11;
   const stat=s=>s.status==="ai_suggested"?(s.noAI?'<span class="chip">Submitted</span>':'<span class="chip">AI first pass</span>'):s.status==="faculty"?'<span class="chip" style="border-color:var(--warn);color:var(--warn)">With faculty</span>':'<span class="chip" style="border-color:var(--gain);color:var(--gain)">Reviewed</span>';
@@ -1451,7 +1452,7 @@ function vQueue(){const all=ST.queue;const f=(ST.qf=ST.qf||{sec:"all",ta:"all",s
    ${sel.flags.length?`<div class="note"><b>Flag:</b> ${esc(sel.flags.join("; "))}. A flag means look closer, not guilty.</div>`:""}
    ${open&&qHigh(sel)?`<div class="qhigh"><span class="small"><b>High confidence.</b> Every criterion is at ${Math.round(Q_CHECK*100)}% or more and nothing is flagged.</span><button class="btn sm" id="acceptAI">Accept AI scores</button></div>`:""}
    <div><div class="crit" style="font-size:13px;color:var(--muted);font-weight:600"><span>Criterion and AI evidence</span><span>AI suggests</span><span>Your score</span></div>
-   ${RUB.map(c=>{const x=sel.crit.find(y=>y.id===c.id);const v=sel.ta?sel.ta[c.id]:(x.ai??3);const low=x.ai!=null&&x.conf<Q_CHECK;return `<div class="crit ${low?"lowc":""}"><div><b>${esc(c.name)}</b> <span class="tiny soft">(${esc(CN[c.comp])})</span><div class="tiny soft">${esc(c.d)}</div>${x.evidence?`<q>${esc(x.evidence)}</q>`:""}</div>
+   ${RUB.map(c=>{const x=sel.crit.find(y=>y.id===c.id);const v=sel.ta?sel.ta[c.id]:(x.ai??3);const low=x.ai!=null&&x.conf<Q_CHECK;return `<div class="crit ${low?"lowc":""}"><div><b>${esc(c.name)}</b>${CN[c.comp]&&CN[c.comp]!==c.name?` <span class="tiny soft">(${esc(CN[c.comp])})</span>`:""}<div class="tiny soft">${esc(c.d)}</div>${x.evidence?`<q>${esc(x.evidence)}</q>`:""}</div>
      <div>${x.ai==null?`<span class="small soft">No AI pass yet</span>`:`<b>${x.ai} / ${c.max}</b><div class="conf ${low?"amber":"soft"}">confidence ${Math.round(x.conf*100)}%${low?"<br>check this one":""}</div>`}</div>
      <div><input type="number" min="${c.min??1}" max="${c.max}" value="${v}" data-score="${c.id}" aria-label="Your score for ${esc(c.name)}" ${open?"":"disabled"}></div></div>`;}).join("")}</div>
    ${open?`<div class="fchips" role="group" aria-label="Feedback snippets"><span class="tiny soft">Tap to add:</span>${qChips(sel).map(([l,t],i)=>`<button type="button" class="fchip" data-fchip="${i}" title="${esc(t)}">${esc(l)}</button>`).join("")}</div>`:""}

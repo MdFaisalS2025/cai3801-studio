@@ -3,7 +3,7 @@
 
 export const COMPETENCIES = Object.freeze([
   { id: 'critical', name: 'Critical thinking' },
-  { id: 'design', name: 'Design thinking' },
+  { id: 'design', name: 'Critical design' },
   { id: 'computational', name: 'Computational thinking' },
   { id: 'creativity', name: 'Creativity' },
   { id: 'communication', name: 'Communication' },

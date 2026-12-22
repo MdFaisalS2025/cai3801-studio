@@ -15,10 +15,10 @@ const { LSETS, PROMPT_LIBRARY, MISSIONS } = box;
 const SKILLS = ["critical", "design", "computational", "systems", "creativity", "communication", "aiconcepts", "agentic", "responsible"];
 const PARTS = ["task", "context", "refs", "format", "rules"];
 
-test("every week 1 to 14 has a practice set of 5 to 8 items", () => {
+test("every week 1 to 14 has a practice set of 5 to 10 items", () => {
   for (let w = 1; w <= 14; w++) {
     assert.ok(LSETS[w], "week " + w);
-    assert.ok(LSETS[w].length >= 5 && LSETS[w].length <= 8, `week ${w} has ${LSETS[w].length}`);
+    assert.ok(LSETS[w].length >= 5 && LSETS[w].length <= 10, `week ${w} has ${LSETS[w].length}`);
   }
 });
 
@@ -74,8 +74,8 @@ test("Hold back a year: the answer key agrees with the evidence table", () => {
   const it = LSETS[6].find((x) => x.id === "w6-holdout");
   assert.ok(it, "the Week 6 activity exists");
   // appended after Dot's item, so saved answers for items 1 to 7 keep their keys
-  assert.equal(LSETS[6].indexOf(it), LSETS[6].length - 1);
-  assert.equal(LSETS[6][LSETS[6].length - 2].k, "teach");
+  assert.equal(LSETS[6].indexOf(it), 7);
+  assert.equal(LSETS[6][6].k, "teach");
   const row = (re) => it.table.rows.find((r) => re.test(r[0]));
   const naive = row(/naive/i), A = row(/Model A/), B = row(/Model B/);
   const fit = (r) => money(r[1]), held = (r) => money(r[2]);
@@ -93,9 +93,9 @@ test("Hold back a year: the answer key agrees with the evidence table", () => {
 });
 
 test("Week 10 recovers the existing draft after an unconfirmed write", () => {
-  const activity = LSETS[10].at(-1);
+  const activity = LSETS[10][7];
   assert.equal(activity.id, "w10-confirm-before-retry");
-  assert.equal(LSETS[10].at(-2).k, "teach");
+  assert.equal(LSETS[10][6].k, "teach");
   assert.equal(activity.table.rows.find(([step]) => step === "Look up W10-014")[1], "One matching draft found");
   assert.equal(activity.calc.n.v, 2);
   assert.match(activity.o[activity.a], /Verify the existing draft/);
@@ -138,4 +138,53 @@ test("tools are moved to the week that teaches them", () => {
 
 test("no em dashes in the content", () => {
   assert.ok(!/—/.test(src));
+});
+
+// The professor's four topics, and three skills in every week's lesson, assignment and rubric.
+const { WEEK_SKILLS, weekRubric } = require("../core/week-skills.js");
+const CORE3 = ["critical", "design", "communication"];
+const shell = fs.readFileSync(path.join(__dirname, "..", "studio.src.html"), "utf8");
+const weekLine = (w) => shell.split(/\r?\n/).find((l) => l.startsWith(` L(${w},"`));
+
+test("the four named topics are weeks 2, 3, 9 and 11, each with a reading of that name", () => {
+  const topics = { 2: ["Prompt Engineering for Business", "2d"], 3: ["Context Engineering for Business", "2f"], 9: ["Tokonomics for Business", "6e"], 11: ["Agentic AI for Business", "7a"] };
+  const comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
+  for (const [w, [title, id]] of Object.entries(topics)) {
+    assert.ok(weekLine(w).startsWith(` L(${w},"${title}"`), "week " + w);
+    assert.ok(weekLine(w).includes(`{id:"${id}"`), "week " + w + " opens its topic reading");
+    assert.ok(comp.includes(`"${id}":{t:"${title}`), id);
+  }
+});
+
+test("every week has critical thinking, critical design and communication in its lesson, assignment and rubric", () => {
+  for (let w = 1; w <= 14; w++) {
+    const tags = JSON.parse(weekLine(w).match(/",(\[[^\]]*\])/)[1]);
+    for (const k of CORE3) {
+      assert.ok(tags.includes(k), `week ${w} is tagged ${k}`);
+      assert.ok(LSETS[w].some((it) => it.s === k), `week ${w} practice has a ${k} item`);
+    }
+    assert.ok(WEEK_SKILLS[w].length === 3 && WEEK_SKILLS[w].every((t) => t.length > 30), "week " + w);
+    assert.deepEqual(weekRubric(w).map((c) => [c.comp, c.max]), CORE3.map((k) => [k, 5]));
+  }
+});
+
+test("the Tokonomics answers follow from the practice prices", () => {
+  const run = (i, o) => (i * 0.8 + o * 3.2) / 1e6;
+  const [perRun, perUsable] = LSETS[9].filter((it) => it.k === "blank" && it.n);
+  assert.ok(Math.abs(run(3000, 600) - perRun.n.v) < 1e-9);
+  assert.ok(Math.abs(run(12000, 1000) / 0.8 - perUsable.n.v) < 1e-9);
+  assert.equal((run(3000, 600) / 0.78).toFixed(4), "0.0055");
+  assert.equal(Math.round(run(12000, 1000) * 5000), 64);
+  assert.equal(Math.round(run(3000, 600) * 5000), 22);
+});
+
+test("every reading can be opened by its link and earns reading minutes", () => {
+  const comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "..", "platform", "backend", "classroom", "app.js"), "utf8");
+  const units = comp.slice(comp.indexOf("const UNITS=["), comp.indexOf("const R={"));
+  const ids = [...units.matchAll(/r:\[([^\]]*)\]/g)].flatMap((m) => JSON.parse(`[${m[1]}]`));
+  const link = new RegExp(comp.match(/const m=\/(\^#r-.*?\$)\/\.exec/)[1]);
+  const read = new RegExp(app.match(/\/(\^r-\[1-9\].*?\$)\/\.test\(e\.object\)/)[1]);
+  assert.ok(ids.includes("2f") && ids.includes("6e"));
+  for (const id of ids) { assert.match("#r-" + id, link); assert.match("r-" + id, read); }
 });

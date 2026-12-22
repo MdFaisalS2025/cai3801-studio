@@ -58,7 +58,7 @@ test('badges for competency milestones and agentic skills', () => {
   const names = b.map((x) => x.name);
   assert.ok(names.includes('Proficient: Critical thinking'));
   assert.ok(names.includes('Advanced: Critical thinking'));
-  assert.ok(names.includes('Proficient: Design thinking'));
+  assert.ok(names.includes('Proficient: Critical design'));
   assert.ok(!names.some((n) => n.includes('Agentic AI skills')));
   assert.ok(names.includes('Guardrail Builder'));
   assert.ok(names.includes('Human in the Loop'));

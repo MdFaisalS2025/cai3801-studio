@@ -92,9 +92,9 @@ function getModelPref(p){try{return localStorage.getItem(modelSlot(p))||"";}catc
 function setModelPref(m,p){try{if(m)localStorage.setItem(modelSlot(p),m);else localStorage.removeItem(modelSlot(p));}catch(e){}}
 function aiError(p,status,j){const P=PROVIDERS[p]||{short:"The AI"};const e=j&&j.error;const msg=(typeof e==="string"?e:(e&&e.message))||(j&&j.message)||"";
   if(status===429)return {code:"rate_limited",message:p==="gemini"?"Your free Gemini limit is used up for now. It resets daily at midnight Pacific time.":"You've hit "+P.short+"'s rate limit. Wait a minute and try again."};
-  if(status===401||status===403||(status===400&&/api[ _-]?key/i.test(msg)))return {code:"bad_key",message:P.short+" didn't accept that key. Check it on the AI key page."};
+  if(status===401||status===403||(status===400&&/api[ _-]?key/i.test(msg)))return {code:"bad_key",message:P.short+" didn't accept that key. Check it on the Account page."};
   if(status===402||/credit|balance|billing|quota/i.test(msg))return {code:"no_credit",message:P.short+" says this account has no credit left. Add credit there, or pick a free option such as Gemini, Groq or an OpenRouter :free model."};
-  if(status===404||/model/i.test(msg)&&status===400)return {code:"bad_model",message:P.short+" couldn't use that model. Pick another one on the AI key page."};
+  if(status===404||/model/i.test(msg)&&status===400)return {code:"bad_model",message:P.short+" couldn't use that model. Pick another one on the Account page."};
   return {code:"upstream_error",message:msg||(P.short+" error "+status)};}
 function authHeaders(p,key){if(p==="gemini")return {"x-goog-api-key":key};
   if(p==="anthropic")return {"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"};
@@ -138,7 +138,7 @@ async function postJSON(p,url,key,body,signal){const P=PROVIDERS[p];let r;
 async function byokChat(input,opts,connection){
   opts=opts||{};const p=connection?.provider||AI.vendor||getProvider(),P=PROVIDERS[p];
   const {key,model,base}=connection||{key:getKey(p),model:AI.model,base:providerBase(p)};
-  if(!key&&p!=="custom")throw {code:"no_key",message:"Add your AI key on the AI key page."};
+  if(!key&&p!=="custom")throw {code:"no_key",message:"Add your AI key on the Account page."};
   const msgs=toMessages(input),temp=opts.json?0:0.4;let text="",truncated=false,blocked=false;
   if(P.kind==="gemini"){const {sys,rest}=splitSystem(msgs);
     const body={contents:rest.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]}))};

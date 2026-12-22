@@ -16,8 +16,8 @@ if(SRV)(function(){
 
   /* ---- who you are, and a clean state for this account ---- */
   PERSONAS[ROLE].name=U.name;PERSONAS[ROLE].ini=U.name.split(/\s+/).map(w=>w[0]||"").join("").slice(0,2).toUpperCase();
-  if(ROLE!=="student")PERSONAS[ROLE].nav.splice(1,0,["roster","Roster & access","cohort"]);
-  TITLES.roster="Roster & access";
+  if(ROLE!=="student")PERSONAS[ROLE].nav.splice(1,0,["roster",ROLE==="ta"?"My students":"Roster & invitations","cohort"]);
+  TITLES.roster=ROLE==="ta"?"My students":"Roster & invitations";
   const VIEWS=new Set(PERSONAS[ROLE].nav.map(n=>n[0]).concat(ROLE==="student"?["prompt","trainer","agent","role","verify","lab","week","build","myprompts","myactivity","library","review"]:[]));
   ST=Object.assign({view:PERSONAS[ROLE].nav[0][0],week:NOW,done:{},quiz:{},reflect:{},events:[],queue:[],settings:{llm:"server",mcp:{}},opened:{},sel:null,seenStart:false},SRV.state.studio||{},{persona:ROLE,seeded:true,queueV2:1,queue:[]});
   if(!VIEWS.has(ST.view)&&ST.view!=="tutor")ST.view=PERSONAS[ROLE].nav[0][0];
@@ -119,7 +119,7 @@ if(SRV)(function(){
   async function loadQueue(key){const f=qFilters();QS.loading=true;
     const qs=new URLSearchParams({limit:String(QS.limit),cursor:String(QS.cursor),sort:f.sort,status:f.status});
     if(f.sec!=="all")qs.set("section",f.sec);if(f.ta!=="all")qs.set("ta",f.ta);if(f.week!=="all")qs.set("week",f.week);if(String(f.q||"").trim())qs.set("q",String(f.q).trim());
-    const r=await call("GET","/class/queue?"+qs);QS.loading=false;if(!r){QS.key=key;if(ST.view==="queue")render();return;}
+    const r=await call("GET","/class/queue?"+qs);QS.loading=false;QS.failed=!r;if(!r){QS.key=key;if(ST.view==="queue")render();return;}
     if(SRV.snapshot&&r.rubrics)SRV.snapshot.rubrics=r.rubrics;
     // a submission already open with its full record keeps it, unless it changed on the server
     const open=ST.queue.find(q=>q.id===ST.sel&&q._full);
@@ -168,7 +168,7 @@ SUBMISSION:
     if(AI.provider==="byok"){if(m)m.textContent="Asking "+AI.label+" for a first pass…";
       try{const s=await getSample();body={json:await s.json(firstPassPrompt(sel.rubric,sel.text),{modelTier:"quick"})};}
       catch(err){btn.disabled=false;if(m)m.textContent=(err&&err.message)||"The AI didn't answer. You can grade without it.";return;}}
-    else if(!SRV.ai){btn.disabled=false;toast("Add your AI key on the AI key page first.");go("aikey");return;}
+    else if(!SRV.ai){btn.disabled=false;toast("Add your AI key on the Account page first.");go("aikey");return;}
     else if(m)m.textContent="Asking the course AI for a first pass…";
     const r=await post(`/subs/${encodeURIComponent(sel.id)}/ai`,body);btn.disabled=false;if(!r){if(m)m.textContent="The AI didn't answer. You can grade without it.";return;}
     Object.assign(sel,subToQ(r.sub));sel.comment=$("#fb")?$("#fb").value:sel.comment;render();toast("AI first pass ready. Check every score.");}
@@ -203,18 +203,25 @@ SUBMISSION:
     const opt=(v,cur,lab,n)=>`<option value="${esc(String(v))}" ${String(v)===String(cur)?"selected":""}>${esc(lab)}${n!=null?" ("+n+")":""}</option>`;
     const secs=Q_SECTIONS.filter(x=>!mine||mine.includes(x)),sum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
     const weeks=Array.from({length:14},(_,i)=>i+1).filter(w=>w<=NOW||C.week[w]);
+    const names={sec:f.sec!=="all"&&"Section "+f.sec,ta:f.ta!=="all"&&"TA: "+f.ta,week:f.week!=="all"&&"Week "+f.week,status:f.status!=="all"&&({todo:"To review",faculty:"With faculty",released:"Released",appeal:"Review requested"})[f.status]};
+    const on=Object.entries(names).filter(x=>x[1]);
     return `<div class="qbar">
+   <label class="small grow">Find a student<input type="search" id="qsearch" placeholder="Student name" value="${esc(f.q||"")}" autocomplete="off"></label>
+   <button class="btn sm alt" data-qfilters aria-expanded="${!!QS.open}" aria-controls="qfilters">Filters${on.length?` (${on.length})`:""}</button>
+   ${on.length?`<span class="qon">${on.map(([k,l])=>`<button class="chip" data-qclear="${k}" aria-label="Remove filter: ${esc(l)}">${esc(l)} <span aria-hidden="true">×</span></button>`).join("")}</span>`:""}
+   <fieldset id="qfilters" class="qfilters" ${QS.open?"":"hidden"}><legend class="sr-only">Filters</legend>
+   <label class="small">Status<select data-qf="status">${[["all","All work"],["todo","To review"],["faculty","With faculty"],["released","Released"],["appeal","Review requested"]].map(([v,l])=>opt(v,f.status,l,C.status[v]||0)).join("")}</select></label>
+   <label class="small">Week<select data-qf="week">${opt("all",f.week,"All weeks",sum(C.week))}${weeks.map(w=>opt(w,f.week,"Week "+w,C.week[w]||0)).join("")}</select></label>
    <label class="small">Section<select data-qf="sec">${opt("all",f.sec,mine?"My sections":"All sections",sum(C.section))}${secs.map(s=>opt(s,f.sec,"Section "+s,C.section[s]||0)).join("")}</select></label>
    <label class="small">TA<select data-qf="ta">${opt("all",f.ta,"All TAs")}${Object.keys(Q_TAS).map(t=>opt(t,f.ta,t)).join("")}</select></label>
-   <label class="small">Week<select data-qf="week">${opt("all",f.week,"All weeks",sum(C.week))}${weeks.map(w=>opt(w,f.week,"Week "+w,C.week[w]||0)).join("")}</select></label>
-   <label class="small">Status<select data-qf="status">${[["all","All work"],["todo","To review"],["faculty","With faculty"],["released","Released"],["appeal","Review requested"]].map(([v,l])=>opt(v,f.status,l,C.status[v]||0)).join("")}</select></label>
-   <label class="small">Sort<select data-qf="sort">${opt("conf",f.sort,"Lowest AI confidence first")}${opt("date",f.sort,"Submitted, oldest first")}${opt("name",f.sort,"Student name")}</select></label>
-   <label class="small grow">Search<input type="search" id="qsearch" placeholder="Student name" value="${esc(f.q||"")}" autocomplete="off"></label></div>`;}
-  function qHead(){const D=QS.data,c=D.counts.scope,a=D.total?(+D.cursor+1):0,b=+D.cursor+D.items.length;
-    return `<p class="soft" style="margin-top:-12px" role="status">Weekly submissions · ${c.reviewed} of ${c.total} reviewed · ${c.high} high-confidence waiting · ${QS.loading?"Loading…":`showing ${a}–${b} of ${D.total}`}</p>`;}
+   <label class="small">Sort<select data-qf="sort">${opt("conf",f.sort,"Lowest AI confidence first")}${opt("date",f.sort,"Submitted, oldest first")}${opt("name",f.sort,"Student name")}</select></label></fieldset></div>`;}
+  function qHead(){const D=QS.data,c=D.counts.scope,n=Math.max(0,c.total-c.reviewed);
+    return `<p class="qhead" role="status"><b>${n} to review</b> <span class="small soft">${QS.loading?"Loading…":`${c.reviewed} of ${c.total} reviewed${D.total!==n?` · ${D.total} match your filters`:""}`}</span></p>`;}
+  const qFailed=()=>`<section class="card" role="alert"><p><b>The queue didn't load.</b> Nothing you graded was lost. Check your connection, then try again.</p><button class="btn sm" data-qretry>Try again</button></section>`;
   function qPager(){const D=QS.data;if(!D||(D.nextCursor==null&&D.prevCursor==null))return "";
     return `<div class="row qpager" style="margin-top:8px"><button class="btn sm alt" data-qpage="prev" ${D.prevCursor==null?"disabled":""}>Previous</button><span class="small">${+D.cursor+1}–${+D.cursor+D.items.length} of ${D.total}</span><button class="btn sm alt" data-qpage="next" ${D.nextCursor==null?"disabled":""}>Next</button></div>`;}
   const _vQ=vQueue;vQueue=function(){const key=qKey();if(QS.key!==key&&!QS.loading)loadQueue(key);
+    if(QS.failed&&!QS.loading)return `<div class="page"><h2>Grading queue</h2>${qFailed()}</div>`;
     if(!QS.data)return `<div class="page"><h2>Grading queue</h2><section class="card"><p class="soft" role="status">Loading the queue…</p></section></div>`;
     if(!QS.data.counts.scope.total)return `<div class="page"><h2>Grading queue</h2><section class="card"><p>No submissions yet. When students submit their weekly work, it shows up here.</p><button class="btn sm alt" data-srefresh>Check again</button></section></div>`;
     if(!ST.queue.length)return `<div class="page"><h2>Grading queue</h2>${qHead()}${qBar()}<section class="card"><p class="small soft">No submissions match these filters.</p>${qPager()}</section></div>`;
@@ -222,7 +229,7 @@ SUBMISSION:
       .replace('<p class="small soft" id="qnone" hidden>No names match.</p></div>',m=>m.replace("</div>",qPager()+"</div>"));
     /* Graded work arrives without its text (keeps the class data small); fetch it when opened. */
     const sel=ST.queue.find(s=>s.id===ST.sel);
-    if(sel&&sel.text==null)h=h.replace('<div class="work"></div>','<div class="work soft">Loading the submission…</div>');
+    if(sel&&sel.text==null)h=h.replace('<div class="work"></div>',sel._failed?'<div class="work soft">This submission didn\'t load. <button class="btn sm alt" data-qretry>Try again</button></div>':'<div class="work soft">Loading the submission…</div>');
     // Opening a submission fetches its full record: text, lab case and checks, history and revision.
     if(sel&&!sel._full&&!sel._loading&&!sel._failed){sel._loading=true;call("GET",`/subs/${encodeURIComponent(sel.id)}`).then(r=>{sel._loading=false;if(!r){sel._failed=true;staleQueue();return;}if(r){const keep={comment:sel.comment};Object.assign(sel,subToQ(r.sub),sel.status==="released"?{}:keep,{_full:true});if(ST.view==="queue")render();}});}
     if(sel)h=h.replace(/<div class="work( soft)?">/,m=>labEvidence(sel)+m);
@@ -232,7 +239,7 @@ SUBMISSION:
   /* ---- sidebar: sign out instead of switching personas, no demo tour ---- */
   const _side=sideNav;sideNav=function(){return _side().replace(/<button class="nv" data-act="tour">[\s\S]*?<\/button>/,"").replace(/<button class="nv" data-act="switch">([\s\S]*?)<span>Switch persona<\/span><\/button>/,'<button class="nv" data-act="signout">$1<span>Sign out</span></button>');};
 
-  /* ---- Roster & access (TAs and faculty) ---- */
+  /* ---- Roster & invitations (faculty), My students (TAs) ---- */
   const isFac=ROLE==="faculty";
   let rosterQuery="",rosterPage=0;
   function vRoster(){const S=SRV.snapshot||{students:[],staff:[],class:SRV.class,resets:[],reports:[]};const C=S.class;const joinURL=location.origin+"/join/"+C.joinCode;
@@ -246,37 +253,43 @@ SUBMISSION:
     rosterPage=Math.min(rosterPage,pages-1);
     const list=matches.slice(rosterPage*pageSize,(rosterPage+1)*pageSize);
     const resets=S.resets||[],reports=S.reports||[];
-    return `<div class="page"><h2>Roster &amp; access</h2><p class="soft lede">${esc(C.name)} · ${esc(C.term)} · week ${C.now} of 14 · ${S.students.filter(s=>!s.disabled).length} students in ${secs.length} section${secs.length>1?"s":""}</p>
-    ${resets.length?`<section class="card" style="border-color:var(--gold)"><h3>Password reset requests (${resets.length})</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Email</th><th>Section</th><th>Asked</th><th></th></tr>${resets.map(r=>`<tr><td>${esc(r.name)}</td><td class="small">${esc(r.email)}</td><td>${esc(r.section||"–")}</td><td class="small">${esc(new Date(r.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}</td><td class="n"><button class="btn sm" data-rreset="${esc(r.userId)}">Make link</button></td></tr>`).join("")}</table></div><p class="tiny soft">Send the link privately (USF email or a Canvas message). It works once and lasts 48 hours.</p><div id="rout2"></div></section>`:""}
-    ${isFac&&reports.length?`<section class="card"><h3>Problem reports (${reports.length})</h3><ul class="small" style="padding-left:18px">${reports.map(r=>`<li style="margin-bottom:8px"><b>${esc(r.name)}</b> <span class="soft">(${esc(r.role)}, ${esc(r.view||"")}, ${esc(String(r.at).slice(0,10))})</span><br>${esc(r.text)} <button class="link small" data-repdone="${esc(r.id)}">Mark fixed</button></li>`).join("")}</ul></section>`:""}
-    <div class="grid2"><section class="card"><h3>Class code</h3><p style="font:700 32px/1 var(--mono,monospace);letter-spacing:.08em;margin:6px 0">${esc(C.joinCode)}</p>
+    const nHelp=resets.length+(isFac?reports.length:0);
+    const TABS=[["students","Students",0],["invites","Invitations",0],["support","Support requests",nHelp],["data",isFac?"Exports and settings":"Exports",0]];
+    const tab=TABS.some(x=>x[0]===ST.rtab)?ST.rtab:"students",on=k=>tab===k?"":"hidden";
+    return `<div class="page"><h2>${esc(TITLES.roster)}</h2><p class="soft lede">${esc(C.name)} · ${esc(C.term)} · week ${C.now} of 14 · ${S.students.filter(s=>!s.disabled).length} students in ${secs.length} section${secs.length>1?"s":""}</p>
+    <div class="rtabs" role="group" aria-label="${esc(TITLES.roster)} sections">${TABS.map(([k,l,n])=>`<button class="btn sm ${tab===k?"":"alt"}" data-rtab="${k}" aria-pressed="${tab===k}">${l}${n?` (${n})`:""}</button>`).join("")}</div>
+    <div class="rpane" ${on("support")}>${nHelp?"":`<section class="card"><p>No open requests. Password resets${isFac?" and problem reports":""} show up here.</p></section>`}
+    ${resets.length?`<section class="card" style="border-color:var(--gold)"><h3>Password reset requests (${resets.length})</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Email</th><th>Section</th><th>Asked</th><th></th></tr>${resets.map(r=>`<tr><td>${esc(r.name)}</td><td class="small">${esc(r.email)}</td><td>${esc(r.section||"–")}</td><td class="small">${esc(new Date(r.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}</td><td class="n"><button class="btn sm" data-rreset="${esc(r.userId)}">Create reset link</button></td></tr>`).join("")}</table></div><p class="tiny soft">Send the link privately (USF email or a Canvas message). It works once and lasts 48 hours.</p><div id="rout2"></div></section>`:""}
+    ${isFac&&reports.length?`<section class="card"><h3>Problem reports (${reports.length})</h3><ul class="small" style="padding-left:18px">${reports.map(r=>`<li style="margin-bottom:8px"><b>${esc(r.name)}</b> <span class="soft">(${esc(r.role)}, ${esc(r.view||"")}, ${esc(String(r.at).slice(0,10))})</span><br>${esc(r.text)} <button class="link small" data-repdone="${esc(r.id)}">Mark fixed</button></li>`).join("")}</ul></section>`:""}</div>
+    <div class="rpane" ${on("invites")}><section class="card"><h3>Class code</h3><p style="font:700 32px/1 var(--mono,monospace);letter-spacing:.08em;margin:6px 0">${esc(C.joinCode)}</p>
       <p class="small">${C.joinOpen?"Open: students can join with this code.":"<b>Closed:</b> nobody can join right now."}</p>
       <div class="row"><button class="btn sm" data-rcopy>Copy invite message</button>${isFac?`<button class="btn sm alt" data-rset='{"joinOpen":${!C.joinOpen}}'>${C.joinOpen?"Close joining":"Open joining"}</button><button class="btn sm alt" data-rset='{"newCode":true}'>New code</button>`:""}</div>
       <textarea id="rinvite" aria-label="Student invitation message" class="small" rows="3" readonly style="width:100%;margin-top:10px">${esc(invite)}</textarea>
       <p class="tiny soft">Post this in Canvas or email it. Each student makes their own account. Close joining after week 2.</p></section>
-    <section class="card"><h3>Grades and data</h3><p class="small">Export released scores as a CSV, then import it into the Canvas gradebook.</p><div class="row"><a class="btn sm" href="/api/c/class/export.csv" download>Export grades (CSV)</a>${isFac?`<a class="btn sm alt" href="/api/c/class/export-canvas.csv" download title="Matches students on SIS Login ID (the part of their email before the @). Check Canvas's preview before importing.">Canvas import file</a><a class="btn sm alt" href="/api/c/class/export.json" download>Export class records (JSON)</a>`:""}<button class="btn sm alt" data-srefresh>Refresh</button></div>
+    ${isFac?`<section class="card"><h3>Teaching team</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Role</th><th>Email</th><th>Sections</th></tr>${S.staff.map(s=>`<tr><td>${esc(s.name)}${s.disabled?" (off)":""}</td><td>${s.role==="faculty"?"Faculty":"TA"}</td><td class="small">${esc(s.email)}</td><td>${s.role==="ta"?`<fieldset class="tascope"><legend class="sr-only">Sections for ${esc(s.name)}</legend><label class="small" style="margin-right:8px"><input type="checkbox" data-taall="${esc(s.id)}" ${s.allSections?"checked":""}> All sections</label>${secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-tasec="${esc(s.id)}" value="${esc(x)}" ${s.allSections?"disabled":""} ${!s.allSections&&(s.sections||[]).includes(x)?"checked":""}> ${esc(x)}</label>`).join("")}${!s.allSections&&!(s.sections||[]).length?'<span class="tiny" style="color:var(--bad,#b3342a)">No sections: this TA sees no students.</span>':""}</fieldset>`:'<span class="soft small">All</span>'}</td></tr>`).join("")}</table></div>
+      <fieldset class="tascope" style="margin-top:12px"><legend class="small"><b>New TA invite: which students can they see?</b></legend><label class="small" style="margin-right:8px"><input type="checkbox" id="rtaall"> All sections</label>${secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-rtasec value="${esc(x)}"> ${esc(x)}</label>`).join("")}</fieldset>
+      <div class="row"><button class="btn sm" data-rta>Create TA invite link</button><span class="tiny soft">Send it privately. It works once and expires in 7 days.</span></div><div id="rtaout"></div><div id="rtapending" aria-live="polite"></div></section>`:""}</div>
+    <div class="rpane" ${on("data")}><section class="card"><h3>Grades and data</h3><p class="small">Export released scores as a CSV, then import it into the Canvas gradebook.</p><div class="row"><a class="btn sm" href="/api/c/class/export.csv" download>Export grades (CSV)</a>${isFac?`<a class="btn sm alt" href="/api/c/class/export-canvas.csv" download title="Matches students on SIS Login ID (the part of their email before the @). Check Canvas's preview before importing.">Canvas import file</a><a class="btn sm alt" href="/api/c/class/export.json" download>Export class records (JSON)</a>`:""}<button class="btn sm alt" data-srefresh>Refresh</button></div>
       <p class="tiny soft">Class data updated ${new Date(snapAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. Pages refresh it every minute or two.</p>
       ${isFac?`<h3 style="margin-top:14px">Settings</h3>${SRV.ai?`<label class="small">Course AI requests per student per day <input type="number" id="rlimit" min="0" max="1000" value="${C.aiDailyLimit}" style="width:90px"></label><br>`:`<p class="tiny soft">AI runs on each person's own AI key, so there is no AI bill or limit to set.</p>`}
-        <label class="small">Sections (comma separated) <input type="text" id="rsecs" value="${esc(secs.join(", "))}" style="width:180px"></label><br><label class="small">Week 1 starts <input type="date" id="rstart" value="${esc(C.termStart)}"></label> <button class="btn sm alt" data-rsave>Save</button>`:""}</section></div>
-    <section class="card"><div class="hd"><h3>Students (${matches.length})</h3><label class="small">Show <select id="rfilter"><option value="all" ${rf==="all"?"selected":""}>All sections</option>${mine?`<option value="mine" ${rf==="mine"?"selected":""}>My sections</option>`:""}${secs.map(x=>`<option value="${esc(x)}" ${rf===x?"selected":""}>Section ${esc(x)}</option>`).join("")}</select></label></div>
+        <label class="small">Sections (comma separated) <input type="text" id="rsecs" value="${esc(secs.join(", "))}" style="width:180px"></label><br><label class="small">Week 1 starts <input type="date" id="rstart" value="${esc(C.termStart)}"></label> <div class="row"><button class="btn sm alt" data-rsave>Save class settings</button></div>`:""}</section></div>
+    <div class="rpane" ${on("students")}><section class="card"><div class="hd"><h3>Students (${matches.length})</h3><label class="small">Show <select id="rfilter"><option value="all" ${rf==="all"?"selected":""}>All sections</option>${mine?`<option value="mine" ${rf==="mine"?"selected":""}>My sections</option>`:""}${secs.map(x=>`<option value="${esc(x)}" ${rf===x?"selected":""}>Section ${esc(x)}</option>`).join("")}</select></label></div>
       <form id="rostersearch" class="row" style="margin:12px 0"><label class="small" for="rosterterm">Find a student</label><input type="search" id="rosterterm" value="${esc(rosterQuery)}" placeholder="Name or email"><button class="btn sm">Search</button>${rosterQuery?'<button type="button" class="btn sm alt" data-rclear>Clear search</button>':""}</form>
       ${list.length?`<div class="tw"><table class="t"><tr><th>Name</th><th>Email</th><th>Section</th><th>Joined</th><th>Last active</th><th class="n">Weeks with work</th><th class="n" title="Participation points so far, and active reading minutes this week">Participation</th><th></th></tr>${list.map(s=>`<tr class="${s.disabled?"soft":""}"><td><b>${esc(s.name)}</b>${s.disabled?' <span class="chip">Off</span>':""}</td><td class="small">${esc(s.email)}</td>
         <td><select data-rsec="${esc(s.id)}" aria-label="Section for ${esc(s.name)}">${(mine ? secs.filter(x=>mine.includes(x)) : secs).map(x=>`<option ${x===s.section?"selected":""}>${esc(x)}</option>`).join("")}${s.section&&!secs.includes(s.section)?`<option selected>${esc(s.section)}</option>`:""}</select></td>
         <td class="small">${esc(String(s.createdAt).slice(0,10))}</td><td class="small">${ago(s.lastActive)}</td><td class="n">${s.weeks.filter(x=>x>0).length}</td><td class="n small">${s.part?`<b>${s.part.total}</b>/${s.part.max}<div class="tiny soft">${s.part.readMin[C.now-1]||0} min read this wk</div>`:"–"}</td>
         <td class="n"><button class="link small" data-rreset="${esc(s.id)}">Reset link</button>${isFac?` · <button class="link small" data-ractive='${JSON.stringify({id:s.id,active:!!s.disabled})}'>${s.disabled?"Turn on":"Turn off"}</button> · <button class="link small" data-rdel="${esc(s.id)}">Delete</button>`:""}</td></tr>`).join("")}</table></div>`:`<p class="soft">${rosterQuery?"No matching students. Try another name, email or section.":S.students.length?"No students in this section.":"No students here yet. Share the class code."}</p>`}
       ${pages>1?`<div class="row"><button class="btn sm alt" data-rpage="-1" ${rosterPage===0?"disabled":""}>Previous</button><span class="small">Page ${rosterPage+1} of ${pages}</span><button class="btn sm alt" data-rpage="1" ${rosterPage===pages-1?"disabled":""}>Next</button></div>`:""}
-      <div id="rout"></div></section>
-    ${isFac?`<section class="card"><h3>Teaching team</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Role</th><th>Email</th><th>Sections</th></tr>${S.staff.map(s=>`<tr><td>${esc(s.name)}${s.disabled?" (off)":""}</td><td>${s.role==="faculty"?"Faculty":"TA"}</td><td class="small">${esc(s.email)}</td><td>${s.role==="ta"?`<fieldset class="tascope"><legend class="sr-only">Sections for ${esc(s.name)}</legend><label class="small" style="margin-right:8px"><input type="checkbox" data-taall="${esc(s.id)}" ${s.allSections?"checked":""}> All sections</label>${secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-tasec="${esc(s.id)}" value="${esc(x)}" ${s.allSections?"disabled":""} ${!s.allSections&&(s.sections||[]).includes(x)?"checked":""}> ${esc(x)}</label>`).join("")}${!s.allSections&&!(s.sections||[]).length?'<span class="tiny" style="color:var(--bad,#b3342a)">No sections: this TA sees no students.</span>':""}</fieldset>`:'<span class="soft small">All</span>'}</td></tr>`).join("")}</table></div>
-      <fieldset class="tascope" style="margin-top:12px"><legend class="small"><b>New TA invite: which students can they see?</b></legend><label class="small" style="margin-right:8px"><input type="checkbox" id="rtaall"> All sections</label>${secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-rtasec value="${esc(x)}"> ${esc(x)}</label>`).join("")}</fieldset>
-      <div class="row"><button class="btn sm" data-rta>Create TA invite link</button><span class="tiny soft">Send it privately. It works once and expires in 7 days.</span></div><div id="rtaout"></div><div id="rtapending" aria-live="polite"></div></section>`:""}</div>`;}
+      <div id="rout"></div></section></div>
+</div>`;}
   async function loadTaInvites(){const box=$("#rtapending");if(!box)return;const r=await call("GET","/class/ta-invites");if(!r||!box.isConnected)return;
     box.innerHTML=r.invites.length?`<p class="small" style="margin-top:10px"><b>Pending invites</b></p><ul class="small">${r.invites.map(i=>`<li>${i.all?"All sections":"Sections "+esc(i.sections.join(", "))}, expires ${esc(new Date(i.expires).toLocaleDateString())} <button class="link small" data-rtarevoke="${esc(i.id)}">Cancel invite</button></li>`).join("")}</ul>`:"";}
   const _render=render;render=function(){
-    if(ST.persona&&ST.view==="roster"&&ROLE!=="student"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Roster & access");showPane("view");$("#view").innerHTML=vRoster();bindView();if(ROLE==="faculty")loadTaInvites();return;}
+    if(ST.persona&&ST.view==="roster"&&ROLE!=="student"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(TITLES.roster);showPane("view");$("#view").innerHTML=vRoster();bindView();if(ROLE==="faculty")loadTaInvites();return;}
     if(ST.persona&&ST.view==="help"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Help");showPane("view");$("#view").innerHTML=vHelp();bindView();return;}
     if(ROLE!=="student"&&ST.view==="queue"){syncQueueFilters();
       // keep keyboard focus on the filter, search box or page button while the page of results reloads
-      const a=document.activeElement,fid=QS.pendingFocus?`[data-qpage="${QS.pendingFocus}"]`:a&&(a.id==="qsearch"?"#qsearch":a.dataset&&a.dataset.qf?`[data-qf="${a.dataset.qf}"]`:null);
+      const a=document.activeElement,fid=QS.pendingFocus?`[data-qpage="${QS.pendingFocus}"]`:a&&(a.id==="qsearch"?"#qsearch":a.dataset&&a.dataset.qfilters!=null?"[data-qfilters]":a.dataset&&a.dataset.qf?`[data-qf="${a.dataset.qf}"]`:null);
       if(fid){const pos=a&&a.id==="qsearch"?a.selectionStart:null;_render();let b=document.querySelector(fid);if(b&&b.disabled)b=document.querySelector("[data-qpage]:not([disabled])");if(b){b.focus();if(pos!=null)try{b.setSelectionRange(pos,pos);}catch(_){}}if(!QS.loading)QS.pendingFocus=null;return;}}
     if(ST.persona&&ST.view==="aikey"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(TITLES.aikey);showPane("view");$("#view").innerHTML=vAIKey();bindView();return;}
     _render();
@@ -302,19 +315,24 @@ SUBMISSION:
       stop();
       const id=sv.dataset.savetxt,draft=readActivityDraft(id);
       if(!draft)return;
+      ST.reflect[id]=draft.txt;save();$("#subErr")?.remove();
       sv.disabled=true;sv.textContent="Submitting…";
       const receipt=await post("/me/submissions",{key:id,text:composeSubmission(id),aiuse:draft.aiuse});
       if(receipt){gradesAt=0;finishActivity(draft);toast("Submitted. Your TA will review it.");}
-      else{sv.disabled=false;sv.textContent="Retry submission";}
+      else{sv.disabled=false;sv.textContent="Retry submission";(sv.closest(".row")||sv).insertAdjacentHTML("afterend",'<p class="small bad" id="subErr" role="alert"><b>Not submitted.</b> Your draft is saved on this device. Check your connection and retry.</p>');}
       return;
     }
     const page=t.closest("[data-rpage]");
     if(page){stop();rosterPage+=Number(page.dataset.rpage);render();$("#rosterterm").focus();return;}
     if(t.closest("[data-rclear]")){stop();rosterQuery="";rosterPage=0;render();$("#rosterterm").focus();return;}
+    const rtb=t.closest("[data-rtab]");if(rtb){stop();ST.rtab=rtb.dataset.rtab;render();const b=document.querySelector(`[data-rtab="${ST.rtab}"]`);if(b)b.focus();return;}
+    if(t.closest("[data-qretry]")){stop();QS.key=null;QS.failed=false;ST.queue.forEach(q=>{q._failed=false;});render();return;}
     if(t.closest("[data-srefresh]")){stop();refreshSnap();return;}
     const so=t.closest("[data-signoff]");if(so){stop();const id=so.dataset.signoff,q0=ST.queue.find(x=>x.id===id)||((SRV.snapshot&&SRV.snapshot.waiting)||[]).find(x=>x.id===id);const r=await post(`/subs/${encodeURIComponent(id)}/signoff`,{rev:q0?q0.rev:undefined});if(!r){refreshSnap(true);return;}
       const q=ST.queue.find(x=>x.id===id);if(q)q.status="released";bumpStats("faculty","released",{id});QS.key=null;toast("Signed off and released");render();return;}
     const ad=t.closest("[data-appdone2]");if(ad){stop();const id=ad.dataset.appdone2;const r=await post(`/subs/${encodeURIComponent(id)}/appeal-done`);if(r){const S=SRV.snapshot;const s=(S.appeals||S.subs||[]).find(x=>x.id===id);if(s&&s.appeal)s.appeal.done=true;if(S.appeals){S.appeals=S.appeals.filter(x=>x.id!==id);if(S.subStats&&S.subStats.appeals)S.subStats.appeals--;}QS.key=null;toast("Marked reviewed");render();}return;}
+    if(t.closest("[data-qfilters]")){stop();QS.open=!QS.open;render();const b=document.querySelector("[data-qfilters]");if(b)b.focus();return;}
+    const qc=t.closest("[data-qclear]");if(qc){stop();const f=qFilters(),k=qc.dataset.qclear;f[k]="all";if(k==="status")f.todo=false;save();render();const b=document.querySelector("[data-qfilters]");if(b)b.focus();return;}
     const qp=t.closest("[data-qpage]");if(qp){stop();const D=QS.data;if(!D)return;const dir=qp.dataset.qpage,c=dir==="next"?D.nextCursor:D.prevCursor;if(c==null)return;QS.cursor=+c;QS.pendingFocus=dir;render();return;}
     const ap=t.closest("[data-appeal2]");if(ap){stop();const g0=(SRV.grades||[]).find(x=>x.key===ap.dataset.appeal2);const note=await askDialog({title:"Ask for a full review",body:`${esc(g0?"Week "+g0.week+": "+(/-lab$/.test(g0.key)?"Discount Desk lab memo":(LV(g0.week)||{acts:[[],[],[0,0,"your submission"]]}).acts[2][2]):"This assignment")} goes back to your instructor for a second look. There's no penalty for asking.`,label:"What should your instructor look at?",optional:true,ok:"Send review request"});if(note==null)return;const r=await post(`/me/submissions/${encodeURIComponent(ap.dataset.appeal2)}/appeal`,{note});if(r){const g=(SRV.grades||[]).find(x=>x.key===ap.dataset.appeal2);if(g)g.appeal={at:new Date().toISOString(),done:false};toast("Sent for a full review. No penalty.");render();}return;}
     if(t.closest("[data-rcopy]")){stop();const v=$("#rinvite").value;try{await navigator.clipboard.writeText(v);toast("Invite message copied");}catch(_){$("#rinvite").select();toast("Press Ctrl+C to copy");}return;}
@@ -323,7 +341,7 @@ SUBMISSION:
     if(t.closest("[data-rsave]")){stop();const le=$("#rlimit");const lim=le?parseInt(le.value,10):NaN;const sc=$("#rsecs");const r=await post("/class/settings",{aiDailyLimit:Number.isFinite(lim)?lim:undefined,termStart:$("#rstart").value,sections:sc?sc.value:undefined});if(r){SRV.snapshot.class=r.class;SRV.class=r.class;toast("Saved. A new start date takes effect on reload.");render();}return;}
     const rr=t.closest("[data-rreset]");if(rr){stop();const s=SRV.snapshot.students.find(x=>x.id===rr.dataset.rreset);const target=(rr.closest("section")&&rr.closest("section").querySelector("#rout2,#rout"))||$("#rout");const r=await post(`/students/${encodeURIComponent(rr.dataset.rreset)}/reset-link`);if(!r)return;
       if(SRV.snapshot.resets)SRV.snapshot.resets=SRV.snapshot.resets.filter(x=>x.userId!==rr.dataset.rreset);
-      if(target.id==="rout2"){const cell=rr.parentNode;rr.remove();cell.insertAdjacentHTML("beforeend",'<span class="small soft">Link made</span>');}
+      if(target.id==="rout2"){const cell=rr.parentNode;rr.remove();cell.insertAdjacentHTML("beforeend",'<span class="small soft">Link created</span>');}
       showLink(target,r.link,`Password reset link for ${s?s.name:"this student"} (48 hours)`);return;}
     const ra=t.closest("[data-ractive]");if(ra){stop();const x=JSON.parse(ra.dataset.ractive);const s=SRV.snapshot.students.find(y=>y.id===x.id);if(!x.active&&!confirm(`Turn off ${s?s.name:"this account"}? They won't be able to sign in. Their work is kept.`))return;const r=await post(`/students/${encodeURIComponent(x.id)}/active`,{active:x.active});if(r){refreshSnap(true);}return;}
     if(t.closest("[data-rta]")){stop();const all=!!($("#rtaall")||{}).checked,sections=[...document.querySelectorAll("[data-rtasec]")].filter(x=>x.checked).map(x=>x.value);
@@ -333,12 +351,12 @@ SUBMISSION:
   },true);
 
   /* ---- AI key: everyone brings their own key, from the provider they choose ---- */
-  PERSONAS[ROLE].nav.push(["aikey","Account & AI key","settings"]);VIEWS.add("aikey");TITLES.aikey="Account & AI key";
+  PERSONAS[ROLE].nav.push(["aikey","Account","settings"]);VIEWS.add("aikey");TITLES.aikey="Account";
   let keyProv=null, checkingAI=false;
   const inputCss="width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:inherit";
   function vAIKey(){const p=keyProv||getProvider(),P=PROVIDERS[p],has=!!getKey(p),configured=has||p==="custom"&&!!getEndpoint();
-    return `<div class="page"><h2>Choose an AI model</h2><p class="soft lede">Connect a model for the tutor, Prompt Lab, App Builder and client meeting.${ROLE!=="student"?" The grading queue can also request a first pass.":""}</p>
-    <section class="card"><div class="hd"><h3>${AI.provider==="byok"?"Connected to "+esc(PROVIDERS[AI.vendor].short):AI.provider==="server"?"Using Course AI":"No model connected"}</h3>${AI.provider==="byok"?`<span class="pill g">${esc(AI.model)}</span>`:""}</div>
+    return `<div class="page"><h2>Account</h2><p class="soft lede">${ROLE==="student"?"AI is optional for coursework.":"AI is optional. It can suggest a first pass in the grading queue."}</p>
+    <section class="card"><div class="hd"><h3>AI model: ${AI.provider==="byok"?"connected to "+esc(PROVIDERS[AI.vendor].short):AI.provider==="server"?"using Course AI":"not connected"}</h3>${AI.provider==="byok"?`<span class="pill g">${esc(AI.model)}</span>`:""}</div>
       <label for="gprov"><b>Provider</b></label>
       <select id="gprov" style="${inputCss}">${Object.entries(PROVIDERS).map(([k,v])=>`<option value="${k}" ${k===p?"selected":""}>${esc(v.name)}</option>`).join("")}</select>
       ${p==="custom"?`<label for="gbase"><b>API base URL</b></label>
@@ -351,16 +369,15 @@ SUBMISSION:
       <label for="gmodel"><b>Model ID</b></label>
       <input id="gmodel" list="gmodels" style="${inputCss}" value="${esc(getModelPref(p))}" autocomplete="off" spellcheck="false" placeholder="Paste an exact model ID" aria-describedby="gmodelhelp">
       <datalist id="gmodels"></datalist>
-      <p class="small" id="gmodelhelp">Enter any model ID your endpoint accepts, or load the provider's suggestions. Leave the field empty to test a suggested default.</p>
+      <p class="small" id="gmodelhelp">Enter a model ID or load the available ones. Blank uses a suggested model.</p>
       <div class="row"><button class="btn sm" data-kset>Save and test</button><button class="btn sm alt" data-klist>Load models</button>${configured?`<button class="btn sm alt" data-kdel>Remove connection</button>`:""}</div>
       <p class="small" id="kmsg" role="status"></p></section>
-    <section class="card"><h3>Using your own model</h3><p class="small">The test sends a short sample prompt. It may count toward your provider usage. Studio activities use text replies, and some need valid JSON. Check the output before relying on it, and keep private information and API keys out of prompts.</p></section>
-    <section class="card"><h3>Good to know</h3><ul class="small">
+    <details class="card"><summary><b>About AI models, keys and cost</b></summary><p class="small">The test sends a short sample prompt. It may count toward your provider usage. Studio activities use text replies, and some need valid JSON. Check the output before relying on it, and keep private information and API keys out of prompts.</p><ul class="small">
       <li><b>Free options.</b> Google Gemini and Groq have free tiers with no credit card. OpenRouter has free models too. OpenAI, Claude and Grok usually need credit on the account.</li>
       <li><b>A chat subscription is not an API key.</b> ChatGPT Plus, Claude Pro and SuperGrok are for their own apps. API keys are made and billed separately on the provider's developer site.</li>
       <li><b>Limits.</b> Each provider caps how many requests a key can make. If you hit the cap, AI features pause; everything else keeps working.</li>
       <li><b>Privacy.</b> Free tiers may use what you send to improve the provider's products. Don't paste personal or sensitive information into AI tools.</li>
-      <li><b>Keep it secret.</b> Anyone with your key can use your quota or credit. Never post or submit the whole key. <button class="link small" onclick="openReading('r-3a')">Read 2.2 on API keys</button></li></ul></section></div>`;}
+      <li><b>Keep it secret.</b> Anyone with your key can use your quota or credit. Never post or submit the whole key. <button class="link small" onclick="openReading('r-3a')">Read 2.2 on API keys</button></li></ul></details></div>`;}
   function readConnection(){
     const provider=$("#gprov").value;
     const base=provider==="custom"?cleanEndpoint($("#gbase").value):providerBase(provider);
@@ -401,7 +418,12 @@ SUBMISSION:
     finally{checkingAI=false;controls.forEach(control=>control.disabled=false);}
   }
   const _vHome2=vHome;vHome=()=>{const h=_vHome2();if(AI.provider||ROLE==="student")return h;return h.replace(/(<!--\/hero-->)/,`$1<section class="card" style="border-color:var(--gold)"><div class="hd"><h3>Connect your AI key</h3><button class="btn sm" data-v="aikey">Set it up</button></div><p class="small">The tutor and practice tools use your own AI key: Gemini, OpenAI, Claude, OpenRouter, Groq or Grok. Gemini and Groq are free and take about 2 minutes.</p></section>`);};
-  const _top=topBar;topBar=function(t){const h=_top(t);return AI.provider?h:h.replace('<span class="end">','<span class="end"><button class="btn sm" data-v="aikey">Connect AI</button>');};
+  /* AI setup is offered inside the tools that use it, not in the page header */
+  const aiLine=h=>AI.provider?h:h.replace(/(<h2[^>]*>[\s\S]*?<\/h2>)/,'$1<p class="small ux-ailine">Works without AI. <button class="link small" data-v="aikey">Connect a model</button> for live answers.</p>');
+  {const a=vPrompt,b=vBuild,c=vRole;vPrompt=function(){return aiLine(a());};vBuild=function(){return aiLine(b());};vRole=function(){return aiLine(c());};}
+  LS.openAI=()=>go("aikey");
+  /* pages drawn by this file return before the shared title code, so it runs once more here */
+  {const _rT=render;render=function(){_rT();if(ST.persona&&typeof uxTitles==="function")uxTitles();};}
   document.addEventListener("click",async e=>{const t=e.target;
     const action=t.closest("[data-kset],[data-klist],[data-kdel]");
     if(!action)return;
@@ -437,13 +459,13 @@ SUBMISSION:
     const by={conf:(a,b)=>qMinConf(a)-qMinConf(b),name:(a,b)=>a.name.localeCompare(b.name),date:(a,b)=>String(a.submittedIso).localeCompare(String(b.submittedIso))}[f.sort]||(()=>0);return l.slice().sort(by);};
 
   /* ---- account page: AI key + password + your data ---- */
-  PERSONAS[ROLE].nav=PERSONAS[ROLE].nav.map(n=>n[0]==="aikey"?["aikey","Account & AI key","settings"]:n);TITLES.aikey="Account & AI key";
+  PERSONAS[ROLE].nav=PERSONAS[ROLE].nav.map(n=>n[0]==="aikey"?["aikey","Account","settings"]:n);TITLES.aikey="Account";
   if(ROLE==="faculty")PERSONAS.faculty.nav=PERSONAS.faculty.nav.filter(n=>n[0]!=="settings");
   PERSONAS[ROLE].nav.push(["help","Help","info"]);VIEWS.add("help");TITLES.help="Help";
   /* ---- study pods (4-person micro-teams: WIP screenshot sanity check + Ping Pod troubleshooting) ---- */
   PERSONAS[ROLE].nav.splice(Math.min(3,PERSONAS[ROLE].nav.length),0,["discuss","Study Pod","discuss"]);VIEWS.add("discuss");TITLES.discuss="Study Pod";
   const DS={w:NOW,data:null,loading:false,open:null,at:0,mode:"checkin",ss:null,pingDraft:"",pingTool:"Tableau / Lab",pingSs:null};
-  function loadDiscuss(){if(DS.loading)return;DS.loading=true;call("GET",(ROLE==="student"?"/me/discuss/":"/class/discuss/")+DS.w).then(r=>{DS.loading=false;DS.data=r;DS.at=Date.now();if(r&&typeof r.podXp==="number")SRV.podXp=r.podXp;if(ST.view==="discuss")render();});}
+  function loadDiscuss(){if(DS.loading)return;DS.loading=true;DS.failed=false;call("GET",(ROLE==="student"?"/me/discuss/":"/class/discuss/")+DS.w).then(r=>{DS.loading=false;DS.failed=!r;DS.data=r;DS.at=Date.now();if(r&&typeof r.podXp==="number")SRV.podXp=r.podXp;if(ST.view==="discuss")render();});}
   const wc=t=>(String(t).trim().match(/\S+/g)||[]).length;
   const when=ts=>new Date(ts).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   function compressScreenshot(file){return new Promise((res,rej)=>{if(!file)return res(null);if(!file.type.startsWith("image/"))return rej("Choose a PNG, JPEG, or WebP screenshot.");const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);const maxW=900,scale=Math.min(1,maxW/img.width),c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext("2d").drawImage(img,0,0,c.width,c.height);let data=c.toDataURL("image/jpeg",0.76);if(data.length>235000)data=c.toDataURL("image/jpeg",0.55);if(data.length>235000)return rej("Screenshot is still too large after compression. Crop it smaller.");res(data);};img.onerror=()=>{URL.revokeObjectURL(url);rej("Could not read that image.");};img.src=url;});}
@@ -451,44 +473,44 @@ SUBMISSION:
   function postHTML(p,replies,canReply,staffView){
     const isPing=p.kind==="ping";
     const ageHrs=(Date.now()-Date.parse(p.ts))/3600000;
-    const badge=isPing?`<span class="pill ${p.status==="solved"?"g":p.status==="escalated"?"r":""}">${esc(p.tool||"Help")} · ${esc(p.status||"open")}</span>`:`<span class="pill">Sanity Check</span>`;
+    const badge=isPing?`<span class="pill ${p.status==="solved"?"g":p.status==="escalated"?"r":""}">${esc(p.tool||"Help")} · ${esc(p.status||"open")}</span>`:`<span class="pill">Draft</span>`;
     const tagRow=!isPing&&!staffView&&!p.mine?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${VERIFY_TAGS.map(tg=>{const active=(p.tags||[]).some(x=>x.tag===tg&&x.userId===U.id);const cnt=(p.tags||[]).filter(x=>x.tag===tg).length;return `<button class="btn sm ${active?"":"alt"}" data-dtag="${p.id}|${esc(tg)}">${esc(tg)}${cnt?` (${cnt})`:""}</button>`;}).join("")}</div>`:"";
     const tagSummary=(!isPing&&(p.tags||[]).length&&(p.mine||staffView))?`<div class="tiny soft" style="margin-top:6px">Pod feedback: ${(p.tags||[]).map(x=>`${esc(x.name)}: ${esc(x.tag)}`).join(" · ")}</div>`:"";
-    const pingControls=isPing&&p.mine&&!staffView&&p.status==="open"?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="btn sm alt" data-dstatus="${p.id}|solve|">Mark solved</button>${ageHrs>=24?`<button class="btn sm alt" data-dstatus="${p.id}|escalate|">Escalate to TA</button>`:`<span class="tiny soft">TA escalation unlocks after 24h</span>`}</div>`:"";
+    const pingControls=isPing&&p.mine&&!staffView&&p.status==="open"?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="btn sm alt" data-dstatus="${p.id}|solve|">Mark solved</button>${ageHrs>=24?`<button class="btn sm alt" data-dstatus="${p.id}|escalate|">Send to TA</button>`:`<span class="tiny soft">You can send this to your TA after 24 hours</span>`}</div>`:"";
     return `<article class="dpost"><div class="dwho"><span class="av">${esc(p.name.split(/\s+/).map(x=>x[0]).join("").slice(0,2))}</span><b>${esc(p.mine?"You":p.name)}</b>${badge}<span class="tiny soft">${when(p.ts)}</span>${staffView?`<button class="link tiny" data-dremove="${p.id}">Remove</button>`:""}</div>
       <p>${esc(p.text)}</p>
       ${(()=>{const src=p.screenshot||(DS.shots&&DS.shots[p.id]);return src?`<div style="margin:8px 0"><img src="${esc(src)}" alt="Work-in-progress screenshot from ${esc(p.name)}" style="max-width:100%;max-height:320px;border-radius:8px;border:1px solid var(--line)"></div>`:p.hasScreenshot?`<button class="btn sm alt" data-dshot="${esc(p.id)}">Show screenshot</button>`:"";})()}
       ${tagRow}${tagSummary}${pingControls}
       ${replies.map(r=>`<div class="dreply"><div class="dwho"><b>${esc(r.mine?"You":r.name)}</b><span class="tiny soft">${when(r.ts)}</span>${isPing&&p.mine&&!staffView&&p.status==="open"&&!r.mine?`<button class="btn sm" data-dstatus="${p.id}|solve|${esc(r.id)}" aria-label="${esc(r.name)}'s reply solved it (+10 XP for them)">This solved it</button>`:""}${staffView?`<button class="link tiny" data-dremove="${r.id}">Remove</button>`:""}</div><p>${esc(r.text)}</p></div>`).join("")}
       ${canReply?(DS.open===p.id?`<div class="dreply"><textarea id="dr-${p.id}" aria-label="Your reply to ${esc(p.name)}" placeholder="${isPing?"Share the fix, formula, or setting to check (5+ words).":"Build on their idea or check their screenshot (15+ words)."}"></textarea><div class="row"><button class="btn sm" data-dsend="${p.id}">Post reply${isPing?" (+15 Helper XP)":""}</button><button class="link small" data-dreply="">Cancel</button></div></div>`:`<button class="btn sm alt" data-dreply="${p.id}">${isPing?"Help podmate (+15 XP)":"Reply"}</button>`):""}</article>`;}
-  function vDiscuss(){const d=DS.data&&DS.data.week===DS.w?DS.data:null;if(!d||Date.now()-DS.at>60000)loadDiscuss();
+  function vDiscuss(){const d=DS.data&&DS.data.week===DS.w?DS.data:null;if(!d&&DS.failed)return `<div class="page"><h2>Study Pod</h2><section class="card" role="alert"><p><b>Your pod didn't load.</b> Check your connection, then try again.</p><button class="btn sm" data-dretry>Try again</button></section></div>`;if(!d||Date.now()-DS.at>60000)loadDiscuss();
     if(!d)return `<div class="page"><h2>Study Pod</h2><p class="soft" role="status">Loading week ${DS.w}…</p></div>`;
     const pick=`<label class="small">Week <select id="dweek">${LESSONS.map(l=>`<option value="${l.w}" ${l.w===DS.w?"selected":""}>${l.w}: ${esc(l.t)}${l.w===NOW?" (Current)":""}</option>`).join("")}</select></label>`;
-    let h=`<div class="page"><h2>Study Pod</h2><p class="soft lede">${ROLE==="student"?"Welcome to your Study Pod! Team up with your 3 podmates to compare pre-submission screenshots (+25 Pod XP when 3+ check in) and earn +15 XP (+10 bonus when solved) by helping each other out with Ping Pod.":"Students collaborate in 4-person Study Pods per section: weekly pre-submission screenshot check-ins plus Ping Pod peer troubleshooting."}</p>${pick}`;
+    let h=`<div class="page"><h2>Study Pod</h2><p class="soft lede">${ROLE==="student"?"Share a draft with your podmates before you submit, or ask them when you're stuck.":"Groups of four in each section share drafts before submitting and help each other when stuck."}</p>${pick}`;
     const rosterLine=ROLE==="student"&&d.podMembers?` · Members: ${d.podMembers.map(m=>esc(m.name)).join(", ")}`:"";
     h+=`<p class="dmeta"><b>Week ${DS.w}</b>${ROLE==="student"?` · Pod: <b>${esc(d.group)}</b> (${d.checkinCount||0}/4 checked in · ${d.xpUnlocked?"<b>+25 Pod XP unlocked!</b>":"3/4 needed for +25 Pod XP"})${rosterLine}`:""}</p><blockquote class="dprompt">${dotSVG("happy")}<span>${esc(d.prompt)}</span></blockquote>`;
     if(ROLE==="student"){
-      const steps=[["Post WIP screenshot + reflection (40+ words)",d.posted],["Reply or tag a podmate",d.replies>=1],["3+ pod members checked in (+25 Pod XP)",d.xpUnlocked]];
+      const steps=[["Share a draft",d.posted],["Reply to a podmate",d.replies>=1],["3 podmates have shared (+25 Pod XP)",d.xpUnlocked]];
       h+=`<ol class="dsteps">${steps.map(([t,ok])=>`<li class="${ok?"ok":""}">${ok?"✓ ":""}${t}</li>`).join("")}</ol>`;
-      h+=`<div class="row" style="margin:10px 0;gap:8px"><button class="btn sm ${DS.mode==="checkin"?"":"alt"}" data-dmode="checkin">Pre-Submission Sanity Check</button><button class="btn sm ${DS.mode==="ping"?"":"alt"}" data-dmode="ping">Ping Pod (Stuck?)</button></div>`;
+      h+=`<div class="row" style="margin:10px 0;gap:8px"><button class="btn sm ${DS.mode==="checkin"?"":"alt"}" data-dmode="checkin">Share a draft</button><button class="btn sm ${DS.mode==="ping"?"":"alt"}" data-dmode="ping">Ask your pod</button></div>`;
       if(DS.mode==="ping"){
-        h+=`<section class="card"><h3>Ping Pod for Troubleshooting</h3><p class="small soft">Stuck on an error, formula, or setup step? Ask your 3 podmates first. Helpers earn +15 XP (+10 bonus when marked solved).</p>
+        h+=`<section class="card"><h3>Ask your pod</h3><p class="small soft">Stuck on an error, a formula or a setup step? Describe it here. You can send it to your TA after 24 hours.</p>
           <div style="display:grid;gap:8px"><label class="small">Topic <select id="dpingtool"><option value="Lab / Build">Lab / Build</option><option value="Formula / Logic">Formula / Logic</option><option value="Setup / Data">Setup / Data</option><option value="Other">Other</option></select></label>
           <textarea id="dpingtext" rows="4" placeholder="Paste the error message or describe what isn't working (8+ words).">${esc(DS.pingDraft||"")}</textarea>
           <label class="small">Optional screenshot <input type="file" id="dpingfile" accept="image/png,image/jpeg,image/webp"></label>
-          ${DS.pingSs?`<img src="${esc(DS.pingSs)}" alt="Ping preview" style="max-width:260px;border-radius:8px;border:1px solid var(--line)">`:""}
-          <div class="row"><button class="btn" data-dpingsend>Send Ping to Pod</button></div></div></section>`;
+          ${DS.pingSs?`<img src="${esc(DS.pingSs)}" alt="Your screenshot preview" style="max-width:260px;border-radius:8px;border:1px solid var(--line)">`:""}
+          <div class="row"><button class="btn" data-dpingsend>Send to pod</button></div></div></section>`;
       } else if(!d.posted){
-        h+=`<section class="card"><h3>Pre-Submission Sanity Check</h3><p class="small soft">Upload 1 screenshot of this week's work-in-progress before you submit, plus a 40+ word reflection on the prompt. Your podmates' screenshots unlock as soon as you post.</p>
-          <label class="small" style="display:block;margin-bottom:8px"><b>1. Attach Work-in-Progress Screenshot (required)</b><br><input type="file" id="dssfile" accept="image/png,image/jpeg,image/webp" style="margin-top:4px"></label>
+        h+=`<section class="card"><h3>Share a draft</h3><p class="small soft">Your podmates' drafts open once you share yours.</p>
+          <label class="small" style="display:block;margin-bottom:8px"><b>1. One screenshot of your work so far</b> <span class="soft">(PNG, JPEG or WebP)</span><br><input type="file" id="dssfile" accept="image/png,image/jpeg,image/webp" style="margin-top:4px"></label>
           ${DS.ss?`<div style="margin:8px 0"><img src="${esc(DS.ss)}" alt="Your compressed screenshot preview" style="max-width:300px;border-radius:8px;border:1px solid var(--line)"></div>`:""}
-          <label class="small" style="display:block"><b>2. Reflection in your own words (40+ words, no AI)</b></label>
+          <label class="small" style="display:block"><b>2. Your answer to the question above</b> <span class="soft">(40 words or more, in your own words, no AI)</span></label>
           <textarea id="dtext" rows="5" aria-label="Your answer">${esc(DS.draft||"")}</textarea>
-          <div class="row"><button class="btn" data-dpost>Post Pre-Submission Sanity Check</button><span class="small soft" id="dwc">${wc(DS.draft||"")} words</span></div></section>`;
+          <div class="row"><button class="btn" data-dpost>Share with pod</button><span class="small soft" id="dwc">${wc(DS.draft||"")} words</span></div></section>`;
       }
       const tops=d.posts.filter(p=>!p.replyTo),rep=id=>d.posts.filter(p=>p.replyTo===id);
       if(d.posted||tops.some(p=>p.kind==="ping")){
-        h+=`<section class="card"><h3>Pod Feed (${d.checkinCount||0}/4 checked in)</h3>${tops.length?"":emptyHTML("No posts yet.")}<div class="dlist">${tops.map(p=>postHTML(p,rep(p.id),!p.mine,false)).join("")}</div></section>`;
+        h+=`<section class="card"><h3>Pod posts (${d.checkinCount||0}/4 checked in)</h3>${tops.length?"":emptyHTML("No posts yet.")}<div class="dlist">${tops.map(p=>postHTML(p,rep(p.id),!p.mine,false)).join("")}</div></section>`;
       }
       return h+"</div>";
     }
@@ -501,32 +523,33 @@ SUBMISSION:
     const G=Object.entries(d.groups).sort((a,b)=>a[0].localeCompare(b[0]));
     h+=G.length?`<section class="card"><h3>Pods</h3>${G.map(([g,ps])=>{const tops=ps.filter(p=>!p.replyTo);return `<details><summary><b>Pod ${esc(g)}</b> <span class="small soft">${tops.length} posts, ${ps.length-tops.length} replies</span></summary><div class="dlist">${tops.map(p=>postHTML(p,ps.filter(r=>r.replyTo===p.id),false,true)).join("")}</div></details>`;}).join("")}</section>`:"";
     return h+"</div>";}
-  const _rDisc=render;render=function(){if(ST.persona&&ST.view==="discuss"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Study Pod");showPane("view");$("#view").innerHTML=vDiscuss();bindView();return;}_rDisc();};
+  const _rDisc=render;render=function(){if(ST.persona&&ST.view==="discuss"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Study Pod");showPane("view");$("#view").innerHTML=vDiscuss();bindView();uxTitles();return;}_rDisc();};
   document.addEventListener("input",e=>{
     if(e.target.id==="dtext"){DS.draft=e.target.value;const c=$("#dwc");if(c)c.textContent=wc(DS.draft)+" words";}
     if(e.target.id==="dpingtext"){DS.pingDraft=e.target.value;}
   });
   document.addEventListener("change",async e=>{
-    if(e.target.id==="dweek"){DS.w=+e.target.value;DS.data=null;DS.open=null;render();return;}
+    if(e.target.id==="dweek"){DS.w=+e.target.value;DS.data=null;DS.failed=false;DS.open=null;render();return;}
     if(e.target.id==="dpingtool"){DS.pingTool=e.target.value;return;}
     if(e.target.id==="dssfile"){try{DS.ss=await compressScreenshot(e.target.files[0]);render();}catch(err){toast(String(err));}return;}
     if(e.target.id==="dpingfile"){try{DS.pingSs=await compressScreenshot(e.target.files[0]);render();}catch(err){toast(String(err));}return;}
   });
   document.addEventListener("click",async e=>{
+    if(e.target.closest("[data-dretry]")){DS.failed=false;render();return;}
     const md=e.target.closest("[data-dmode]");if(md){DS.mode=md.dataset.dmode;render();return;}
     const sh=e.target.closest("[data-dshot]");if(sh){const id=sh.dataset.dshot;sh.disabled=true;sh.textContent="Loading…";const r=await call("GET","/class/discuss/shot/"+encodeURIComponent(id));if(r){(DS.shots=DS.shots||{})[id]=r.screenshot;/* in place, so the open pod stays open */const w=document.createElement("div");w.style.margin="8px 0";const img=document.createElement("img");img.src=r.screenshot;img.alt="Work-in-progress screenshot from "+((sh.closest(".dpost")||{}).querySelector?.(".dwho b")?.textContent||"a student");img.style.cssText="max-width:100%;max-height:320px;border-radius:8px;border:1px solid var(--line)";img.tabIndex=-1;w.appendChild(img);sh.replaceWith(w);img.focus();}else{sh.disabled=false;sh.textContent="Show screenshot";}return;}
     const rp=e.target.closest("[data-dreply]");if(rp){DS.open=rp.dataset.dreply||null;render();const t=DS.open&&$("#dr-"+DS.open);if(t)t.focus();return;}
-    if(e.target.closest("[data-dpost]")){const t=($("#dtext")||{}).value||"";if(!DS.ss){toast("Attach a WIP screenshot first.");return;}if(wc(t)<40){toast("Write at least 40 words first.");return;}const r=await post("/me/discuss/"+DS.w,{text:t,screenshot:DS.ss});if(r){DS.draft="";DS.ss=null;DS.data=null;toast("Sanity check posted! Podmates' screenshots unlocked.");loadDiscuss();}return;}
-    if(e.target.closest("[data-dpingsend]")){const t=($("#dpingtext")||{}).value||"";if(wc(t)<8){toast("Describe your issue in at least 8 words.");return;}const r=await post("/me/discuss/"+DS.w,{kind:"ping",tool:DS.pingTool,text:t,screenshot:DS.pingSs});if(r){DS.pingDraft="";DS.pingSs=null;DS.mode="checkin";DS.data=null;toast("Ping sent to your Study Pod.");loadDiscuss();}return;}
+    if(e.target.closest("[data-dpost]")){const t=($("#dtext")||{}).value||"";if(!DS.ss){toast("Attach a screenshot first.");return;}if(wc(t)<40){toast("Write at least 40 words first.");return;}const r=await post("/me/discuss/"+DS.w,{text:t,screenshot:DS.ss});if(r){DS.draft="";DS.ss=null;DS.data=null;toast("Draft shared. You can see your podmates' drafts now.");loadDiscuss();}return;}
+    if(e.target.closest("[data-dpingsend]")){const t=($("#dpingtext")||{}).value||"";if(wc(t)<8){toast("Describe your issue in at least 8 words.");return;}const r=await post("/me/discuss/"+DS.w,{kind:"ping",tool:DS.pingTool,text:t,screenshot:DS.pingSs});if(r){DS.pingDraft="";DS.pingSs=null;DS.mode="checkin";DS.data=null;toast("Sent to your pod.");loadDiscuss();}return;}
     const tg=e.target.closest("[data-dtag]");if(tg){const [postId,tag]=tg.dataset.dtag.split("|");const r=await post("/me/discuss/"+DS.w+"/tag",{postId,tag});if(r){DS.data=null;toast("Tag saved");loadDiscuss();}return;}
-    const st=e.target.closest("[data-dstatus]");if(st){const [postId,action,replyId]=st.dataset.dstatus.split("|");const r=await post("/me/discuss/"+DS.w+"/status",{postId,action,replyId});if(r){DS.data=null;toast(action==="solve"?"Marked solved!":"Escalated to TA queue.");loadDiscuss();}return;}
+    const st=e.target.closest("[data-dstatus]");if(st){const [postId,action,replyId]=st.dataset.dstatus.split("|");const r=await post("/me/discuss/"+DS.w+"/status",{postId,action,replyId});if(r){DS.data=null;toast(action==="solve"?"Marked solved!":"Sent to your TA.");loadDiscuss();}return;}
     const sd=e.target.closest("[data-dsend]");if(sd){const id=sd.dataset.dsend,t=($("#dr-"+id)||{}).value||"";if(wc(t)<5){toast("Write a longer reply first.");return;}const r=await post("/me/discuss/"+DS.w,{text:t,replyTo:id});if(r){DS.open=null;DS.data=null;toast("Reply posted.");loadDiscuss();}return;}
     const rm=e.target.closest("[data-dremove]");if(rm){if(!confirm("Remove this post for everyone?"))return;const r=await post("/class/discuss/remove",{id:rm.dataset.dremove});if(r){DS.data=null;toast("Removed");loadDiscuss();}return;}
     if(e.target.closest("[data-dprompt]")){const r=await post("/class/discuss",{week:DS.w,prompt:($("#dpr")||{}).value||""});if(r){DS.data=null;toast("Question saved");loadDiscuss();}return;}
   });
 
-  const _vk=vAIKey;vAIKey=()=>_vk().replace("<h2>Your AI key</h2>","<h2>Account and AI key</h2>").replace(/<\/div>$/,`
-    <section class="card"><h3>Your account</h3><p class="small">${esc(U.name)} · ${esc(U.email)}${U.section?" · Section "+esc(U.section):""}</p>
+  const _vk=vAIKey;vAIKey=()=>_vk().replace(/<\/div>$/,`
+    <section class="card"><h3>Profile, password and data</h3><p class="small">${esc(U.name)} · ${esc(U.email)}${U.section?" · Section "+esc(U.section):""}</p>
       <details><summary class="small"><b>Change password</b></summary><div style="display:grid;gap:8px;max-width:360px;margin-top:8px">
         <label class="small">Current password<input type="password" id="pwcur" autocomplete="current-password" style="width:100%"></label>
         <label class="small">New password (10+ characters)<input type="password" id="pwnew" autocomplete="new-password" style="width:100%"></label>
@@ -534,9 +557,9 @@ SUBMISSION:
       <div class="row" style="margin-top:10px"><a class="btn sm alt" href="/api/c/me/export" download>Download my data</a><a class="link small" href="/privacy" target="_blank">Privacy</a></div></section></div>`);
 
   /* ---- help for each role ---- */
-  const HELP={student:[["Find this week","Home shows this week, its four steps (Read, Check, Apply, Reflect) and your next step. The Menu has This week, Schedule (all 14 weeks) and Grades & feedback."],["Study with AI, your way","Free study tools that guide instead of answering: ChatGPT's Study mode, Gemini's Guided Learning and Claude's learning mode. NotebookLM can turn a reading you upload into flashcards, a quiz or a podcast-style audio overview. Use them to learn, not to do graded work: each activity shows its AI rule, and \"AI OK, disclose it\" means you say how you used it. Never upload classmates' work or your API key."],["What works without an AI key","Readings, practice sets, reflections, submissions, grades and the Discount Desk lab all work without a key. The tutor's full answers and some practice tools need one: connect it on Account & AI key when you get there (Gemini and Groq are free)."],["Submitting","Your weekly build goes to your TA when you submit it. In the Discount Desk lab, press Submit to TA on the last step; it says Submitted to TA once your TA has it. You can send updates until a TA grades it."],["Grades","Grades & feedback shows scores once your TA releases them. Ask for a human review on any grade; no penalty."],["AI rules","The tutor gives hints, not answers. Whether your instructor and TAs can see your prompts is your choice, under Privacy on Account & AI key. The prompt checklist never counts toward your grade."],["Problems","Use Report a problem in the menu. Forgot your password? Use the link on the sign-in page."]],
-    ta:[["Your queue","Grading queue opens on your sections, oldest work first. Get AI first pass (with your own key), check every score, add feedback with the chips, then Approve & next."],["Routing","Low AI confidence, flags or a 2+ point gap send the work to the instructor. That's expected, not an error."],["Students","Roster & access shows reset requests at the top. Make a link and send it privately."],["Coaching","Prompt insights and Students to check on show who needs help. A flag is a reason to talk, never an automatic action."]],
-    faculty:[["Set up","Roster & access: set your sections, copy the invite message to Canvas, invite TAs and tick their sections. Close joining after week 2."],["Grading","Sign off on work routed to you in Grading calibration. Export grades (CSV), or the Canvas import file from Roster & access. Set AI rules, points, tries and tutor prompt limits for each activity in the Lesson planner."],["Data","Export class records (JSON) downloads class settings, account details, activity, submissions and discussion posts. To restore the classroom after data loss, use a database backup. Delete accounts at the end of term."],["Testing","Problem reports from anyone land on Roster & access. Mark them fixed as you go."]]};
+  const HELP={student:[["Find this week","Home shows this week, its four steps (Read, Check, Apply, Reflect) and your next step. The Menu has This week, Schedule (all 14 weeks) and Grades & feedback."],["Study with AI, your way","Free study tools that guide instead of answering: ChatGPT's Study mode, Gemini's Guided Learning and Claude's learning mode. NotebookLM can turn a reading you upload into flashcards, a quiz or a podcast-style audio overview. Use them to learn, not to do graded work: each activity shows its AI rule, and \"AI OK, disclose it\" means you say how you used it. Never upload classmates' work or your API key."],["What works without an AI key","Readings, practice sets, reflections, submissions, grades and the Discount Desk lab all work without a key. The tutor's full answers and some practice tools need one: connect it on your Account page when you get there (Gemini and Groq are free)."],["Submitting","Your weekly build goes to your TA when you submit it. In the Discount Desk lab, press Submit to TA on the last step; it says Submitted to TA once your TA has it. You can send updates until a TA grades it."],["Grades","Grades & feedback shows scores once your TA releases them. Ask for a human review on any grade; no penalty."],["AI rules","The tutor gives hints, not answers. Whether your instructor and TAs can see your prompts is your choice, under Privacy on Account & AI key. The prompt checklist never counts toward your grade."],["Problems","Use Report a problem in the menu. Forgot your password? Use the link on the sign-in page."]],
+    ta:[["Your queue","Grading queue opens on your sections, oldest work first. Get AI first pass (with your own key), check every score, add feedback with the chips, then Approve & next."],["Routing","Low AI confidence, flags or a 2+ point gap send the work to the instructor. That's expected, not an error."],["Students","My students lists your sections. Password resets are under Support requests: create a reset link and send it privately."],["Coaching","Prompt insights and Students to check on show who needs help. A flag is a reason to talk, never an automatic action."]],
+    faculty:[["Set up","In Roster & invitations, set your sections under Exports and settings. Under Invitations, copy the invite message to Canvas, then invite TAs and choose their sections. Close joining after week 2."],["Grading","Sign off on work routed to you in Grading calibration. Export grades (CSV), or the Canvas import file, from Roster & invitations. Set AI rules, points, tries and tutor prompt limits for each activity in Course plan."],["Data","Export class records (JSON) downloads class settings, account details, activity, submissions and discussion posts. To restore the classroom after data loss, use a database backup. Delete accounts at the end of term."],["Testing","Problem reports from anyone land under Support requests in Roster & invitations. Mark them fixed as you go."]]};
   function vHelp(){const h=HELP[ROLE]||HELP.student;return `<div class="page"><h2>Help</h2><p class="soft lede">The short version for ${ROLE==="faculty"?"faculty":ROLE==="ta"?"TAs":"students"}.</p>${h.map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("")}<section class="card"><h3>Still stuck?</h3><button class="btn sm" data-report>Report a problem</button></section></div>`;}
 
 
@@ -564,7 +587,7 @@ SUBMISSION:
     /* class standing stays on the participation card; it is not shown in the header where others can see it */
   }
   const POINTS_HELP=()=>{const P=PR();return [["How participation points work",`Each week is worth ${perWeek()} participation points. Reading: up to ${P.read} points for ${P.readMin} active minutes on that week's readings, counted pro rata. Practice set: ${P.check} points for finishing it, right or wrong. Reflection: ${P.reflect} points for saving it. The timer on each reading counts only while the page is open and you scrolled, moved or typed in the last minute, and it pauses otherwise.`],
-    ["XP, levels and standing","XP and levels are for fun and never count toward your grade. Participation points are what your instructor may use. Class standing shows where your participation total sits among your classmates (Top 10%, Top 25%, Top half, Lower half or Bottom 20%). It appears once your class has at least 5 students and never shows anyone else's points."],
+    ["Points and XP","XP and levels are for fun and never count toward your grade. Participation points are what your instructor may use. Class standing shows where your participation total sits among your classmates (Top 10%, Top 25%, Top half, Lower half or Bottom 20%). It appears once your class has at least 5 students and never shows anyone else's points."],
     ["AI rules for each activity","Every activity shows what AI use is allowed: AI OK, AI tutor OK, AI OK but disclose it, or No AI. Some assignments limit how many tutor prompts you can use; the reader shows how many you have left."]];};
   const _vHelpP=vHelp;vHelp=()=>{const extra=POINTS_HELP().map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("");return _vHelpP().replace(/(<section class="card"><h3>Still stuck\?)/,extra+"$1");};
 
@@ -584,10 +607,11 @@ SUBMISSION:
     const RULES=[["","Default"],["ok","AI OK"],["tutor","AI tutor OK"],["disclose","AI OK, disclose it"],["no","No AI"]];
     const num=(id,f,v,min,max,ph)=>`<input type="number" aria-label="${({points:"Points",attempts:"Tries",maxPrompts:"Tutor prompts"})[f]||f} for ${id}" data-pl="${id}|${f}" value="${v??""}" min="${min}" max="${max}" placeholder="${ph}" style="width:70px">`;
     const _vPl=vPlanner;vPlanner=function(){const C=SRV.class,A=C.acts||{},P=PR();
-      return `<div class="page"><h2>Lesson planner</h2><p class="soft lede">Set what each activity allows. Students see these rules on every activity. Leave a box empty to keep the default.</p>
-      <section class="card"><h3>Participation points</h3><div class="ppform small"><label>Reading points (most per week)<input type="number" id="pp-read" value="${P.read}" min="0" max="50"></label><label>Active reading minutes for full points<input type="number" id="pp-min" value="${P.readMin}" min="1" max="60"></label><label>Practice set points<input type="number" id="pp-check" value="${P.check}" min="0" max="50"></label><label>Reflection points<input type="number" id="pp-ref" value="${P.reflect}" min="0" max="50"></label><button class="btn sm" data-ppsave>Save participation rules</button></div><p class="tiny soft">Students see these exact rules under Help. Totals are in the grades export and the Canvas import file.</p></section>
-      <section class="card" aria-labelledby="dueH"><h3 id="dueH">Due dates</h3><p class="small soft">Optional. Students see a due date only for the weeks you set here. Leave a week empty for no date.</p><div class="duegrid">${LESSONS.map(l=>`<label class="small">Week ${l.w}<input type="date" data-due="${l.w}" value="${esc(dueISO(l.w)||"")}" aria-label="Due date for week ${l.w}, ${esc(l.t)}"></label>`).join("")}</div><div class="row"><button class="btn sm" data-dsave>Save due dates</button><button class="btn sm alt" data-dfill>Fill every week from the term start</button></div></section>
-      <div class="plweeks">${LESSONS.map(l=>`<details class="plweek"${l.w===NOW?" open":""}><summary><b>Week ${l.w}: ${esc(l.t)}</b> ${dueText(l.w)?`<span class="small soft">· due ${esc(dueText(l.w))}</span>`:`<span class="small soft">· no due date set</span>`}</summary><div class="tw"><table class="t"><tr><th>Activity</th><th>AI use</th><th>Points</th><th>Tries</th><th>Tutor prompts</th><th>Note to students</th></tr>
+      return `<div class="page"><h2>Course plan</h2><p class="soft lede">Each section saves on its own. Leave a box empty to keep the default.</p>
+      <section class="card" data-plsec="part"><h3>Participation points</h3><div class="ppform small"><label>Reading points (most per week)<input type="number" id="pp-read" value="${P.read}" min="0" max="50"></label><label>Active reading minutes for full points<input type="number" id="pp-min" value="${P.readMin}" min="1" max="60"></label><label>Practice set points<input type="number" id="pp-check" value="${P.check}" min="0" max="50"></label><label>Reflection points<input type="number" id="pp-ref" value="${P.reflect}" min="0" max="50"></label><button class="btn sm" data-ppsave>Save participation rules</button><span class="small plstat" role="status"></span></div><p class="tiny soft">Students see these exact rules under Help. Totals are in the grades export and the Canvas import file.</p></section>
+      <section class="card" data-plsec="dues" aria-labelledby="dueH"><h3 id="dueH">Due dates</h3><p class="small soft">Optional. Students see a due date only for the weeks you set here. Leave a week empty for no date.</p><div class="duegrid">${LESSONS.map(l=>`<label class="small">Week ${l.w}<input type="date" data-due="${l.w}" value="${esc(dueISO(l.w)||"")}" aria-label="Due date for week ${l.w}, ${esc(l.t)}"></label>`).join("")}</div><div class="row"><button class="btn sm" data-dsave>Save due dates</button><button class="btn sm alt" data-dfill>Fill empty weeks from the term start</button><span class="small plstat" role="status"></span></div></section>
+      <h3>Weekly activities</h3>
+      <div class="plweeks">${LESSONS.map(l=>`<details class="plweek" data-plsec="w${l.w}"${l.w===NOW?" open":""}><summary><b>Week ${l.w}: ${esc(l.t)}</b> <span class="small soft" data-pldue="${l.w}">· ${dueText(l.w)?"due "+esc(dueText(l.w)):"no due date set"}</span> <span class="small pldirty"></span></summary><div class="tw"><table class="t"><tr><th>Activity</th><th>AI use</th><th>Points</th><th>Tries</th><th>Tutor prompts</th><th>Note to students</th></tr>
         ${l.acts.map(a=>{const id=a[0],t=a[1],S=A[id]||{};return `<tr><td class="small"><b>${esc(a[2])}</b><div class="tiny soft">${esc(id)}</div></td>
           <td><select data-pl="${id}|ai" aria-label="AI use for ${esc(a[2])}">${RULES.map(([v,n])=>`<option value="${v}" ${(S.ai||"")===v?"selected":""}>${n}${v===""?" ("+AI_LABEL[actRule("x",t)]+")":""}</option>`).join("")}</select></td>
           <td>${num(id,"points",S.points,0,500,a[3])}</td><td>${t==="practice"?num(id,"attempts",S.attempts,1,5,2):t==="build"||t==="lab"?num(id,"attempts",S.attempts,1,5,3):""}</td>
@@ -598,18 +622,26 @@ SUBMISSION:
           ${t==="build"?`<tr><td colspan="6"><div class="small" style="display:grid;gap:6px;grid-template-columns:1fr 1fr"><label>Steps in the outside tool (one per line)<textarea data-pl="${id}|steps" rows="3" style="width:100%">${esc((S.steps||ACT_DEFAULT[id]&&ACT_DEFAULT[id].steps||[]).join("\n"))}</textarea></label>
             <div><label>Answer check question<input type="text" data-pl="${id}|cq" value="${esc(S.check&&S.check.q||"")}" maxlength="300" style="width:100%" placeholder="e.g. Which state has the highest profit?"></label>
             <label>Expected answer <input type="text" data-pl="${id}|ca" value="${esc(S.check&&S.check.a||"")}" maxlength="120" style="width:140px"></label> <label>± <input type="number" data-pl="${id}|ct" value="${S.check&&S.check.tol||""}" min="0" style="width:80px"></label>
-            <label style="display:block"><input type="checkbox" data-pl="${id}|evidence" ${(S.evidence??(ACT_DEFAULT[id]&&ACT_DEFAULT[id].evidence))?"checked":""}> Ask for a link to the work</label></div></div></td></tr>`:""}`;}).join("")}</table></div></details>`).join("")}</div>
-      <div class="row plsave"><button class="btn" data-plsave>Save all activity settings</button><span class="small" id="plmsg" role="status"></span></div>
-      ${_vPl().replace(/^<div class="page"><h2>Lesson planner<\/h2>/,"<div><h3>Skills by week</h3>")}</div>`;};
-    function readPlanner(){const out={};document.querySelectorAll("[data-pl]").forEach(el=>{const [id,f]=el.dataset.pl.split("|");const o=out[id]=out[id]||{};
+            <label style="display:block"><input type="checkbox" data-pl="${id}|evidence" ${(S.evidence??(ACT_DEFAULT[id]&&ACT_DEFAULT[id].evidence))?"checked":""}> Ask for a link to the work</label></div></div></td></tr>`:""}`;}).join("")}</table></div><div class="row"><button class="btn sm" data-plwk="${l.w}">Save week ${l.w}</button><span class="small plstat" role="status"></span></div></details>`).join("")}</div>
+      ${_vPl().replace(/^<div class="page"><h2>Course plan<\/h2>/,"<div><h3>Skills by week</h3>")}</div>`;};
+    /* unsaved sections, by data-plsec; shown beside each Save button and on closed weeks */
+    const dirty=new Map(),secOf=el=>el.closest("[data-plsec]"),keepClass=r=>{SRV.class=r.class;if(SRV.snapshot)SRV.snapshot.class=r.class;};
+    const mark=(sec,on)=>{if(!sec)return;const k=sec.dataset.plsec;if(on)dirty.set(k,k==="part"?"participation points":k==="dues"?"due dates":"week "+k.slice(1));else dirty.delete(k);
+      const s=sec.querySelector(".plstat"),d=sec.querySelector(".pldirty");if(s)s.textContent=on?"Unsaved changes":"Saved "+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});if(d)d.textContent=on?"· unsaved changes":"";};
+    document.addEventListener("input",e=>{if(ST.view==="planner"&&e.target.closest)mark(secOf(e.target),true);});
+    window.addEventListener("beforeunload",e=>{if(ST.view==="planner"&&dirty.size){e.preventDefault();e.returnValue="";}});
+    {const _go=go;go=function(v,x){if(ST.view==="planner"&&dirty.size){if(!confirm("Leave without saving? Unsaved: "+[...dirty.values()].join(", ")+"."))return;}dirty.clear();return _go(v,x);};}
+    function readPlanner(root){const out={};root.querySelectorAll("[data-pl]").forEach(el=>{const [id,f]=el.dataset.pl.split("|");const o=out[id]=out[id]||{};
         if(f==="evidence"){o.evidence=el.checked;return;}const v=el.value.trim();if(v==="")return;
         if(f==="qq")(o.quiz=o.quiz||{}).q=v;else if(f==="qo")(o.quiz=o.quiz||{}).o=v;else if(f==="qa")(o.quiz=o.quiz||{}).a=+v-1;else if(f==="qw")(o.quiz=o.quiz||{}).w=v;else if(f==="cq")(o.check=o.check||{}).q=v;else if(f==="ca")(o.check=o.check||{}).a=v;else if(f==="ct")(o.check=o.check||{}).tol=+v;else if(f==="steps")o.steps=v;else o[f]=v;});
       return out;}
     document.addEventListener("click",async e=>{const t=e.target;
-      if(t.closest("[data-plsave]")){e.preventDefault();e.stopImmediatePropagation();const r=await post("/class/activities",{acts:readPlanner()});if(r){SRV.class=r.class;if(SRV.snapshot)SRV.snapshot.class=r.class;toast("Activity settings saved. Students see them on their next page load.");render();}return;}
-      if(t.closest("[data-dsave]")){e.preventDefault();e.stopImmediatePropagation();const d={};document.querySelectorAll("[data-due]").forEach(i=>{if(i.value)d[i.dataset.due]=i.value;});const r=await post("/class/settings",{dues:d});if(r){SRV.class=r.class;if(SRV.snapshot)SRV.snapshot.class=r.class;toast(Object.keys(r.class.dues||{}).length+" due dates saved. Students see them on their next page load.");render();}return;}
-      if(t.closest("[data-dfill]")){e.preventDefault();e.stopImmediatePropagation();const st=Date.parse((SRV.class.termStart||"")+"T00:00:00Z");if(!isFinite(st))return;document.querySelectorAll("[data-due]").forEach(i=>{if(!i.value)i.value=new Date(st+((+i.dataset.due-1)*7+6)*86400000).toISOString().slice(0,10);});toast("Empty weeks filled with the Sunday of each week. Check them, then save.");return;}
-      if(t.closest("[data-ppsave]")){e.preventDefault();e.stopImmediatePropagation();const v=k=>+(($("#"+k)||{}).value);const r=await post("/class/settings",{participation:{read:v("pp-read"),readMin:v("pp-min"),check:v("pp-check"),reflect:v("pp-ref")}});if(r){SRV.class=r.class;if(SRV.snapshot)SRV.snapshot.class=r.class;toast("Participation rules saved");render();}return;}},true);
+      const pw=t.closest("[data-plwk]");if(pw){e.preventDefault();e.stopImmediatePropagation();const sec=secOf(pw),mine=readPlanner(sec),ids=[...sec.querySelectorAll("[data-pl]")].map(x=>x.dataset.pl.split("|")[0]);
+        /* other weeks go back exactly as they are saved now, so their unsaved edits stay unsaved */
+        const acts=Object.assign({},SRV.class.acts);ids.forEach(k=>{delete acts[k];});Object.assign(acts,mine);const r=await post("/class/activities",{acts});if(r){keepClass(r);mark(sec,false);toast("Week "+pw.dataset.plwk+" saved. Students see it on their next page load.");}return;}
+      if(t.closest("[data-dsave]")){e.preventDefault();e.stopImmediatePropagation();const d={};document.querySelectorAll("[data-due]").forEach(i=>{if(i.value)d[i.dataset.due]=i.value;});const r=await post("/class/settings",{dues:d});if(r){keepClass(r);mark(secOf(t),false);document.querySelectorAll("[data-pldue]").forEach(x=>{const d=dueText(+x.dataset.pldue);x.textContent="· "+(d?"due "+d:"no due date set");});toast(Object.keys(r.class.dues||{}).length+" due dates saved. Students see them on their next page load.");}return;}
+      if(t.closest("[data-dfill]")){e.preventDefault();e.stopImmediatePropagation();const st=Date.parse((SRV.class.termStart||"")+"T00:00:00Z");if(!isFinite(st))return;document.querySelectorAll("[data-due]").forEach(i=>{if(!i.value)i.value=new Date(st+((+i.dataset.due-1)*7+6)*86400000).toISOString().slice(0,10);});mark(secOf(t),true);toast("Empty weeks filled with the Sunday of each week. Check them, then save.");return;}
+      if(t.closest("[data-ppsave]")){e.preventDefault();e.stopImmediatePropagation();const v=k=>+(($("#"+k)||{}).value);const r=await post("/class/settings",{participation:{read:v("pp-read"),readMin:v("pp-min"),check:v("pp-check"),reflect:v("pp-ref")}});if(r){keepClass(r);mark(secOf(t),false);toast("Participation rules saved");}return;}},true);
   }
 
   /* ---- a short form in a native dialog; resolves with the text, or null on Cancel/Escape ---- */

@@ -337,7 +337,7 @@ mark.note{background:var(--yellow-soft);color:inherit}
 
 <div class="app">
   <header class="top">
-    <button class="pill navbtn" id="navBtn" aria-label="Open course menu">☰ Menu</button>
+    <button class="pill navbtn" id="navBtn" aria-label="Open contents">☰ Contents</button>
     <span class="course"><b>CAI 3801</b><span class="long"> · AI &amp; Analytics for Organizations</span></span>
     <span class="hi" id="hello"></span>
     <span class="grow"></span>
@@ -993,9 +993,11 @@ function callHTML(id,k,c){if(!ST.call)ST.call={};const key=id+"/"+k,st=ST.call[k
     body=`<ol class="trail"><li><span>Your first call</span>${esc(c.o[first])}</li><li><span>AI suggested</span>${esc(c.o[c.ai.pick])}</li><li><span>Your final call</span>${esc(c.o[fin])}</li></ol>${opts(null,true)}<p class="why"><b class="${cls}">${msg}</b> ${c.why}</p><p><button class="linkish" data-callr="${key}">Try it again</button></p>`;}
   return `<div class="ex call"><span class="lbl">Make the call</span><p class="q">${c.case}</p>${c.ev?`<ul class="ev">${c.ev.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}${body}</div>`;}
 
+/* the class this reader is open in, or a neutral line when it stands alone */
+function courseLine(){let c=null;try{c=EMBED&&window.parent.CAI_BOOT?window.parent.CAI_BOOT.class:null;}catch(e){}return c?[c.term,c.instructor].filter(Boolean).join(" · "):"AI & Analytics for Organizations";}
 /* views */
 function home(){const s=stats();const nextId=ORDER.find(id=>!ST.fb[id])||ORDER[0];
-  return `<div class="uhead"><span class="eyebrow">Fall 2026 · Dr. Nasir Uddin</span><h1>${ST.name?"Welcome back, "+esc(ST.name):"Welcome to the CAI 3801 companion"}</h1><p>Read the concept, check yourself, then do the lab.</p></div>
+  return `<div class="uhead"><span class="eyebrow">${esc(courseLine())}</span><h1>${ST.name?"Readings for "+esc(ST.name):"CAI 3801 readings"}</h1></div>
   ${(()=>{const cw=courseWeek();const ids=cw&&cw.reads.length?cw.reads.filter(id=>R[id]):ORDER;const next=ids.find(id=>!refOK(ST.fb[id]))||ids[0];if(!next)return "";
     return `<div class="lab"><div><span class="eyebrow">${cw?`This week · Week ${cw.w}`:"Pick up where you left off"}</span><b style="display:block;margin-top:4px">${refOK(ST.fb[next])?"Review":"Read"} ${numOf(next)} ${esc(R[next].t)}</b>${cw?`<span class="muted">${esc(cw.t)}</span>`:""}</div><button class="btn" data-read="${next}">Open reading</button></div>`;})()}
   <p class="muted" style="font-size:14px">${s.refN} of ${ORDER.length} readings reflected on · ${s.exC} of ${s.exT} checks correct · ${fmtT(s.mins*60)} reading · ${s.pts} activity points</p>
@@ -1371,7 +1373,8 @@ async function initAI(){let models=[];
   if(sample&&!document.getElementById("tryT")){const b=document.createElement("button");b.type="button";b.id="tryT";b.className="trytog";const lab=()=>{b.textContent="Try first: "+(TRY_ON()?"on":"off");b.setAttribute("aria-pressed",TRY_ON());b.title="When on, the tutor asks for your guess before explaining a why or how question.";};lab();
     b.onclick=()=>{try{localStorage.setItem("tutorTry",TRY_ON()?"off":"on");}catch(e){}lab();};const m=document.getElementById("tmodes");if(m)m.insertAdjacentElement("afterend",b);}
   if(sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length&&/Right now I can find/.test(m.textContent))m.textContent="I'm Desk Tutor. I answer only from the CAI 3801 readings and show my sources. Pick a mode: Explain, Hint, Quiz me, or Check me.";}
-  if(!sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length)m.textContent="I'm Desk Tutor. Right now I can find where the readings cover your question. For full answers with Explain, Hint, Quiz and Check me, "+(CLASSROOM?"connect your AI key: Account & AI key in the Studio menu.":"sign in to Claude (on claude.ai) or start Ollama (on your laptop).");}
+  if(!sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length){m.textContent="I'm Desk Tutor. Right now I can find where the readings cover your question. For full answers with Explain, Hint, Quiz and Check me, "+(CLASSROOM?"":"sign in to Claude (on claude.ai) or start Ollama (on your laptop).");
+    if(CLASSROOM){const b=document.createElement("button");b.type="button";b.className="linkish";b.textContent="connect an AI model.";b.onclick=()=>{try{window.parent.LS.openAI();}catch(e){}};m.append(b);}}}
   if(AIX.embModel)buildEmb().catch(()=>{});}
 
 /* TUTOR-ENGINE:END */

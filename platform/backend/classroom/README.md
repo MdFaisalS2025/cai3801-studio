@@ -17,7 +17,7 @@ temporary public link for teammates. The team test plan is in `TESTING.md`.
 | Student | Class code + own email and password | Their own work only. Download their data. Ask for a human review of any released grade |
 
 Forgotten passwords: a TA or faculty member makes a reset link (48 hours, works once) on
-**Roster & access** and sends it to the student privately. No email service is needed.
+**Roster & invitations** and sends it to the student privately. No email service is needed.
 
 ## Run it locally
 
@@ -54,7 +54,7 @@ gcloud run deploy cai3801 --source . --region us-central1 --max-instances 1 \
 
 (`--source .` builds with the `Dockerfile` in the `cai` folder. Step-by-step: `LAUNCH.md`.)
 
-Things to tell students, also shown on the AI key page:
+Things to tell students, also shown on the Account page:
 - Free-tier prompts may be used by Google to improve its products, so don't paste personal data.
 - Google's own age and region rules apply to AI Studio. Anyone who can't or won't make a key still
   has everything except the AI features, and the practice tools fall back to built-in examples.

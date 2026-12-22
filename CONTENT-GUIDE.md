@@ -1,48 +1,39 @@
 # Writing course content
 
-Agreed on 28 November 2026: each team member owns **2 topics** and writes their content. Every
-topic must build thinking skills, creativity and communication. AI is the tool we teach with, not
-the point of the course.
+Use the Spring 2027 template below as the source of truth for the 14-week sequence. Each team
+member is still expected to own **2 topics** and write their content. Owner names have not yet been
+assigned in the template; fill them in after the team agrees. Every topic should build thinking
+skills, creativity and communication. AI is the tool we teach with, not the point of the course.
 
 ## The sequence (Dr. Uddin)
 
-| Week | Topic | Readings now | Assignment now | Owner |
-|---|---|---|---|---|
-| 1 | AI and analytics for business: terms, the difference, the map | 1.1 (draft), 1.2–1.4 | Classify five business systems | |
-| 2 | **Prompt Engineering for Business**: system vs user prompts, tests, a change log | 2.1 (draft), 2.2 API key | Prompt Lab: improve one prompt three times, then test it | |
-| 3 | **Context Engineering for Business**: what the model reads, tokens, grounding, use in companies | 3.5 (draft), 3.1, 3.2, 3.3 (draft), 3.4 | Build a context pack; compare before and after (the practice set has a no-account version) | |
-| 4 | Descriptive analytics with an LLM | 4.1, 4.3 | Control totals, then an AI summary you checked | |
-| 5 | Diagnostic analytics: asking why | 4.2 | Descriptive and diagnostic lab | |
-| 6 | Predictive analytics: forecasting | 5.1 | Forecast against target | |
-| 7 | Prescriptive analytics: what-if | 5.2, 5.3 | Predictive and prescriptive lab | |
-| 8 | Building the dashboard (Tableau) | 6.1–6.3 | Guided Tableau lab with an answer check | |
-| 9 | **Tokonomics for Business**: cost per usable result, quality floor, telling it to leadership | 6.5 (draft), 6.4 (draft), 4.3 | One-page AI cost brief for Finance | |
-| 10 | Automating the workflow (Make): agentic lab 1 | 7.1, 7.2 | Make lab with a check step | |
-| 11 | **Agentic AI for Business**: workflow or agent, tools, stop rule, approval | 7.3 | Design brief | |
-| 12 | Guardrails and the human gate: agentic lab 2 | 7.4, 7.5 | Discount Desk lab | |
-| 13 | Agents across the business: marketing, operations, supply chain, management | 8.1 (draft), 3.4 | Test set for one function's agent | |
-| 14 | Final project demo | 9.1 | Agent with a human gate | |
+| Week | Topic | Reading / slide anchor (existing companion content to retain or relocate) | Quick practice (between readings) | Competencies | Lab / output hook | Owner |
+|---|---|---|---|---|---|---|
+| 1 | AI, GenAI and Agentic AI Literacy | Intro lecture and course modules; retain 1d AI and Analytics: The Map, 1a Check the Number First, 1b Seven Kinds of System, and 1c Systems in the Wild. | Classify five business tasks. Map three inputs to outputs. | CT: Check AI claims. CD: Pick the simplest tool. Comm: Pitch its value. | Compare analytics, copilots and agents. Sketch the final project. | TBD |
+| 2 | How GenAI and Agents Work and Fail | Bubble tea example and model slides; relocate 2a Tokens, Context and Temperature, 2b Grounding and Insufficient Evidence, 2c Evaluation and Human Responsibility, and 2e LLMs Inside the Enterprise here. | Compare two replies. Flag a made-up claim and estimate token cost. | CT: Spot bias. CD: Set input limits. Comm: Explain a failure. | Lab 1. Inspect the instructions and evidence the model received. | TBD |
+| 3 | **Prompting, Context and Business Problem Framing — Prompt Engineering for Business** | Prompt deck, context pack and official public budget data; retain 2d Prompt Engineering for Business. | Define the goal, owner and limits. Revise a prompt three times. Test it on the same data. | CT: Check totals. CD: Test two prompts. Comm: State scope. | Lab 2. Verify a budget table against the row count and control total. | TBD |
+| 4 | No Class • Online Setup Week (All sections) | Recorded setup videos and account guides; relocate 3a Your AI Key, Kept Safe and existing account/setup guidance here. | Check Tableau, Make, course accounts and API access with sample data. | Verify access. Protect keys. Report errors. | Graded readiness checkpoint. Record each setup result. | TBD |
+| 5 | Descriptive Analytics (What happened?) | Tableau KPI demo and Superstore sales data; retain 4a Reconcile Before You Chart and 4c Captions That Say Something. Reuse relevant 6.1–6.3 dashboard/KPI material as needed. | Check row counts, types and blanks. Chart a trend and an exception. | CT: Check totals. CD: Choose a KPI. Comm: Write a caption. | Lab 3. Send Tableau results to Make. Audit every number in the AI summary. | TBD |
+| 6 | **Domain Expertise and the Semantic Layer (Data prep and metrics) — Context Engineering for Business** | Join examples and metric definitions; relocate 2f Context Engineering for Business here, with relevant grounding/source material from 2b. | Check joins, grain and units in Prep or Sheets. Compare AI answers with and without a metric contract. | CT: Find duplicate rows. CD: Compare formulas. Comm: Define the metric. | Lab 4. Show two valid results from one dataset. Write a metric contract. | TBD |
+| 7 | Diagnostic Analytics (Why did it happen?) | Drill-down demo and dashboard sketch; retain 4b Why Furniture Loses Money and 4d Segments and KPI Cards. | Compare overall and segment rates. Check how group sizes changed. | CT: Spot a reversal. CD: Choose a split. Comm: Fix the headline. | Lab 5. Show a trend that reverses by group. Correct the AI explanation. | TBD |
+| 8 | Predictive Analytics (What happens next?) | Tableau forecast demo and lab clinic; retain 5a Reading a Forecast. | Forecast by segment. Compare the range with an action threshold. | CT: Check uncertainty. CD: Plan two responses. Comm: State the risk. | Lab 6. Run the workflow and verify that each recommendation reflects the forecast range. | TBD |
+| 9 | Prescriptive Analytics (What should we do?) | Randomized campaign study with a control group; retain 5b What-If: The Discount Cap and 5c The Assumption You Must Test where they support decision comparison. | Compute both conversion rates. Compare added profit with campaign cost. | CT: Check assignment. CD: Compare actions. Comm: Defend a choice. | Lab 7. Write a campaign memo using the control group to estimate what would have happened. | TBD |
+| 10 | **From Recommendation to Controlled Action (Human approval) — Agentic AI for Business** | Make demo on fixed workflows, agents and approval; relocate 3b Tableau and Make: Who Does What, 3c, and 7a Agentic AI for Business: Workflow or Agent? here. | Choose a workflow or agent. Test consent, recipient and duplicate checks. Escalate exceptions. | CT: Find unsafe sends. CD: Add a stop rule. Comm: Explain a hold. | Lab 8. Build two stages in Make. Draft first and publish only after approval. | TBD |
+| 11 | **Agent Evaluation and Observability (Quality and cost) — Tokonomics for Business** | Make run logs, model rates and a quality checklist; retain 6e Tokonomics for Business and relevant 6d storytelling material for the Finance brief. | Try normal, edge, hostile and refusal cases. Inspect sources, tools, errors, time and cost. | CT: Check answers. CD: Design tests. Comm: Report accuracy. | Lab 9. Set answers first. Report passes over total tests. Write a one-page Finance brief on cost per usable result and ROI. | TBD |
+| 12 | Organizational Knowledge, Sources and Enterprise Governance (Source controls) | Source policy and Make error handling; reuse relevant governance material from 2e and 7b, 7c, 7d. | Check rights, dates and sources. Test injection, data leaks and budget limits. | CT: Check authority. CD: Limit retries. Comm: Name an owner. | Lab 10. Audit errors, retries and outcomes in the run log. Tableau MCP demo optional. | TBD |
+| 13 | Capstone Project Prep (Integration) | Project brief and evidence checklist; reuse relevant project/evaluation material from 8.1 and 9.1. | Trace one KPI from Tableau to Make, the report and its approval record. | CT: Find a mismatch. CD: Plan a fix. Comm: Explain risk. | Checkpoint 1. Reconcile the workflow, evidence, approvals, tests and governance. | TBD |
+| 14 | Executive Demonstration Preparation (Submission readiness) | Portfolio and rehearsal checklist; retain 9.1 What a Strong Project Proves. | Rehearse the decision, results, failed test and human response with a peer. | CT: Defend assumptions. CD: Select evidence. Comm: Time the pitch. | Rehearse the five-minute recording. Check the solution, portfolio and final files. | TBD |
 
-### Proposed topics for owners (from the meeting: 8 to 10 topics, 2 per person)
+Use the [course review matrix](docs/COURSE-FEATURE-REVIEW.md#complete-curriculum-map) for companion reading IDs and existing work to relocate. Its week numbers describe the older sequence and must not override this Spring 2027 template.
 
-Put your name next to two topics in the team chat, then fill in the Owner column above.
+### Review before implementation
 
-| Topic | Weeks |
-|---|---|
-| 1. AI vs analytics for business: the key terms | 1 |
-| 2. Generative AI and prompting (system vs user prompts) | 2 |
-| 3. Inside LLMs: tokens, temperature, grounding, company use | 3 |
-| 4. Descriptive and diagnostic analytics with an LLM | 4, 5 |
-| 5. Predictive and prescriptive analytics | 6, 7 |
-| 6. Dashboards and storytelling (Tableau) | 8, 9 |
-| 7. Automating workflows (Make), workflows vs agents | 10, 11 |
-| 8. Guardrails and the human gate | 12 |
-| 9. Agents across the business, final project | 13, 14 |
-
-Use the [course review matrix](docs/COURSE-FEATURE-REVIEW.md#complete-curriculum-map) for the companion reading IDs.
-
-"Draft" readings were written to fill gaps in the new order. The topic owner reviews and rewrites
-them, then removes `draft:true`.
+- The template does not assign owners, while the existing team agreement says each person owns two topics. Assign names in the Owner column and reconcile the count before content work begins.
+- The template calls for a 45–60 minute prep block and between-reading practice, while the reading-writing instructions below specify a 5–8 minute reading. Confirm whether the 45–60 minutes covers the full prep package or each reading.
+- The template marks Study Pods as optional but questions whether they should be. Confirm whether they are optional before presenting them as course requirements.
+- This guide places the four pillars in Weeks 3, 6, 10 and 11. Existing app lesson/unit maps still place Prompt Engineering in Week 2, Context Engineering in Week 3, Tokonomics in Week 9 and Agentic AI in Week 11. Application content and references were not changed; align those separately before implementation.
+- The new sequence has no standalone dashboard/storytelling week or agents-across-business week. The table relocates useful dashboard, storytelling and agent examples into related weeks; confirm that this distribution is intended.
+- The old draft-reading status may not match the relocated content. Topic owners should verify each referenced reading and update its `draft:true` status as appropriate.
 
 ## What every topic needs
 

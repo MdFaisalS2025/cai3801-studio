@@ -105,10 +105,12 @@ function nPanelHTML(){const P=nPrefs(),list=nAll(),staffRole=window.CAI_BOOT&&wi
 function nRefreshBell(){const b=document.querySelector("[data-bell]");if(b)b.outerHTML=bellHTML();const p=document.getElementById("npanel");if(p&&ST.nopen)p.outerHTML=nPanelHTML();}
 function nOpen(open){ST.nopen=open;let p=document.getElementById("npanel");if(p)p.remove();if(open){const pop=document.getElementById("npop");if(pop)pop.remove();}if(open){document.body.insertAdjacentHTML("beforeend",nPanelHTML());const f=document.querySelector("#npanel button");if(f)f.focus();}const b=document.querySelector("[data-bell]");if(b)b.setAttribute("aria-expanded",String(open));if(!open&&b)b.focus();}
 /* Dot's card: the day's reminder, once, in the corner */
-function nPop(n){if(!n||document.getElementById("npop"))return;const a=n.act;
-  document.body.insertAdjacentHTML("beforeend",`<aside class="npop" id="npop" role="status" aria-live="polite"><span class="npav" aria-hidden="true">${typeof dotSVG==="function"?dotSVG("happy"):""}</span><div><b>${esc(n.title)}</b><p>${esc(n.body)}</p>
+/* only on the start page, so it never covers a reading or an answer; the same note stays under the bell */
+const N_HOME=v=>v==="home"||v==="tahome"||v==="fhome";
+function nPop(n){if(!n||!N_HOME(ST.view)||document.getElementById("npop"))return;const a=n.act;
+  document.body.insertAdjacentHTML("beforeend",`<div class="npop" id="npop" role="status" aria-live="polite"><span class="npav" aria-hidden="true">${typeof dotSVG==="function"?dotSVG("happy"):""}</span><div><b>${esc(n.title)}</b><p>${esc(n.body)}</p>
    ${n.plan?`<div class="nplan" role="group" aria-label="Pick a day">${N_DAYS.slice(1).concat("Sun").map(d=>`<button class="chip" data-nplan="${n.plan}|${d}">${d}</button>`).join("")}</div>`:""}
-   <div class="row">${a?`<button class="btn sm" data-nact="${esc(n.id)}">${esc(a.label)}</button>`:""}<button class="link small" data-npopx>Later</button></div></div></aside>`);}
+   <div class="row">${a?`<button class="btn sm" data-nact="${esc(n.id)}">${esc(a.label)}</button>`:""}<button class="link small" data-npopx>Later</button></div></div></div>`);}
 function nRun(item){const a=item&&(item.act||(item.view?{go:item.view}:null));if(!a)return;if(item.read===false){item.read=true;nMarkServer([item.id]);}
   if(a.open){const b=document.createElement("button");b.dataset.open=a.open;b.hidden=true;document.body.appendChild(b);b.click();b.remove();}else if(a.go){go(a.go.view,a.go);}else if(a.v){go(a.v);}save();}
 async function nMarkServer(ids){if(!nServerOn())return;try{await fetch("/api/c/me/notes/read",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify(ids?{ids}:{})});}catch(e){}}
@@ -154,4 +156,4 @@ function nBoot(){if(!ST||!ST.persona)return;const first=ST.nlastSeen;const today
   void first;}
 
 /* start once the Studio has drawn a signed-in view */
-{let booted=false;const _rn=render;render=function(){_rn.apply(this,arguments);if(!booted&&ST.persona){booted=true;setTimeout(nBoot,400);}};}
+{let booted=false;const _rn=render;render=function(){_rn.apply(this,arguments);if(!N_HOME(ST.view)){const pop=document.getElementById("npop");if(pop)pop.remove();}if(!booted&&ST.persona){booted=true;setTimeout(nBoot,400);}};}

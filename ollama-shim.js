@@ -60,5 +60,5 @@
     return f;
   }
   window.OLLAMA = { base: BASE, ready: ready, state: state };
-  window.claude = { use: async function (name) { return name === "sample" ? await ready : null; } };
+  window.claude = { local: true, use: async function (name) { return name === "sample" ? await ready : null; } };
 })();

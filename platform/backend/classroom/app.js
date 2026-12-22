@@ -66,6 +66,7 @@ export function caseChecks(x, account) {
   };
 }
 
+const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found · CAI 3801 Studio</title><style>:root{color-scheme:light dark}html{background:#fff;color:#10241c}@media (prefers-color-scheme:dark){html{background:#13261e;color:#e6efe9}}body{font:18px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 20px}a{color:#006747}@media (prefers-color-scheme:dark){a{color:#7fd1a8}}</style></head><body><main><h1>Page not found</h1><p>Check the address, or go back to the course.</p><p><a href="/">Open CAI 3801 Studio</a></p></main></body></html>`;
 const COOKIE = 'cai_s';
 const SESSION_DAYS = 14;
 const DAY = 86400000;
@@ -1439,7 +1440,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   app.use(express.static(siteDir, { index: false, maxAge: '10m' }));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found', message: 'No such API route.' }));
-  app.use((req, res) => res.status(404).type('text').send('Not found'));
+  app.use((req, res) => res.status(404).type('html').send(NOT_FOUND));
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, message: err.message });

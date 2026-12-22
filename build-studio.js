@@ -33,7 +33,7 @@ must(js.includes(saveLine), "save line missing");
 js = js.replace(saveLine, () => 'function save(){if(CTX.save){try{CTX.save(S);}catch(e){}}else{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}try{CTX.onProgress&&CTX.onProgress(S);}catch(e){}}');
 must(!/<\/script/i.test(js), "desk js contains a closing script tag");
 const strings = "const DESK_CSS=" + JSON.stringify(scoped).replace(/<\//g, "<\\/") + ";\n" +
-  "const DESK_MARKUP=" + JSON.stringify('<div class="desk">' + markup + "</div>").replace(/<\//g, "<\\/") + ";";
+  "const DESK_MARKUP=" + JSON.stringify('<div class="desk">' + markup.replace(/<main\b/g, "<div").replace(/<\/main>/g, "</div>") + "</div>").replace(/<\//g, "<\\/") + ";";
 
 // --- practice questions: the first check of each reading, taken from the companion's reviewed content
 const ri = comp.indexOf("const R={"), rj = comp.indexOf("\nconst GLOSS_EXTRA");

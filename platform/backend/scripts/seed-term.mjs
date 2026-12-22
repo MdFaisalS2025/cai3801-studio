@@ -236,7 +236,7 @@ export async function seedTerm(store, opts = {}) {
     }
     // a few password reset requests and problem reports
     for (const { u } of students.slice(0, 5)) await put('resetreq', u.id, { userId: u.id, classId: cls.id, name: u.name, email: u.email, section: u.section, role: 'student', at: iso(now - int(1, 48) * 3600_000) });
-    for (let k = 0; k < 4; k++) { const { u } = students[k * 37]; await put('reports', id('rep'), { userId: u.id, classId: cls.id, name: u.name, role: 'student', view: 'week', text: 'The reading timer stopped when I switched tabs.', at: iso(now - k * DAY), done: false }); }
+    for (let k = 0; k < 4; k++) { const { u } = students[(k * 37) % students.length]; await put('reports', id('rep'), { userId: u.id, classId: cls.id, name: u.name, role: 'student', view: 'week', text: 'The reading timer stopped when I switched tabs.', at: iso(now - k * DAY), done: false }); }
     return { classId: cls.id, termStart, subs: subsN };
   });
   return {

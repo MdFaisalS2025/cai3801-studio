@@ -3,8 +3,10 @@
 const fs = require("fs");
 const path = require("path");
 const dir = __dirname;
-const src = fs.readFileSync(path.join(dir, "desk.src.html"), "utf8");
-const core = fs.readFileSync(path.join(dir, "core", "case-core.js"), "utf8");
+// Same output on Windows and Linux: line endings end up inside the embedded strings.
+const read = (p) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+const src = read(path.join(dir, "desk.src.html"));
+const core = read(path.join(dir, "core", "case-core.js"));
 if (!src.includes("/*__CORE__*/")) throw new Error("desk.src.html has no /*__CORE__*/ placeholder");
 if (/<\/script/i.test(core)) throw new Error("core must not contain a closing script tag");
 const out = src.replace("/*__CORE__*/", core);

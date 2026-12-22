@@ -3,8 +3,10 @@
 const fs = require("fs");
 const path = require("path");
 const dir = __dirname;
-const desk = fs.readFileSync(path.join(dir, "discount-desk.html"), "utf8");
-const shell = fs.readFileSync(path.join(dir, "waypoint.src.html"), "utf8");
+// Same output on Windows and Linux: line endings end up inside the embedded strings.
+const read = (p) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+const desk = read(path.join(dir, "discount-desk.html"));
+const shell = read(path.join(dir, "waypoint.src.html"));
 
 function must(cond, msg) { if (!cond) throw new Error("build: " + msg); }
 
@@ -47,7 +49,7 @@ js = js.replace(saveLine, 'function save(){try{localStorage.setItem(KEY,JSON.str
 const strings = "const DESK_CSS=" + JSON.stringify(scoped).replace(/<\//g, "<\\/") + ";\n" +
   "const DESK_MARKUP=" + JSON.stringify('<div class="desk">' + markup + "</div>").replace(/<\//g, "<\\/") + ";";
 must(!/<\/script/i.test(js), "desk js contains a closing script tag");
-const comp = fs.readFileSync(path.join(dir, "companion.html"), "utf8");
+const comp = read(path.join(dir, "companion.html"));
 const compStr = "const COMP_HTML=" + JSON.stringify(comp).replace(/<\//g, "<\\/") + ";";
 must(shell.includes("/*__COMP_STRING__*/"), "companion placeholder missing");
 // function replacements: the inserted code contains $ sequences that string replacement would misread

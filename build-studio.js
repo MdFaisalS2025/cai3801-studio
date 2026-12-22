@@ -3,11 +3,13 @@
 const fs = require("fs");
 const path = require("path");
 const dir = __dirname;
+// Same output on Windows and Linux: line endings end up inside the embedded strings.
+const read = (p) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 const must = (c, m) => { if (!c) throw new Error("build-studio: " + m); };
 
-const desk = fs.readFileSync(path.join(dir, "discount-desk.html"), "utf8");
-const shell = fs.readFileSync(path.join(dir, "studio.src.html"), "utf8");
-const comp = fs.readFileSync(path.join(dir, "companion.html"), "utf8");
+const desk = read(path.join(dir, "discount-desk.html"));
+const shell = read(path.join(dir, "studio.src.html"));
+const comp = read(path.join(dir, "companion.html"));
 
 // --- the lab, scoped to a shadow root (same steps as build-waypoint.js)
 const css = desk.split("<style>")[1].split("</style>")[0];
@@ -42,14 +44,14 @@ for (const id of Object.keys(R)) { const e = (R[id].ex || [])[0]; if (e) practic
 const practiceStr = "const PRACTICE=" + JSON.stringify(practice).replace(/<\//g, "<\\/") + ";";
 const compStr = "const COMP_HTML=" + JSON.stringify(comp).replace(/<\//g, "<\\/") + ";";
 
-const practiceJs = fs.readFileSync(path.join(dir, "studio-practice.js"), "utf8");
-const aiJs = fs.readFileSync(path.join(dir, "studio-ai.js"), "utf8");
-const promptsJs = fs.readFileSync(path.join(dir, "studio-prompts.js"), "utf8");
-const serverJs = fs.readFileSync(path.join(dir, "studio-server.js"), "utf8");
-const buildJs = fs.readFileSync(path.join(dir, "studio-build.js"), "utf8");
-const lessonsJs = fs.readFileSync(path.join(dir, "studio-lessons.js"), "utf8");
-const notifyJs = fs.readFileSync(path.join(dir, "studio-notify.js"), "utf8");
-const uxJs = fs.readFileSync(path.join(dir, "studio-ux.js"), "utf8");
+const practiceJs = read(path.join(dir, "studio-practice.js"));
+const aiJs = read(path.join(dir, "studio-ai.js"));
+const promptsJs = read(path.join(dir, "studio-prompts.js"));
+const serverJs = read(path.join(dir, "studio-server.js"));
+const buildJs = read(path.join(dir, "studio-build.js"));
+const lessonsJs = read(path.join(dir, "studio-lessons.js"));
+const notifyJs = read(path.join(dir, "studio-notify.js"));
+const uxJs = read(path.join(dir, "studio-ux.js"));
 must(!/<\/script/i.test(uxJs), "ux js contains a closing script tag");
 must(!/<\/script/i.test(notifyJs), "notify js contains a closing script tag");
 must(!/<\/script/i.test(lessonsJs), "lessons js contains a closing script tag");

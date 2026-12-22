@@ -56,11 +56,12 @@ No citations or videos were invented. Every recording link points to an existing
 The Studio readings were compared with every module, assignment, lab document and announcement in the Canvas course. Readings now follow Canvas, with these open questions:
 
 - [ ] **Lab states disagree in Canvas.** The Predictive and Prescriptive lab assigns M to R New York and S to Z California. The Discount Guardrail Agent lab document says M to R Illinois and S to Z Florida, and says it is "the same as Lab 2". The Studio and the Discount Desk use New York and California. Which is right?
-- [ ] **Dashboard filters.** Reading 6.2 said the State filter applies to the KPIs, Segments and What-If. The dashboard lab says the KPI cards only. The reading now follows the lab.
-- [ ] **Guardrail decisions.** Reading 7.4 said "approve, counter or escalate". The lab's rule book uses APPROVED, ESCALATE (offer the cap today) and NO POLICY. The reading now follows the rule book.
-- [ ] **Evidence portfolio.** The Week 14 page now asks for a short decision log and pilot plan with the final project, and pulls in results from Weeks 3, 9 and 13. It adds no points and doesn't change the rubric. Confirm it fits the Final Project instructions in Canvas.
-- [ ] **Final project.** Reading 9.1 now describes Part 1 (regional dashboard, control total $2,297,201) and Part 2 (Pricing Desk agent, minimum price increase). The old "reconciliation checkpoint in Week 13" milestone isn't in Canvas. Confirm the milestones.
-- [ ] **New readings to review:** 4.4 Segments and KPI Cards (from the descriptive lab's Parts 3 and 4) and 7.5 Build the Guardrail Agent in Make (from the final weekly lab).
+- [ ] **Dashboard filters.** Reading 7.3 said the State filter applies to the KPIs, Segments and What-If. The dashboard lab says the KPI cards only. The reading now follows the lab.
+- [ ] **Guardrail decisions.** Reading 12.3 said "approve, counter or escalate". The lab's rule book uses APPROVED, ESCALATE (offer the cap today) and NO POLICY. The reading now follows the rule book.
+- [ ] **Evidence portfolio.** The Week 14 page now asks for a short decision log and pilot plan with the final project, and pulls in results from Weeks 6 and 11. It adds no points and doesn't change the rubric. Confirm it fits the Final Project instructions in Canvas.
+- [ ] **Final project.** Reading 14.1 now describes Part 1 (regional dashboard, control total $2,297,201) and Part 2 (Pricing Desk agent, minimum price increase). The old "reconciliation checkpoint in Week 13" milestone wasn't in the Fall Canvas; Week 13 now has a checkpoint, as the Spring 2027 guide asks. Confirm the milestones.
+- [ ] **New readings to review:** 7.2 Segments and KPI Cards (from the descriptive lab's Parts 3 and 4) and 12.2 Build the Guardrail Agent in Make (from the final weekly lab).
+- [ ] **Spring 2027 readings to review:** 6.2 One Name, One Number (metric contracts), 9.3 Did the Campaign Work? (control groups) and 13.1 Trace One Number. All figures in them are made up for practice, and the readings are marked Draft.
 - [ ] **"Make the call" cases.** Nine readings now include a short decision: the student commits, sees an AI suggestion, then makes a final call. Seven AI suggestions are wrong and two are right, on purpose. The cases use course numbers or are clearly hypothetical; check that each answer matches how you teach it.
 
 ## 8. Grading changes, 30 November 2026

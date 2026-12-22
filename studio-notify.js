@@ -15,7 +15,7 @@ const N_DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const nToday=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
 const nDayNum=t=>Math.floor((t-new Date().getTimezoneOffset()*60000)/86400000);
 function nPrefs(){const s=window.CAI_BOOT&&window.CAI_BOOT.user&&window.CAI_BOOT.user.notify;return Object.assign({tone:"playful",mute:[],quiet:true,push:false},ST.nprefs||{},s||{},ST.nprefsLocal||{});}
-function nDue(w){const l=LV(w);if(!l)return null;const ts=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.termStart)||"2026-08-24";const y0=+ts.slice(0,4);const start=Date.parse(ts+"T00:00:00");
+function nDue(w){const l=LV(w);if(!l)return null;const ts=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.termStart)||"2027-01-11";const y0=+ts.slice(0,4);const start=Date.parse(ts+"T00:00:00");
   for(const y of [y0,y0+1]){const t=Date.parse(l.due+" "+y);if(isFinite(t)&&t>=start-86400000)return t;}return null;}
 function nFirst(){const n=(window.CAI_BOOT&&window.CAI_BOOT.user&&window.CAI_BOOT.user.name)||(PERSONAS.student&&PERSONAS.student.name)||"";return n.split(/\s+/)[0]||"there";}
 /* What Dot knows about this student right now */
@@ -77,8 +77,8 @@ function nServerOn(){return !!(window.CAI_BOOT&&window.CAI_BOOT.user);}
 async function nFetch(){if(!nServerOn())return;try{const r=await fetch("/api/c/me/notes");if(!r.ok)return;const j=await r.json();const before=new Set(N_SERVER.map(n=>n.id));N_SERVER=j.notes||[];
   if(j.prefs&&window.CAI_BOOT.user)window.CAI_BOOT.user.notify=j.prefs;nRefreshBell();const fresh=N_SERVER.filter(n=>!n.read&&!before.has(n.id));if(before.size&&fresh.length)toast(fresh[0].title);}catch(e){}}
 function nDemoNotes(){if(nServerOn()||ST.persona!=="student")return [];if(!ST.ndemo){const h=3600000,now=Date.now();
-  ST.ndemo=[{id:"d1",kind:"grades",title:"Week 11 feedback just landed",body:`${nFirst()}, your TA read your design brief and left notes. Dot is dying to know what they said.`,view:{view:"grades"},at:new Date(now-2*h).toISOString(),read:false},
-    {id:"d2",kind:"replies",title:"Jordan answered you",body:"Someone in your Week 11 group read your post and had thoughts. Your move.",view:{view:"discuss"},at:new Date(now-26*h).toISOString(),read:false},
+  ST.ndemo=[{id:"d1",kind:"grades",title:"Week 10 feedback just landed",body:`${nFirst()}, your TA read your approval workflow and left notes. Dot is dying to know what they said.`,view:{view:"grades"},at:new Date(now-2*h).toISOString(),read:false},
+    {id:"d2",kind:"replies",title:"Jordan answered you",body:"Someone in your Week 10 group read your post and had thoughts. Your move.",view:{view:"discuss"},at:new Date(now-26*h).toISOString(),read:false},
     {id:"d3",kind:"announce",title:"From Dr. Nasir Uddin",body:"Help session moves to Thursday 4 pm this week. Bring your Make scenario.",view:{view:"home"},at:new Date(now-50*h).toISOString(),read:true}];}
   return ST.ndemo.filter(n=>!(nPrefs().mute||[]).includes(n.kind));}
 function nAll(){const own=(ST.nlog||[]).filter(n=>!(nPrefs().mute||[]).includes("reminders")||n.read);return [...N_SERVER,...nDemoNotes(),...own].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,25);}

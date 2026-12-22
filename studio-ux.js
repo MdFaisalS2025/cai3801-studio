@@ -19,26 +19,26 @@ function dueText(w){if(!window.CAI_BOOT)return LV(w).due;const v=dueISO(w);retur
 /* ---- what each week is for: one measurable objective, written from the week's reading and Apply task ---- */
 const WEEK_GOAL={
  1:"Sort five business systems into analytics, AI, automation or agent, and give the reason for each.",
- 2:"Engineer a business prompt: change one thing at a time, test it, and say which change helped most.",
- 3:"Give a model the right sources in the right order, and show that its answer got better.",
- 4:"Reconcile control totals for your state before you chart, then check an AI summary against them.",
- 5:"Rebuild three charts with a Profit KPI and write a caption that answers one 'why' question.",
- 6:"Forecast your state against its target and judge the forecast on months it never saw.",
- 7:"Test a discount cap with a what-if model and recommend one option with its main assumption.",
- 8:"Wireframe a dashboard for one decision-maker, build it, and explain it in a 3 to 5 minute video.",
- 9:"Work out what a usable AI answer costs and recommend a setup to Finance on one page.",
- 10:"Automate a chart-to-report workflow in Make and place a check step where errors would start.",
- 11:"Decide whether a task needs a workflow or an agent, and mark where a person must approve.",
+ 2:"Find the claim a model made up, explain why it did, and set limits that would stop it.",
+ 3:"Engineer a business prompt: change one thing at a time, test it, and check it against a control total.",
+ 4:"Get every tool working, prove it with sample data, and keep your key safe.",
+ 5:"Reconcile your totals, chart one KPI, and check every number an AI writes about it.",
+ 6:"Show how one table gives two valid answers, and write the definition that settles it.",
+ 7:"Explain why a total moved by splitting it into groups, and correct an AI that got it wrong.",
+ 8:"Forecast your state against its target and plan for the whole range, not one number.",
+ 9:"Use a control group to work out what an action really added, then choose.",
+ 10:"Decide between a workflow and an agent, and build one that waits for a person's approval.",
+ 11:"Test an agent against answers you set first, and tell Finance what a usable result costs.",
  12:"Add guardrails and a human gate, then overrule the agent where the policy says it is wrong.",
- 13:"Build a test set for one business function's agent and name the failure that would cost most.",
+ 13:"Trace one number through your whole project and fix the first place it changes.",
  14:"Brief your manager on the final project: what it proves, where a person decides, what is next."};
 /* the four stages of the course, checked against the lessons and the USF catalog goals
    (use analytics and AI to support decisions; judge AI output; automate responsibly) */
 const PHASES=[
- {n:"Foundations",w:[1,2,3],d:"What AI and analytics are, and how to engineer the prompt and the context a model gets."},
- {n:"The analytics ladder",w:[4,5,6,7],d:"Describe, diagnose, predict and choose, each checked against the numbers."},
- {n:"Communicate and automate",w:[8,9,10],d:"A dashboard, an AI cost brief and an automated report with a check step."},
- {n:"Agents and decisions",w:[11,12,13,14],d:"When to use an agent, the human gate, the Discount Desk lab and the final demo."}];
+ {n:"Foundations",w:[1,2,3,4],d:"What AI is, how it fails, how to ask it well, and a week to set up your tools."},
+ {n:"The analytics ladder",w:[5,6,7,8,9],d:"Describe, define, diagnose, predict and choose, each checked against the numbers."},
+ {n:"AI that acts",w:[10,11,12],d:"Approval before action, tests and cost, then the rules that keep it safe."},
+ {n:"Your project",w:[13,14],d:"Prove the pieces agree, then present the decision."}];
 const PHASE_OF=w=>PHASES.find(p=>p.w.includes(w));
 
 /* ---- one state per step, from the server where there is one ---- */
@@ -163,7 +163,7 @@ function uxProgress(){const xp=myXP(),lv=level(xp),earned=BADGES.filter(b=>b.tes
     <p class="tiny soft">Three different things: <b>grades</b> come from your TA, <b>participation points</b> from reading and checks, and <b>practice XP</b> is only for practice. Only you see your XP.</p></section></div>`;}
 /* the course map: four stages, each week's state, the lab and the final demo marked */
 function courseMap(){return `<section class="ux-map" aria-labelledby="uxMap"><h3 id="uxMap">How the course builds</h3>
-  <p class="small soft">Each stage uses the one before it. Week 12's Discount Desk lab and the week 14 final demo put it all together.</p>
+  <p class="small soft">Each stage uses the one before it. Week 12's Discount Desk lab and the Week 14 final demo put it all together.</p>
   <ol class="ux-phases">${PHASES.map(ph=>`<li class="ux-phase"><h4>${esc(ph.n)} <span class="soft small">· weeks ${ph.w[0]}–${ph.w[ph.w.length-1]}</span></h4><p class="small soft">${esc(ph.d)}</p>
    <ul>${ph.w.map(w=>{const x=LV(w),s=weekState(w),tag=w===12?"Lab":w===14?"Final":"";const st=s.done?["done","Done"]:w===NOW?["now","This week"]:s.n?["draft",s.n+" of 4"]:w<NOW?["todo","Not started"]:["later","Coming up"];
      return `<li><button class="ux-wk ${w===NOW?"now":""}" data-go='{"view":"week","week":${w}}' ${w===NOW?'aria-current="date"':""}><span class="ux-wn">Week ${w}${tag?` <b class="ux-tag">${tag}</b>`:""}</span><span class="ux-wt">${esc(x.t)}</span>${stateChip(st)}</button></li>`;}).join("")}</ul></li>`).join("")}</ol></section>`;}
@@ -219,7 +219,7 @@ vQueue=function(){let h=_uxQueue();const sel=ST.queue&&ST.queue.find(s=>s.id===S
   const fac=UX.role()==="faculty";
   if(fac&&ST.qf&&ST.qf.status==="faculty")h=h.replace("<h2>Grading queue</h2>","<h2>Awaiting sign-off</h2>");
   h=h.replace(/Sent to Dr\. Uddin: ([^<]*)/,(m,why)=>fac&&sel?`Sent to you: ${why}. Check the scores and feedback, then release it.</span><button class="btn" data-signoff="${esc(sel.id)}" aria-label="Sign off and release ${esc(sel.name)}'s grade">Sign off and release</button><span>`:`Waiting for ${esc(UX.instructor())}: ${why}`);
-  if(sel&&sel.week)h=h.replace(/(<h3 id="qpanel"[^>]*>[^<]*<\/h3>)/,`$1<span class="small ux-qwork">Week ${sel.week}: ${esc((/-lab$/.test(sel.key||"")?"Discount Desk lab memo":(actSet((LV(sel.week)||{acts:[[],[],["",""]]}).acts[2][0]).title||(LV(sel.week)||{acts:[[],[],[0,0,""]]}).acts[2][2])))}</span>`);
+  if(sel&&sel.week)h=h.replace(/(<h3 id="qpanel"[^>]*>[^<]*<\/h3>)/,`$1<span class="small ux-qwork">Week ${sel.week}: ${esc((/-lab$/.test(sel.key||"")?"Discount Desk lab memo":sel.title||(actSet((LV(sel.week)||{acts:[[],[],["",""]]}).acts[2][0]).title||(LV(sel.week)||{acts:[[],[],[0,0,""]]}).acts[2][2])))}</span>`);
   return h;};
 const _uxCalib=vCalib;
 vCalib=function(){return _uxCalib().replace(/<button class="btn sm" data-signoff="([^"]+)">Sign off<\/button>/g,(m,id)=>`<button class="btn sm" data-qopen="${id}">Review and sign off</button>`);};

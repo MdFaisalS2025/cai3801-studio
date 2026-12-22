@@ -7,7 +7,7 @@
 // limited to what the signed-in staff member may see, so TA section limits carry over unchanged.
 // Pure functions, no database access.
 
-import { RUBRICS, rubricRef } from './rubrics.js';
+import { oldTitle, RUBRICS, rubricRef } from './rubrics.js';
 
 export const HIGH_CONF = 0.75; // the Studio's Q_CHECK
 export const QUEUE_MAX = 200;
@@ -23,7 +23,7 @@ export function queueRow(s) {
   return {
     id: s.id, userId: s.userId, name: s.name, section: s.section || null, key: s.key, week: s.week, status: s.status,
     submittedAt: s.submittedAt, aiuse: s.aiuse, rev: s.rev || 0, version: s.version || 1, why: s.why || null,
-    reviewedBy: s.reviewedBy || null, textLen: s.textLen ?? (s.text || '').length, text: null, rubricRef: rubricRef(s),
+    reviewedBy: s.reviewedBy || null, textLen: s.textLen ?? (s.text || '').length, text: null, rubricRef: rubricRef(s), title: oldTitle(s) || undefined,
     // AI scores and confidence without the quoted evidence (that comes with the full record)
     ai: s.ai ? { crit: (s.ai.crit || []).map((c) => ({ id: c.id, ai: c.ai, conf: c.conf, evidence: '' })), flags: s.ai.flags || [], by: s.ai.by || null } : null,
     ta: s.ta || null, appeal: s.appeal || null, checks: s.checks ? { objective: s.checks.objective, flags: s.checks.flags, error: s.checks.error } : null,
@@ -97,7 +97,7 @@ export function calibration(subs) {
   for (const s of subs) {
     if (!s.ai || !s.ta) continue;
     // the three weekly skills are the same criteria every week, so their agreement is pooled
-    const sig = rubricRef(s).replace(/^skills-\d+$/, 'skills');
+    const sig = rubricRef(s).replace(/^skills-(v2-)?\d+$/, 'skills');
     const R = RUBRICS[sig];
     if (!groups.has(sig)) groups.set(sig, { rubricRef: sig, weeks: new Set(), n: 0, pairs: {} });
     const g = groups.get(sig); g.weeks.add(s.week); g.n += 1;

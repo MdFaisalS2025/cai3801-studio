@@ -12,10 +12,9 @@
 
 import webpush from 'web-push';
 import { newId } from './security.js';
+import { dueDay as dueOffset } from './calendar.js';
 
 const DAY = 86400000;
-// Days from the term start to each week's due date (the course calendar; week 14 follows the Thanksgiving gap).
-export const DUE_DAY = Array.from({ length: 14 }, (_, i) => (i === 13 ? 104 : (i + 1) * 7 - 1));
 export const KINDS = ['grades', 'replies', 'announce', 'reminders', 'staff'];
 // The browsers' push services. The server only ever sends to these, so a made-up "subscription"
 // can't point it at another address (SSRF).
@@ -108,9 +107,9 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
     const now = clock();
     let sent = 0;
     for (const cls of await store.find('classes')) {
-      const w = weekOf(cls.termStart, new Date(now));
+      const w = weekOf(cls, new Date(now));
       // The due date is a calendar day (term start + the week's offset), the same wherever the server runs.
-      const dueDay = Math.floor(Date.parse(cls.termStart + 'T00:00:00Z') / DAY) + DUE_DAY[w - 1];
+      const dueDay = Math.floor(Date.parse(cls.termStart + 'T00:00:00Z') / DAY) + dueOffset(cls, w);
       const users = (await store.find('users', { classId: cls.id })).filter((u) => u.role === 'student' && !u.disabled && u.notify?.push);
       for (const u of users) {
         const hour = localHour(u, now);

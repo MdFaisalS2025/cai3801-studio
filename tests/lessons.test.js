@@ -36,7 +36,9 @@ test("every item is well formed", () => {
     else if (it.k === "call") { assert.ok(it.case && it.o.length >= 2 && it.a < it.o.length && it.ai && it.ai.pick < it.o.length && it.ai.say, at); }
     else if (it.k === "teach") { const p = it.parts.filter(Array.isArray); assert.ok(p.length >= 3, at); assert.equal(p.filter((x) => x[1] === true).length, 1, at + ": exactly one wrong sentence"); assert.ok(it.fix && it.fix.length > 30, at + ": needs the correction"); }
     else if (it.k === "prompt") { assert.ok(it.need.length >= 2 && it.need.every((d) => PARTS.includes(d)), at); if (it.tool) assert.ok(["prompt", "build"].includes(it.tool.v), at); }
+    else if (it.k === "pack") { assert.ok(it.sources.length >= 4 && it.stress.o.length === it.stress.why.length && it.stress.a < it.stress.o.length && it.debrief, at); }
     else assert.fail(at + ": unknown kind");
+    if (it.no) { assert.equal(it.no.length, it.o.length, at + ": one note per option"); it.no.forEach((x, j) => assert.equal(!x, j === it.a, at + `: note for option ${j}`)); }
   });
 });
 
@@ -187,4 +189,37 @@ test("every reading can be opened by its link and earns reading minutes", () => 
   const read = new RegExp(app.match(/\/(\^r-\[1-9\].*?\$)\/\.test\(e\.object\)/)[1]);
   assert.ok(ids.includes("2f") && ids.includes("6e"));
   for (const id of ids) { assert.match("#r-" + id, link); assert.match("r-" + id, read); }
+});
+
+// The Week 3 context pack: a prepared reply for every possible choice, and one way to finish.
+const engine = {};
+vm.createContext(engine);
+{
+  const from = src.indexOf("function lsPackReply("), to = src.indexOf("function lsPackHTML(");
+  vm.runInContext(src.slice(from, to), engine);
+}
+test("the context pack answers every choice of sources and accepts only the clean pack", () => {
+  const it = LSETS[3].find((x) => x.id === "w3-context-pack");
+  const n = it.sources.length, good = [];
+  for (let m = 1; m < 1 << n; m++) {
+    const sel = [...Array(n).keys()].filter((i) => m & (1 << i));
+    const rep = engine.lsPackReply(it, sel);
+    assert.ok(rep && rep.say && rep.fb, "reply for " + sel);
+    if (rep.ok) good.push(sel.join());
+    // 30% is only ever quoted when the replaced policy is in the pack
+    if (/30%/.test(rep.say)) assert.ok(sel.includes(1), "30% needs version 1: " + sel);
+    // without the policy in force, the right cap never appears as a sourced answer
+    if (!sel.includes(3)) assert.doesNotMatch(rep.say, /^20%/);
+  }
+  assert.deepEqual(good, [[...it.best].join()]);
+  assert.match(it.stress.o[it.stress.a], /ask Finance/);
+});
+
+test("the ZIP join exercise and the final project's join question add up", () => {
+  const it = LSETS[4].find((x) => x.id === "w4-zip-join");
+  const before = it.table.rows.reduce((a, r) => a + money(r[1]), 0);
+  const after = it.table.rows.reduce((a, r) => a + money(r[1]) * +r[2], 0);
+  assert.equal(before, 5000);
+  assert.equal(after, it.calc.n.v);
+  assert.equal(2431880 - 2297201, 134679);
 });

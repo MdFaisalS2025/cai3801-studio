@@ -45,7 +45,7 @@ test('R2: weak competency needs level < 40 and at least 2 graded items', () => {
 test('R2: falls back to a practice set when no later lesson targets the competency', () => {
   const { recommendations } = recommend({ now: NOW, events: active, levels: lv({ design: { level: 10, band: 'Emerging', items: 3 } }), currentWeek: 12 });
   assert.equal(recommendations[0].activityId, 'practice-design');
-  assert.equal(recommendations[0].title, 'Practice set: Design thinking');
+  assert.equal(recommendations[0].title, 'Practice set: Critical design');
 });
 
 test('R3: no events for 5+ days suggests a 10-minute activity', () => {
@@ -134,5 +134,5 @@ test('at-risk: inactivity, two missed submissions, or a 20-point drop; informs o
 
   const drop = atRisk({ now: NOW, events: [...allSubmitted, ...active], calendar: cal, drops: { design: 20 } });
   assert.equal(drop.reasons[0].code, 'competency-drop');
-  assert.match(drop.reasons[0].text, /Design thinking dropped 20 points/);
+  assert.match(drop.reasons[0].text, /Critical design dropped 20 points/);
 });

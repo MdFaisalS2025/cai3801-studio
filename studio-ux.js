@@ -19,14 +19,14 @@ function dueText(w){if(!window.CAI_BOOT)return LV(w).due;const v=dueISO(w);retur
 /* ---- what each week is for: one measurable objective, written from the week's reading and Apply task ---- */
 const WEEK_GOAL={
  1:"Sort five business systems into analytics, AI, automation or agent, and give the reason for each.",
- 2:"Improve one business prompt three times and say which change made the biggest difference.",
- 3:"Run the same task at two settings and explain the difference using tokens, context or temperature.",
+ 2:"Engineer a business prompt: change one thing at a time, test it, and say which change helped most.",
+ 3:"Give a model the right sources in the right order, and show that its answer got better.",
  4:"Reconcile control totals for your state before you chart, then check an AI summary against them.",
  5:"Rebuild three charts with a Profit KPI and write a caption that answers one 'why' question.",
  6:"Forecast your state against its target and judge the forecast on months it never saw.",
  7:"Test a discount cap with a what-if model and recommend one option with its main assumption.",
  8:"Wireframe a dashboard for one decision-maker, build it, and explain it in a 3 to 5 minute video.",
- 9:"Write a one-page brief that gives a VP one number first and the evidence behind it.",
+ 9:"Work out what a usable AI answer costs and recommend a setup to Finance on one page.",
  10:"Automate a chart-to-report workflow in Make and place a check step where errors would start.",
  11:"Decide whether a task needs a workflow or an agent, and mark where a person must approve.",
  12:"Add guardrails and a human gate, then overrule the agent where the policy says it is wrong.",
@@ -35,9 +35,9 @@ const WEEK_GOAL={
 /* the four stages of the course, checked against the lessons and the USF catalog goals
    (use analytics and AI to support decisions; judge AI output; automate responsibly) */
 const PHASES=[
- {n:"Foundations",w:[1,2,3],d:"What AI and analytics are, and how to prompt and read a language model."},
+ {n:"Foundations",w:[1,2,3],d:"What AI and analytics are, and how to engineer the prompt and the context a model gets."},
  {n:"The analytics ladder",w:[4,5,6,7],d:"Describe, diagnose, predict and choose, each checked against the numbers."},
- {n:"Communicate and automate",w:[8,9,10],d:"A dashboard, a leadership brief and an automated report with a check step."},
+ {n:"Communicate and automate",w:[8,9,10],d:"A dashboard, an AI cost brief and an automated report with a check step."},
  {n:"Agents and decisions",w:[11,12,13,14],d:"When to use an agent, the human gate, the Discount Desk lab and the final demo."}];
 const PHASE_OF=w=>PHASES.find(p=>p.w.includes(w));
 
@@ -181,6 +181,7 @@ vWeek=function(){const w=ST.week||NOW,l=LV(w),nx=nextStep(w),ws=weekState(w),due
     ${due?`<div><dt>Due</dt><dd>${esc(due)}</dd></div>`:""}
     <div><dt>Progress</dt><dd>${ws.n} of ${ws.of} steps${ws.done?" · complete":""}</dd></div>
    </dl>
+   <section aria-labelledby="uxSkl" class="sklbox"><h3 id="uxSkl">Three skills you show this week</h3>${skillLinesHTML(w)}</section>
    ${weekDone(w)}
    <section aria-labelledby="uxReq"><h3 id="uxReq">Required: four steps, in order</h3>
     ${nx&&!ws.done?`<p class="ux-nextline"><span>Next: <b>${STEP_NAME[nx[1]]}</b>, ${esc(actSet(nx[0]).title||nx[2])}</span> <button class="btn sm" ${stepOpen(nx)}>${STEP_VERB[nx[1]]}</button></p>`:""}

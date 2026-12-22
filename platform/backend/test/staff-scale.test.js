@@ -75,7 +75,7 @@ test('the queue pages through every submission once, in order, with the text lef
   // the full record still comes with the row when it is opened
   const one = (await fac.get('/api/c/subs/' + encodeURIComponent(seen[0].id))).data.sub;
   assert.ok(one.text.length > 20 && Array.isArray(one.history));
-  assert.equal(seen[0].rubricRef, /-lab$/.test(seen[0].key) ? 'lab' : seen[0].key.startsWith('w11-') ? 'w11' : 'weekly');
+  assert.equal(seen[0].rubricRef, /-lab$/.test(seen[0].key) ? 'lab' : 'skills-' + seen[0].week);
 });
 
 test('filters and counts are worked out on the server', async () => {
@@ -149,7 +149,7 @@ test('the lite snapshot keeps the counts, short lists and calibration of the ful
   assert.deepEqual(lite.appeals.map((x) => x.id).sort(), subs.filter((s) => s.appeal && !s.appeal.done).map((s) => s.id).sort());
   // calibration pairs add up to every criterion both the AI and a TA scored
   const pairs = lite.calib.flatMap((g) => Object.values(g.pairs).flat()).reduce((a, [, , n]) => a + n, 0);
-  const want = subs.filter((s) => s.ai && s.ta).reduce((a, s) => a + rubricFor(s.key).filter((c) => s.ai.crit.some((x) => x.id === c.id) && s.ta[c.id] != null).length, 0);
+  const want = subs.filter((s) => s.ai && s.ta).reduce((a, s) => a + rubricFor(s).filter((c) => s.ai.crit.some((x) => x.id === c.id) && s.ta[c.id] != null).length, 0);
   assert.equal(pairs, want);
   // the page embeds the lite snapshot
   const page = await fac.get('/');
@@ -175,7 +175,7 @@ test('grading keeps queue counts and the lists in step', async () => {
 test('grade exports match the released work, for faculty and for a TA', async () => {
   subs = await store.find('subs'); users = await store.find('users');
   const students = users.filter((u) => u.role === 'student');
-  const pct = (s) => { const R = rubricFor(s.key), lab = /-lab$/.test(s.key); const max = R.reduce((a, c) => a + c.max, 0) + (lab ? 69 : 0); const got = R.reduce((a, c) => a + (s.ta?.[c.id] || 0), 0) + (lab ? s.checks?.objective?.pts || 0 : 0); return Math.round((got / max) * 100); };
+  const pct = (s) => { const R = rubricFor(s), lab = /-lab$/.test(s.key); const max = R.reduce((a, c) => a + c.max, 0) + (lab ? 69 : 0); const got = R.reduce((a, c) => a + (s.ta?.[c.id] || 0), 0) + (lab ? s.checks?.objective?.pts || 0 : 0); return Math.round((got / max) * 100); };
   const rows = (csv) => csv.trim().split('\r\n').map((l) => l.split(','));
   const canvas = rows((await fac.get('/api/c/class/export-canvas.csv')).data);
   const head = canvas[0];

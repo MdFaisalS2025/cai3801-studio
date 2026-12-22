@@ -630,7 +630,7 @@ SUBMISSION:
   // so scores are grouped by rubric first, then by criterion. Each row says how many submissions it rests on.
   calibData=function(){const S=SRV.snapshot||{};
     if(S.calib){/* the server sends counts of (AI score, TA score) pairs per criterion; rebuild the score lists from them */
-      const G=S.calib.length?S.calib:[{rubricRef:"w11",weeks:[],pairs:{}}];const multi=G.length>1;const out=[];
+      const G=S.calib.length?S.calib:[{rubricRef:"skills",weeks:[],pairs:{}}];const multi=G.length>1;const out=[];
       G.forEach(g=>{const R=(S.rubrics&&S.rubrics[g.rubricRef])||RUBRIC_W11;const label=multi?"Week"+(g.weeks.length>1?"s ":" ")+g.weeks.join(", ")+" · ":"";
         R.forEach(c=>{const ai=[],ta=[];((g.pairs||{})[c.id]||[]).forEach(([a,t,k])=>{for(let i=0;i<k;i++){ai.push(a);ta.push(t);}});const n=ai.length;
           out.push({c:{id:c.id,name:`${label}${c.name} (n=${n})`,comp:""},ai,ta,n,k:n>=KMIN?qwk(ai,ta,c.min??1,c.max):NaN,exact:n?ai.filter((x,j)=>x===ta[j]).length/n:0,adj:n?ai.filter((x,j)=>Math.abs(x-ta[j])<=1).length/n:0,lenient:n?ai.filter((x,j)=>x>ta[j]).length/n:0});});});

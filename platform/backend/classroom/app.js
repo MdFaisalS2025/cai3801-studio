@@ -22,7 +22,7 @@ import {
   hashPassword, verifyPassword, passwordProblem, newToken, sha256, newId, newJoinCode, normCode,
   normEmail, validEmail, parseCookies, sessionCookie, rateLimiter,
 } from './security.js';
-import { rubricFor, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
+import { rubricFor, RUBRIC_VERSION, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
 import { createNotifier, pushEndpointOk, KINDS as NOTE_KINDS } from './notify.js';
 import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
 import { PART_DEFAULT, cleanParticipation, participation, standing, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
@@ -486,7 +486,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (e.verb === 'asked') sum.tutorQ += 1;
       // "read": active seconds on one reading (the companion's running total), kept per week.
       // Keys come from the client, so only reading ids (r-4a) and weeks 1 to 20 are accepted.
-      if (e.verb === 'read' && Number.isInteger(e.week) && e.week >= 1 && e.week <= 20 && /^r-[1-9][a-e]$/.test(e.object) && e.score != null) {
+      if (e.verb === 'read' && Number.isInteger(e.week) && e.week >= 1 && e.week <= 20 && /^r-[1-9][a-h]$/.test(e.object) && e.score != null) {
         sum.read = sum.read || {};
         const r = (sum.read[e.week] = sum.read[e.week] || {});
         if (r[e.object] !== undefined || Object.keys(r).length < 12) {
@@ -560,7 +560,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       const next = {
         ...(prev || {}), userId: req.user.id, classId: req.user.classId, name: req.user.name, section: req.user.section || null, key, week: Number(key.slice(1).split('-')[0]),
         text, aiuse: str(req.body.aiuse, 20) || 'None', submittedAt: at, status: 'submitted', ai: null, ta: null, comment: prev?.comment || '',
-        case: kase, checks, version, rev: (prev?.rev || 0) + 1,
+        case: kase, checks, version, rubricVer: RUBRIC_VERSION, rev: (prev?.rev || 0) + 1,
         history: [...(prev?.history || []), { at, by: req.user.id, role: 'student', action: 'submitted', version }].slice(-40),
       };
       // Each version is written once and never changed, so what was submitted can always be shown.
@@ -762,7 +762,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
         const slim = s.status === 'released' && !(s.appeal && !s.appeal.done);
         // The full lab case is fetched with the submission; the snapshot carries only its check totals.
         const { case: _case, history: _h, ...rest } = s;
-        return { ...rest, text: slim ? null : s.text, textLen: (s.text || '').length, section: s.section || sectionOf.get(s.userId) || null, rubric: rubricFor(s.key), checks: s.checks ? { objective: s.checks.objective, flags: s.checks.flags, error: s.checks.error } : null };
+        return { ...rest, text: slim ? null : s.text, textLen: (s.text || '').length, section: s.section || sectionOf.get(s.userId) || null, rubric: rubricFor(s), checks: s.checks ? { objective: s.checks.objective, flags: s.checks.flags, error: s.checks.error } : null };
       }),
       resets: resets.map(({ userId, name, email, section, role, at }) => ({ userId, name, email, section, role, at })),
       reports: reports.filter((r) => !r.done).reverse(),
@@ -921,7 +921,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const onSub = (fn) => async (req, res) => { const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); return fn(req, s); }); res.json(out); };
   api.get('/subs/:id', staff, async (req, res) => {
     const s = await subInClass(req);
-    res.json({ sub: { ...s, rubric: rubricFor(s.key) } });
+    res.json({ sub: { ...s, rubric: rubricFor(s) } });
   });
   // Once work is sent to faculty or released, only faculty can change it. Flags never clear.
   const taMayGrade = (req, s) => {
@@ -931,7 +931,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   };
   api.post('/subs/:id/ai', staff, onSub(async (req, s) => {
     taMayGrade(req, s); fresh(req, s);
-    const rubric = rubricFor(s.key);
+    const rubric = rubricFor(s);
     let json;
     if (req.body && req.body.json && typeof req.body.json === 'object') {
       // The TA ran the first pass with their own key in their browser. Only the result arrives here,
@@ -953,7 +953,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   }));
   api.post('/subs/:id/review', staff, onSub(async (req, s) => {
     taMayGrade(req, s); fresh(req, s);
-    const rubric = rubricFor(s.key);
+    const rubric = rubricFor(s);
     const scores = {};
     for (const c of rubric) {
       const v = Number(req.body?.scores?.[c.id]);
@@ -1333,7 +1333,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     key: s.key, week: s.week, submittedAt: s.submittedAt, status: s.status === 'released' ? 'released' : 'pending', text: s.text,
     // what the student sees: received (nobody has looked yet), review (a person or the AI first pass has it), released
     stage: s.status === 'released' ? 'released' : s.status === 'submitted' ? 'received' : 'review',
-    ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s.key), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null,
+    ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null,
       auto: /-lab$/.test(s.key) ? { pts: s.checks?.objective?.pts || 0, max: LAB_AUTO_MAX, items: (s.checks?.items || []).filter((i) => i.auto).map(({ label, pts, max, note }) => ({ label, pts, max, note })) } : null } : {}), appeal: s.appeal || null,
   });
 

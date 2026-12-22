@@ -9,16 +9,16 @@ the point of the course.
 | Week | Topic | Readings now | Assignment now | Owner |
 |---|---|---|---|---|
 | 1 | AI and analytics for business: terms, the difference, the map | 1.1 (draft), 1.2–1.4 | Classify five business systems | |
-| 2 | Generative AI and prompting basics: system vs user prompts | 2.1 (draft), 2.2 API key | Prompt Lab: improve one prompt three times | |
-| 3 | Inside LLMs: tokens, temperature, grounding, use in companies, challenges | 3.1, 3.2, 3.3 (draft), 3.4 | Same task, two settings: compare | |
+| 2 | **Prompt Engineering for Business**: system vs user prompts, tests, a change log | 2.1 (draft), 2.2 API key | Prompt Lab: improve one prompt three times, then test it | |
+| 3 | **Context Engineering for Business**: what the model reads, tokens, grounding, use in companies | 3.5 (draft), 3.1, 3.2, 3.3 (draft), 3.4 | Build a context pack; compare before and after | |
 | 4 | Descriptive analytics with an LLM | 4.1, 4.3 | Control totals, then an AI summary you checked | |
 | 5 | Diagnostic analytics: asking why | 4.2 | Descriptive and diagnostic lab | |
 | 6 | Predictive analytics: forecasting | 5.1 | Forecast against target | |
 | 7 | Prescriptive analytics: what-if | 5.2, 5.3 | Predictive and prescriptive lab | |
 | 8 | Building the dashboard (Tableau) | 6.1–6.3 | Guided Tableau lab with an answer check | |
-| 9 | Storytelling for leadership | 6.4 (draft), 4.3 | One-page brief for the VP | |
+| 9 | **Tokonomics for Business**: cost per usable result, quality floor, telling it to leadership | 6.5 (draft), 6.4 (draft), 4.3 | One-page AI cost brief for Finance | |
 | 10 | Automating the workflow (Make): agentic lab 1 | 7.1, 7.2 | Make lab with a check step | |
-| 11 | Workflows vs agents | 7.3 | Design brief | |
+| 11 | **Agentic AI for Business**: workflow or agent, tools, stop rule, approval | 7.3 | Design brief | |
 | 12 | Guardrails and the human gate: agentic lab 2 | 7.4, 7.5 | Discount Desk lab | |
 | 13 | Agents across the business: marketing, operations, supply chain, management | 8.1 (draft), 3.4 | Test set for one function's agent | |
 | 14 | Final project demo | 9.1 | Agent with a human gate | |
@@ -58,13 +58,17 @@ them, then removes `draft:true`.
 
 ## The competencies
 
-Tag each week with 2 or 3 of these (the `comps` list in `studio.src.html`), and make the
-assignment actually assess them:
+**Critical thinking, critical design and communication are in every week.** What each week's work must
+show is written once, in `core/week-skills.js`. The week page, the assignment and the grading rubric (3
+criteria, 5 points each) all read it, so change it there. Week 12 is the Discount Desk lab and keeps the
+lab's own points. Every practice set has at least one item for each of the three.
+
+The others are tags for weeks where they fit (the `comps` list in `studio.src.html`):
 
 | Skill | What an assignment can ask |
 |---|---|
 | Critical thinking | Check a number, find the flaw in an AI answer, defend a judgment. |
-| Design thinking | Who is the user, what do they decide, sketch before building. |
+| Critical design | Who is the user, what do they decide, sketch before building. |
 | Computational thinking | Break a process into steps, spot where to add a check. |
 | Systems thinking | Trace how one change ripples through the business. |
 | Creativity | Several options, then pick one and say why. |

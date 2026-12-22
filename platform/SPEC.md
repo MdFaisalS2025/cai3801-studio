@@ -15,7 +15,7 @@ A standalone learning platform for CAI 3801 (AI & Analytics for Organizations, U
 | id | Name |
 |---|---|
 | `critical` | Critical thinking |
-| `design` | Design thinking |
+| `design` | Critical design |
 | `computational` | Computational thinking |
 | `creativity` | Creativity |
 | `communication` | Communication |

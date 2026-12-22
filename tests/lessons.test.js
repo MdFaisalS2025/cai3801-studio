@@ -148,12 +148,12 @@ const CORE3 = ["critical", "design", "communication"];
 const shell = fs.readFileSync(path.join(__dirname, "..", "studio.src.html"), "utf8");
 const weekLine = (w) => shell.split(/\r?\n/).find((l) => l.startsWith(` L(${w},"`));
 
-test("the four named topics are weeks 2, 3, 9 and 11, each with a reading of that name", () => {
-  const topics = { 2: ["Prompt Engineering for Business", "2d"], 3: ["Context Engineering for Business", "2f"], 9: ["Tokonomics for Business", "6e"], 11: ["Agentic AI for Business", "7a"] };
+test("the four named pillars are subchapters in weeks 3, 6, 10 and 11", () => {
+  const topics = { 3: ["Prompt Engineering for Business", "2d"], 6: ["Context Engineering for Business", "2f"], 10: ["Agentic AI for Business", "7a"], 11: ["Tokonomics for Business", "6e"] };
   const comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
   for (const [w, [title, id]] of Object.entries(topics)) {
-    assert.ok(weekLine(w).startsWith(` L(${w},"${title}"`), "week " + w);
     assert.ok(weekLine(w).includes(`{id:"${id}"`), "week " + w + " opens its topic reading");
+    assert.ok(comp.includes(`h:"${w}.1 · ${title}"`), "week " + w + " has a dedicated numbered subchapter");
     assert.ok(comp.includes(`"${id}":{t:"${title}`), id);
   }
 });

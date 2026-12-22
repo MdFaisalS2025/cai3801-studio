@@ -8,7 +8,7 @@ const vm = require("vm");
 const src = fs.readFileSync(path.join(__dirname, "..", "studio-lessons.js"), "utf8");
 // only the data and plain functions: stop before the event listeners and tool wrappers
 const dataPart = src.split("/* the tools say which week they belong to")[0];
-const box = { PROMPT_TASKS: [{ id: "caption", week: 7 }, { id: "forecast", week: 8 }, { id: "reply", week: 12 }], TRAINERS: [{ id: "reconcile", week: 5 }], PERSONAS: { student: { nav: [["home"], ["myprompts"]] } } };
+const box = { PROMPT_TASKS: [{ id: "caption", week: 7 }, { id: "forecast", week: 6 }, { id: "reply", week: 12 }], TRAINERS: [{ id: "reconcile", week: 4 }, { id: "forecast", week: 6 }, { id: "whatif", week: 7 }, { id: "make", week: 4 }], PERSONAS: { student: { nav: [["home"], ["myprompts"]] } } };
 vm.createContext(box);
 vm.runInContext(dataPart + "\nthis.LSETS=LSETS;this.PROMPT_LIBRARY=PROMPT_LIBRARY;this.TOOL_WEEK=TOOL_WEEK;this.MISSIONS=MISSIONS;", box);
 const { LSETS, PROMPT_LIBRARY, MISSIONS } = box;
@@ -133,8 +133,11 @@ test("templates have the parts a business prompt needs, and point at real weeks 
 });
 
 test("tools are moved to the week that teaches them", () => {
-  assert.equal(box.PROMPT_TASKS.find((t) => t.id === "caption").week, 4);
-  assert.equal(box.TRAINERS.find((t) => t.id === "reconcile").week, 4);
+  assert.equal(box.PROMPT_TASKS.find((t) => t.id === "caption").week, 5);
+  assert.equal(box.PROMPT_TASKS.find((t) => t.id === "forecast").week, 8);
+  assert.equal(box.PROMPT_TASKS.find((t) => t.id === "reply").week, 12);
+  assert.deepEqual(box.TRAINERS.map((t) => [t.id, t.week]), [["reconcile", 5], ["forecast", 8], ["whatif", 9], ["make", 10]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(PROMPT_LIBRARY.map((t) => [t.id, t.week]))), [["t-caption", 5], ["t-grounded", 6], ["t-system", 3], ["t-forecast", 8], ["t-test", 9], ["t-headlines", 14], ["t-make", 10], ["t-rulebook", 12], ["t-tests", 13], ["t-app", 12]]);
   assert.deepEqual(box.PERSONAS.student.nav.map((n) => n[0]), ["home", "library", "myprompts"]);
 });
 

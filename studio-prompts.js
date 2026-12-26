@@ -32,7 +32,7 @@ function logPrompt(tool,text,meta){if(ST.persona!=="student")return;const t=Stri
 const PFRAG={task:["Write a caption for this chart","Summarize the sales numbers","Explain why furniture loses money","Build an app that checks discount requests","Draft a reply to the sales rep","Compare the two revenue totals","Forecast next month's sales","Make a dashboard title"],
   bare:["caption","sales summary pls","furniture profit","discount app","what is mase","forecast","fix it","help with lab 3"],
   context:["for our VP of sales","for a sales rep who asked for 35% off","for my team meeting on Monday","because the two totals don't match","for a manager who has 30 seconds"],
-  refs:["using these numbers: Furniture sales $741,718, profit $18,854","Data: Texas Q3 sales $96,000, target $110,000","based on Reading 4.2","using the policy table: Binders 45%, Tables 15%"],
+  refs:["using these numbers: Furniture sales $741,718, profit $18,854","Data: Texas Q3 sales $96,000, target $110,000","based on Reading 7.1","using the policy table: Binders 45%, Tables 15%"],
   format:["in 2 sentences.","as 3 bullet points.","in under 50 words.","as a short table."],
   rules:["Only use the numbers given.","Don't invent numbers.","Cite the reading.","If the sub-category is unknown, escalate."],
   iter:["Make it shorter and keep the numbers.","Now add one risk.","Change the tone for a VP.","The test failed for Tables at 16%, fix that.","Instead of a list, use one sentence."],

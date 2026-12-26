@@ -100,7 +100,7 @@ while the server is stopped) before the real class.
 - **Week page (student).** Learn, Practice and Assignment filters; each activity shows its AI rule.
 - **Reading timer.** Green while you scroll or move, red after a minute idle. Each section shows
   its time. Home shows participation points and, with 5+ students, class standing.
-- **Week 8 Tableau lab.** Steps, an answer check (set one in Course plan first) and a link
+- **Week 5 Tableau lab.** Steps, an answer check (set one in Course plan first) and a link
   to your work. The TA sees all of it with the submission.
 - **Canvas import file** on Roster & invitations (professor).
 - **Discussion (new page in the menu).** Students are put in groups of up to 4 from their section.

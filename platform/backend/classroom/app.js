@@ -22,7 +22,8 @@ import {
   hashPassword, verifyPassword, passwordProblem, newToken, sha256, newId, newJoinCode, normCode,
   normEmail, validEmail, parseCookies, sessionCookie, rateLimiter,
 } from './security.js';
-import { rubricFor, RUBRIC_VERSION, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
+import { weekOf } from './calendar.js';
+import { rubricFor, oldTitle, RUBRIC_VERSION, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
 import { createNotifier, pushEndpointOk, KINDS as NOTE_KINDS } from './notify.js';
 import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
 import { PART_DEFAULT, cleanParticipation, participation, standing, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
@@ -87,11 +88,7 @@ export function cleanSections(v) {
   return list.length ? [...new Set(list)].slice(0, 40) : null;
 }
 
-export function weekOf(termStart, now = new Date()) {
-  const t = new Date(termStart + 'T00:00:00');
-  if (Number.isNaN(+t)) return 1;
-  return Math.max(1, Math.min(14, Math.floor((+now - +t) / (7 * DAY)) + 1));
-}
+export { weekOf };
 
 export function createClassroomApp({ store, llm, env = process.env, siteDir, logger = console, setupToken, clock = () => Date.now() }) {
   const app = express();
@@ -157,7 +154,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     return out;
   };
   const publicClass = (c, staff) => c && ({
-    id: c.id, name: c.name, term: c.term, termStart: c.termStart, now: weekOf(c.termStart),
+    id: c.id, name: c.name, term: c.term, termStart: c.termStart, ...(c.breakStart === undefined ? {} : { breakStart: c.breakStart }), now: weekOf(c),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
     acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT, dues: c.dues || {},
     ...(staff ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
@@ -231,7 +228,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const p = passwordProblem(req.body.password, email); if (p) throw bad(p);
     const cls = {
       id: newId('cls'), name: str(req.body.className, 120) || 'CAI 3801: AI & Analytics for Organizations',
-      term: str(req.body.term, 40) || 'Fall 2026', termStart: /^\d{4}-\d{2}-\d{2}$/.test(req.body.termStart || '') ? req.body.termStart : '2026-08-24',
+      term: str(req.body.term, 40) || 'Spring 2027', termStart: /^\d{4}-\d{2}-\d{2}$/.test(req.body.termStart || '') ? req.body.termStart : '2027-01-11',
+      breakStart: /^\d{4}-\d{2}-\d{2}$/.test(req.body.breakStart || '') ? req.body.breakStart : '',
       instructor: name, joinCode: newJoinCode(), joinOpen: true, aiDailyLimit: 150, createdAt: new Date().toISOString(),
       sections: cleanSections(req.body.sections) || ['001'],
     };
@@ -739,7 +737,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       store.find('users', { classId: cid }), store.find('stats', { classId: cid }), store.find('prompts', { classId: cid }, { newest: 2000 }),
       store.find('subs', { classId: cid }), store.get('classes', cid), store.find('resetreq', { classId: cid }), store.find('reports', { classId: cid }, { newest: 200 }),
     ]);
-    const now = weekOf(cls.termStart);
+    const now = weekOf(cls);
     const P = cls.participation || PART_DEFAULT;
     const byUser = new Map(stats.map((x) => [x.userId, x]));
     const students = users.filter((u) => u.role === 'student').map((u) => {
@@ -755,7 +753,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const staffList = users.filter((u) => u.role !== 'student').map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, sections: u.sections || [], allSections: taAll(u), disabled: !!u.disabled }));
     const sectionOf = new Map(users.map((u) => [u.id, u.section || null]));
     const data = {
-      class: publicClass(cls, true), students, staff: staffList,
+      class: publicClass(cls, true), oldOrder: subs.some((s) => oldTitle(s)), students, staff: staffList,
       // Prompt text is trimmed and graded work leaves out its text (fetched on demand), so the staff
       // page stays small at the end of term: 600 students x 14 weeks of work would otherwise be 20+ MB.
       prompts: prompts.map((p) => (p.text && p.text.length > 1500 ? { ...p, text: p.text.slice(0, 1500) + '…' } : p)),
@@ -886,6 +884,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (typeof req.body.joinOpen === 'boolean') c.joinOpen = req.body.joinOpen;
     if (Number.isInteger(req.body.aiDailyLimit)) c.aiDailyLimit = Math.max(0, Math.min(1000, req.body.aiDailyLimit));
     if (/^\d{4}-\d{2}-\d{2}$/.test(req.body.termStart || '')) c.termStart = req.body.termStart;
+    if (req.body.breakStart === '' || /^\d{4}-\d{2}-\d{2}$/.test(req.body.breakStart || '')) c.breakStart = req.body.breakStart;
     if (req.body.name) c.name = str(req.body.name, 120);
     if (req.body.sections !== undefined) { const secs = cleanSections(req.body.sections); if (!secs) throw bad('Add at least one section.'); c.sections = secs; }
     // Due dates are optional, one per week. Students only see a due date the instructor set.
@@ -1003,7 +1002,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   async function classTotals(cls) {
     const hit = totalsCache.get(cls.id);
     if (hit && Date.now() - hit.at < 60_000) return hit.data;
-    const now = weekOf(cls.termStart), P = cls.participation || PART_DEFAULT;
+    const now = weekOf(cls), P = cls.participation || PART_DEFAULT;
     const [users, stats] = await Promise.all([store.find('users', { classId: cls.id }), store.find('stats', { classId: cls.id })]);
     const byUser = new Map(stats.map((x) => [x.userId, x]));
     const data = new Map(users.filter((u) => u.role === 'student' && !u.disabled).map((u) => [u.id, participation(byUser.get(u.id), now, P).total]));
@@ -1013,7 +1012,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/me/participation', auth('student'), async (req, res) => {
     const cls = await classOf(req.user);
     const P = cls.participation || PART_DEFAULT;
-    const mine = participation(await store.get('stats', req.user.id), weekOf(cls.termStart), P);
+    const mine = participation(await store.get('stats', req.user.id), weekOf(cls), P);
     const totals = await classTotals(cls);
     const others = [...totals.entries()].filter(([id]) => id !== req.user.id).map(([, t]) => t);
     res.json({ ...mine, rules: P, perWeek: partMax(P), standing: standing(mine.total, others) });
@@ -1331,7 +1330,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ subs: subs.map(gradeView) });
   });
   const gradeView = (s) => ({
-    key: s.key, week: s.week, submittedAt: s.submittedAt, status: s.status === 'released' ? 'released' : 'pending', text: s.text,
+    key: s.key, week: s.week, title: oldTitle(s) || undefined, submittedAt: s.submittedAt, status: s.status === 'released' ? 'released' : 'pending', text: s.text,
     // what the student sees: received (nobody has looked yet), review (a person or the AI first pass has it), released
     stage: s.status === 'released' ? 'released' : s.status === 'submitted' ? 'received' : 'review',
     ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null,

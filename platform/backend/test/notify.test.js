@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemoryDocStore } from '../classroom/store.js';
-import { createNotifier, DUE_DAY } from '../classroom/notify.js';
+import { createNotifier } from '../classroom/notify.js';
 import { weekOf } from '../classroom/app.js';
 
 const DAY = 86400000;
@@ -39,7 +39,7 @@ test('the reminder job: "due tomorrow" once, only for students with push on, nev
   const store = createMemoryDocStore();
   const termStart = '2026-12-01';
   // week 1 is due on day 6 (Dec 7); the day before at 3 pm Eastern is Dec 6, 20:00 UTC
-  let now = Date.parse(termStart + 'T00:00:00Z') + (DUE_DAY[0] - 1) * DAY + 20 * 3600_000;
+  let now = Date.parse(termStart + 'T00:00:00Z') + (6 - 1) * DAY + 20 * 3600_000;
   const n = createNotifier({ store, clock: () => now, logger: { error() {} } });
   await store.put('classes', 'c1', { termStart, classId: 'c1' });
   await store.put('users', 'on', user('on', { notify: { push: true, tz: 300 } }));
@@ -49,7 +49,7 @@ test('the reminder job: "due tomorrow" once, only for students with push on, nev
   await n.nudges(weekOf);
   const log = await store.find('nudgelog');
   assert.deepEqual(log.map((x) => x.id), ['on:due:w1'], 'one reminder, for the student with push on');
-  now = Date.parse(termStart + 'T00:00:00Z') + (DUE_DAY[0] - 1) * DAY + 4 * 3600_000; // Dec 5, 11 pm Eastern (quiet hours)
+  now = Date.parse(termStart + 'T00:00:00Z') + (6 - 1) * DAY + 4 * 3600_000; // Dec 5, 11 pm Eastern (quiet hours)
   await store.del('nudgelog', 'on:due:w1');
   await n.nudges(weekOf);
   assert.equal((await store.find('nudgelog')).length, 0, 'not during quiet hours');

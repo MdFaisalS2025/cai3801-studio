@@ -75,11 +75,11 @@ test("every gap-analysis activity has an objective, evidence, a worked number, t
 });
 
 test("Hold back a year: the answer key agrees with the evidence table", () => {
-  const it = LSETS[6].find((x) => x.id === "w6-holdout");
-  assert.ok(it, "the Week 6 activity exists");
+  const it = LSETS[8].find((x) => x.id === "holdout");
+  assert.ok(it, "the Week 8 activity exists");
   // appended after Dot's item, so saved answers for items 1 to 7 keep their keys
-  assert.equal(LSETS[6].indexOf(it), 7);
-  assert.equal(LSETS[6][6].k, "teach");
+  assert.equal(LSETS[8].indexOf(it), 7);
+  assert.equal(LSETS[8][6].k, "teach");
   const row = (re) => it.table.rows.find((r) => re.test(r[0]));
   const naive = row(/naive/i), A = row(/Model A/), B = row(/Model B/);
   const fit = (r) => money(r[1]), held = (r) => money(r[2]);
@@ -96,11 +96,10 @@ test("Hold back a year: the answer key agrees with the evidence table", () => {
   assert.match(it.o[it.ai.pick], /^Model B/);
 });
 
-test("Week 10 recovers the existing draft after an unconfirmed write", () => {
-  const activity = LSETS[10][7];
-  assert.equal(activity.id, "w10-confirm-before-retry");
-  assert.equal(LSETS[10][6].k, "teach");
-  assert.equal(activity.table.rows.find(([step]) => step === "Look up W10-014")[1], "One matching draft found");
+test("the retry exercise recovers the existing draft after an unconfirmed write", () => {
+  const activity = LSETS[10].find((x) => x.id === "confirm-before-retry");
+  assert.ok(activity);
+  assert.equal(activity.table.rows.find(([step]) => step === "Look up RUN-014")[1], "One matching draft found");
   assert.equal(activity.calc.n.v, 2);
   assert.match(activity.o[activity.a], /Verify the existing draft/);
   // a counting question must not show the default hints, which are about dividing
@@ -139,7 +138,7 @@ test("tools are moved to the week that teaches them", () => {
   assert.equal(box.PROMPT_TASKS.find((t) => t.id === "forecast").week, 8);
   assert.equal(box.PROMPT_TASKS.find((t) => t.id === "reply").week, 12);
   assert.deepEqual(box.TRAINERS.map((t) => [t.id, t.week]), [["reconcile", 5], ["forecast", 8], ["whatif", 9], ["make", 10]]);
-  assert.deepEqual(JSON.parse(JSON.stringify(PROMPT_LIBRARY.map((t) => [t.id, t.week]))), [["t-caption", 5], ["t-grounded", 6], ["t-system", 3], ["t-forecast", 8], ["t-test", 9], ["t-headlines", 14], ["t-make", 10], ["t-rulebook", 12], ["t-tests", 13], ["t-app", 12]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(PROMPT_LIBRARY.map((t) => [t.id, t.week]))), [["t-caption", 5], ["t-grounded", 6], ["t-system", 3], ["t-forecast", 8], ["t-test", 9], ["t-headlines", 14], ["t-make", 10], ["t-rulebook", 12], ["t-tests", 11], ["t-app", 12]]);
   assert.deepEqual(box.PERSONAS.student.nav.map((n) => n[0]), ["home", "library", "myprompts"]);
 });
 
@@ -177,7 +176,7 @@ test("every week has critical thinking, critical design and communication in its
 
 test("the Tokonomics answers follow from the practice prices", () => {
   const run = (i, o) => (i * 0.8 + o * 3.2) / 1e6;
-  const [perRun, perUsable] = LSETS[9].filter((it) => it.k === "blank" && it.n);
+  const [perRun, perUsable] = LSETS[11].filter((it) => it.k === "blank" && it.n);
   assert.ok(Math.abs(run(3000, 600) - perRun.n.v) < 1e-9);
   assert.ok(Math.abs(run(12000, 1000) / 0.8 - perUsable.n.v) < 1e-9);
   assert.equal((run(3000, 600) / 0.78).toFixed(4), "0.0055");
@@ -196,7 +195,7 @@ test("every reading can be opened by its link and earns reading minutes", () => 
   for (const id of ids) { assert.match("#r-" + id, link); assert.match("r-" + id, read); }
 });
 
-// The Week 3 context pack: a prepared reply for every possible choice, and one way to finish.
+// The context pack: a prepared reply for every possible choice, and one way to finish.
 const engine = {};
 vm.createContext(engine);
 {
@@ -207,7 +206,7 @@ vm.createContext(engine);
   vm.runInContext(cut("function lsLedgerNums(", "function lsWhatIf("), engine);
 }
 test("the context pack answers every choice of sources and accepts only the clean pack", () => {
-  const it = LSETS[3].find((x) => x.id === "w3-context-pack");
+  const it = LSETS[6].find((x) => x.id === "context-pack");
   const n = it.sources.length, good = [];
   for (let m = 1; m < 1 << n; m++) {
     const sel = [...Array(n).keys()].filter((i) => m & (1 << i));
@@ -224,7 +223,7 @@ test("the context pack answers every choice of sources and accepts only the clea
 });
 
 test("the ZIP join exercise and the final project's join question add up", () => {
-  const it = LSETS[4].find((x) => x.id === "w4-zip-join");
+  const it = LSETS[6].find((x) => x.id === "zip-join");
   const before = it.table.rows.reduce((a, r) => a + money(r[1]), 0);
   const after = it.table.rows.reduce((a, r) => a + money(r[1]) * +r[2], 0);
   assert.equal(before, 5000);
@@ -233,7 +232,7 @@ test("the ZIP join exercise and the final project's join question add up", () =>
 });
 
 test("the agent test: the key follows the policy, and equal scores hide different mistakes", () => {
-  const it = LSETS[13].find((x) => x.id === "w13-approval-tests");
+  const it = LSETS[11].find((x) => x.id === "approval-tests");
   for (const [kind, text, who] of it.cases) {
     const amount = money(/\$[\d,]+/.exec(text)[0]);
     const needsBuyer = amount > 5000 || /new supplier/.test(text) || kind === "Not in the policy";
@@ -248,18 +247,72 @@ test("the agent test: the key follows the policy, and equal scores hide differen
 });
 
 test("the cost ledger adds up, and only the recommended setup clears the floor", () => {
-  const it = LSETS[9].find((x) => x.id === "w9-cost-ledger");
+  const it = LSETS[11].find((x) => x.id === "cost-ledger");
   const x = it.setups.map((s) => engine.lsLedger(it, s, it.min, it.vol));
   assert.deepEqual([...it.setups.map((s) => s.pass >= it.floor)], [false, true, false]);
   assert.deepEqual([...x.map((r) => r.per.toFixed(2))], ["0.73", "0.56", "0.66"]);
   assert.equal(it.pick.a, it.ask);
   assert.ok(x.every((r) => r.check > 50 * r.model), "checking is nearly all of the bill");
-  // the token counts are the Week 3 sources
-  const src3 = LSETS[3].find((y) => y.id === "w3-context-pack").sources.map((s) => s.tok);
+  // the token counts are the context pack sources
+  const src3 = LSETS[6].find((y) => y.id === "context-pack").sources.map((s) => s.tok);
   assert.deepEqual([...it.setups.map((s) => s.tin)], [src3.reduce((a, b) => a + b, 0), src3[3] + src3[4], src3[3]]);
 });
 
 test("the portfolio pulls from exercises that exist", () => {
-  for (const [, id, w] of src.matchAll(/\["(w\d+-[a-z-]+)",(\d+),"(?:Context pack|Cost estimate|Agent test)"\]/g)) assert.ok(LSETS[w].some((x) => x.id === id), id);
+  const from = [...src.matchAll(/\["([a-z-]+)",(\d+),"(?:Context pack|Cost estimate|Agent test)"\]/g)];
+  assert.equal(from.length, 3);
+  for (const [, id, w] of from) assert.ok(LSETS[w].some((x) => x.id === id), id);
   assert.match(MISSIONS[14].steps.join(" "), /evidence portfolio/);
+});
+
+test("the weeks follow the course guide, and each week opens its own unit's readings", () => {
+  const comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
+  const units = new Function(comp.slice(comp.indexOf("const UNITS=["), comp.indexOf("const R={")) + ";return UNITS")();
+  assert.equal(units.length, 14);
+  const titles = [/Introduction/, /How Generative AI/, /Prompting/, /Setup/, /Descriptive/, /Context/, /Diagnostic/, /Predictive/, /Prescriptive/, /Agents/, /Cost/, /Governance/, /Capstone/, /Executive/];
+  const all = [];
+  titles.forEach((re, i) => {
+    const w = i + 1, line = weekLine(w), ids = units[i].sessions.flatMap((s) => s.r);
+    assert.match(line, re);
+    assert.ok(line.includes(`"${units[i].t}"`), "the schedule and the readings use the same title");
+    assert.ok(!units[i].pending, "no missing topics in week " + w);
+    const [, id, n, more] = /\{id:"(\w+)",n:"([\d.]+)",t:"[^"]*"(?:,more:(\[[^\]]*\]))?/.exec(line);
+    assert.equal(n, w + ".1");
+    assert.equal(ids[0], id);
+    assert.deepEqual([id, ...JSON.parse(more || "[]")].sort(), [...ids].sort());
+    all.push(...ids);
+  });
+  assert.equal(new Set(all).size, all.length, "each reading is in one week");
+});
+
+test("new number exercises have the right answers", () => {
+  const find = (w, re) => LSETS[w].find((x) => re.test(x.q || x.case || ""));
+  assert.ok(Math.abs((4000 * 0.8 + 500 * 3.2) / 1e6 - find(2, /4,000 tokens/).n.v) < 1e-9);
+  assert.equal((150 / 1100 * 100).toFixed(1), String(find(6, /Finance divides/).n.v));
+  assert.equal(200 - 160, find(9, /4,000 customers/).n.v);
+  assert.equal((200 - 160) * 30, LSETS[9].find((x) => x.id === "campaign-control").calc.n.v);
+  assert.equal((50 * 30 - 1000) / 1000 * 100, find(11, /50 hours/).n.v);
+  // both groups improve while the total falls
+  const m = LSETS[7].find((x) => x.id === "margin-reversal").table.rows.map((r) => r.slice(1).map((v) => parseFloat(v.replace(/[$,]/g, ""))));
+  assert.ok(m[0][3] > m[0][1] && m[1][3] > m[1][1] && m[2][3] < m[2][1]);
+  for (const k of [0, 2]) {
+    assert.equal(m[0][k] + m[1][k], m[2][k]);
+    assert.ok(Math.abs((m[0][k] * m[0][k + 1] + m[1][k] * m[1][k + 1]) / m[2][k] - m[2][k + 1]) < 1e-9);
+  }
+});
+
+test("saved practice answers move to the question's new place, once", () => {
+  const c = {}; vm.createContext(c);
+  vm.runInContext(src.slice(src.indexOf("const LS_ORDER="), src.indexOf("/* about 10 minutes for up to 8 items")) + ";this.mig=lsMigrate;this.key=lsNewKey", c);
+  const st = { lstate: { "1:0": "a", "3:7": "pack", "8:4": "gone", "13:1": "tests" }, lreview: ["4:7", "9:2"] };
+  assert.equal(c.mig(st), true);
+  assert.equal(JSON.stringify(st.lstate), JSON.stringify({ "1:0": "a", "6:0": "pack", "11:3": "tests" }));
+  assert.equal(JSON.stringify(st.lreview), JSON.stringify(["6:3"]));
+  assert.equal(LSETS[6][0].id, "context-pack");
+  assert.equal(LSETS[11][3].id, "approval-tests");
+  assert.equal(c.mig(st), false, "the second time changes nothing");
+  assert.ok(st.lstate["6:0"]);
+  // no two old questions land in one place, and every new place exists
+  const seen = new Set();
+  for (let w = 1; w <= 14; w++) for (let i = 0; i < 12; i++) { const n = c.key(w + ":" + i); if (!n) continue; assert.ok(!seen.has(n), n); seen.add(n); const [a, b] = n.split(":"); assert.ok(LSETS[a][b], n); }
 });

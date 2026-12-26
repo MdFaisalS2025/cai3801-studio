@@ -87,7 +87,7 @@ export async function seedTerm(store, opts = {}) {
 
   const out = await (store.batch ? store.batch.bind(store) : (fn) => fn())(async () => {
     const cls = {
-      id: id('cls'), name: 'CAI 3801 (seeded test class)', term: 'Fall 2026', termStart, instructor: 'Dr. Faye Example',
+      id: id('cls'), name: 'CAI 3801 (seeded test class)', term: 'Spring 2027', termStart, breakStart: '', instructor: 'Dr. Faye Example',
       joinCode: newJoinCode(), joinOpen: false, aiDailyLimit: 150, createdAt: iso(termStartMs - 7 * DAY), sections, participation: { ...PART_DEFAULT },
     };
     cls.classId = cls.id;

@@ -956,26 +956,25 @@ const L=(w,t,comps,ag,read,build,reflect,due)=>({w,t,comps,ag,due,acts:[
   [w===12?"w12-lab":`w${w}-build`,w===12?"lab":"build",build,w===12?150:100,{}],
   [`w${w}-reflect`,"reflect",reflect,20,{}]]});
 const LESSONS=[
- L(1,"Introduction to AI & Analytics",["critical","design","communication","aiconcepts","systems"],[],{id:"1d",n:"1.1",t:"AI and Analytics: The Map",more:["1a","1b","1c"]},"Compare analytics, copilots and agents; sketch your final project","Where have you already met AI at work or in school?","Aug 30"),
- L(2,"How Generative AI Works",["critical","design","communication","aiconcepts"],[],{id:"2a",n:"2.1",t:"Tokens, Context and Temperature",more:["2b"]},"Inspect the instructions and evidence the model received","Which AI failure would be hardest to catch at work?","Sep 6"),
- L(3,"Business Prompting",["critical","design","communication","creativity","aiconcepts"],[],{id:"2d",n:"3.1",t:"Prompt Engineering for Business"},"Verify the budget table against its row count and control total","Which prompt change made the biggest difference?","Sep 13"),
- L(4,"Tools & Setup",["critical","design","communication","computational","responsible"],[],{id:"3a",n:"4.1",t:"Your AI Key, Kept Safe"},"Complete the readiness checkpoint and record each setup result","Which setup step needs follow-up?","Sep 20"),
- L(5,"Descriptive Analytics",["critical","design","communication","computational"],[],{id:"4a",n:"5.1",t:"Reconcile Before You Chart",more:["4c","6a","6b","6c"]},"Send Tableau results to Make; audit every number in the AI summary","Describe a time a total fooled you.","Sep 27"),
- L(6,"Data & Business Context",["critical","design","communication","computational","systems","responsible"],[],{id:"2f",n:"6.1",t:"Context Engineering for Business"},"Show two valid results from one dataset; write a metric contract","When would a company not want an LLM in the loop?","Oct 4"),
- L(7,"Diagnostic Analytics",["critical","design","communication","systems","aiconcepts"],[],{id:"4b",n:"7.1",t:"Why Furniture Loses Money",more:["4d"]},"Show a trend that reverses by group; correct the AI explanation","Which explanation did the segment comparison change?","Oct 11"),
- L(8,"Predictive Analytics",["critical","design","communication","aiconcepts","computational","systems"],[],{id:"5a",n:"8.1",t:"Reading a Forecast"},"Run the workflow; verify each recommendation reflects the forecast range","How confident should a VP be in your forecast?","Oct 18"),
- L(9,"Prescriptive Analytics",["critical","design","communication","computational","systems"],[],{id:"5b",n:"9.1",t:"What-If: The Discount Cap",more:["5c"]},"Write a campaign memo using the control group to estimate what would have happened","Which assumption could reverse your recommendation?","Oct 25"),
- L(10,"AI Agents & Automation",["critical","design","communication","computational","systems","agentic"],["ag-tools","ag-instructions"],{id:"7a",n:"10.1",t:"Agentic AI for Business: Workflow or Agent?",more:["3b","3c"]},"Build two stages in Make; draft first and publish only after approval","Where should the process pause for approval?","Nov 1"),
- L(11,"AI Performance & Cost",["critical","design","communication","computational","aiconcepts","agentic"],["ag-eval","ag-trace","ag-cost"],{id:"6e",n:"11.1",t:"Tokonomics for Business",more:["6d","2c"]},"Set answers first; report passes over total tests and cost per usable result with ROI","What did you leave out of the Finance brief, and why?","Nov 8"),
- L(12,"AI Governance",["critical","design","communication","agentic","responsible"],["ag-guardrails","ag-hitl"],{id:"2e",n:"12.1",t:"LLMs Inside the Enterprise",more:["7b","7d","7c"]},"Audit errors, retries, and outcomes in the run log; Tableau MCP demo optional","Where should a person take responsibility?","Nov 15"),
- L(13,"Capstone Integration",["critical","design","communication","agentic","systems"],["ag-eval","ag-trace","ag-mcp"],{id:"9a",n:"13.1",t:"Agents Across the Business"},"Reconcile the workflow, evidence, approvals, tests, and governance","Which mismatch would block a pilot?","Nov 22"),
- L(14,"Executive Presentation",["critical","design","communication","creativity","agentic"],["ag-hitl","ag-eval"],{id:"8a",n:"14.1",t:"What a Strong Project Proves"},"Rehearse the five-minute recording; check the solution, portfolio, and final files","What limitation can you defend to an executive?","Dec 6")];
+ L(1,"Introduction to AI & Analytics",["critical","design","communication","aiconcepts","systems"],[],{id:"1d",n:"1.1",t:"AI and Analytics: The Map",more:["1a","1b","1c"]},"Classify five business systems, then sketch your final project","Where have you already met AI at work or in school?","Jan 17"),
+ L(2,"How Generative AI Works",["critical","design","communication","aiconcepts","responsible"],[],{id:"2a",n:"2.1",t:"Tokens, Context and Temperature",more:["2b"]},"Lab 1: find out why the assistant made up a policy","When would a company not want an LLM in the loop?","Jan 24"),
+ L(3,"Business Prompting",["critical","design","communication","creativity","aiconcepts"],[],{id:"2d",n:"3.1",t:"Prompt Engineering for Business"},"Lab 2: improve one prompt three times and check it against a control total","Which change to your prompt made the biggest difference?","Jan 31"),
+ L(4,"Tools & Setup",["critical","design","communication","responsible"],[],{id:"3a",n:"4.1",t:"Your AI Key, Kept Safe"},"Readiness checkpoint: prove each tool works","Which tool gave you trouble, and what fixed it?","Feb 7"),
+ L(5,"Descriptive Analytics",["critical","design","communication","computational"],[],{id:"4a",n:"5.1",t:"Reconcile Before You Chart",more:["4c","6a","6b","6c"]},"Lab 3: Tableau to Make, then audit the AI summary","Describe a time a total fooled you.","Feb 14"),
+ L(6,"Data & Business Context",["critical","design","communication","computational","aiconcepts"],[],{id:"2f",n:"6.1",t:"Context Engineering for Business"},"Lab 4: two valid answers from one table, and a metric contract","Which word at your job or school means different things to different people?","Feb 21"),
+ L(7,"Diagnostic Analytics",["critical","design","communication","systems","aiconcepts"],[],{id:"4b",n:"7.1",t:"Why Furniture Loses Money",more:["4d"]},"Lab 5: a trend that changes when you split it by group","Which 'why' question surprised you?","Feb 28"),
+ L(8,"Predictive Analytics",["critical","design","communication","aiconcepts","computational"],[],{id:"5a",n:"8.1",t:"Reading a Forecast"},"Lab 6: forecast your state and plan for the range","How confident should a VP be in your forecast?","Mar 7"),
+ L(9,"Prescriptive Analytics",["critical","design","communication","computational","systems"],[],{id:"5b",n:"9.1",t:"What-If: The Discount Cap",more:["5c"]},"Lab 7: a campaign memo and a discount cap","Which assumption worries you most?","Mar 14"),
+ L(10,"AI Agents & Automation",["critical","design","communication","agentic","systems"],["ag-tools","ag-instructions","ag-hitl"],{id:"7a",n:"10.1",t:"Agentic AI for Business: Workflow or Agent?",more:["3b","3c"]},"Lab 8: draft first, publish only after approval","Where does your design need a person?","Mar 28"),
+ L(11,"AI Performance & Cost",["critical","design","communication","agentic","computational"],["ag-eval","ag-trace","ag-cost"],{id:"6e",n:"11.1",t:"Tokonomics for Business",more:["6d","2c"]},"Lab 9: test an agent, then brief Finance on cost and return","Which failure would hurt your function most?","Apr 4"),
+ L(12,"AI Governance",["critical","design","communication","agentic","responsible"],["ag-guardrails","ag-hitl","ag-mcp"],{id:"2e",n:"12.1",t:"LLMs Inside the Enterprise",more:["7b","7d","7c"]},"Guardrail agent in Make, then the Discount Desk lab","Where did your judgment change the outcome?","Apr 11"),
+ L(13,"Capstone Integration",["critical","design","communication","systems"],["ag-trace","ag-eval"],{id:"9a",n:"13.1",t:"Agents Across the Business"},"Checkpoint 1: prove the pieces agree","What did tracing one number teach you about your project?","Apr 18"),
+ L(14,"Executive Presentation",["critical","design","communication","creativity","agentic"],["ag-hitl","ag-eval"],{id:"8a",n:"14.1",t:"What a Strong Project Proves"},"Final project: brief your manager, then the Pricing Desk agent","What would you build next?","Apr 25")];
 const LV=w=>LESSONS[w-1];
 /* What each activity allows. Defaults here; the instructor changes them in Course plan (classroom server). */
 const AI_LABEL={ok:"AI OK",tutor:"AI tutor OK",disclose:"AI OK, disclose it",no:"No AI"},AI_CLS={ok:"ok",tutor:"ok",disclose:"lim",no:"no"};
 const ACT_DEFAULT={
- "w8-build":{steps:["Open the course workbook in Tableau Desktop.","Sketch the screen for one reader and one decision. Show it to someone and note what you changed.","Build the views your dashboard needs (Reading 6.3 lists them).","Add the filters and check the totals still match your control totals.","Give each chart a headline, and write the main point in two sentences for someone who can't see the screen.","Publish to Tableau Public, or save the .twbx to OneDrive, and copy the link."],evidence:true},
- "w10-build":{steps:["Export the Tableau crosstab to Google Sheets.","In Make, build the scenario: Sheets to the AI model to a Google Doc.","Add a check step that stops the run if a total is missing.","Remove a total on purpose and show that the run stops. Say which steps finished and which you can't be sure about.","Say how you'd run it again without sending the report twice.","Write a three-line incident note: what happened, who owns it, what happens next.","Put the total back, run it once and copy the link to the report it made."],evidence:true}};
+ "w5-build":{evidence:true},"w10-build":{evidence:true},"w13-build":{evidence:true}};
 /* who can see a student's prompts, in plain words; follows the student's own choice in a real class */
 function promptVisibility(){const saved=LS.promptsSaved();
   const team=saved===false?"You chose not to save your prompts, so your instructor and TAs can't see them. They stay in this browser only.":"Your instructor and TAs can see the prompts you write in the Studio, so they can coach the class."+(saved===null?"":" You can change this on your Account page.");
@@ -1008,7 +1007,7 @@ function promptLimit(w){w=w||(ST.readFrom&&ST.readFrom.week)||ST.week||NOW;const
 
 
 /* rubrics for hybrid grading (criteria map to competencies) */
-const RUBRIC_W11=weekRubric(11);
+const RUBRIC_W11=weekRubric(10); /* the demo's grading queue holds Week 10 work */
 /* the three skills every week, on the week page and in the assignment */
 function skillLinesHTML(w){const R=weekRubric(w);return R?`<dl class="skl">${R.map(c=>`<div><dt>${esc(c.name)}</dt><dd>${esc(c.d)}</dd></div>`).join("")}</dl>`:"";}
 
@@ -1055,7 +1054,7 @@ function makeCohort(){const out=[];for(let i=0;i<32;i++){const r=rng(1000+i*17);
 const COHORT=makeCohort();
 const ME_ID="stu_003"; // Maya Ortiz
 
-/* submissions for the week 11 design brief (TA queue) */
+/* submissions for the Week 10 lab (TA queue) */
 const BRIEFS=[
  "Our team gets 200 discount requests a week. I'd use an AI workflow, not an agent: the steps are fixed (look up the cap, compare, decide), so a rule plus a model for reading the note is enough. A person approves anything above the cap. Success = no approval above policy and replies within one hour.",
  "I think we should build an agent that can do everything for the sales team, it will be faster and smarter. It can read emails and approve discounts and also send them. It will save a lot of time.",
@@ -1066,17 +1065,22 @@ const BRIEFS=[
 function makeQueue(){const r=rng(77);const q=[];for(let i=0;i<12;i++){const s=COHORT[(i*5+2)%32];const text=BRIEFS[i%BRIEFS.length];const quality=[4,1,5,3,2,5][i%6];
   const crit=RUBRIC_W11.map((c,j)=>{const ai=clamp(quality+(j===2?0:Math.round(r()*2-1)),1,5);const lo=i%3===1?0.78:0.45;const conf=+(lo+r()*(0.96-lo)).toFixed(2);
     const sentences=text.split(/(?<=\.)\s+/);const ev=sentences[(j+i)%sentences.length].slice(0,120);return {id:c.id,ai,conf,evidence:ev};});
-  q.push({id:"sub_"+(1100+i),student:s.id,name:s.name,text,submittedAt:`Nov ${15+(i%3)}`,flags:i===7?["Very similar to another submission"]:[],crit,ta:null,comment:"",status:"ai_suggested"});}
+  q.push({id:"sub_"+(1100+i),student:s.id,name:s.name,text,submittedAt:`Mar ${26+(i%3)}`,flags:i===7?["Very similar to another submission"]:[],crit,ta:null,comment:"",status:"ai_suggested"});}
   return q;}
 
 /* =================== state =================== */
 const SK="studio-v1";
+/* A demo saved under the Fall 2026 week order: the sample history starts again for the new weeks, and what the visitor
+   wrote moves with its assignment. (Practice answers are moved in studio-lessons.js.) */
+function demoOldWeeks(){const M={1:1,2:3,3:6,4:5,5:7,6:8,7:9,8:13,9:11,11:10,12:12,14:14};
+  for(const f of ["reflect","gev"]){const o={};for(const [k,v] of Object.entries(ST[f]||{})){const m=/^w(\d+)-(.+)$/.exec(k);if(!m)o[k]=v;else if(M[m[1]])o["w"+M[m[1]]+"-"+m[2]]=v;}ST[f]=o;}
+  ST.done={};ST.quiz={};ST.opened={};ST.events=[];ST.queue=null;ST.seeded=false;ST.week=NOW;}
 let ST={persona:null,view:"home",week:NOW,done:{},quiz:{},reflect:{},events:[],queue:null,settings:{llm:"vertex-gemini",mcp:{}},opened:{},sel:null};
-if(!window.CAI_BOOT)try{const raw=localStorage.getItem(SK);if(raw)ST=Object.assign(ST,JSON.parse(raw));}catch(e){}
+if(!window.CAI_BOOT)try{const raw=localStorage.getItem(SK);if(raw){ST=Object.assign(ST,JSON.parse(raw));if(ST.seeded&&ST.order!=="2027")demoOldWeeks();}}catch(e){}
 if(!ST.queue||!ST.queueV2){ST.queue=makeQueue();ST.queueV2=1;ST.sel=null;}
 function save(){if(window.CAI_BOOT)return;try{localStorage.setItem(SK,JSON.stringify(ST));}catch(e){}}
 /* seed Maya's history once: weeks 1–11 mostly done, a few gaps */
-if(!ST.seeded&&!window.CAI_BOOT){const r=rng(3);LESSONS.forEach(l=>{if(l.w>=NOW)return;l.acts.forEach(([id,type])=>{const skip=(l.w===7&&type==="reflect")||(l.w===10&&type==="practice")||(l.w===9&&type==="reflect");if(!skip){ST.done[id]=true;ST.events.push({verb:"completed",object:id,week:l.w});}});});
+if(!ST.seeded&&!window.CAI_BOOT){if(!ST.lstate&&!ST.lreview)ST.order="2027";const r=rng(3);LESSONS.forEach(l=>{if(l.w>=NOW)return;l.acts.forEach(([id,type])=>{const skip=(l.w===7&&type==="reflect")||(l.w===10&&type==="practice")||(l.w===9&&type==="reflect");if(!skip){ST.done[id]=true;ST.events.push({verb:"completed",object:id,week:l.w});}});});
   ST.done["w12-read"]=true;ST.events.push({verb:"completed",object:"w12-read",week:12});ST.seeded=true;save();}
 function logEvent(verb,object,week,result){ST.events.push({verb,object,week,ts:new Date().toISOString(),result});save();}
 
@@ -1094,11 +1098,11 @@ function myComps(){const me=COHORT.find(s=>s.id===ME_ID);const out={};COMPS.forE
 const band=v=>v>=90?"Advanced":v>=70?"Proficient":v>=40?"Developing":"Emerging";
 const BADGES=[
  {id:"first",n:"First week done",t:"W1",test:()=>weekProgress(1)===1},
- {id:"builder",n:"App builder",t:"</>",test:()=>!!(ST.build&&PROJECTS.some(p=>ST.build[p.id]&&ST.build[p.id].done))}, {id:"reconciler",n:"Reconciler",t:"Σ",test:()=>!!ST.done["w4-build"]},
- {id:"forecaster",n:"Forecaster",t:"↗",test:()=>!!ST.done["w6-build"]},
- {id:"storyteller",n:"Storyteller",t:"“",test:()=>!!ST.done["w8-build"]&&!!ST.done["w9-build"]},
+ {id:"builder",n:"App builder",t:"</>",test:()=>!!(ST.build&&PROJECTS.some(p=>ST.build[p.id]&&ST.build[p.id].done))}, {id:"reconciler",n:"Reconciler",t:"Σ",test:()=>!!ST.done["w5-build"]},
+ {id:"forecaster",n:"Forecaster",t:"↗",test:()=>!!ST.done["w8-build"]},
+ {id:"storyteller",n:"Storyteller",t:"“",test:()=>!!ST.done["w7-build"]&&!!ST.done["w9-build"]},
  {id:"guardrail",n:"Guardrail Builder",t:"⛨",test:()=>!!ST.done["w12-lab"]},
- {id:"evaluator",n:"Evaluator",t:"✓",test:()=>!!ST.done["w13-build"]},
+ {id:"evaluator",n:"Evaluator",t:"✓",test:()=>!!ST.done["w11-build"]},
  {id:"streak",n:"4-week streak",t:"4",test:()=>weekStreak()>=4},
  {id:"curious",n:"Curious mind",t:"?",test:()=>ST.events.filter(e=>e.verb==="asked").length>=3},
  {id:"reflector",n:"Reflector",t:"✎",test:()=>Object.keys(ST.reflect).length>=3},
@@ -1115,7 +1119,7 @@ function myRecs(){const recs=[];const comps=myComps();const cur=LV(NOW);
   const missed=LESSONS.filter(l=>l.w<NOW).flatMap(l=>l.acts.filter(a=>!ST.done[a[0]]).map(a=>({l,a})));
   if(missed.length)recs.push({rule:"R4",title:`Catch up: ${missed[0].a[2]} (week ${missed[0].l.w})`,why:`${missed.length} still open. Start with the short ones.`,go:{view:"week",week:missed[0].l.w}});
   const strong=COMPS.map(([k])=>k).filter(k=>comps[k]>=85);
-  if(strong.length)recs.push({rule:"R5",title:`Challenge quest: ${CN[strong[0]]}`,why:`You're at ${comps[strong[0]]}. Try the stretch task.`,go:{view:"week",week:13}});
+  if(strong.length)recs.push({rule:"R5",title:`Challenge quest: ${CN[strong[0]]}`,why:`You're at ${comps[strong[0]]}. Try the stretch task.`,go:{view:"week",week:11}});
   return recs.slice(0,3);}
 function learnerNote(){const c=myComps();const weak=COMPS.filter(([k])=>c[k]<50).map(([k,n])=>n.toLowerCase());
   const missed=Object.entries(ST.quiz).filter(([,q])=>!q.ok).map(([w])=>"week "+w.slice(1));
@@ -1174,7 +1178,7 @@ function studentSide(p){const nv=([v,l,ic])=>{const on=ST.view===v||(v==="practi
    <button class="nv" data-act="about">${ICON.info}<span>About this prototype</span></button>
    <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>${acct}
    <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;}
-function termName(){return (window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.term)||"Fall 2026";}
+function termName(){return (window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.term)||"Spring 2027";}
 function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";if(ST.persona==="student")return studentSide(p);
   return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · ${esc(termName())}</small></span></div>
    ${p.nav.map(([v,l,ic])=>{const on=ST.view===v||(v==="practice"&&["prompt","trainer","agent","role"].includes(ST.view));return `<button class="nv ${on?"on":""}" data-v="${v}" ${on?'aria-current="page"':""}>${ICON[ic]}<span>${l}</span></button>`;}).join("")}
@@ -1250,7 +1254,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-qd]");if(!
   const box=document.querySelector(".qdesk");if(box){box.outerHTML=quickDeskHTML();const f=document.querySelector(QD.pick?".qreveal":QD.first?".qcard.ai":".qacts .btn");if(f){f.setAttribute("tabindex","-1");f.focus({preventScroll:true});}}});
 function vSignin(){return `<div class="signin">${quickDeskHTML()}<div class="scard">
   <section class="l"><span class="mark">${dotSVG("happy","bob")}</span>
-    <span class="code">CAI 3801 · Fall 2026 · Section 001</span><h1>AI &amp; Analytics Studio</h1>
+    <span class="code">CAI 3801 · Spring 2027 · Section 001</span><h1>AI &amp; Analytics Studio</h1>
     <p>Lessons, labs and an AI tutor for CAI 3801.</p>
     <dl class="facts"><dt>Instructor</dt><dd>Dr. Nasir Uddin</dd><dt>Office hours</dt><dd>Thursdays 3:30–4:30 PM, CIS 2007</dd><dt>Help session</dt><dd>Weekdays 6–7 PM, online</dd></dl></section>
   <section class="r"><h2 style="font-size:26px">Sign in as</h2><p class="soft">Pick a view. No password.</p>
@@ -1322,7 +1326,7 @@ function emptyHTML(t,m){return `<div class="empty">${dotSVG(m||"happy")}<span>${
 function taBoard(){const q=ST.queue,pending=q.filter(s=>s.status==="ai_suggested").length;const anim=!window.__taDrawn;window.__taDrawn=true;
   const n=pending?Math.min(5,Math.max(1,Math.ceil(pending/3))):1;let sheets="";
   for(let i=0;i<n;i++){const top=i===n-1;sheets+=`<g class="sheetg"><g transform="translate(${70+i*12} ${40-i*6}) rotate(${(i%2?3:-4)+i})"><rect class="sheet" width="150" height="118" rx="7"/><line class="rule" x1="18" y1="28" x2="118" y2="28"/><line class="rule" x1="18" y1="50" x2="132" y2="50"/><line class="rule" x1="18" y1="72" x2="100" y2="72"/>${top&&!pending?`<path class="mark" d="M44 92l16 14 34-36"/>`:""}</g></g>`;}
-  return `<header class="board ${anim?"anim":""}"><div><h2>Hi Alex</h2><p style="margin-top:8px">Week 11 brief. AI scored first; you decide.</p>
+  return `<header class="board ${anim?"anim":""}"><div><h2>Hi Alex</h2><p style="margin-top:8px">Week 10 work. AI scored first; you decide.</p>
    <div class="row" style="align-items:flex-end;gap:14px"><span class="bignum">${pending}</span><span style="padding-bottom:8px">${pending===1?"submission":"submissions"} waiting for you</span></div>
    <div class="row"><button class="btn" data-v="queue">${pending?"Open the queue":"See the queue"}</button><button class="btn alt" data-v="risk">Students to check on</button></div></div>
    <div class="art tray"><svg viewBox="0 0 320 200" aria-hidden="true">${sheets}</svg>${dotSVG(pending?"wow":"happy","bob").replace('class="dotm','style="right:8%;bottom:4%" class="dotm')}<span class="tag" style="left:4%;top:4%">${pending?"one at a time":"all clear!"}</span></div></header><!--/board-->`;}
@@ -1405,7 +1409,7 @@ function vWeek(){const w=ST.week||NOW,l=LV(w);const nextI=l.acts.findIndex(a=>!S
    <div class="acts">${l.acts.map((a,i)=>[a,i]).filter(([a])=>{const f=ST.wfilter||"all";return f==="all"||f===(a[1]==="read"?"read":a[1]==="practice"?"practice":a[1]==="reflect"?"reflect":"do");}).map(([a,i])=>actRow(l,a,i,i===nextI)).join("")||'<p class="small soft">Nothing in this group this week.</p>'}</div></section>
    ${(ST.wfilter||"all")==="all"?weekPractice(w):""}
    <div style="display:flex;gap:10px;flex-wrap:wrap">${w>1?`<button class="btn alt" data-go='{"view":"week","week":${w-1}}'>← Week ${w-1}</button>`:""}${w<14?`<button class="btn alt" data-go='{"view":"week","week":${w+1}}'>Week ${w+1} →</button>`:""}</div></div>`;}
-function weekPractice(w){const items=[...PROMPT_TASKS.filter(t=>t.week===w).map(t=>["prompt","Prompt Lab: "+t.title,{ptask:t.id}]),...TRAINERS.filter(t=>t.week===w).map(t=>["trainer","Tool Trainer: "+t.title,{tr:t.id}]),...(w>=11&&w<=13?[["agent","Agent Builder",{}]]:[])];
+function weekPractice(w){const items=[...PROMPT_TASKS.filter(t=>t.week===w).map(t=>["prompt","Prompt Lab: "+t.title,{ptask:t.id}]),...TRAINERS.filter(t=>t.week===w).map(t=>["trainer","Tool Trainer: "+t.title,{tr:t.id}]),...(w>=10&&w<=12?[["agent","Agent Builder",{}]]:[])];
   if(!items.length)return "";return `<div class="tryit"><b>Optional practice</b>${items.map(([v,l,x])=>`<button class="link" data-try='${esc(JSON.stringify({v,...x}))}'>${esc(l)}</button>`).join("")}</div>`;}
 function vLessons(){return `<div class="page"><h2>Course schedule</h2><p class="soft lede">All 14 weeks. Each has the same four steps: Read, Check, Apply, Reflect.</p>
   <ul class="sched">${LESSONS.map(l=>{const [cls,st]=wkStatus(l.w);return `<li><button class="srow ${l.w===NOW?"now":""}" data-go='{"view":"week","week":${l.w}}' ${l.w===NOW?'aria-current="date"':""}><span class="sw">Week ${l.w}</span><span class="stt"><b>${esc(l.t)}</b><small>Apply: ${esc(actSet(l.acts[2][0]).title||l.acts[2][2])}</small></span><span class="sdue">Due ${esc(l.due)}</span><span class="ws ${cls}">${st}</span></button></li>`;}).join("")}</ul>
@@ -1440,7 +1444,7 @@ function vGrades(){const rows=LESSONS.filter(l=>l.w<NOW).map(l=>{const r=rng(l.w
   <div class="note">AI scores first. Your TA checks every score and writes the feedback. Want a full review by Dr. Uddin? Ask on any grade, no penalty.</div>
   <section class="card"><div class="tw"><table class="t"><tr><th>Week</th><th>Work</th><th>Status</th><th class="n">Score</th><th>TA feedback</th><th aria-label="Details"></th></tr>
    ${rows.map(({l,sc,ta})=>`<tr><td>${l.w}</td><td>${esc(l.acts[2][2])}</td><td><span class="chip">Released</span></td><td class="n">${sc}/100</td><td class="small">${esc(ta)}</td><td>${(ST.appeals||{})[l.w]?`<span class="chip">${ST.appeals[l.w].done?"Reviewed by Dr. Uddin":"Review requested"}</span>`:`<button class="link small" data-appeal="${l.w}">Ask for a human review</button>`}</td></tr>`).join("")}
-   <tr><td>12</td><td>Discount Desk lab</td><td><span class="chip">${ST.done["w12-lab"]?"Submitted · AI first pass":"Not submitted"}</span></td><td class="n">–</td><td class="small soft">${ST.done["w12-lab"]?"Waiting for TA review":"Due Nov 23"}</td><td></td></tr></table></div></section></div>`;}
+   <tr><td>12</td><td>Discount Desk lab</td><td><span class="chip">${ST.done["w12-lab"]?"Submitted · AI first pass":"Not submitted"}</span></td><td class="n">–</td><td class="small soft">${ST.done["w12-lab"]?"Waiting for TA review":"Due "+LV(12).due}</td><td></td></tr></table></div></section></div>`;}
 
 /* =================== TA views =================== */
 function vTaHome(){const q=ST.queue;const pending=q.filter(s=>s.status==="ai_suggested").length;const risk=COHORT.filter(s=>atRisk(s).length);const activeWeek=COHORT.filter(s=>s.weeks[NOW-1]>0).length;
@@ -1464,7 +1468,7 @@ function vQueue(){const all=ST.queue;const f=(ST.qf=ST.qf||{sec:"all",ta:"all",s
   const stat=s=>s.status==="ai_suggested"?(s.noAI?'<span class="chip">Submitted</span>':'<span class="chip">AI first pass</span>'):s.status==="faculty"?'<span class="chip" style="border-color:var(--warn);color:var(--warn)">With faculty</span>':'<span class="chip" style="border-color:var(--gain);color:var(--gain)">Reviewed</span>';
   const opt=(v,cur,lab)=>`<option value="${v}" ${v===cur?"selected":""}>${esc(lab)}</option>`;
   const hiN=all.filter(s=>s.status==="ai_suggested"&&qHigh(s)).length;
-  return `<div class="page"><h2>Grading queue</h2><p class="soft" style="margin-top:-12px">Week 11 · Design brief: workflow or agent? · ${all.filter(s=>s.status!=="ai_suggested").length} of ${all.length} reviewed · ${hiN} high-confidence waiting</p>
+  return `<div class="page"><h2>Grading queue</h2><p class="soft" style="margin-top:-12px">Week 10 · Workflow or agent, with an approval step · ${all.filter(s=>s.status!=="ai_suggested").length} of ${all.length} reviewed · ${hiN} high-confidence waiting</p>
   <div class="qbar">
    <label class="small">Section<select data-qf="sec">${opt("all",f.sec,"All sections")}${Q_SECTIONS.map(s=>opt(s,f.sec,"Section "+s)).join("")}</select></label>
    <label class="small">TA<select data-qf="ta">${opt("all",f.ta,"All TAs")}${[...new Set(Object.values(Q_TAS))].map(t=>opt(t,f.ta,t)).join("")}</select></label>

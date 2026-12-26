@@ -1,9 +1,11 @@
 // Rubrics for grading and the AI first pass. Since rubric version 2 every weekly assignment is graded on the same
 // three skills (critical thinking, critical design, communication), described for that week in core/week-skills.js.
-// Work submitted before that keeps the rubric it was written for: RUBRIC_W11 for week 11, RUBRIC_WEEKLY otherwise.
+// Version 3 (December 2026) moved the weeks to the Spring 2027 order. Work from version 2 keeps the lines and title it was
+// written for (week-skills-fall2026.js). Work submitted before that keeps the rubric it was written for: RUBRIC_W11 for week 11, RUBRIC_WEEKLY otherwise.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WEEK_SKILLS_V2, WORK_V2 } from './week-skills-fall2026.js';
 
 // core/week-skills.js is the same file the Studio shows students. It is run as a plain script with its own module
 // object, for the reason given in loadCaseCore (app.js).
@@ -15,7 +17,7 @@ new Function('module', 'exports', fs.readFileSync(skillsFile, 'utf8'))(skills, s
 const { WEEK_SKILLS, weekRubric } = skills.exports;
 
 /** Stamped on each new submission, so a later rubric change never relabels work already handed in. */
-export const RUBRIC_VERSION = 2;
+export const RUBRIC_VERSION = 3;
 /** The three skills without a week's detail: agreement between AI and TA scores is pooled across weeks on these. */
 export const RUBRIC_SKILLS = [
   { id: 'c1', name: 'Critical thinking', comp: 'critical', max: 5, d: 'Checks the evidence, weighs alternatives and says what is uncertain.' },
@@ -42,14 +44,21 @@ export const RUBRIC_LAB = [
   { id: 'reflect', comp: 'critical', name: 'Reflection on human judgment', max: 5, min: 0, d: 'Where the student overruled or checked the agent, and why that mattered.' },
 ];
 export const RUBRICS = { weekly: RUBRIC_WEEKLY, w11: RUBRIC_W11, lab: RUBRIC_LAB, skills: RUBRIC_SKILLS,
-  ...Object.fromEntries(Object.keys(WEEK_SKILLS).map((w) => ['skills-' + w, weekRubric(+w)])) };
+  ...Object.fromEntries(Object.keys(WEEK_SKILLS).map((w) => ['skills-' + w, weekRubric(+w)])),
+  ...Object.fromEntries(Object.entries(WEEK_SKILLS_V2).map(([w, d]) => ['skills-v2-' + w, weekRubric(+w).map((c, i) => ({ ...c, d: d[i] }))])) };
+/** The name of an assignment from the old week order, or null for current work. */
+export function oldTitle(sub) {
+  const m = /^w(\d+)-build$/.exec(String(sub?.key));
+  return m && !(sub.rubricVer >= 3) ? WORK_V2[m[1]] || null : null;
+}
 /** The name of the rubric a submission is graded with. Takes the submission: { key, rubricVer }. */
 export function rubricRef(sub) {
   if (!sub || !sub.key) throw new TypeError('rubricRef needs the submission, not only its key.');
   const key = String(sub.key);
   if (/-lab$/.test(key)) return 'lab';
   const m = /^w(\d+)-build$/.exec(key);
-  if (m && sub.rubricVer >= 2 && RUBRICS['skills-' + m[1]]) return 'skills-' + m[1];
+  const set = sub.rubricVer >= 3 ? 'skills-' : 'skills-v2-';
+  if (m && sub.rubricVer >= 2 && RUBRICS[set + m[1]]) return set + m[1];
   return key.startsWith('w11-') ? 'w11' : 'weekly';
 }
 export const rubricFor = (sub) => RUBRICS[rubricRef(sub)];

@@ -29,12 +29,13 @@ Use the [course review matrix](docs/COURSE-FEATURE-REVIEW.md#complete-curriculum
 ### Review before implementation
 
 - The template does not assign owners, while the existing team agreement says each person owns two topics. Assign names in the Owner column and reconcile the count before content work begins.
-- The template calls for a 45–60 minute prep block and between-reading practice, while the reading-writing instructions below specify a 5–8 minute reading. Confirm whether the 45–60 minutes covers the full prep package or each reading.
-- The template marks Study Pods as optional but questions whether they should be. Confirm whether they are optional before presenting them as course requirements.
+- Decided, December 2026: the 45–60 minutes covers the whole week's prep (reading, recording and practice set). Each reading stays at 5–8 minutes.
+- Decided, December 2026: Study Pods are optional and carry no points.
 - Done, December 2026: the Studio, its practice sets, assignments, grading lines and readings follow this order. Unit numbers match weeks, so Reading 5.1 is Week 5's first reading. The chapter text in `reviewed-reading-content.js` covers tool checks (4.2, 4.3), metric contracts (6.2), control groups (9.3), run logs (11.4), tracing evidence (13.2) and rehearsal (14.2).
 - Work handed in under the old order keeps its old title and grading lines (`week-skills-fall2026.js`). Don't run both orders in one class; start the term as a new course.
-- The sequence has no standalone dashboard/storytelling week or agents-across-business week. The table relocates useful dashboard, storytelling and agent examples into related weeks; confirm that this distribution is intended.
-- The old draft-reading status may not match the relocated content. Topic owners should verify each referenced reading and update its `draft:true` status as appropriate.
+- Decided, December 2026: dashboard, storytelling and agent examples stay spread across Weeks 5, 11 and 13, where students use them.
+- Decided, December 2026: the draft labels are gone now that the chapters are written. Topic owners should still read their own weeks. Use `draft:true` for any new unreviewed reading.
+- Each week's lab is in `studio-labs.js`. A station needs a goal, a check that gives a hint, a worked answer and a line for the lab record. `tests/labs.test.js` checks all of them.
 
 ## What every topic needs
 

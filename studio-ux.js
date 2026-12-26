@@ -68,7 +68,7 @@ studentSide=function(p){
     item("week",`This week <small class="nvw">Week ${NOW}</small>`,"week",onW,`data-go='{"view":"week","week":${NOW}}'`),
     item("lessons","Schedule","lessons",ST.view==="lessons"||(ST.view==="week"&&!onW)),
     item("grades","Grades &amp; feedback","grades",ST.view==="grades")].join("");
-  const prac=[["practice","Practice tools","practice"],["review","Review what you missed","practice"],["library",lab("library")||"Prompt library","practice"],["build","App Builder","build"],["skills","My skills","skills"],["myactivity","My activity","activity"],["myprompts","My prompting","activity"]]
+  const prac=[["labs","Labs","lab"],["practice","Practice tools","practice"],["review","Review what you missed","practice"],["library",lab("library")||"Prompt library","practice"],["build","App Builder","build"],["skills","My skills","skills"],["myactivity","My activity","activity"],["myprompts","My prompting","activity"]]
     .filter(([v])=>v==="review"||has(v)).map(([v,l,ic])=>item(v,l,ic,isOn(v))).join("");
   const help=[["tutor","Readings &amp; tutor","tutor"],["discuss","Study Pod","discuss"],["help","Help","info"]].filter(([v])=>has(v)).map(([v,l,ic])=>item(v,l,ic,isOn(v))).join("");
   return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · ${esc(termName())}</small></span></div>
@@ -84,8 +84,8 @@ studentSide=function(p){
 
 /* ---- staff menus: the work first, then what supports it ---- */
 const STAFF_ORDER={
-  ta:[["queue","Grading queue"],["roster","My students"],["risk","Students to check on"],["activity","Class activity"],["pinsights","Prompt insights"],["discuss","Study Pod"],["tahome","Overview"],["tutor","Preview student content"]],
-  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["planner","Course plan"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
+  ta:[["queue","Grading queue"],["roster","My students"],["risk","Students to check on"],["activity","Class activity"],["labs","Labs"],["pinsights","Prompt insights"],["discuss","Study Pod"],["tahome","Overview"],["tutor","Preview student content"]],
+  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["planner","Course plan"],["labs","Labs"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
 const _uxSide=sideNav;
 sideNav=function(){const p=PERSONAS[ST.persona];if(!p||ST.persona==="student")return _uxSide();
   const order=STAFF_ORDER[ST.persona]||[];const has=id=>id==="signoff"||p.nav.some(n=>n[0]===id);const icon=id=>(p.nav.find(n=>n[0]===id)||[])[2]||(id==="signoff"?"calib":"info");

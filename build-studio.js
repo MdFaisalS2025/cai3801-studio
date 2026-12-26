@@ -53,6 +53,9 @@ const serverJs = read(path.join(dir, "studio-server.js"));
 const buildJs = read(path.join(dir, "studio-build.js"));
 const lessonsJs = read(path.join(dir, "studio-lessons.js"));
 const notifyJs = read(path.join(dir, "studio-notify.js"));
+// the course dataset and forecast, shared with the Discount Desk, then the interactive labs that use them
+const labsJs = "const LABCORE=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "case-core.js")) + "\nreturn module.exports;})();\n" + read(path.join(dir, "studio-labs.js"));
+must(!/<\/script/i.test(labsJs), "labs js contains a closing script tag");
 const uxJs = read(path.join(dir, "studio-ux.js"));
 must(!/<\/script/i.test(uxJs), "ux js contains a closing script tag");
 must(!/<\/script/i.test(notifyJs), "notify js contains a closing script tag");
@@ -74,6 +77,7 @@ const out = shell
   .replace("/*__SERVER_JS__*/", () => serverJs)
   .replace("/*__BUILD_JS__*/", () => buildJs)
   .replace("/*__LESSONS_JS__*/", () => lessonsJs)
+  .replace("/*__LABS_JS__*/", () => labsJs)
   .replace("/*__NOTIFY_JS__*/", () => notifyJs)
   .replace("/*__PRACTICE_JS__*/", () => practiceJs)
   .replace("/*__PRACTICE__*/", () => practiceStr);

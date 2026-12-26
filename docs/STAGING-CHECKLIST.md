@@ -13,7 +13,7 @@ One page, professor to student, for the first hosted run. Use a staging database
 
 - [ ] Open `/setup` with the setup token. Enter the course name, term, **term start date** and sections.
 - [ ] **Course plan:** set the due date for each week students should see.
-- [ ] Replace the two example Tableau links and add the Guardrail sheet link (`LAB_CONFIG` in `build-site.js`), or plan to use the lab's built-in charts.
+- [ ] Optional: add the class Tableau views and the Guardrail sheet link (`LAB_CONFIG` in `build-site.js`). Without them the lab uses its own charts.
 - [ ] **Roster & invitations:** for each TA, tick their sections (or All sections), create the invite link and send it privately. Cancel any invite you no longer need.
 - [ ] After each TA registers, check their row shows the right sections.
 

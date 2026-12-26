@@ -297,6 +297,7 @@ const FEATURES=[
  ["Platform","USF sign-in","NetID through Identity Platform.","Planned","All"],
  ["Platform","Canvas grade sync","Optional, over LTI 1.3.","Planned","Faculty"]];
 FEATURES.splice(4,0,["Learning","Tutor knows your gaps","The tutor sees your weak skills and missed checks.","Live","Student"]);
+FEATURES.splice(4,0,["Learning","Interactive labs","Thirteen weekly labs and the Discount Desk: change something, see the result, check it. The record goes into the submission.","Live","Student"]);
 FEATURES.splice(17,0,["Motivation","Streak freeze","One per term. A missed week won't break your streak.","Live","Student"]);
 /* From the November research round, ranked by evidence and effort (see the blueprint). */
 let FEATURE_IDEAS=[

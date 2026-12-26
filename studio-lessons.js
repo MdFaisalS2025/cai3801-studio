@@ -467,7 +467,7 @@ const MISSIONS={
    "Work out the return: the staff hours it saves, what an hour is worth, and the full cost including checking.",
    "Submit the test table and one page for Finance: recommendation first, two or three facts, who approves it, and what would change your mind."]},
  12:{msg:"Discount requests are piling up and the agent is making calls. Supervise it. You sign every decision, so check its work against the policy.",
-  task:"Work the Discount Desk lab and file a signed recommendation."},
+  task:"Work the Discount Desk lab and file a signed recommendation. Use the state the lab shows, even if an older handout lists another."},
  13:{msg:"You present in two weeks. Before you polish anything, prove to me that the pieces agree with each other.",
   task:"Checkpoint 1: reconcile the workflow, evidence, approvals, tests and governance in your final project.",
   steps:["Connect Sales Data and Zip Code, and check that total Sales is $2,297,201 before you filter to your region.",

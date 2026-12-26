@@ -37,20 +37,18 @@ if (!fs.existsSync(cfgPath)) {
 // Every entry is optional. Leave a link empty ("") and the lab uses its own built-in fallback.
 window.LAB_CONFIG = {
   // Forecast step (step 2). Any Tableau Public view URL works.
-  // EXAMPLE ONLY: this dashboard was made by another Tableau Public author, not for this course.
-  // Replace it with the class workbook once it is published, and set tableauOverviewIsExample to false.
   // Fallback when empty: the lab's own forecast chart, built from the course dataset.
-  tableauOverview: "https://public.tableau.com/views/SuperstoreDashboard_16709573699130/SuperstoreDashboard",
-  tableauOverviewTitle: "Superstore dashboard",
-  tableauOverviewCredit: "Example view by Priya Padham on Tableau Public",
-  tableauOverviewIsExample: true,
+  tableauOverview: "",
+  tableauOverviewTitle: "",
+  tableauOverviewCredit: "",
+  tableauOverviewIsExample: false,
 
-  // Discount cap step (step 3). EXAMPLE ONLY, by another Tableau Public author.
+  // Discount cap step (step 3). Add the class view here.
   // Fallback when empty: the lab's own discount simulator.
-  tableauSubcat: "https://public.tableau.com/views/SuperstoreSubcategoryTableProfitvsSales/Dashboard1",
-  tableauSubcatTitle: "Sub-category profit vs sales",
-  tableauSubcatCredit: "Example view by Trisha Maley on Tableau Public",
-  tableauSubcatIsExample: true,
+  tableauSubcat: "",
+  tableauSubcatTitle: "",
+  tableauSubcatCredit: "",
+  tableauSubcatIsExample: false,
 
   // Supervise-the-agent step (step 4). Paste the class Discount Guardrail Google Sheet link,
   // shared as "Anyone with the link can view". NOT SET YET.

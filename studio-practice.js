@@ -265,7 +265,7 @@ const FEATURES=[
  ["Learning","One AI tip","AI gives one tip on a reflection. No grade, no rewrite.","Live","Student"],
  ["Learning","How to grow a skill","Tap a skill to see the weeks and practice that build it.","Live","Student"],
  ["Learning","Discount Desk lab","Six-step case on real course data, with a debrief.","Live","Student"],
- ["Learning","Course readings","37 readings with checks, notes and a reading map.","Live","Student"],
+ ["Learning","Course readings","31 readings with checks, notes and a reading map.","Live","Student"],
  ["Practice","Prompt Lab","Write a prompt, run it, check every number.","Live","Student"],
  ["Practice","Tool Trainer","Order real Tableau and Make steps, with hints.","Live","Student"],
  ["Practice","Agent Builder","Guardrails, 10 tests, accuracy and cost.","Live","Student"],

@@ -46,19 +46,19 @@ USF's catalog emphasizes business data summarization, predictive methods, visual
 | 1. AI, generative AI and agents | 1d, 1a, 1b, 1c. Classify five systems, sketch the final project. | Classify the same task as a rule, a prediction and an agent. |
 | 2. How AI works and fails | 2a, 2b. Mark a made-up claim and explain it. | Compare repeatability and correctness separately. |
 | 3. Prompt Engineering | 2d. Three versions, then a control total. | Score every version against one fixed checklist. |
-| 4. Setup week | 3a, 3d. Prove each tool works. | Track which step students get stuck on. |
+| 4. Setup week | 3a. Prove each tool works. | Track which step students get stuck on. |
 | 5. Descriptive | 4a, 4c, 6a, 6b, 6c. Tableau to Make, then audit the summary. | Grade the reconciled numbers before the caption. |
-| 6. Context Engineering | 2f, 4e. Two valid margins and a metric contract. | Swap contracts and see whether a partner gets the same number. |
+| 6. Context Engineering | 2f. Two valid margins and a metric contract. | Swap contracts and see whether a partner gets the same number. |
 | 7. Diagnostic | 4b, 4d. A trend that changes by group. | Ask for two explanations and one thing that could confuse them. |
 | 8. Predictive | 5a. Range against a threshold. | An optional spreadsheet replay with a seasonal baseline. |
-| 9. Prescriptive | 5b, 5c, 5d. Campaign memo with a control group, then a discount cap. | Submit the one change that would reverse the recommendation. |
+| 9. Prescriptive | 5b, 5c. Campaign memo with a control group, then a discount cap. | Submit the one change that would reverse the recommendation. |
 | 10. Agentic AI | 7a, 3b, 3c. Draft, approve, publish. | Resume after a partial write without a duplicate report. |
-| 11. Tokonomics | 6e, 6d, 2c, 9b. Test the agent, then brief Finance. | Rotate the business function across teams. |
+| 11. Tokonomics | 6e, 6d, 2c. Test the agent, then brief Finance. | Rotate the business function across teams. |
 | 12. Governance | 2e, 7b, 7d, 7c. Guardrail agent, then the Discount Desk. | Ask for a reason on every exception. |
-| 13. Capstone prep | 8b, 9a. Trace one number and reconcile the pieces. | Reuse one evaluation pack in Week 14. |
-| 14. Executive demonstration | 8a, 8c. Final project, rehearsal and evidence portfolio. | Name the owner, the rollback rule and the expected impact. |
+| 13. Capstone prep | 9a. Trace one number and reconcile the pieces. | Reuse one evaluation pack in Week 14. |
+| 14. Executive demonstration | 8a. Final project, rehearsal and evidence portfolio. | Name the owner, the rollback rule and the expected impact. |
 
-Companion entries 1d, 2d, 2e, 2f, 3d, 4e, 5d, 6d, 6e, 8b, 8c, 9a and 9b are still marked draft in source. Have the topic owner check numbers, readability, external links, dates, and the fit between every Check and submission rubric.
+Companion entries 1d, 2d, 2e, 2f, 6d, 6e and 9a are still marked draft in source. Have the topic owner check numbers, readability, external links, dates, and the fit between every Check and submission rubric.
 
 ## Research to apply to the Studio
 

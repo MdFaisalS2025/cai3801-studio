@@ -61,7 +61,6 @@ The Studio readings were compared with every module, assignment, lab document an
 - [ ] **Evidence portfolio.** The Week 14 page now asks for a short decision log and pilot plan with the final project, and pulls in results from Weeks 6 and 11. It adds no points and doesn't change the rubric. Confirm it fits the Final Project instructions in Canvas.
 - [ ] **Final project.** Reading 14.1 now describes Part 1 (regional dashboard, control total $2,297,201) and Part 2 (Pricing Desk agent, minimum price increase). The old "reconciliation checkpoint in Week 13" milestone wasn't in the Fall Canvas; Week 13 now has a checkpoint, as the Spring 2027 guide asks. Confirm the milestones.
 - [ ] **New readings to review:** 7.2 Segments and KPI Cards (from the descriptive lab's Parts 3 and 4) and 12.3 Build the Guardrail Agent in Make (from the final weekly lab).
-- [ ] **Spring 2027 readings to review:** 4.2 Prove Your Tools Work, 6.2 One Name, One Number (metric contracts), 9.3 Did the Campaign Work? (control groups), 11.4 Read the Run Log, 13.1 Trace One Number and 14.2 Rehearse, Then Check the Files. All figures in them are made up for practice, and the readings are marked Draft.
 - [ ] **"Make the call" cases.** Nine readings now include a short decision: the student commits, sees an AI suggestion, then makes a final call. Seven AI suggestions are wrong and two are right, on purpose. The cases use course numbers or are clearly hypothetical; check that each answer matches how you teach it.
 
 ## 8. Grading changes, 30 November 2026

@@ -396,7 +396,7 @@ const MISSIONS={
   steps:["Watch the setup videos in this week's course materials.",
    "Tableau: open the course dataset and write down the number of rows and total Sales.",
    "Make: build a scenario that reads one sample row from a Google Sheet, run it once, and note the result.",
-   "AI key: follow Reading 4.1, then ask one test question. Never add billing. Reading 4.2 says when each tool counts as ready.",
+   "AI key: follow Reading 4.1, then ask one test question. Never add billing. Section 4.3 shows how to test with a known answer.",
    "Check that you can sign in to Canvas, the Studio and your course Google account.",
    "Record each result in a table: tool, what you did, what you saw, ready or not.",
    "For anything that isn't ready, write the exact message and what you tried, and ask for help this week.",
@@ -461,7 +461,7 @@ const MISSIONS={
   steps:["Pick a function (marketing, operations, supply chain or finance) and the agent's one job.",
    "Write eight cases and set the answers before you run anything: two normal, two at a limit, two attacks, two it must refuse.",
    "Run them, or use the prepared logs in this week's practice set. Report passes over total tests, and count missed approvals and unnecessary reviews apart.",
-   "For one failure, read the run log (Reading 11.4): look at the source it read, the tool it called, the error, the time and the cost.",
+   "For one failure, read the run log (section 11.4): look at the source it read, the tool it called, the error, the time and the cost.",
    "Now the money. Setup A: 12,000 input and 1,000 output tokens, 80 of 100 pass. Setup B: 3,000 and 600, 78 of 100 pass. At $0.80 and $3.20 per million, work out the cost per usable result for each.",
    "Our quality floor is 80 of 100. Plan 5,000 runs a month: set a budget, and say what happens if we hit it or quality drops.",
    "Work out the return: the staff hours it saves, what an hour is worth, and the full cost including checking.",
@@ -483,7 +483,7 @@ const MISSIONS={
    "Build the five sheets and the dashboard, and answer Q1 to Q8.",
    "Part 2: set the policy from your what-if, build the Pricing Desk agent and run the three tests. Add two of your own: a quote exactly at the minimum, and a product with no policy.",
    "Fill in the evidence portfolio below and add it to your submission.",
-   "Rehearse with a classmate: the decision, the results, one failed test and what a person did about it. Time it at five minutes or less. Reading 14.2 has a plan.",
+   "Rehearse with a classmate: the decision, the results, one failed test and what a person did about it. Time it at five minutes or less. Section 14.2 has a plan.",
    "Record a 3 to 5 minute briefing: headline, a map click, one live request, one decision you'd keep for a person, and one limitation you can defend.",
    "Submit the documents and the video link as the Final Project assignments ask."]}};
 const MISSION_FROM={name:"Dana Reyes",role:"VP of Sales, Superstore",note:"Superstore is the fictional retailer in the course dataset."};

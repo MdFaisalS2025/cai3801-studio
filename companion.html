@@ -3,6 +3,9 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="graphs.css">
+<script src="reviewed-reading-content.js"></script>
+<script src="graphs.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,500;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
 <style>
 /* Layout: a three-pane course reader. Black top bar with personal stats, unit menu on the left, a serif reading column in the middle, the tutor on the right. Two typefaces: Plex Sans for the interface, Source Serif for reading. */
@@ -197,7 +200,7 @@ figure.fig figcaption b{color:var(--gold);font:600 13px/1 var(--ui);margin-right
 
 /* tools */
 .tools{border:1px solid var(--line);border-radius:var(--r);background:var(--soft);padding:16px 18px;display:flex;flex-direction:column;gap:12px}
-.tools h4{font:600 16px/1.3 var(--ui)}
+.tools .toolsh{font:600 16px/1.3 var(--ui)}
 .tools .row{display:flex;gap:8px;flex-wrap:wrap}
 .tool{display:inline-flex;align-items:center;gap:10px;background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:9px 14px 9px 10px;text-decoration:none;font:500 16px/1.2 var(--ui);color:var(--ink)}
 .tool:hover{border-color:var(--ink)}
@@ -379,13 +382,13 @@ const UNITS=[
  sessions:[{h:"3.1 · Prompt Engineering for Business",r:["2d"]}]},
 {n:4,t:"Tools & Setup",s:"Accounts and safe access",wk:"Week 4",
  intro:"Prepare course tools and accounts using sample data. Keep keys private and record setup problems for follow-up.",
- sessions:[{h:"4.1 · Your AI Key, Kept Safe",r:["3a"]},{h:"4.2 · Tableau, Make and course-account setup",r:["3d"]}]},
+ sessions:[{h:"4.1 to 4.3 · Your key, your accounts and a known answer",r:["3a"]}]},
 {n:5,t:"Descriptive Analytics",s:"What happened?",wk:"Week 5",
  intro:"Reconcile rows and totals before you chart. Summarize the pattern with captions and an AI draft whose numbers you verify.",
  sessions:[{h:"5.1 · Evidence and captions",r:["4a","4c"]},{h:"5.2 · Tableau views and KPIs",r:["6a","6b","6c"]}]},
 {n:6,t:"Data & Business Context",s:"Context Engineering for Business",wk:"Week 6",
  intro:"Join examples, metric definitions and source context so a business answer uses the right evidence and units.",
- sessions:[{h:"6.1 · Context Engineering for Business",r:["2f"]},{h:"6.2 · Semantic layers and metric contracts",r:["4e"]}]},
+ sessions:[{h:"6.1 · Context Engineering for Business",r:["2f"]}]},
 {n:7,t:"Diagnostic Analytics",s:"Why did it happen?",wk:"Week 7",
  intro:"Drill into segments and compare like with like before deciding what caused a result. Check for reversals and confounding factors.",
  sessions:[{h:"7.1 · Drivers and segments",r:["4b","4d"]}]},
@@ -394,22 +397,22 @@ const UNITS=[
  sessions:[{h:"8.1 · Reading a forecast",r:["5a"]}]},
 {n:9,t:"Prescriptive Analytics",s:"What should we do?",wk:"Week 9",
  intro:"Compare actions under stated assumptions. Use a control group to estimate what would have happened without an intervention.",
- sessions:[{h:"9.1 · The discount-cap what-if",r:["5b","5c"]},{h:"9.3 · Randomized campaigns and control groups",r:["5d"]}]},
+ sessions:[{h:"9.1 · The discount-cap what-if",r:["5b","5c"]}]},
 {n:10,t:"AI Agents & Automation",s:"Agentic AI for Business",wk:"Week 10",
  intro:"Compare fixed workflows with agents that choose next steps. Add checks, a stop rule and human approval before consequential actions.",
  sessions:[{h:"10.1 · Agentic AI for Business",r:["7a"]},{h:"10.2 · Tableau and Make workflows",r:["3b","3c"]}]},
 {n:11,t:"AI Performance & Cost",s:"Tokonomics for Business",wk:"Week 11",
  intro:"Measure the quality and cost of usable results. Test normal, edge, hostile and refusal cases, then report the trade-offs to Finance.",
- sessions:[{h:"11.1 · Tokonomics for Business",r:["6e"]},{h:"11.2 · Storytelling for Finance",r:["6d"]},{h:"11.3 · Evaluation and human responsibility",r:["2c"]},{h:"11.4 · Agent run observability",r:["9b"]}]},
+ sessions:[{h:"11.1 · Tokonomics for Business",r:["6e"]},{h:"11.2 · Storytelling for Finance",r:["6d"]},{h:"11.3 · Evaluation and human responsibility",r:["2c"]}]},
 {n:12,t:"AI Governance",s:"Sources and enterprise controls",wk:"Week 12",
  intro:"Set source and data rules, limit retries and budgets, detect injection, and review failures in the run log.",
  sessions:[{h:"12.1 · Enterprise use and controls",r:["2e","7b","7d","7c"]}]},
 {n:13,t:"Capstone Integration",s:"Evidence across the workflow",wk:"Week 13",
  intro:"Connect a business KPI to its data, workflow, test evidence, approval record and governance decisions before the final presentation.",
- sessions:[{h:"13.1 · Tracing a KPI end to end",r:["8b"]},{h:"13.2 · Agents across business functions",r:["9a"]}]},
+ sessions:[{h:"13.1 to 13.3 · Agents, evidence and the portfolio",r:["9a"]}]},
 {n:14,t:"Executive Presentation",s:"Submission readiness",wk:"Week 14",
  intro:"Present a decision, evidence, a failed test and the human response. Rehearse the solution and check the final portfolio.",
- sessions:[{h:"14.1 · What a strong project proves",r:["8a"]},{h:"14.2 · Executive rehearsal and portfolio checklist",r:["8c"]}]}];
+ sessions:[{h:"14.1 · What a strong project proves",r:["8a"]}]}];
 
 const R={
 "1d":{t:"AI and Analytics: The Map",ic:"◎",min:12,draft:true,
@@ -554,15 +557,6 @@ const R={
   {"h": "Complete a rollout recommendation", "p": ["Write a short note with four parts. Open with the decision the manager faces. State the evidence you checked. Identify one limit on what the tool can do by itself. End with the condition under which the manager should approve or stop the rollout.", "A possible recommendation is to pilot the weekly report as a draft for one region. The analyst checks sales and order counts against the source, reviews every causal claim and approves the draft in the existing reporting process. If the tool misses a duplicate or claims a cause without evidence, keep human review in place and add the example to the test set. After the pilot, compare the time saved with the frequency and cost of mistakes.", "Try the same recommendation for a student organization that wants to send event reminders. If the organizers only need a scheduled message to members who have opted in, a fixed rule may solve the problem. If they later want to summarize open-text feedback, a draft for officer review might be useful. The decision to add AI depends on the job and what the group can verify."]}],
  further:[["NIST", "AI Risk Management Framework", "https://www.nist.gov/itl/ai-risk-management-framework", "Explore how organizations identify and manage AI risks."], ["UK Government Analysis Function", "The AQuA Book", "https://www.gov.uk/guidance/the-aqua-book", "Read about quality checks, review and accountability."]],
  ex:[{q:"In the Air Canada case, which layer owns the failure?",o:["The model, because it generated the wrong text","Governance, because a customer-facing system shipped without controls","The passenger, for trusting the chatbot","The website, for having two policy pages"],a:1,w:"The model's behavior was the symptom. Shipping without verification or escalation was the cause."}]},
-"9b":{t:"Read the Run Log",ic:"≣",min:6,draft:true,
- def:{term:"Observability",sub:"seeing what the agent actually did",body:"Keeping enough of a record from each run (the source it read, the tool it called, the result, any error, the time and the cost) that someone can explain an outcome afterwards.",why:"The final answer tells you that something went wrong. The log tells you where."},
- sec:[
-  {h:"What one run looks like",tbl:{h:["Step","What happened","Seconds","Cost"],r:[["1. Look up order","Found the order","1","$0.001"],["2. Read policy","Opened version 1, which was replaced","1","$0.002"],["3. Decide","Offered a 30% discount","3","$0.004"],["4. Check","Stopped: the limit is 20%","1","$0.001"]]},p:["These are practice figures. The offer was wrong, but the decision step isn't where it started. The agent read a policy that had been replaced. Rewriting the prompt would leave the old file in place."]},
-  {h:"Start at the first odd step",p:["Read from the top and stop at the first line that isn't what you expected. Later steps often only pass the mistake along."]},
-  {h:"Look across many runs",list:["<b>Errors:</b> does the same step keep failing?","<b>Retries:</b> how often did it try again, and what did that cost?","<b>Time:</b> which step makes people wait?","<b>Outcomes:</b> how many were approved, corrected or stopped by a person?"],p:["Four retries can turn a cheap run into an expensive one without changing the answer. You only see that if retries are logged."]},
-  {h:"What to leave out",p:["A log is a copy of your data. Keep an order number instead of a customer's name, never record a key or password, and decide how long to keep it and who can open it."]}],
- ex:[{q:"The log shows the agent opened a replaced policy and then offered too large a discount. What do you fix first?",o:["The wording of the offer","Which policy it can open","The number of retries","The color of the report"],a:1,w:"The first odd step was the source. Fix that and test again."},
-     {q:"Which of these belongs in a run log?",o:["The AI key","The customer's full name and address","The tool it called and the error it got","The manager's password"],a:2,w:"Record what explains the run, and leave out secrets and personal details."}]},
 "2a":{t:"Tokens, Context and Temperature",ic:"T",min:7,
  def:{term:"Token",sub:"the unit a language model reads and writes",body:"A chunk of text, often part of a word. A large language model is trained to predict the next token, over and over, from hundreds of billions of examples.",why:"A model that predicts plausible next tokens is optimized for fluency, not for truth. Fluency is not evidence."},
  further:[["Google for Developers","Understand prompt design","https://firebase.google.com/docs/ai-logic/prompt-design","See how instructions, context, and response formats shape a model request."],["3Blue1Brown","Large language models explained briefly","https://www.youtube.com/watch?v=LPZh9BOjkQs","Watch a visual introduction to next-token prediction."]],
@@ -614,15 +608,6 @@ const R={
   {h:"Never, ever",list:["Paste the key into a chatbot to “check it”.","Put it in a Canvas submission, a discussion post, an email or a screenshot.","Post it on GitHub, even in a private repository.","Share it with a classmate."]},
   {h:"What you submit",p:["Only the last four characters. If you think a key leaked, delete it and make a new one; there is no penalty for that. And because free-tier prompts may be read to improve products, never send student records, customer names or an employer's data to any AI tool."]}],
  ex:[{q:"What part of your API key do you submit for the setup checkpoint?",o:["The whole key","The first eight characters","The last four characters","A screenshot of the key page"],a:2,w:"The last four characters let you tell keys apart without exposing them."}]},
-"3d":{t:"Prove Your Tools Work",ic:"✓",min:5,draft:true,
- def:{term:"Smoke test",sub:"the smallest check that something works",body:"One small run, on data you already know, that shows a tool can do its basic job. It doesn't prove everything works. It proves you can start.",why:"An installer that finished is not a tool that works. You want to find that out this week, not an hour before a lab is due."},
- sec:[
-  {h:"One small check for each tool",tbl:{h:["Tool","Do this","You're ready when"],r:[["Tableau Desktop","Open the course dataset","You see 9,993 rows"],["Google account","Make a Sheet with three made-up rows","You can open it again after signing out"],["Make","Read one of those rows in a scenario","The run finishes and shows the row"],["AI key","Ask one short question in the app that will use it","You get an answer, with no billing added"],["Canvas and the Studio","Sign in to both","Both show this course"]]}},
-  {h:"Use made-up data",p:["Test with rows you invented. If something goes wrong, nothing private has leaked, and you already know what the answer should be."]},
-  {h:"Write down what happened",p:["Keep a five-row table: tool, what you did, what you saw, ready or not. \"Make: read row 2, showed Tampa, ready\" is enough. It also helps when a tool that worked in Week 4 stops working in Week 10."]},
-  {h:"When something fails",list:["Copy the exact message. Don't retype it from memory.","Say which tool and which step.","Say what you already tried.","Check the screenshot for your key before you send it.","Ask this week. A Chromebook can't run Tableau Desktop, and that takes time to sort out."]}],
- ex:[{q:"Which one shows that Make is ready?",o:["You received the welcome email","A scenario read one sample row and showed it","You picked the free plan","The website loads"],a:1,w:"Only the run shows it can do the job you need."},
-     {q:"Why test with made-up rows?",o:["They load faster","Nothing private is at risk, and you know the right answer","Tableau requires it","They look better in a report"],a:1,w:"Known data makes a wrong result easy to see."}]},
 "3b":{t:"Tableau and Make: Who Does What",ic:"⇄",min:5,
  def:{term:"Evidence layer vs. workflow layer",sub:"why the course uses two tools",body:"Tableau reduces a large dataset to the rows that answer a question and lets you prove them. Make is a workflow tool: it reads that evidence, drafts with an AI model, waits for a person to approve, and logs each run.",why:"Keeping evidence and automation separate lets you check the numbers before anything acts on them."},
  further:[["Tableau","Export data from Tableau Desktop","https://help.tableau.com/current/pro/desktop/en-us/export.htm","Find the crosstab export instructions and check what a view includes."]],
@@ -660,16 +645,6 @@ const R={
   {h:"Two exports, two answers",p:["Two people export total sales for a state from the same Tableau crosstab. One gets the right total; the other gets exactly double. The second export kept the yearly subtotals and the Grand Total row, then summed the whole column."]},
   {h:"The ten-second check",list:["Compare the row count with the order count you expect.","Compare one control total, such as total sales, with SUM(Sales) in Tableau.","If either is off, find out why before you chart anything."]}],
  ex:[{q:"Your exported total is exactly twice SUM(Sales) in Tableau. The most likely cause is…",o:["A currency conversion","Subtotal and Grand Total rows were summed with the detail","Tableau rounded the values","Missing months"],a:1,w:"Exactly double is the signature of totals counted along with detail."}]},
-"4e":{t:"One Name, One Number",ic:"≡",min:6,draft:true,
- def:{term:"Metric contract",sub:"the agreed meaning of a number",body:"A short written definition of a metric: its formula, what one row stands for, which rows to leave out, the unit, who owns it and the date it took effect. A shared set of these definitions is called a semantic layer.",why:"Two teams can be careful, use the same table and still report different numbers, because they mean different things by the same word."},
- sec:[
-  {h:"Two right answers",p:["Superstore has two orders. Order A sold $1,000 and earned $100, a 10% margin. Order B sold $100 and earned $50, a 50% margin.","Sales averages the two margins and reports 30%. Finance divides total profit by total sales, $150 by $1,100, and reports 13.6%. Neither made a mistake. Sales described a typical order. Finance described the money."]},
-  {h:"What goes in a contract",tbl:{h:["Part","Example"],r:[["Name","Profit margin"],["Formula","Total profit ÷ total sales"],["One row is","One order line"],["Leave out","Subtotal rows and canceled orders"],["Unit","Percent, one decimal"],["Owner and date","Finance, in force since January 1"]]}},
-  {h:"Check the rows before the formula",p:["A formula can't rescue repeated rows. When you join a second table, compare the row count and one total before and after. If a postal code is listed twice, every order in it is counted twice."]},
-  {h:"Give the contract to the AI",p:["Ask a model for \"the margin\" and it has to guess which one you mean. Put the contract first, then the data, then the question. Ask it to name the definition it used.","This is context engineering applied to numbers. The model didn't get smarter. You removed the guess."]},
-  {h:"Changing a definition",p:["Definitions do change. When one does, give it a new date and tell the people who use it. Otherwise a chart can jump because the meaning moved, not because the business did."]}],
- ex:[{q:"Two reports from the same table show margins of 30% and 13.6%. What do you check first?",o:["Which one the manager prefers","Whether the two reports define margin the same way","Whether the AI was having a bad day","The average of the two"],a:1,w:"Compare the definitions before you look for an error. Both can be right."},
-     {q:"You add a metric contract to the prompt. What did you change?",o:["The model's training","What the model has to guess","The data","The temperature"],a:1,w:"The contract replaces a guess with your company's definition."}]},
 "4b":{t:"Why Furniture Loses Money",ic:"?",min:7,
  def:{term:"Diagnostic analytics",sub:"from what happened to why",body:"Breaking a result into its drivers to explain it, for example decomposing a margin drop into discount depth, product mix and fulfillment cost.",why:"You can't fix what you've only described. The driver tells you which lever to pull."},
  further:[["UK Government Analysis Function","The AQuA Book","https://www.gov.uk/guidance/the-aqua-book","Explore how analysts check evidence, document assumptions, and communicate limitations."]],
@@ -745,16 +720,6 @@ const R={
   {h:"Put it in monthly terms",p:["For Texas, the two caps add $15,824 + $7,223 = $23,047 in sales over four years. Divide by 48 months: about $480 a month. Even with both caps, a typical month is far below the $10,000 target."]},
   {h:"Test before you roll out",p:["Pilot the caps in a few cities for a quarter and compare with similar cities that keep current discounts. Then decide. And if caps fix losses but not the target, say so: the gap needs a sales plan, not just discount control."]}],
  ex:[{q:"Why divide the four-year sales gain by 48?",o:["To convert it to a monthly figure comparable with the target","Because there are 48 states","To remove outliers","Because the forecast has 48 points"],a:0,w:"The data covers 48 months; the target is monthly."}]},
-"5d":{t:"Did the Campaign Work?",ic:"±",min:6,draft:true,
- def:{term:"Control group",sub:"what would have happened anyway",body:"A group picked the same way as the one you act on, but left alone. The difference between the two groups is what your action added.",why:"Without one, a campaign gets credit for every sale that was coming regardless."},
- sec:[
-  {h:"The number everyone quotes",p:["A store emails an offer to 4,000 customers and 200 of them buy. Marketing says the campaign brought in 200 orders. It might have. It might also have reached people who were going to buy that week."]},
-  {h:"The number that matters",tbl:{h:["Group","Customers","Orders","Bought"],r:[["Got the offer","4,000","200","5%"],["Control: no offer","4,000","160","4%"]]},p:["The control group bought 160 times with no email. So the offer added 40 orders, not 200.","At $30 profit each, 40 orders bring $1,200. The campaign cost $2,000. It changed what people did, and it still lost $800. These are practice figures."]},
-  {h:"Why random matters",p:["If you email your best customers and compare them with everyone else, the two groups were different before you started. Picking at random makes them alike, on average, in ways you can see and ways you can't.","Before you trust a result, ask how the groups were chosen, whether they are big enough, and whether anyone in the control group got the offer another way."]},
-  {h:"Small differences can be luck",p:["Run the same test twice and the numbers will move a little. A gap of one point on 4,000 people is worth taking seriously. The same gap on 100 people is one customer. Say how big the test was whenever you report it."]},
-  {h:"Turn it into a decision",list:["What did the action add, compared with the control group?","What was that worth, and what did it cost?","What would make it pay: a cheaper version, or a better-chosen group?","What result would make you stop?"]}],
- ex:[{q:"300 of 5,000 customers who got an offer bought. In a random control group of 5,000, 250 bought. How many orders did the offer add?",o:["300","250","50","550"],a:2,w:"300 minus 250. The other 250 would probably have happened anyway."},
-     {q:"Marketing emailed its best customers and compared them with everyone else. What's the problem?",o:["The groups were already different","The email was too long","There were too many customers","Nothing"],a:0,w:"Good customers buy more with or without an email, so the gap can't be credited to it."}]},
 "6a":{t:"Design Before You Build",ic:"▦",min:6,tools:["tableau"],
  def:{term:"Z-pattern layout",sub:"where the eye goes first",body:"Most important number top-left, the richest interaction top-right, detail below. If a stakeholder reads only the top row, they still get the headline.",why:"A VP gives a dashboard about five seconds before deciding whether to keep looking."},
  further:[["Tableau","Create a dashboard","https://help.tableau.com/current/pro/desktop/en-us/dashboards_create.htm","Read the setup guide or watch Tableau’s linked dashboard training video."]],
@@ -844,24 +809,6 @@ const R={
    "Work through all eleven requests as the supervising analyst. Compare the request, the governing policy, the agent’s decision, and its explanation. Give particular attention to cases near a cap and requests where the information needed for a decision is missing. Record the basis for accepting or escalating a decision while the evidence is in front of you.",
    "Before signing the recommendation, pick two cases and reconstruct the decision without reading the agent’s explanation. If you come to a different conclusion, resolve the discrepancy. Download the case file and use the submission instructions on this page for the workbook and answer sheet."]},
   {h:"Before you open it",list:["Keep your Lab 2 workbook open in Tableau.","Your state comes from the first letter of your last name, as in Lab 2.","At the end, download the case file and upload it to Canvas with your workbook and answer sheet."]}],ex:[]},
-"8b":{t:"Trace One Number",ic:"⇥",min:6,draft:true,
- def:{term:"Audit trail",sub:"the path from data to decision",body:"The record that lets someone follow a number from the source, through each tool, to the report and the approval, and see who said yes and when.",why:"Projects rarely break inside a tool. They break where one tool hands over to the next."},
- sec:[
-  {h:"Pick one number and follow it",p:["Choose the number your recommendation rests on. Write down its value in Tableau, in the exported Sheet, in the Make run, in the report, and in the approval record. If all five match, you have something to show. If they don't, you just found it before your manager did."]},
-  {h:"Fix the first place it changes",tbl:{h:["Step","Total sales"],r:[["Tableau view","$36,000"],["Google Sheet","$72,000"],["AI report","$72,000"],["Approval record","$36,000"]]},p:["The report looks wrong, but the AI only repeated what it was given. The number changed at the export, where a total row was counted with the detail. Fix that step, then run everything after it again.","The approval needs redoing too. Someone approved a $36,000 report, and that isn't the one going out."]},
-  {h:"The checkpoint list",list:["<b>Evidence:</b> the control total matches, and you can show where.","<b>Workflow:</b> each step's input and output are written down.","<b>Tests:</b> normal, limit, attack and refusal cases, with passes over the total.","<b>Approval:</b> who said yes, when, and to which version.","<b>Governance:</b> who owns the policy, who can pause the agent, and what is logged."]},
-  {h:"Say what is still weak",p:["Every project has a soft spot at this stage. Name it, say what could go wrong, and give the date you'll fix it by. That sentence is worth more at a checkpoint than another chart."]}],
- ex:[{q:"The report's total is double the Tableau total, and the Google Sheet matches the report. Where do you fix it?",o:["In the prompt","At the export to the Sheet","In the approval record","In the report, by hand"],a:1,w:"Fix the first step where the number changes. Everything after it only repeated the error."},
-     {q:"You fixed the export after the manager approved the old report. What now?",o:["Send it; it was already approved","Ask for approval of the corrected report","Change the date on the approval","Delete the approval record"],a:1,w:"An approval covers the version the person saw."}]},
-"8c":{t:"Rehearse, Then Check the Files",ic:"⏱",min:5,draft:true,
- def:{term:"Executive demonstration",sub:"a decision, shown in five minutes",body:"A short presentation that opens with what you recommend, shows the evidence and the control behind it, and ends with what you need from the person watching.",why:"A manager will remember one decision and one number. Decide which ones before you record."},
- sec:[
-  {h:"Five minutes, five parts",tbl:{h:["Part","Say or show","About"],r:[["Decision","What you recommend, and to whom","30 seconds"],["Evidence","One dashboard view and the control total behind it","75 seconds"],["The agent","One normal request, start to finish","75 seconds"],["A failure","A test it failed, and what a person did","60 seconds"],["What's next","One limit, one risk and what you need","60 seconds"]]}},
-  {h:"Show the failure",p:["It's tempting to record only the clean run. Show the one that was stopped too. A manager needs to see that something catches the mistakes, and a demo with none looks like nobody checked."]},
-  {h:"Rehearse with someone who wasn't there",p:["Play it for a classmate and ask two questions: what did I recommend, and how do you know the number is right? If they can't answer, the recording isn't ready. Fix that part and leave the rest alone."]},
-  {h:"Before you submit",list:["Every number you say matches the dashboard and the report.","The links open in a private window, signed out of your account.","The recording has sound, runs five minutes or less, and shows no key or private data.","The report you show is the one that was approved.","The portfolio has your tests, your decision log and your pilot plan."]}],
- ex:[{q:"Your demo has one clean run and one that the approval gate stopped. What do you show?",o:["Only the clean run","Both, and explain what the person did","Only the stopped run","Neither"],a:1,w:"The clean run shows it works. The stopped run shows someone is in control."},
-     {q:"What's the best way to check that your links work for the grader?",o:["Click them while signed in","Open them in a private window","Ask the AI","Check the spelling"],a:1,w:"A private window shows what someone without your account sees."}]},
 "8a":{t:"What a Strong Project Proves",ic:"◎",min:5,
  def:{term:"Reconciliation checkpoint",sub:"Week 13 milestone",body:"The point where you show that the evidence your workflow uses matches an independent control total, before you demo anything built on it.",why:"Projects fail on the extract far more often than on the model."},
  further:[["UK Government Analysis Function","The AQuA Book","https://www.gov.uk/guidance/the-aqua-book","Explore how analysts check evidence, document assumptions, and communicate limitations."]],
@@ -878,6 +825,9 @@ const R={
  ex:[{q:"Which is part of what a strong final project proves?",o:["The most advanced model available","Human approval before any consequential action","The longest report","A dashboard with every chart type"],a:1,w:"The course grades control and evidence, not model sophistication."}]}};
 
 const GLOSS_EXTRA=[["Copilot","An assistant that proposes inside a human task; the person verifies and acts."],["Automation","Software that executes fixed rules: same input, same output, nothing learned."],["Temperature","A setting that controls how varied a model's outputs are. It doesn't make answers more or less true."],["Context window","Everything the model can see when it answers: instructions, documents and conversation."],["Escalation","Routing a case to a person because policy can't decide it safely."],["Likely range","The shaded band around a forecast where most outcomes are expected to fall."],["Superstore dataset","The course dataset: 9,993 order lines, 2014–2017, with sales, discount and profit by state and sub-category."]];
+const REVIEWED=(window.CAI_REVIEWED&&window.CAI_REVIEWED.readings)||{};
+Object.entries(REVIEWED).forEach(([id,sections])=>{if(R[id])R[id].reviewed=sections;});
+const REVIEW_CASES=(window.CAI_REVIEWED&&window.CAI_REVIEWED.cases)||{};
 const REFS=[["Moffatt v. Air Canada, 2024 BCCRT 149","British Columbia Civil Resolution Tribunal, 14 February 2024.","1c"],["Stanford HAI, AI Index Report 2026, ch. 4","Reporting McKinsey, The State of AI 2025 (n = 1,993). As cited in the Week 1 deck.","1a"],["McKinsey, The State of AI 2025","Published 5 November 2025. As cited in the Week 1 deck.","1a"],["Spotify Newsroom, Wrapped methodology","5 December 2025. As cited in the Week 1 deck.","1c"],["Visa, AI fraud detection (Decision Manager)","2023 figures. As cited in the Week 1 deck.","1c"],["USPS Facts: address recognition and Remote Encoding Center volume","Fiscal year 2025. As cited in the Week 1 deck.","1c"],["Klarna press release (Feb 2024); Q3 2025 earnings call","As cited in the Week 1 deck.","1c"],["OpenAI, Introducing deep research","2 February 2025, including its stated limitations. As cited in the Week 1 deck.","1c"],["NYC Office of Management and Budget, FY2025 expense budget","Course home page example.","1a"],["CAI 3801, How to Get Your AI Model Access (API Key)","Setup guide, Fall 2026.","3a"],["CAI 3801 lab sheets: Descriptive & Diagnostic; Predictive & Prescriptive; Dashboard","Fall 2026.","5b"],["Superstore sales dataset (superstore_sales_processed.csv)","Course dataset, 9,993 rows.","3b"]];
 /* Claims a reviewer should confirm. status: data = checked against the course CSV; deck = copied from the Week 1 deck, original not checked; course = from course pages or rubrics, instructor to confirm; example = illustrative, not a real company; policy = provider terms that change. */
 const CLAIMS=[
@@ -938,7 +888,7 @@ const CANVAS={
  12:{mod:"AI Governance: Guardrail Agent",items:[["file","Discount Guardrail template (Excel)",CV+"229250934"],["file","Final weekly lab: Discount Guardrail Agent (instructions and answer sheet)",CV+"229689036"]]},
  14:{mod:"Executive Presentation and Final Project",items:[["file","Final Project, Part 1: Brief Your Regional Manager",CV+"229837142"],["file","Final Project, Part 2: The Pricing Desk Agent",CV+"229842858"],["file","Pricing Desk template (Excel)",CV+"229842870"]]}};
 function canvasBox(n){const c=CANVAS[n];if(!c)return "";
-  return `<div class="tools"><h4>From the Canvas module: ${esc(c.mod)}</h4>${c.note?`<div><b style="font-size:16px">${esc(c.note.h)}</b><ul style="margin:6px 0 0;padding-left:20px;font-size:16px;line-height:1.55">${c.note.list.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}<div class="row">${c.items.map(([k,t,u])=>`<a class="tool" href="${u}" target="_blank" rel="noopener"><i style="background:${k==="video"?"#b3342a":"#5b5a54"}" aria-hidden="true">${k==="video"?"▶":"F"}</i><span>${esc(t)}<small>${k==="video"?"Lecture recording · Stream":"File · Canvas"}</small></span></a>`).join("")}</div><p>Opens in a new tab. You'll need to be signed in with your USF account.</p></div>`;}
+  return `<div class="tools"><h3 class="toolsh">From the Canvas module: ${esc(c.mod)}</h3>${c.note?`<div><b style="font-size:16px">${esc(c.note.h)}</b><ul style="margin:6px 0 0;padding-left:20px;font-size:16px;line-height:1.55">${c.note.list.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}<div class="row">${c.items.map(([k,t,u])=>`<a class="tool" href="${u}" target="_blank" rel="noopener"><i style="background:${k==="video"?"#b3342a":"#5b5a54"}" aria-hidden="true">${k==="video"?"▶":"F"}</i><span>${esc(t)}<small>${k==="video"?"Lecture recording · Stream":"File · Canvas"}</small></span></a>`).join("")}</div><p>Opens in a new tab. You'll need to be signed in with your USF account.</p></div>`;}
 function materialsV(){return `<div class="uhead"><span class="eyebrow">Reference</span><h1>Course materials</h1><p>Every lecture recording and module file the readings point to, by unit. They open in Canvas or Stream with your USF sign-in.</p></div>
   <div class="plist">${UNITS.filter(u=>CANVAS[u.n]).map(u=>`<div class="it"><span class="m">Chapter ${u.n} · ${esc(u.wk)} · Course materials: ${esc(CANVAS[u.n].mod)}</span><h4>${esc(u.t)}</h4>${CANVAS[u.n].items.map(([k,t,url])=>`<p style="font-size:16px">${k==="video"?"▶ Recording":"File"}: <a href="${url}" target="_blank" rel="noopener">${esc(t)}</a></p>`).join("")}</div>`).join("")}</div>`;}
 
@@ -950,7 +900,7 @@ const TOOLDEF={
  make:{n:"Make",s:"Your scenarios",href:(window.LAB_CONFIG&&window.LAB_CONFIG.makeScenario)||"https://www.make.com/en/login",i:"M",c:"#6b2fb3"},
  docs:{n:"Google Docs",s:"Where the report lands",href:"https://docs.google.com/document/",i:"D",c:"#2a62c9"}};
 function toolsBox(list){const hasApp=list.includes("tableau");
-  return `<div class="tools"><h4>Tools for this reading</h4><div class="row">${list.map(k=>{const t=TOOLDEF[k];return `<a class="tool" href="${t.href}" ${t.app?"":'target="_blank" rel="noopener"'}><i style="background:${t.c}" aria-hidden="true">${t.i}</i><span>${t.n}<small>${t.s}</small></span></a>`;}).join("")}</div>${hasApp?`<p>Open Tableau Desktop asks your browser for permission first. If nothing happens, Tableau isn't installed on this computer: open it from the Start menu or Applications folder, or follow the Tool Setup module.${PREVIEW?" This claude.ai preview may block the button; the hosted version and Canvas allow it.":""}</p>`:""}</div>`;}
+  return `<div class="tools"><h3 class="toolsh">Tools for this reading</h3><div class="row">${list.map(k=>{const t=TOOLDEF[k];return `<a class="tool" href="${t.href}" ${t.app?"":'target="_blank" rel="noopener"'}><i style="background:${t.c}" aria-hidden="true">${t.i}</i><span>${t.n}<small>${t.s}</small></span></a>`;}).join("")}</div>${hasApp?`<p>Open Tableau Desktop asks your browser for permission first. If nothing happens, Tableau isn't installed on this computer: open it from the Start menu or Applications folder, or follow the Tool Setup module.${PREVIEW?" This claude.ai preview may block the button; the hosted version and Canvas allow it.":""}</p>`:""}</div>`;}
 function chainHTML(c){return `<div class="chain">${c.map(([a,b,d],i)=>`<div><em>Step ${i+1}</em><b>${a}</b><span>${b}. ${d}</span></div>`).join("")}</div>`;}
 
 /* ======================= APP ======================= */
@@ -994,7 +944,7 @@ function termCheck(id){const idx=ORDER.indexOf(id);const earlier=ORDER.slice(0,i
   const body=String(pick[1]).split(/(?<=\.)\s/)[0];return {q:"Which term matches this? “"+body+"”",o:opts,a:opts.indexOf(pick[0]),from:pick[2],term:pick[0]};}
 function keyTerms(id){const r=R[id];const STOPW=new Set("everything nothing something anything really think things about after before their there these those which while would could should where other being using under every between because first second third".split(" "));
   const t=new Set();if(r.def)r.def.term.split(/[^A-Za-z]+/).forEach(w=>{if(w.length>=4)t.add(w.toLowerCase());});
-  (r.sec||[]).forEach(x=>String(x.h).split(/[^A-Za-z]+/).forEach(w=>{if(w.length>=5&&!STOPW.has(w.toLowerCase()))t.add(w.toLowerCase());}));
+  const replaced=replacedOldSections(r);(r.sec||[]).forEach((x,k)=>{if(replaced.has(k))return;String(x.h).split(/[^A-Za-z]+/).forEach(w=>{if(w.length>=5&&!STOPW.has(w.toLowerCase()))t.add(w.toLowerCase());});});(r.reviewed||[]).forEach(x=>String(x.title+" "+reviewedText(x)).split(/[^A-Za-z]+/).forEach(w=>{if(w.length>=5&&!STOPW.has(w.toLowerCase()))t.add(w.toLowerCase());}));
   return [...t].slice(0,10);}
 function refCheck(id,text){const w=(text.match(/[A-Za-z0-9'%$]+/g)||[]).length;const low=text.toLowerCase();const keys=keyTerms(id);const hits=keys.filter(k=>low.includes(k.slice(0,Math.max(4,k.length-2))));
   const use=/\b(i would|i'd|i will|i'll|use it|apply|at work|my job|in my|for my|next time|when i|if i|our team|my team|the lab|in the lab)\b/i.test(text);return {w,words:w>=15,hits,ref:hits.length>0,use};}
@@ -1116,9 +1066,38 @@ function furtherReading(items){
   return `<section class="check" aria-label="Further reading"><h3>Further reading and viewing</h3><ul>
     ${items.map(([publisher,title,url,note])=>`<li>${esc(note)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(publisher)}: ${esc(title)}</a></li>`).join("")}</ul></section>`;
 }
+function reviewedInline(value){
+  return esc(value)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g,"<em>$1</em>")
+    .replace(/`([^`]+)`/g,"<code>$1</code>");
+}
+function reviewedBlockHTML(b){
+  if(b.type==="p")return `<p>${reviewedInline(b.text)}</p>`;
+  if(b.type==="heading")return `<h4>${reviewedInline(b.text)}</h4>`;
+  if(b.type==="quote")return `<blockquote class="quote">${reviewedInline(b.text)}</blockquote>`;
+  if(b.type==="list"){const tag=b.ordered?"ol":"ul";return `<${tag}>${b.items.map(x=>`<li>${reviewedInline(x)}</li>`).join("")}</${tag}>`;}
+  if(b.type==="table")return `<div class="tbl"><table><thead><tr>${b.head.map(x=>`<th>${reviewedInline(x)}</th>`).join("")}</tr></thead><tbody>${b.rows.map(row=>`<tr>${row.map(x=>`<td>${reviewedInline(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  if(b.type==="graph"&&Number.isInteger(b.id)&&b.id>=1&&b.id<=14)return `<div data-cai-graph="${b.id}" aria-label="Interactive business graph"></div>`;
+  return "";
+}
+function reviewedText(section){return (section.blocks||[]).map(b=>b.type==="table"?[...(b.head||[]),...(b.rows||[]).flat()].join(" "):b.type==="list"?(b.items||[]).join(" "):b.text||"").join(" ");}
+function replacedOldSections(r){return new Set((r.reviewed||[]).flatMap(s=>s.replaceOld||[]));}
+function reviewedSectionsHTML(id,r){
+  const offset=(r.sec||[]).length;
+  return (r.reviewed||[]).map((s,k)=>s.mergeOld!==undefined?"":`<section class="sec reviewed-sec" data-sec="${offset+k}" id="reviewed-${id}-${k}"><h3><span class="t">${fmtT(ST.sec[id+"/"+(offset+k)]||0)}</span>${esc(s.number)} · ${esc(s.title)}</h3>${(s.blocks||[]).map(reviewedBlockHTML).join("")}</section>`).join("");
+}
+function optionalCaseHTML(id,u){
+  const ids=u.sessions.flatMap(s=>s.r),questions=REVIEW_CASES[String(u.n)];
+  if(id!==ids[ids.length-1]||!Array.isArray(questions)||!questions.length)return "";
+  return `<section class="check optional-case" aria-label="Optional ungraded case discussion"><h3>Optional case discussion · ungraded</h3><ol>${questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ol></section>`;
+}
 function reading(id){const r=R[id],u=unitOf(id),unitIds=u.sessions.flatMap(s=>s.r),cw=weeklyFocusWeek?courseWeek():null,weekIds=cw&&Array.isArray(cw.reads)?cw.reads.filter(x=>R[x]):[];const unitI=unitIds.indexOf(id),ids=weekIds.includes(id)?weekIds:unitIds;const i=ids.indexOf(id);const sess=u.sessions.find(s=>s.r.includes(id));
   const prev=weeklyFocusWeek?(ids[i-1]||null):ORDER[ORDER.indexOf(id)-1],next=weeklyFocusWeek?(ids[i+1]||null):ORDER[ORDER.indexOf(id)+1];
-  const secs=(r.sec||[]).map((s,k)=>`<section class="sec" data-sec="${k}" id="s-${id}-${k}"><h3><span class="t">${fmtT(ST.sec[id+"/"+k]||0)}</span>${numOf(id)}.${k+1} ${esc(s.h)}</h3>${(s.p||[]).map(p=>`<p>${p}</p>`).join("")}${s.list?`<ul>${s.list.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}${s.tbl?`<div class="tbl"><table><tr>${s.tbl.h.map(x=>`<th>${x}</th>`).join("")}</tr>${s.tbl.r.map(rr=>`<tr>${rr.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>`:""}${s.chain?chainHTML(s.chain):""}${s.boxes?`<div class="boxes">${s.boxes.map(([h,b])=>`<div><h4>${h}</h4><p>${b}</p></div>`).join("")}</div>`:""}${s.fig?figure(s.fig):""}${s.call?callHTML(id,k,s.call):""}${id==="4a"&&k===0?reconcileReading():""}</section>`).join("");
+  const replaced=replacedOldSections(r);
+  const secs=(r.sec||[]).map((s,k)=>{if(replaced.has(k))return "";const merged=(r.reviewed||[]).filter(x=>x.mergeOld===k);
+    return `<section class="sec" data-sec="${k}" id="s-${id}-${k}"><h3><span class="t">${fmtT(ST.sec[id+"/"+k]||0)}</span>${esc(s.h)}</h3>${(s.p||[]).map(p=>`<p>${p}</p>`).join("")}${s.list?`<ul>${s.list.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}${s.tbl?`<div class="tbl"><table><tr>${s.tbl.h.map(x=>`<th>${x}</th>`).join("")}</tr>${s.tbl.r.map(rr=>`<tr>${rr.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>`:""}${s.chain?chainHTML(s.chain):""}${s.boxes?`<div class="boxes">${s.boxes.map(([h,b])=>`<div><h4>${h}</h4><p>${b}</p></div>`).join("")}</div>`:""}${s.fig?figure(s.fig):""}${s.call?callHTML(id,k,s.call):""}${id==="4a"&&k===0?reconcileReading():""}${merged.map(x=>(x.blocks||[]).map(reviewedBlockHTML).join("")).join("")}</section>`;}).join("");
   const exOne=(e,k,inl)=>{const a=ST.ex[id+"/"+k];return `<div class="ex ${inl?"icheck":""}">${inl?`<span class="lbl">${esc(inl)}</span>`:""}<p class="q">${inl?"":(k+1)+". "}${esc(e.q)}</p><div class="opts">${e.o.map((o,j)=>`<button data-ans="${id}/${k}/${j}" ${a?"disabled":""} class="${a?(j===e.a?"right":j===a.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${a?`<p class="why"><b class="${a.ok?"ok":"bad"}">${a.ok?"Correct. +10 points.":"Not quite."}</b> ${esc(e.w)}</p>`:""}</div>`;};
   const tc=termCheck(id),ta=ST.ex["tc/"+id];
   const tcHTML=`<div class="ex icheck"><span class="lbl">Quick check · from an earlier reading</span><p class="q">${esc(tc.q)}</p><div class="opts">${tc.o.map((o,j)=>`<button data-tc="${id}/${j}" ${ta?"disabled":""} class="${ta?(j===tc.a?"right":j===ta.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${ta?`<p class="why"><b class="${ta.ok?"ok":"bad"}">${ta.ok?"Correct. +10 points.":"Not quite. It's "+esc(tc.term)+"."}</b> ${tc.from?`<button class="linkish" data-read="${tc.from}">Review ${numOf(tc.from)} ${esc(R[tc.from].t)}</button>`:""}</p>`:""}</div>`;
@@ -1126,7 +1105,7 @@ function reading(id){const r=R[id],u=unitOf(id),unitIds=u.sessions.flatMap(s=>s.
   const secArr=secs.split('</section>').filter(x=>x.trim()).map(x=>x+'</section>');const mid=Math.max(0,Math.ceil(secArr.length/2)-1);
   if(ex0&&!hasVid&&secArr.length)secArr[mid]+=exOne(ex0,0,"Concept check");
   if(secArr.length)secArr[hasVid||!ex0?mid:secArr.length-1]+=tcHTML;
-  const secsInl=secArr.join("")||tcHTML;const vidCheck=hasVid&&ex0?exOne(ex0,0,"Watched the video? Check yourself"):"";
+  const secsInl=secArr.join("")||((ex0&&!hasVid?exOne(ex0,0,"Concept check"):"")+tcHTML);const vidCheck=hasVid&&ex0?exOne(ex0,0,"Watched the video? Check yourself"):"";
   const exs=(r.ex||[]).slice(1).map((e,k0)=>{const k=k0+1;const a=ST.ex[id+"/"+k];return `<div class="ex"><p class="q">${k+1}. ${esc(e.q)}</p><div class="opts">${e.o.map((o,j)=>`<button data-ans="${id}/${k}/${j}" ${a?"disabled":""} class="${a?(j===e.a?"right":j===a.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${a?`<p class="why"><b class="${a.ok?"ok":"bad"}">${a.ok?"Correct.":"Not quite."}</b> ${esc(e.w)}</p>`:""}</div>`;}).join("");
   const fb=ST.fb[id];
   return `<div class="uhead"><span class="eyebrow">Chapter ${u.n} · ${esc(u.wk)}</span><h1>${esc(u.t)}</h1>${unitI===0?`<p>${esc(u.intro)}</p>`:""}</div>
@@ -1135,7 +1114,9 @@ function reading(id){const r=R[id],u=unitOf(id),unitIds=u.sessions.flatMap(s=>s.
     ${r.quote?`<blockquote class="quote">“${esc(r.quote.q)}”<footer>${esc(r.quote.who)} <span>· ${esc(r.quote.src)}</span></footer></blockquote>`:""}
     ${r.def?`<div class="def"><span class="k">Definition</span><h3>${esc(r.def.term)}</h3><span class="sub">${esc(r.def.sub)}</span><p>${esc(r.def.body)}</p><p class="why"><b>Why it matters:</b> ${esc(r.def.why)}</p></div>`:""}
     ${unitI===0?canvasBox(u.n)+vidCheck:""}${r.tools?toolsBox(r.tools):""}${r.lab?`<div class="lab"><div><span class="eyebrow">Lab</span><b style="display:block;margin-top:4px">${esc(r.lab.t)}</b><span class="muted">${esc(r.lab.d)}</span></div><a class="btn" href="${r.lab.href==="@lab"?LAB_URL:r.lab.href}" target="_blank" rel="noopener">${esc(r.lab.cta)} ↗</a></div>`:""}
+    ${reviewedSectionsHTML(id,r)}
     ${secsInl}
+    ${optionalCaseHTML(id,u)}
     ${labUse(id)}
     ${exs?`<div class="check"><h3>Check your understanding</h3>${exs}</div>`:""}
     ${sourceNotes(id)}
@@ -1160,8 +1141,9 @@ function notesV(){const by={};ST.notes.forEach((n,i)=>{(by[n.r]=by[n.r]||[]).pus
 
 function show(scroll){renderTop();renderNav();
   const v=ST.view;view.innerHTML=v==="read"&&ST.rid?reading(ST.rid):v==="glossary"?glossary():v==="refs"?refsV():v==="materials"?materialsV():v==="figs"?figsV():v==="examples"?examplesV():v==="practice"?practiceV():v==="map"?mapV():v==="notes"?notesV():v==="claims"?claimsV():home();
+  if(window.mountCaiReadingGraphs)window.mountCaiReadingGraphs(view);
   if(scroll!==false)main.scrollTop=0;body.classList.remove("navopen");bindView();observe();tutorContext();
-  view.querySelectorAll(".tbl,.fb").forEach(t=>{if(t.scrollWidth>t.clientWidth+1&&!t.querySelector("a[href],button,input,select,textarea")){t.tabIndex=0;t.setAttribute("role","region");t.setAttribute("aria-label","Table or figure, scrolls sideways");}});
+  let wideN=0;view.querySelectorAll(".tbl,.fb").forEach(t=>{if(t.scrollWidth>t.clientWidth+1&&!t.querySelector("a[href],button,input,select,textarea")){t.tabIndex=0;t.setAttribute("role","region");t.setAttribute("aria-label",`Table or figure ${++wideN}, scrolls sideways`);}});
   save();}
 function go(v,rid){ST.view=v;if(rid){ST.rid=rid;ST.open[unitOf(rid).n]=true;}show();const h=view.querySelector("h2,h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}}
 
@@ -1268,14 +1250,16 @@ const STOP=new Set("what whats which when where why how who whom does do did is 
 const stemW=w=>w.length>4?w.replace(/ies$/,"y").replace(/(ing|ed|es)$/,"").replace(/s$/,""):w;
 function toks(t){return (String(t).toLowerCase().match(/[a-z0-9$%]+(?:\.[0-9]+)?/g)||[]).filter(w=>w.length>1&&!STOP.has(w)).map(stemW);}
 function secText(s){return strip([...(s.p||[]),...(s.list||[]),...(s.boxes||[]).map(b=>b.join(": ")),...(s.tbl?[(s.tbl.h||[]).join(" | "),...s.tbl.r.map(x=>x.join(" | "))]:[])].join(" "));}
-function readingText(id){const r=R[id];return [`Reading ${numOf(id)}: ${r.t}`,r.def?`Definition of ${r.def.term}: ${r.def.body}`:"",...(r.sec||[]).map((s,k)=>`Section ${numOf(id)}.${k+1} ${s.h}: ${secText(s)}`)].filter(Boolean).join("\n");}
+function readingText(id){const r=R[id],replaced=new Set((r.reviewed||[]).flatMap(s=>s.replaceOld||[]));return [`Reading ${numOf(id)}: ${r.t}`,r.def?`Definition of ${r.def.term}: ${r.def.body}`:"",...(r.sec||[]).map((s,k)=>replaced.has(k)?"":`Section ${numOf(id)}.${k+1} ${s.h}: ${secText(s)}`),...(r.reviewed||[]).map(s=>`Chapter ${s.number} ${s.title}: ${reviewedText(s)}`)].filter(Boolean).join("\n");}
 
 /* 1. index */
 const CH=[];
 ORDER.forEach(id=>{const r=R[id],n=numOf(id);
   if(r.def)CH.push({id,k:null,label:`Reading ${n}, definition`,h:r.def.term,txt:`${r.def.term}: ${r.def.body} ${r.def.why?"Why it matters: "+r.def.why:""}`});
-  (r.sec||[]).forEach((s,k)=>{const w=secText(s).split(/\s+/).filter(Boolean),W=170,O=40;
-    for(let i=0;;i+=W-O){CH.push({id,k,label:`Section ${n}.${k+1}`,h:s.h,txt:w.slice(i,i+W).join(" ")});if(i+W>=w.length)break;}});});
+  const replaced=new Set((r.reviewed||[]).flatMap(s=>s.replaceOld||[]));
+  (r.sec||[]).forEach((s,k)=>{if(replaced.has(k))return;const w=secText(s).split(/\s+/).filter(Boolean),W=170,O=40;
+    for(let i=0;;i+=W-O){CH.push({id,k,label:`Section ${n}.${k+1}`,h:s.h,txt:w.slice(i,i+W).join(" ")});if(i+W>=w.length)break;}});
+  (r.reviewed||[]).forEach(s=>{const w=reviewedText(s).split(/\s+/).filter(Boolean),W=170,O=40;for(let i=0;;i+=W-O){CH.push({id,k:null,label:`Chapter ${s.number}`,h:s.title,txt:w.slice(i,i+W).join(" ")});if(i+W>=w.length)break;}});});
 GLOSS_EXTRA.forEach(([t,b])=>CH.push({id:null,k:null,label:"Glossary",h:t,txt:`${t}: ${b}`}));
 const BM=(()=>{const docs=CH.map(c=>{const tk=[...toks(c.h),...toks(c.h),...(c.id?toks(R[c.id].t):[]),...toks(c.txt)],tf=new Map();tk.forEach(w=>tf.set(w,(tf.get(w)||0)+1));return {tf,len:tk.length};});
   const df=new Map();docs.forEach(d=>d.tf.forEach((_,w)=>df.set(w,(df.get(w)||0)+1)));return {docs,df,N:docs.length,avg:docs.reduce((a,d)=>a+d.len,0)/docs.length};})();

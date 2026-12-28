@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDocStore } from './store.js';
 import { createClassroomApp } from './app.js';
+import { NEW_CLASS } from './settings.js';
 import { createProvider } from '../llm/index.js';
 import { newToken } from './security.js';
 import { claimLease } from './lease.js';
@@ -35,7 +36,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
 
 const users = await store.find('users');
 const setupToken = env.SETUP_TOKEN || (users.length ? null : newToken(9));
-const app = createClassroomApp({ store, llm, env, siteDir, setupToken });
+const app = createClassroomApp({ store, llm, env, siteDir, setupToken, newClass: NEW_CLASS });
 const port = Number(env.PORT || 8080);
 app.listen(port, env.HOST || '0.0.0.0', () => {
   console.log(`classroom server on :${port} (store=${store.kind}, ai=${llm ? llm.id : 'off'}, site=${siteDir})`);

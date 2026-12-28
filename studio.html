@@ -5188,14 +5188,20 @@ window.LS={sampleReady:async()=>!!(await getSample()),now:()=>NOW,
   user:()=>{const p=PERSONAS[ST.persona];if(!p)return null;const n=p.name.split(" ");return {first:n[0],last:n.slice(1).join(" ")};}};
 
 /* =================== router =================== */
+const EXTRA_VIEWS={},SLOTS=[];
+/* addView({id,title,icon,roles:["student"],html,bind,nav:true,before:"skills"}) · addSlot({view:"home",role:"student",where:"top"|"bottom",after:"css selector",html,bind}) */
+function addView(o){EXTRA_VIEWS[o.id]=o;TITLES[o.id]=o.title;for(const r of o.roles)if(PERSONAS[r]&&o.nav!==false){const n=PERSONAS[r].nav,i=n.findIndex(x=>x[0]===o.before);n.splice(i<0?n.length:i,0,[o.id,o.title,o.icon||"info"]);}if(window.CLS)CLS.allowView(o.id,o.roles);}
+function addSlot(o){SLOTS.push(o);}
 const TITLES={home:"Home",week:"This week",lessons:"Course schedule",myactivity:"My activity",labs:"Labs",library:"Prompt library",review:"Review what you missed",skills:"My skills",tutor:"AI tutor and readings",grades:"Grades & feedback",tahome:"Overview",queue:"Grading queue",activity:"Class activity",risk:"Students to check on",fhome:"Course overview",planner:"Course plan",calib:"Grading calibration",cohort:"Cohort insights",settings:"AI & integrations",lab:"Discount Desk lab",practice:"Practice",build:"App Builder",myprompts:"My prompting",pinsights:"Prompt insights",verify:"Fact-check the AI",prompt:"Prompt Lab",trainer:"Tool Trainer",agent:"Agent Builder",role:"Client meeting",features:"Features"};
 function render(){const out=!ST.persona;document.body.classList.toggle("student-ui",ST.persona==="student");document.body.classList.toggle("out",out);$("#signin").innerHTML=out?vSignin():"";$(".app").classList.toggle("hidden",out);if(out)return;
   $("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(ST.view==="week"?`Week ${ST.week||NOW}`:TITLES[ST.view]||"");syncSidebar();
   if(ST.view==="lab"){showPane("lab");if(deskFor!=="maya")mountDesk();return;}
   if(ST.view==="tutor"){showPane("read");readBar();loadComp(ST.readHash);return;}
   showPane("view");const v=ST.view;
-  $("#view").innerHTML=v==="home"?vHome():v==="week"?vWeek():v==="lessons"?vLessons():v==="myactivity"?vMyActivity():v==="library"?vLibrary():v==="labs"?vLabs():v==="review"?vReview():v==="skills"?vSkills():v==="grades"?vGrades():v==="tahome"?vTaHome():v==="queue"?vQueue():v==="activity"?vActivity():v==="risk"?vRisk():v==="fhome"?vFacHome():v==="planner"?vPlanner():v==="calib"?vCalib():v==="cohort"?vCohort():v==="settings"?vSettings():v==="practice"?vPractice():v==="prompt"?vPrompt():v==="trainer"?vTrainer():v==="agent"?vAgent():v==="role"?vRole():v==="features"?vFeatures():v==="build"?vBuild():v==="myprompts"?vMyPrompts():v==="pinsights"?vPInsights():v==="verify"?vVerify():vHome();
-  bindView();}
+  $("#view").innerHTML=EXTRA_VIEWS[v]?EXTRA_VIEWS[v].html():v==="home"?vHome():v==="week"?vWeek():v==="lessons"?vLessons():v==="myactivity"?vMyActivity():v==="library"?vLibrary():v==="labs"?vLabs():v==="review"?vReview():v==="skills"?vSkills():v==="grades"?vGrades():v==="tahome"?vTaHome():v==="queue"?vQueue():v==="activity"?vActivity():v==="risk"?vRisk():v==="fhome"?vFacHome():v==="planner"?vPlanner():v==="calib"?vCalib():v==="cohort"?vCohort():v==="settings"?vSettings():v==="practice"?vPractice():v==="prompt"?vPrompt():v==="trainer"?vTrainer():v==="agent"?vAgent():v==="role"?vRole():v==="features"?vFeatures():v==="build"?vBuild():v==="myprompts"?vMyPrompts():v==="pinsights"?vPInsights():v==="verify"?vVerify():vHome();
+  bindView();drawSlots(v);if(EXTRA_VIEWS[v]&&EXTRA_VIEWS[v].bind)EXTRA_VIEWS[v].bind($("#view"));}
+/* Feature files add pages with addView and put cards on existing pages with addSlot, so they never edit those pages. */
+function drawSlots(v){for(const s of SLOTS){if(s.view!==v||(s.role&&s.role!==ST.persona))continue;const h=s.html();if(!h)continue;const page=$("#view .page")||$("#view"),d=document.createElement("div");d.className="slot";d.innerHTML=h;const at=s.after&&page.querySelector(s.after);if(at)at.after(d);else if(s.where==="top"){const h2=page.querySelector("h2");h2&&h2.parentElement===page?h2.after(d):page.prepend(d);}else page.append(d);if(s.bind)s.bind(d);}}
 function go(v,extra){const changed=ST.view!==v||!!(extra&&extra.week&&extra.week!==ST.week);if(v==="week"&&ST.view==="home")ST.wfilter="all";if(v==="home"){homeSidebarMinimized=false;sidebarManuallyHidden=false;sidebarOpenFor=null;}else homeSidebarMinimized=false;if(changed)sidebarOpenFor=null;Object.assign(ST,{view:v},extra||{});save();document.body.classList.remove("navopen");
   const run=()=>{render();window.scrollTo(0,0);const vw=$("#view");if(changed&&vw){vw.classList.add("enter");clearTimeout(go.t);go.t=setTimeout(()=>vw.classList.remove("enter"),1300);}const h=$("#view h2");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}};
   // pages slide in where the browser supports view transitions; otherwise they just appear
@@ -5308,6 +5314,8 @@ if(SRV)(function(){
   PERSONAS[ROLE].name=U.name;PERSONAS[ROLE].ini=U.name.split(/\s+/).map(w=>w[0]||"").join("").slice(0,2).toUpperCase();
   if(ROLE!=="student")PERSONAS[ROLE].nav.splice(1,0,["roster",ROLE==="ta"?"My students":"Roster & invitations","cohort"]);
   TITLES.roster=ROLE==="ta"?"My students":"Roster & invitations";
+  /* What feature files need from the signed-in class. In the open demo window.CLS is undefined. */
+  window.CLS={user:U,role:ROLE,cls:SRV.class,features:(SRV.class&&SRV.class.features)||{},boot:SRV,call,post,get:p=>call("GET",p),allowView:(id,roles)=>{if(roles.includes(ROLE))VIEWS.add(id);}};
   const VIEWS=new Set(PERSONAS[ROLE].nav.map(n=>n[0]).concat(ROLE==="student"?["prompt","trainer","agent","role","verify","lab","week","build","myprompts","myactivity","library","review"]:[]));
   ST=Object.assign({view:PERSONAS[ROLE].nav[0][0],week:NOW,done:{},quiz:{},reflect:{},events:[],queue:[],settings:{llm:"server",mcp:{}},opened:{},sel:null,seenStart:false},SRV.state.studio||{},{persona:ROLE,seeded:true,queueV2:1,queue:[]});
   lsMigrate(ST);// practice answers saved under the old week order
@@ -6022,6 +6030,31 @@ SUBMISSION:
     if(t.dataset&&(t.dataset.tasec||t.dataset.taall)){const id=t.dataset.tasec||t.dataset.taall;const all=!!(document.querySelector(`[data-taall="${CSS.escape(id)}"]`)||{}).checked;const secs=all?[]:[...document.querySelectorAll(`[data-tasec="${CSS.escape(id)}"]`)].filter(x=>x.checked).map(x=>x.value);const r=await post(`/students/${encodeURIComponent(id)}/section`,{sections:secs,all});if(r){const s=SRV.snapshot.staff.find(x=>x.id===id);if(s){s.sections=secs;s.allSections=all;}toast(all?"TA covers all sections":secs.length?"TA sections saved":"TA has no sections now");render();}return;}
   });
   vTaHome=withStatQueue(vTaHome);vFacHome=withStatQueue(vFacHome);vCalib=withStatQueue(vCalib);
+})();
+
+/* Weekly moves (Judge, Design, Say, Stretch), server-marked practice and hints.
+   Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
+(function(){
+})();
+
+/* The private progress record, group goal, story chapters, Caught-it marks and pulse.
+   Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
+(function(){
+})();
+
+/* Staff: roster import, TA groups, contact list, access log, cross-group view, class settings.
+   Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
+(function(){
+})();
+
+/* Class activities: votes, planted errors, contest, tournament, approver, teach the analyst.
+   Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
+(function(){
+})();
+
+/* Portfolio, study packs, Canvas files, term report.
+   Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
+(function(){
 })();
 
 render();

@@ -18,6 +18,8 @@ if(SRV)(function(){
   PERSONAS[ROLE].name=U.name;PERSONAS[ROLE].ini=U.name.split(/\s+/).map(w=>w[0]||"").join("").slice(0,2).toUpperCase();
   if(ROLE!=="student")PERSONAS[ROLE].nav.splice(1,0,["roster",ROLE==="ta"?"My students":"Roster & invitations","cohort"]);
   TITLES.roster=ROLE==="ta"?"My students":"Roster & invitations";
+  /* What feature files need from the signed-in class. In the open demo window.CLS is undefined. */
+  window.CLS={user:U,role:ROLE,cls:SRV.class,features:(SRV.class&&SRV.class.features)||{},boot:SRV,call,post,get:p=>call("GET",p),allowView:(id,roles)=>{if(!roles.includes(ROLE))return;VIEWS.add(id);const was=((SRV.state||{}).studio||{}).view;if(was===id)ST.view=id;}};
   const VIEWS=new Set(PERSONAS[ROLE].nav.map(n=>n[0]).concat(ROLE==="student"?["prompt","trainer","agent","role","verify","lab","week","build","myprompts","myactivity","library","review"]:[]));
   ST=Object.assign({view:PERSONAS[ROLE].nav[0][0],week:NOW,done:{},quiz:{},reflect:{},events:[],queue:[],settings:{llm:"server",mcp:{}},opened:{},sel:null,seenStart:false},SRV.state.studio||{},{persona:ROLE,seeded:true,queueV2:1,queue:[]});
   lsMigrate(ST);// practice answers saved under the old week order

@@ -27,6 +27,8 @@ import { rubricFor, oldTitle, RUBRIC_VERSION, firstPassPrompt, cleanFirstPass, g
 import { createNotifier, pushEndpointOk, KINDS as NOTE_KINDS } from './notify.js';
 import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
 import { PART_DEFAULT, cleanParticipation, participation, standing, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
+import { LEGACY, cleanSettings, settingsOf } from './settings.js';
+import { registerModules } from './modules.js';
 
 // The Discount Desk's scoring code (core/case-core.js) is the same file the lab page and the bulk grader
 // use. The server recomputes every objective check from the submitted case, so a student can't send scores.
@@ -90,7 +92,7 @@ export function cleanSections(v) {
 
 export { weekOf };
 
-export function createClassroomApp({ store, llm, env = process.env, siteDir, logger = console, setupToken, clock = () => Date.now() }) {
+export function createClassroomApp({ store, llm, env = process.env, siteDir, logger = console, setupToken, clock = () => Date.now(), newClass = LEGACY }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY === 'off' ? false : 1);
@@ -156,7 +158,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const publicClass = (c, staff) => c && ({
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, ...(c.breakStart === undefined ? {} : { breakStart: c.breakStart }), now: weekOf(c),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
-    acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT, dues: c.dues || {},
+    acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
     ...(staff ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
   });
 
@@ -232,6 +234,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       breakStart: /^\d{4}-\d{2}-\d{2}$/.test(req.body.breakStart || '') ? req.body.breakStart : '',
       instructor: name, joinCode: newJoinCode(), joinOpen: true, aiDailyLimit: 150, createdAt: new Date().toISOString(),
       sections: cleanSections(req.body.sections) || ['001'],
+      features: { ...newClass, ...cleanSettings(req.body.features) },
     };
     const u = { id: newId('usr'), email, name, role: 'faculty', classId: cls.id, pw: await hashPassword(req.body.password), createdAt: new Date().toISOString() };
     cls.ownerId = u.id; cls.classId = cls.id;
@@ -1379,6 +1382,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     sendCsv(res, 'cai3801-canvas-import', [head, possible, ...rows]);
   });
 
+  // Feature modules (one file each) add their routes here. bootParts lets a module add data to the page it is served with.
+  const bootParts = [];
+  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts };
+  registerModules(api, ctx);
   app.use('/api/c', api);
 
   // ---------- pages ----------
@@ -1419,6 +1426,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       podXp: isStaff ? 0 : await podXpOf(u.id),
       ai: !!llm,
     };
+    for (const part of bootParts) Object.assign(boot, await part(u, c));
     const LSEP = String.fromCharCode(0x2028), PSEP = String.fromCharCode(0x2029);
     const json = JSON.stringify(boot).split('<').join('\\u003c').split(LSEP).join('\\u2028').split(PSEP).join('\\u2029');
     const html = read('studio.html').replace('<head>', () => `<head><script>window.CAI_BOOT=${json};</script>`);

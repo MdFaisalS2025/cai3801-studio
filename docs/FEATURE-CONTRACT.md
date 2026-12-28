@@ -1,0 +1,101 @@
+# Feature contract
+
+How the Spring 2027 features fit together. Read this before you change a feature file.
+
+## Fixed rules
+
+- Canvas holds submissions and grades when a class uses `gradebook: 'canvas'`. The Studio exports effort credit as a file.
+- No student sees another student's activity, entry, name or rank. No total describes fewer than `minCell` people.
+- Chat text stays in the student's browser. The server never stores or logs it.
+- Credit is for effort. Right or wrong never changes credit. XP, badges and the weekly streak stay private and ungraded.
+- AI never decides credit, scores, deals or approvals. Every feature works with AI off.
+- Text is short and plain. US spelling. No em dashes. USF colors through the existing CSS variables.
+- Every screen works by keyboard, at 320 px, in light and dark mode, and with reduced motion.
+- Only fictional data in the repository. No keys, rosters or private questions.
+
+## Where things live
+
+| Part | File |
+|---|---|
+| Class settings | `platform/backend/classroom/settings.js`. Read them with `settingsOf(cls)` |
+| Server features | One module each in `platform/backend/classroom/`, registered in `modules.js` with `register(api, ctx)` |
+| Pages for features | `studio-moves.js`, `studio-progress.js`, `studio-caseload.js`, `studio-moments.js`, `studio-evidence.js` |
+| Week content | `content/weeks/NN/week.js`, `items.js`, `moves.js` (NN is 01 to 14) |
+| Competencies | `core/competencies.js` |
+| Private questions, keys and staff examples | Uploaded by faculty to the `bank` collection. Local copies go in `platform/backend/data/bank/`, which git ignores |
+
+`ctx` holds: `store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts`. A module may add to `ctx` for later modules. `ctx.bootParts.push(async (user, cls) => ({ key: value }))` adds data to the page a person is served.
+
+In the page: `addView(...)` adds a page, `addSlot(...)` puts a card on an existing page, and `window.CLS` (`user, role, cls, features, boot, call, post, get, allowView`) exists only in a real class. In the open demo `window.CLS` is undefined and features use the sample data in the week files.
+
+## Settings
+
+See the comments in `settings.js`. A class without a setting behaves as it did before the setting existed.
+
+## Records
+
+Every record has `classId`. Records about one student have `userId`, or `sisLoginId` before the student has an account.
+
+| Collection | Key | Fields |
+|---|---|---|
+| `roster` | `{classId}:{sisLoginId}` | name, canvasId, sisUserId, sisLoginId, section, status `active`/`dropped`, userId or null, importedAt |
+| `tagroups` | id | name, ownerTaId, cover `{taId, from, until, by}` or null, rev |
+| `tamembers` | `{classId}:{sisLoginId}` | groupId, comfort 1 to 3 or null, active, userId or null, assignedAt |
+| `groupevents`, `accesslog` | id | add only |
+| `answers` | `{userId}:{itemId}:{stage}:{attempt}` | v, week, comp, move, response, correct true/false/null, at, sendId. stage is `before`, `after` or `only` |
+| `progress` | `{userId}` | running summary rebuilt from `answers`: `{ items: {itemId: {...}}, weeks: {w: {judge, design, say, stretch, credited, at, startedAt}} }` |
+| `bank` | `{classId}:{itemId}` | v, kind, week, data |
+| `contactlists` | `{groupId}:w{n}` | list `[{userId, reasons, order, removed, note}]` |
+| `contacts` | id | userId, taId, week, contactedAt, repliedAt, action, outcome |
+| `marks`, `pulse` | `{userId}:{itemId}`, `{userId}:w{n}` | |
+| `momententries` | `{momentId}:{userId}` | week, data |
+| `canvasdata` | `{classId}:{kind}` | imported column IDs, missing work, lab outcomes |
+| `packs`, `changes`, `doublemarks` | id | |
+
+## Shared functions other modules may rely on
+
+- `ctx.scopeFor(user)` returns `{ all, userIds: Set, logins: Set, groupIds, basis }`. `ctx.staffRoute(method, path, { action, roles }, handler)` adds a staff route that checks role, training date and scope and writes the access log. The handler gets `req.scope`. Added by `scope.js`, called from `groups.js` or earlier.
+- `ctx.dueAt(cls, week)` returns a time in milliseconds: 11:59:59 pm in the course time zone.
+- `ctx.bankItem(classId, id)` returns a private item or null. `ctx.bankList(classId, { week, kind })` returns a list.
+- `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited.
+
+## Week files
+
+`week.js`: `{ week, topic, lesson, mission, skills: { critical, design, communication, creativity }, rubric, requiredMoves }`.
+
+`items.js`: an array of practice items in the shape `studio-lessons.js` uses, plus `id`, `v`, `was` (the old position key), `comp`, `move`, `measured` and `hint`.
+
+`moves.js`:
+
+```js
+module.exports = {
+  week: 7,
+  design: { task: "", fields: { user: "", decision: "", fail: "", approver: "" }, checks: ["", ""], example: { user: "", decision: "", fail: "", approver: "" } },
+  say: { reader: "Dana Reyes", prompt: "", checks: ["", "", ""], example: "" },
+  boss: null, // or { title, prompt, checks, example, client: { name, role, opening, facts: [{ id, ask: ["words"], answer }], pushback: [""], closing } }
+  stretch: { problem: "", limit: "", sample: "" }, // sample is the open demo's AI idea. A class uses the private one
+  story: { act: 2, title: "", text: "" },
+  moment: { type: "flaws|vote|contest|brief|teach|bot|portfolio|call", title: "", minutes: 15, steps: [""], online: "", backup: "", data: {} },
+  matched: null, // or one question without AI: { q, o, a, w, comp }. Class versions use the private one
+  hints: { "w07-item-id": "" }
+};
+```
+
+## Private bank files
+
+`platform/backend/data/bank/week-NN.json`: `{ "week": 7, "entries": [{ "id", "v", "kind", "week", "data" }] }`. Kinds and their `data`:
+
+- `item`: a practice item in the same shape as `items.js`, with its key.
+- `stretch`: `{ "idea": "about 40 words" }`.
+- `flaws`: `{ title, intro, source, segments: [{ id, text, flaw: null | { why, fix } }], checklist: [""] }`.
+- `vote`: `{ title, prompt, options: [{ id, text, reveal }], debrief }`.
+- `contest`: `{ title, train: [{ period, value }], answers: [number], baseline: [number], tries }`.
+- `matched`: one question with its key.
+
+A small fictional bank for tests is in `platform/backend/test/fixtures/bank/`.
+
+## Before you hand work over
+
+1. Write tests first for rules that protect students, credit or privacy.
+2. Run `node build-site.js`, then the site tests and the server tests. They can run at the same time.
+3. Open the changed screens in a browser as each role.

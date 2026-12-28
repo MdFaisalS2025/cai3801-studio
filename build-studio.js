@@ -56,6 +56,9 @@ const notifyJs = read(path.join(dir, "studio-notify.js"));
 // the course dataset and forecast, shared with the Discount Desk, then the interactive labs that use them
 const labsJs = "const LABCORE=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "case-core.js")) + "\nreturn module.exports;})();\n" + read(path.join(dir, "studio-labs.js"));
 must(!/<\/script/i.test(labsJs), "labs js contains a closing script tag");
+// feature files, in the order they run
+const featuresJs = ["moves", "progress", "caseload", "moments", "evidence"].map((f) => read(path.join(dir, `studio-${f}.js`))).join("\n");
+must(!/<\/script/i.test(featuresJs), "features js contains a closing script tag");
 const uxJs = read(path.join(dir, "studio-ux.js"));
 must(!/<\/script/i.test(uxJs), "ux js contains a closing script tag");
 must(!/<\/script/i.test(notifyJs), "notify js contains a closing script tag");
@@ -63,7 +66,7 @@ must(!/<\/script/i.test(lessonsJs), "lessons js contains a closing script tag");
 must(!/<\/script/i.test(promptsJs + buildJs + serverJs), "prompts/build js contains a closing script tag");
 must(!/<\/script/i.test(aiJs), "ai js contains a closing script tag");
 must(!/<\/script/i.test(practiceJs), "practice js contains a closing script tag");
-for (const ph of ["/*__SKILLS_JS__*/", "/*__DESK_TOKENS__*/", "/*__DESK_STRINGS__*/", "/*__DESK_JS__*/", "/*__COMP_STRING__*/", "/*__PRACTICE__*/", "/*__PRACTICE_JS__*/", "/*__AI_JS__*/", "/*__PROMPTS_JS__*/", "/*__BUILD_JS__*/", "/*__LESSONS_JS__*/", "/*__NOTIFY_JS__*/", "/*__UX_JS__*/", "/*__SERVER_JS__*/"]) must(shell.includes(ph), "placeholder missing " + ph);
+for (const ph of ["/*__SKILLS_JS__*/", "/*__DESK_TOKENS__*/", "/*__DESK_STRINGS__*/", "/*__DESK_JS__*/", "/*__COMP_STRING__*/", "/*__PRACTICE__*/", "/*__PRACTICE_JS__*/", "/*__AI_JS__*/", "/*__PROMPTS_JS__*/", "/*__BUILD_JS__*/", "/*__LESSONS_JS__*/", "/*__NOTIFY_JS__*/", "/*__UX_JS__*/", "/*__SERVER_JS__*/", "/*__FEATURES_JS__*/"]) must(shell.includes(ph), "placeholder missing " + ph);
 // function replacements: inserted code contains $ sequences
 const out = shell
   .replace("/*__SKILLS_JS__*/", () => skillsJs)
@@ -75,6 +78,7 @@ const out = shell
   .replace("/*__PROMPTS_JS__*/", () => promptsJs)
   .replace("/*__UX_JS__*/", () => uxJs)
   .replace("/*__SERVER_JS__*/", () => serverJs)
+  .replace("/*__FEATURES_JS__*/", () => featuresJs)
   .replace("/*__BUILD_JS__*/", () => buildJs)
   .replace("/*__LESSONS_JS__*/", () => lessonsJs)
   .replace("/*__LABS_JS__*/", () => labsJs)

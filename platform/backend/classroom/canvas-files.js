@@ -311,7 +311,9 @@ export function register(api, ctx) {
     const cid = cls.id, week = weekOfBody(body?.week), S = settingsOf(cls);
     if (!creditReady(cls)) throw refuse('not_ready', 'Practice credit needs answers that are marked on the server. Turn that on in class settings first.');
     if (week < S.firstWeek) throw refuse('too_early', `The Studio starts in week ${S.firstWeek}. Earlier weeks have no practice credit here.`);
-    if (ctx.clock() < ctx.dueAt(cls, week) + GRACE_MS) throw refuse('too_early', `Week ${week} is still open. You can make its file 15 minutes after the deadline.`);
+    const due = ctx.dueAt(cls, week);
+    if (due === null) throw refuse('no_date', 'This class has no start date, so its deadlines are not known. Set the date week 1 starts first.');
+    if (ctx.clock() < due + GRACE_MS) throw refuse('too_early', `Week ${week} is still open. You can make its file 15 minutes after the deadline.`);
     const courses = await coursesOf(cid), course = courseOf(courses, body?.course), column = course.columns.find((c) => c.week === week);
     if (!column) throw refuse('no_column', `Your Canvas file has no "${COLUMN(week)}" column. Add it in Canvas, export the gradebook and upload it again.`);
     if (!column.points) throw refuse('no_points', `"${column.header}" has no points in Canvas. Set its points, export the gradebook and upload it again.`);

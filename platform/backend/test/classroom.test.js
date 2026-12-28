@@ -130,6 +130,7 @@ test('students save state, events, prompts and submissions; cannot reach staff r
   assert.equal((await stu.put('/api/c/me/state/studio', { data: { done: { 'w1-read': true } } })).data.rev, 1);
   assert.deepEqual((await stu.get('/api/c/me/state/studio')).data.data, { done: { 'w1-read': true } });
   await stu.post('/api/c/me/events', { events: [{ verb: 'completed', object: 'w11-read', week: 11 }, { verb: 'asked', object: 'tutor', week: 11 }] });
+  await stu.post('/api/c/me/consent', { prompts: true });
   await stu.post('/api/c/me/prompts', { prompts: [{ tool: 'promptlab', text: 'Write a 2-sentence caption for a VP', score: 70, week: 7 }] });
   assert.equal((await stu.post('/api/c/me/submissions', { key: 'w11-build', text: 'Workflow with one model step. The policy decides. Anything unclear goes to a person.', aiuse: 'Ideas' })).status, 201);
   assert.equal((await stu.post('/api/c/me/submissions', { key: '../../x', text: 'aaaaaaaaaaaaaaaaaaaa' })).status, 400);

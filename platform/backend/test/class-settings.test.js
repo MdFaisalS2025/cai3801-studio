@@ -117,6 +117,8 @@ test('named prompts: a new class stores none and shows none; a class with today\
   assert.ok((await K.stu.get('/me/export')).text.includes('AITEXT old'), 'the student can still download their own');
   assert.equal((await K.stu.get('/join/' + K.cls.joinCode)).data.savePrompts, false, 'the sign-up page does not ask');
   const L = await klass({ newClass: LEGACY });
+  assert.equal((await L.stu.post('/me/prompts', body)).data.stored, 0, 'nothing is saved until the student says yes');
+  await L.stu.post('/me/consent', { prompts: true });
   await L.stu.post('/me/prompts', body); assert.equal((await L.store.find('prompts')).length, 1);
   await L.stu.post('/me/consent', { prompts: false }); assert.equal((await L.stu.post('/me/prompts', body)).data.stored, 0);
   assert.equal((await L.stu.get('/join/' + L.cls.joinCode)).data.savePrompts, true);

@@ -5538,7 +5538,7 @@ if(SRV)(function(){
   logEvent=function(verb,object,week,result){_logEvent(verb,object,week,result);evq.push({verb,object,week,score:result&&typeof result.score==="number"?result.score:undefined});clearTimeout(tEv);tEv=setTimeout(flushEv,1500);};
   addEventListener("pagehide",()=>flushEv(true));
   const _logPrompt=logPrompt;
-  logPrompt=function(tool,text,meta){const n=plog().length;_logPrompt(tool,text,meta);const L=plog();if(PROMPTS_ON&&U.promptConsent!==false&&L.length>n){const p=L[L.length-1];post("/me/prompts",{prompts:[{tool:p.tool,text:p.text,week:p.week,score:p.score,dims:p.dims,ie:p.ie,intent:p.intent,words:p.words,key:p.key}]});}};
+  logPrompt=function(tool,text,meta){const n=plog().length;_logPrompt(tool,text,meta);const L=plog();if(PROMPTS_ON&&U.promptConsent===true&&L.length>n){const p=L[L.length-1];post("/me/prompts",{prompts:[{tool:p.tool,text:p.text,week:p.week,score:p.score,dims:p.dims,ie:p.ie,intent:p.intent,words:p.words,key:p.key}]});}};
   allPrompts=function(){return ROLE==="student"?plog().map(p=>Object.assign({student:U.name},p)):classPrompts();};
   const _aiUseLog=aiUseLog;aiUseLog=function(){return _aiUseLog().replace(/Maya Ortiz/g,U.name);};
 
@@ -6057,7 +6057,7 @@ if(SRV)(function(){
     const rtq={};let tRt=null;
     LS.readTime=(rid,secs)=>{readProgress(rid,secs);const l=LESSONS.find(x=>x.acts[0][4].read===rid||(x.acts[0][4].more||[]).includes(rid));if(!l)return;rtq[rid]={verb:"read",object:"r-"+rid,week:l.w,score:Math.round(secs)};
       clearTimeout(tRt);tRt=setTimeout(()=>{const ev=Object.values(rtq);for(const k in rtq)delete rtq[k];if(ev.length)post("/me/events",{events:ev});},3000);};
-    LS.promptsSaved=()=>PROMPTS_ON?U.promptConsent!==false:"never";
+    LS.promptsSaved=()=>PROMPTS_ON?U.promptConsent===true:"never";
     function partCard(){const p=SRV.part;if(!p)return "";const P=p.rules,wk=p.weeks[Math.min(NOW,p.weeks.length)-1]||{pts:0,readMin:0};
       const tick=(ok,t)=>`<li class="${ok?"ok":""}">${ok?"✓":"○"} ${t}</li>`;
       return `<section class="card"><div class="hd"><h3>Participation this week</h3><span class="pill g">${wk.pts} of ${p.perWeek}</span></div>
@@ -6075,10 +6075,10 @@ if(SRV)(function(){
   if(ROLE==="student"){
     const _vkC=vAIKey;vAIKey=()=>_vkC().replace(/<\/div>$/,!PROMPTS_ON?`<section class="card" id="privacy"><h3>Privacy: your AI prompts</h3><p class="small">What you type to an AI and what it answers stay in this browser. The course never stores them, and your instructor and TAs can't see them. They are cleared when you sign out. Prompts you save to your Prompt library are kept with your work.</p>${AI.provider?`<p class="small">${esc(aiGoes())}</p>`:""}</section></div>`:`<section class="card" id="privacy"><h3>Privacy: your AI prompts</h3>
       <fieldset class="pcset"><legend class="small"><b>Can your instructor and TAs see the prompts you write in the Studio?</b></legend>
-      <label><input type="radio" name="pc" value="yes" data-pc="yes" ${U.promptConsent!==false?"checked":""}> <b>Yes, save them for my teaching team</b><br><span class="small soft">They use them to coach the class and to grade assignments about prompting.</span></label>
-      <label><input type="radio" name="pc" value="no" data-pc="no" ${U.promptConsent!==false?"":"checked"}> <b>No, don't save them</b><br><span class="small soft">Prompts you saved before are deleted when you choose this.</span></label></fieldset>
-      <p class="small">Now: <b>${U.promptConsent!==false?"saved for your teaching team":"not saved"}</b>. The AI's answers are never saved for them. ${esc(aiGoes())} Use the tutor for course questions only.</p></section></div>`);
-    document.addEventListener("click",async e=>{const b=e.target.closest("[data-pc]");if(!b)return;e.stopImmediatePropagation();const want=b.dataset.pc==="yes";if(want===(U.promptConsent!==false))return;const r=await post("/me/consent",{prompts:want});if(r){U.promptConsent=r.user.promptConsent;toast(U.promptConsent?"Your prompts will be saved for your teaching team":"Your prompts won't be saved from now on");render();}else render();},true);
+      <label><input type="radio" name="pc" value="yes" data-pc="yes" ${U.promptConsent===true?"checked":""}> <b>Yes, save them for my teaching team</b><br><span class="small soft">They use them to coach the class and to grade assignments about prompting.</span></label>
+      <label><input type="radio" name="pc" value="no" data-pc="no" ${U.promptConsent===true?"":"checked"}> <b>No, don't save them</b><br><span class="small soft">Prompts you saved before are deleted when you choose this.</span></label></fieldset>
+      <p class="small">Now: <b>${U.promptConsent===true?"saved for your teaching team":"not saved"}</b>. The AI's answers are never saved for them. ${esc(aiGoes())} Use the tutor for course questions only.</p></section></div>`);
+    document.addEventListener("click",async e=>{const b=e.target.closest("[data-pc]");if(!b)return;e.stopImmediatePropagation();const want=b.dataset.pc==="yes";if(want===(U.promptConsent===true))return;const r=await post("/me/consent",{prompts:want});if(r){U.promptConsent=r.user.promptConsent;toast(U.promptConsent?"Your prompts will be saved for your teaching team":"Your prompts won't be saved from now on");render();}else render();},true);
   }
 
   /* ---- lesson planner: what each activity allows (faculty) ---- */

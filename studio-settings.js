@@ -24,7 +24,7 @@ const CLASS_SETTINGS=[
   {title:"Goals and activities",items:[
     {k:"groupGoal",name:"Show the group's progress",does:"Students see how many people in their own TA group finished the week, without names.",warn:(a,b)=>b?"":"Students no longer see their group's progress."},
     {k:"courseGoal",name:"Show the whole class's progress",does:"Students see one figure for how much of the class finished the week, without names.",warn:(a,b)=>b?"":"Students no longer see the class's progress."},
-    {k:"goalTarget",name:"Weekly goal",unit:"percent",does:"Sets the share of active students who need to finish the week's four steps to meet the goal.",range:[50,100]},
+    {k:"goalTarget",name:"Weekly goal",unit:"percent",does:"Sets the share of active students who need to finish the week's four steps to meet the goal, rounded up to a step of 10 and never above 90.",range:[50,100]},
     {k:"minCell",name:"Smallest group a total can describe",unit:"people",does:"Students never see a total that covers fewer people than this.",range:[10,50],warn:(a,b)=>b>a?`Totals that cover fewer than ${b} people disappear.`:""},
     {k:"commonIdea",name:"Common idea note",does:"After \"Stretch it\", students may be told that their idea was one of the most common that week.",warn:(a,b)=>b?"":"Students no longer get the common idea note."},
     {k:"caughtItWeek",name:"\"Caught it\" marks start in week",does:"Students can earn a mark for catching an AI mistake from this week on.",range:[1,14],warn:(a,b)=>b>a?`"Caught it" marks from before week ${b} are hidden.`:""},

@@ -42,8 +42,9 @@ export const COLLECTIONS = Object.freeze([
   { name: 'accessrepeats', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'answers', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'progress', owner: 'user', student: true, klass: true, erase: 'delete' },
-  { name: 'marks', owner: 'user', student: true, klass: true, erase: 'delete' },
-  { name: 'pulse', owner: 'user', student: true, klass: true, erase: 'delete' },
+  // Not in the class export: students are told that staff see totals only.
+  { name: 'pulse', owner: 'user', student: true, klass: false, erase: 'delete' },
+  { name: 'goals', owner: 'none', student: false, klass: true, erase: 'keep' }, // the day's figures, no names
   { name: 'momententries', owner: 'user', student: true, klass: true, erase: 'delete' },
   // Staff records: in the class export, never in the student's own download. Rows carry userId and sisLoginId, because a
   // student with no account yet can be on a list. caseload.js adds an erase hook that covers both.

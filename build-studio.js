@@ -64,7 +64,7 @@ const notifyJs = read(path.join(dir, "studio-notify.js"));
 const labsJs = "const LABCORE=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "case-core.js")) + "\nreturn module.exports;})();\n" + read(path.join(dir, "studio-labs.js"));
 must(!/<\/script/i.test(labsJs), "labs js contains a closing script tag");
 // Canvas mode first, then the feature files, in the order they run
-const featuresJs = ["canvas", "moves", "progress", "caseload", "moments", "evidence", "settings"].map((f) => read(path.join(dir, `studio-${f}.js`))).join("\n");
+const featuresJs = ["canvas", "moves", "progress", "goals", "caseload", "moments", "evidence", "settings"].map((f) => read(path.join(dir, `studio-${f}.js`))).join("\n");
 must(!/<\/script/i.test(featuresJs), "features js contains a closing script tag");
 const uxJs = read(path.join(dir, "studio-ux.js"));
 must(!/<\/script/i.test(uxJs), "ux js contains a closing script tag");

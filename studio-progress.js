@@ -29,7 +29,7 @@ if(!MVS)return;
 const API=MVS.API,ALL=MV.ALL,SHORT={judge:"Judge",design:"Design",say:"Say",stretch:"Stretch"};
 let P=null,err="",at=0,loading=false;
 function load(){if(API.local){P=API.progress();return;}
-  if(loading||(P&&Date.now()-at<15000))return;loading=true;API.progress().then(d=>{P=d;at=Date.now();err="";},e=>{err=e.message;}).then(()=>{loading=false;const r=document.querySelector("#pgroot");if(r&&ST.view==="progress")r.innerHTML=body();});}
+  if(loading||(P&&Date.now()-at<15000))return;loading=true;API.progress().then(d=>{P=d;at=Date.now();err="";},e=>{err=e.message;}).then(()=>{loading=false;const r=document.querySelector("#pgroot");if(r&&ST.view==="progress"){r.innerHTML=body();drawSlots("progress");}});}
 
 /* ---- eight skill lines: where a first try usually lands, as a point on a line ---- */
 function strip(l){const X=v=>14+v*252,x=X(l.right),was=l.lastWeek==null?null:X(l.lastWeek);

@@ -48,7 +48,8 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `bank` | `{classId}:{itemId}` | v, kind, week, data |
 | `contactlists` | `{groupId}:w{n}` | groupId, week, list `[{sisLoginId, userId, reasons: [{code, text}], order, added, removed: {reason, at}, snoozeUntil}]`, waiting `[{sisLoginId, userId}]` (qualified but did not fit). `userId` is null for a student with no account |
 | `contacts` | id | sisLoginId, userId, groupId, taId, week, contactedAt, how, repliedAt, outcome, note, originalNote. Contacts and list rows also keep updatedBy, updatedAt and changes `[{field, from, by, at}]` |
-| `marks`, `pulse` | `{userId}:{itemId}`, `{userId}:w{n}` | The contact list reads `pulse` as `{ classId, userId, week, help: true }` when a student asks for help |
+| `pulse` | `{userId}:w{n}` | clear, explain (staff see totals only, so the class export leaves this collection out) and help. `help: true` means the student asked for contact: the contact list reads it with the name |
+| `goals` | `{classId}:w{n}` | day, course `{n, band}`, groups `{groupId: {n, band}}`, opened. Worked out once a day |
 | `momententries` | `{momentId}:{userId}` | week, data |
 | `canvasdata` | `{classId}:{kind}` | imported column IDs, missing work, lab outcomes |
 | `packs`, `changes`, `doublemarks` | id | |

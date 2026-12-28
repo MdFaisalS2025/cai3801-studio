@@ -10,7 +10,7 @@
    one reminder a day and four a week; nothing guilt-tripping; the student can mute any kind, pick the tone,
    and keep quiet hours. */
 
-const NOTE_KINDS=[["grades","Grades & feedback"],["replies","Replies in your discussion group"],["announce","Announcements from your instructor"],["reminders","Reminders from Dot"],["staff","Review requests from students"]];
+const NOTE_KINDS=[["grades","Grades & feedback"],["replies","Replies in your discussion group"],["announce","Announcements from your instructor"],["reminders","Reminders from Dot"],["staff","Review requests and your contact list"]];
 const N_DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const nToday=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
 const nDayNum=t=>Math.floor((t-new Date().getTimezoneOffset()*60000)/86400000);

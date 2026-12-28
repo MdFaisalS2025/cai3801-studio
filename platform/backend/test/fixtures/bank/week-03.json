@@ -1,0 +1,97 @@
+{
+ "week": 3,
+ "entries": [
+  {
+   "id": "w03-item",
+   "v": 1,
+   "kind": "item",
+   "week": 3,
+   "data": {
+    "q": "CANARY-item-q Which mug sold most?",
+    "o": [
+     "Red",
+     "Blue"
+    ],
+    "a": 0,
+    "ai": {
+     "pick": 1,
+     "say": "Blue."
+    },
+    "w": "CANARY-item-w"
+   }
+  },
+  {
+   "id": "w03-stretch",
+   "v": 1,
+   "kind": "stretch",
+   "week": 3,
+   "data": {
+    "idea": "CANARY-stretch-idea"
+   }
+  },
+  {
+   "id": "w03-vote",
+   "v": 2,
+   "kind": "vote",
+   "week": 3,
+   "data": {
+    "title": "Which mug note would you send?",
+    "prompt": "Two replies to a late mug order.\nMade-up data.",
+    "options": [
+     {
+      "id": "a",
+      "text": "Sorry for the wait.",
+      "reveal": "CANARY-reveal-a"
+     },
+     {
+      "id": "b",
+      "text": "Your 6 mugs arrive Friday.",
+      "reveal": "CANARY-reveal-b"
+     },
+     {
+      "id": "c",
+      "text": "Mugs are great.",
+      "reveal": "CANARY-reveal-c"
+     }
+    ],
+    "debrief": "CANARY-vote-debrief",
+    "staff": {
+     "note": "CANARY-staff-vote",
+     "runs": 3,
+     "facts": [
+      "CANARY-staff-fact"
+     ]
+    }
+   }
+  },
+  {
+   "id": "w03-vote-wait",
+   "v": 1,
+   "kind": "vote",
+   "week": 3,
+   "data": {
+    "title": "CANARY-pending-title",
+    "prompt": "CANARY-pending-prompt",
+    "outputs": "pending",
+    "options": [
+     {
+      "id": "a",
+      "text": "CANARY-pending-text",
+      "reveal": "",
+      "revealPending": true
+     },
+     {
+      "id": "b",
+      "text": "",
+      "pending": true,
+      "reveal": ""
+     }
+    ],
+    "debrief": "CANARY-pending-debrief",
+    "staff": {
+     "note": "CANARY-pending-staff"
+    }
+   }
+  }
+ ]
+}

@@ -183,11 +183,11 @@ test("the Tokonomics answers follow from the practice prices", () => {
 
 test("every reading can be opened by its link and earns reading minutes", () => {
   const comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
-  const app = fs.readFileSync(path.join(__dirname, "..", "platform", "backend", "classroom", "app.js"), "utf8");
+  const events = fs.readFileSync(path.join(__dirname, "..", "platform", "backend", "classroom", "events.js"), "utf8");
   const units = comp.slice(comp.indexOf("const UNITS=["), comp.indexOf("const R={"));
   const ids = [...units.matchAll(/r:\[([^\]]*)\]/g)].flatMap((m) => JSON.parse(`[${m[1]}]`));
   const link = new RegExp(comp.match(/const m=\/(\^#r-.*?\$)\/\.exec/)[1]);
-  const read = new RegExp(app.match(/\/(\^r-\[1-9\].*?\$)\/\.test\(e\.object\)/)[1]);
+  const read = new RegExp(events.match(/READING = \/(\^r-.*?\$)\//)[1]);
   assert.ok(ids.includes("2f") && ids.includes("6e"));
   for (const id of ids) { assert.match("#r-" + id, link); assert.match("r-" + id, read); }
 });

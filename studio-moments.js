@@ -324,10 +324,10 @@
   const typing=()=>{const e=document.activeElement;return !!(e&&root&&root.contains(e)&&e.matches("textarea,input,select"));};
   async function load(quiet){
     if(!live()||ST.view!==VIEW)return;
-    if(!ST.mweek){const r=await CLS.get("/me/moments");if(r){states=r.weeks;doneWeeks=r.done;}if(role()==="faculty"&&!bank)bank=await CLS.get("/bank");if(!ST.mweek)paint();return;}
+    if(!ST.mweek){const r=await CLS.get("/me/moments");if(r&&r.weeks){states=r.weeks;doneWeeks=r.done||[];}if(role()==="faculty"&&!bank){const b=await CLS.get("/bank");if(b&&b.items)bank=b;}if(!ST.mweek)paint();return;}
     const w=W(),box=staffer()?stf:srv,was=JSON.stringify(box[w]);
     if(quiet&&typing())return;
-    const r=await CLS.get(staffer()?`/moments/${w}/staff`:`/me/moments/${w}`);if(!r)return;
+    const r=await CLS.get(staffer()?`/moments/${w}/staff`:`/me/moments/${w}`);if(!r||!r.state)return;
     if(JSON.stringify(r)===was||W()!==w){box[w]=r;return;}
     box[w]=r;states[w]=r.state;
     if(!(quiet&&typing()))paint();const dl=$("#moScreen");if(dl&&dl.open)drawSlide();

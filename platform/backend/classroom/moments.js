@@ -376,7 +376,7 @@ export function register(api, ctx) {
 
   // Deleting an account: out of any unfinished tournament (the seat stays, with no name, so the other results don't
   // change), and all entries gone. Jobs come first, so none can write a result back.
-  (ctx.onErase ||= []).push(async (user) => {
+  ctx.onErase?.push(async function moments(user) {
     const n = { momentjobs: 0, momententries: 0 };
     for (const j of await store.find('momentjobs', { classId: user.classId })) {
       await withLock('job:' + j.id, async () => {

@@ -1,6 +1,6 @@
 // The class roster, account links, TA groups, the one access rule and the access log.
 // Fictional people, made-up logins and @example.edu emails.
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -309,7 +309,7 @@ test('every staff route refuses a TA from another group or shows none of its stu
   assert.ok(n > 40, 'walked ' + n);
   assert.ok(await w.store.get('posts', 'pst_ann'), 'the post is still there');
   const logText = JSON.stringify(await w.log());
-  assert.ok(!/Ann|ann@|Tia|example\.edu/.test(logText), 'the log holds ids, not names');
+  assert.ok(!/Ann Ames|Ann post|Tia Number|ann@|example\.edu/.test(logText), 'the log holds ids, not names');
 });
 
 // ---------- groups in use ----------

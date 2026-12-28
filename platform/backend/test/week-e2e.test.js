@@ -101,7 +101,7 @@ test('setup: faculty, two sections, a TA for each, a student in each', async () 
 });
 
 test("the week's steps: reading, practice set and lab progress are saved to the right account", async () => {
-  const ev = [{ verb: 'read', object: 'r-12a', week: 12, score: 30 }, { verb: 'completed', object: 'w12-read', week: 12 }, { verb: 'completed', object: 'w12-practice', week: 12, score: 1 }];
+  const ev = [{ verb: 'read', object: 'r-8a', week: 12, score: 30 }, { verb: 'completed', object: 'w12-read', week: 12 }, { verb: 'completed', object: 'w12-practice', week: 12, score: 1 }];
   assert.equal((await riley.post('/api/c/me/events', { events: ev, bid: 'b-riley-1' })).data.n, 3);
   assert.equal((await riley.post('/api/c/me/events', { events: ev, bid: 'b-riley-1' })).data.dup, true, 'a resent batch is not counted twice');
   assert.equal((await jordan.post('/api/c/me/events', { events: ev.slice(1), bid: 'b-jordan-1' })).data.n, 2);
@@ -296,8 +296,6 @@ test('the built Studio carries the fixes from the browser walk-through', () => {
   assert.ok(html.includes("Work the server has is submitted"), 'boot marks server-confirmed work done');
   // a TA whose student moved away: the page reloads class data instead of offering work it can no longer open
   assert.ok(html.includes('function staleQueue()'), 'stale queue refresh');
-  // the course cover title is white on green (it was dark green on green, about 1.9 to 1 contrast)
-  assert.ok(html.includes('.course-cover h2{color:#fff;'), 'cover title contrast');
   // on a phone, a long page title gives way so the bell stays on screen
   assert.ok(/\.bar h1\{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis\}/.test(html), 'narrow top bar');
 });

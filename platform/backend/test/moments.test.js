@@ -292,7 +292,7 @@ test('a class with no private files still works', async () => {
 });
 test('deleting an account takes the student out of a running tournament and removes their entries', async () => {
   const st = createMemoryDocStore(), on = { get() {}, post() {} }, locks = (k, f) => f();
-  const ctx = { store: st, clock: Date.now, auth: () => null, HttpError: Error, bad: Error, classOf() {}, settingsOf: () => ({ minCell: 10 }), withLock: locks, bootParts: [], rateLimiter: () => ({ hit: () => true }), logger: console, staffRoute() {} };
+  const ctx = { store: st, clock: Date.now, auth: () => null, HttpError: Error, bad: Error, classOf() {}, settingsOf: () => ({ minCell: 10 }), withLock: locks, bootParts: [], rateLimiter: () => ({ hit: () => true }), logger: console, staffRoute() {}, onErase: [] };
   register(on, ctx); assert.equal(ctx.onErase.length, 1);
   const job = M.stepTournament(M.newTournament([{ userId: 'gone', s: {} }, { userId: 'stays', s: {} }], 1), 5);
   await st.put('momentjobs', 'c:w10:g', { classId: 'c', status: 'running', job }); await st.put('momententries', 'w10:gone', { classId: 'c', userId: 'gone', week: 10, agent: {} }); await st.put('momententries', 'w10:stays', { classId: 'c', userId: 'stays', week: 10, agent: {} });

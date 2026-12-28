@@ -34,6 +34,12 @@ const wall = (ms, zone) => {
 };
 /** Midnight at the start of a date (YYYY-MM-DD) in a time zone. Works on the days the clocks change. */
 export function dayStart(date, zone) {
+  const key = `${date} ${zone}`;
+  if (!midnights.has(key)) { if (midnights.size > 2000) midnights.clear(); midnights.set(key, midnight(date, zone)); }
+  return midnights.get(key);
+}
+const midnights = new Map();
+function midnight(date, zone) {
   const utc = Date.parse(date + 'T00:00:00Z'), guess = utc - (wall(utc, zone) - utc);
   return utc - (wall(guess, zone) - guess);
 }

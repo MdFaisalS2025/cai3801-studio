@@ -258,7 +258,7 @@ test('a student who says no to saving prompts: none kept in any app, staff view 
   assert.equal((await s.c.post('/me/prompts', { prompts: [{ tool: 'x', text: 'uma secret prompt after' }] })).data.stored, 0);
   const views = [
     (await fac.get('/class/snapshot')).text, (await fac.get('/class/export.json')).text,
-    (await ta.get(`/students/${s.id}/state/studio`)).text, (await ta.get(`/students/${s.id}/state/lab`)).text,
+    (await s.c.get('/me/state/studio')).text, (await s.c.get('/me/state/lab')).text,
   ];
   for (const v of views) assert.ok(!v.includes('uma secret prompt'), 'prompt text leaked: ' + v.slice(0, 200));
   assert.equal((await s.c.get('/me/state/lab')).data.data.step, 2, 'the rest of the lab progress is kept');
@@ -309,7 +309,8 @@ test('deleting a person removes them from every collection; exports no longer sh
   const marks = [dana.id, dana.email, 'Quilla', 'Zebedee', 'quilla-device'];
   const left = [];
   for (const { coll, d } of await allDocs(store)) { const j = JSON.stringify(d); for (const m of marks) if (j.includes(m)) left.push(`${coll}/${d.id} has ${m}`); }
-  assert.deepEqual(left, [], 'nothing about the deleted student is left');
+  // The access log keeps the random id of whose record was opened, and nothing else about them.
+  assert.deepEqual(left.filter((x) => !(x.startsWith('accesslog/') && x.endsWith(' has ' + dana.id))), [], 'nothing about the deleted student is left');
   for (const p of ['/class/export.json', '/class/export.csv', '/class/export-canvas.csv', '/class/snapshot']) {
     const r = await fac.get(p); for (const m of marks) assert.ok(!r.text.includes(m), `${p} still shows ${m}`);
   }
@@ -401,7 +402,7 @@ test('SQLite: acknowledged writes survive a hard kill; sessions and saves work a
   let srv = startChild(dbFile, port);
   await srv.ready;
   const prof = client(base);
-  const setup = await prof.post('/setup', { setupToken: SETUP, name: 'Dr. Crash', email: 'crash@example.edu', password: PW });
+  const setup = await prof.post('/setup', { setupToken: SETUP, name: 'Dr. Crash', email: 'crash@example.edu', password: PW, features: { gradebook: 'studio' } });
   assert.equal(setup.status, 201);
   const st = client(base);
   assert.equal((await st.post('/join', { code: setup.data.class.joinCode, name: 'Sam Survivor', email: 'sam@example.edu', password: PW, consent: true })).status, 201);

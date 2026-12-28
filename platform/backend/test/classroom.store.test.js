@@ -46,6 +46,14 @@ for (const [name, make] of Object.entries(makers)) {
     assert.equal(await s.create('emails', 'a@x.edu', { userId: 'u1' }), true);
     assert.equal(await s.create('emails', 'a@x.edu', { userId: 'u2' }), false, 'second create loses');
     assert.equal((await s.get('emails', 'a@x.edu')).userId, 'u1');
+    if (s.writeAll) {
+      const list = (id) => [{ coll: 'progress', id: 'u9', doc: { userId: 'u9', by: id } }, { coll: 'answers', id, doc: { userId: 'u9' }, create: true }];
+      assert.equal(await s.writeAll(list('a1')), true);
+      await s.put('progress', 'u9', { userId: 'u9', by: 'later' });
+      assert.equal(await s.writeAll(list('a1')), false, 'the id is taken');
+      assert.equal((await s.get('progress', 'u9')).by, 'later', 'and nothing else in the list was written');
+      assert.equal(await s.writeAll(list('a2')), true, 'the store still works after that');
+    } else assert.equal(name, 'memory');
     await s.close();
   });
 }

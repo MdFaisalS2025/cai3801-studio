@@ -6,6 +6,8 @@
 //   create(coll, id, doc) -> true | false   inserts only if the id is free, in one step. Used for
 //                                     anything that must happen once: one account per email, one use
 //                                     per one-time link, one count per activity batch.
+//   writeAll([{ coll, id, doc, create }]) -> true | false   optional (sqlite, libsql): all of the writes or none, saved to
+//                                     disk once. false, with nothing written, when a create finds its id taken.
 //
 // CLASS_STORE=sqlite (default, a single file, good for one server or a small VM)
 // CLASS_STORE=libsql (Turso: hosted SQLite with a free tier; use with Cloud Run, which is stateless)
@@ -26,7 +28,11 @@ function matches(doc, where) {
 /* Write order for "newest": a number that only grows, also across restarts (microseconds plus a counter). */
 let lastSeq = 0;
 const nextSeq = () => (lastSeq = Math.max(Date.now() * 1000, lastSeq + 1));
-const onlyIndexed = (where) => Object.keys(where).every((k) => k === 'userId' || k === 'classId') && !(where.userId && where.classId);
+// Fields the database can filter on besides the person and the class. Each has an index in SCHEMA, so a TA's group
+// is read without going through the whole class.
+const EXTRA = { users: 'section', tamembers: 'groupId', accesslog: 'staffId' };
+const extraOf = (coll, where) => (typeof where[EXTRA[coll]] === 'string' && where.classId && !where.userId ? EXTRA[coll] : null);
+const onlyIndexed = (coll, where) => Object.keys(where).every((k) => k === 'userId' || k === 'classId' || k === extraOf(coll, where)) && !(where.userId && where.classId);
 
 export function createMemoryDocStore() {
   const colls = new Map();
@@ -51,6 +57,7 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS docs_email ON docs (coll, json_extract(data, '$.email')) WHERE coll = 'users'",
   "CREATE INDEX IF NOT EXISTS docs_pod ON docs (coll, class_id, json_extract(data, '$.week'), json_extract(data, '$.group')) WHERE coll = 'posts'",
   'CREATE INDEX IF NOT EXISTS docs_user ON docs (coll, user_id)',
+  ...Object.entries(EXTRA).map(([coll, f]) => `CREATE INDEX IF NOT EXISTS docs_${coll}_${f.toLowerCase()} ON docs (coll, class_id, json_extract(data, '$.${f}')) WHERE coll = '${coll}'`),
 ];
 // Added later: seq is the write order. Older rows have none and sort by rowid behind newer ones.
 const MIGRATE = ['ALTER TABLE docs ADD COLUMN seq INTEGER', 'CREATE INDEX IF NOT EXISTS docs_seq ON docs (coll, seq)'];
@@ -58,6 +65,7 @@ const SQL = {
   get: 'SELECT data FROM docs WHERE coll = ? AND id = ?',
   put: 'INSERT INTO docs (coll, id, class_id, user_id, data, seq) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (coll, id) DO UPDATE SET class_id = excluded.class_id, user_id = excluded.user_id, data = excluded.data, seq = excluded.seq',
   create: 'INSERT INTO docs (coll, id, class_id, user_id, data, seq) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (coll, id) DO NOTHING',
+  insert: 'INSERT INTO docs (coll, id, class_id, user_id, data, seq) VALUES (?, ?, ?, ?, ?, ?)',
   del: 'DELETE FROM docs WHERE coll = ? AND id = ?',
 };
 const putArgs = (coll, d) => [coll, d.id, d.classId ?? null, d.userId ?? null, JSON.stringify(d), nextSeq()];
@@ -65,6 +73,8 @@ function selectFor(coll, where, opts) {
   let sql = 'SELECT data FROM docs WHERE coll = ?'; const args = [coll];
   if (where.userId) { sql += ' AND user_id = ?'; args.push(where.userId); }
   else if (where.classId) { sql += ' AND class_id = ?'; args.push(where.classId); }
+  const extra = extraOf(coll, where);
+  if (extra) { sql += ` AND coll = '${coll}' AND json_extract(data, '$.${extra}') = ?`; args.push(where[extra]); }
   if (coll === 'users' && typeof where.email === 'string') {
     sql += " AND coll = 'users' AND json_extract(data, '$.email') = ?";
     args.push(where.email);
@@ -81,7 +91,7 @@ function selectFor(coll, where, opts) {
     sql += ' ORDER BY COALESCE(seq, 0) DESC, rowid DESC';
     // Other conditions are checked after the rows come back, so only limit here when there are none;
     // otherwise the newest N rows could all fail the check and a real match would be missed.
-    if (onlyIndexed(where)) { sql += ' LIMIT ?'; args.push(opts.newest); }
+    if (onlyIndexed(coll, where)) { sql += ' LIMIT ?'; args.push(opts.newest); }
   }
   return { sql, args };
 }
@@ -106,6 +116,14 @@ export async function createSqliteDocStore(file) {
     async create(coll, id, doc) { return qNew.run(...putArgs(coll, { ...doc, id })).changes === 1; },
     async del(coll, id) { qDel.run(coll, id); },
     async find(coll, where = {}, opts = {}) { const { sql, args } = selectFor(coll, where, opts); return finish(db.prepare(sql).all(...args), where, opts); },
+    // No await between BEGIN and COMMIT, so nothing else can join this one.
+    async writeAll(list) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const { coll, id, doc, create } of list) if ((create ? qNew : qPut).run(...putArgs(coll, { ...doc, id })).changes !== 1) { db.exec('ROLLBACK'); return false; }
+        db.exec('COMMIT'); return true;
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
     // Many writes in one transaction, for scripts that load a lot of records (scripts/seed-term.mjs).
     // Only for a script with the database to itself: other requests in the meantime would join the transaction.
     async batch(fn) { db.exec('BEGIN'); try { const out = await fn(); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } },
@@ -131,6 +149,12 @@ export async function createLibsqlDocStore(env) {
     async get(coll, id) { const r = await db.execute({ sql: SQL.get, args: [coll, id] }); return r.rows[0] ? JSON.parse(r.rows[0].data) : null; },
     async put(coll, id, doc) { const d = { ...doc, id }; await db.execute({ sql: SQL.put, args: putArgs(coll, d) }); return d; },
     async create(coll, id, doc) { const r = await db.execute({ sql: SQL.create, args: putArgs(coll, { ...doc, id }) }); return r.rowsAffected === 1; },
+    async writeAll(list) {
+      try { await db.batch(list.map(({ coll, id, doc, create }) => ({ sql: create ? SQL.insert : SQL.put, args: putArgs(coll, { ...doc, id }) })), 'write'); return true; } catch (e) {
+        if (/constraint/i.test(`${e?.code} ${e?.message}`)) return false; // an id was taken: the whole batch was undone
+        throw e;
+      }
+    },
     async del(coll, id) { await db.execute({ sql: SQL.del, args: [coll, id] }); },
     async find(coll, where = {}, opts = {}) { const r = await db.execute(selectFor(coll, where, opts)); return finish(r.rows, where, opts); },
     async close() { db.close(); },

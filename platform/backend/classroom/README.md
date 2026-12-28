@@ -13,11 +13,25 @@ temporary public link for teammates. The team test plan is in `TESTING.md`.
 | Role | Gets in by | Can |
 |---|---|---|
 | Faculty | First-run setup (needs the setup code from the server log) | Everything in the class: roster, class code, TA invites, settings, grading, sign-off, review requests, CSV export, turning accounts off |
-| TA | One-time invite link from faculty (7 days) | For the sections faculty ticked (or All sections): roster, grading queue, AI first pass, reset links for students, insights, CSV export. No sections ticked means no students |
-| Student | Class code + own email and password | Their own work only. Download their data. Ask for a human review of any released grade |
+| TA | One-time invite link from faculty (7 days) | For the sections faculty ticked (or All sections): roster, grading queue, AI first pass, reset links for students, insights, CSV export. No sections ticked means no students. With TA groups on: only their group, and faculty send the reset links |
+| Student | Personal account link from the Canvas roster, or the class code while no roster is required | Their own work only. Download their data. Ask for a human review of any released grade |
 
 Forgotten passwords: a TA or faculty member makes a reset link (48 hours, works once) on
 **Roster & invitations** and sends it to the student privately. No email service is needed.
+
+## Roster, TA groups and the access log
+
+Faculty do all of this on **Roster and groups**.
+
+1. Import the Canvas gradebook export. The page removes the scores before it sends the file. A preview shows who is new, changed or gone.
+2. Download the account links (7 days, one use, locked after 5 wrong NetIDs) and send them as a mail merge. Then delete the file.
+   An account someone made with the class code is never tied to the roster by itself: its name and email were typed, not checked. Faculty confirm each one.
+3. Draw the TA groups, record each TA's FERPA training date and fix the groups. Then turn TA groups on in **Class settings**. Later imports place late students and make dropped ones inactive.
+
+Every staff route is added with `staffRoute` in `scope.js`. It checks the role, the training date (TAs, with groups on) and
+whose records these are, and writes a row to `accesslog` before it answers. If the row can't be written, the request is refused.
+Rows hold ids, never names. The same list opened again within 10 minutes adds to a count in `accessrepeats` instead of a new
+row. Opening one student's record always adds a row.
 
 ## Run it locally
 
@@ -74,6 +88,7 @@ Things to tell students, also shown on the Account page:
 | `GEMINI_MODEL`, `GOOGLE_CLOUD_PROJECT` | | For `vertex-gemini` |
 | `SETUP_TOKEN` | random, printed once | First-run code. Only works while there are no accounts. |
 | `COOKIE_SECURE` | off locally, on in the Docker image | Must be on behind HTTPS |
+| `ANSWER_LIMIT` | `150` | Most answers one student can send in 10 minutes |
 | `PUBLIC_URL` | from the request | Base for invite and reset links, e.g. `https://studio.example.org` |
 | `PORT`, `HOST` | `8080`, `0.0.0.0` | |
 

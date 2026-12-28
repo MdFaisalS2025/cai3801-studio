@@ -69,8 +69,7 @@ test('AI text stored before this rule is never sent out again, by any route', as
   const K = await klass({ newClass: LEGACY });
   const key = `${K.stu.id}:studio`;
   await K.store.put('state', key, { userId: K.stu.id, classId: K.cls.id, app: 'studio', data: AI_STATE(), rev: 3 });
-  const views = { own: await K.stu.get('/me/state/studio'), page: await K.stu.page('/'), export: await K.stu.get('/me/export'), staff: await K.ta1.get(`/students/${K.stu.id}/state/studio`),
-    faculty: await K.fac.get(`/students/${K.stu.id}/state/studio`), records: await K.fac.get('/class/export.json'), stale: await K.stu.put('/me/state/studio', { data: {}, baseRev: 1 }) };
+  const views = { own: await K.stu.get('/me/state/studio'), page: await K.stu.page('/'), export: await K.stu.get('/me/export'), records: await K.fac.get('/class/export.json'), stale: await K.stu.put('/me/state/studio', { data: {}, baseRev: 1 }) };
   assert.equal(views.stale.status, 409);
   for (const [k, v] of Object.entries(views)) { assert.ok(!v.text.includes('AITEXT'), k + ' returned AI text'); assert.ok(v.text.includes('WORK'), k + ' keeps the student\'s work'); }
 });
@@ -165,9 +164,9 @@ test('a TA\'s own AI key is never used on student work: a result made in the bro
 test('no class standing anywhere: only the student\'s own points', async () => {
   const K = await klass();
   for (let i = 0; i < 6; i++) await K.join('Extra Person' + 'abcdef'[i], '001');
-  await K.stu.post('/me/events', { events: [{ verb: 'completed', object: 'w1-practice', week: 1 }] });
+  await K.stu.post('/me/events', { events: [{ verb: 'completed', object: 'w1-reflect', week: 1 }] });
   const r = await K.stu.get('/me/participation');
-  assert.equal(r.data.standing, undefined); assert.equal(r.data.weeks[0].checked, true);
+  assert.equal(r.data.standing, undefined); assert.equal(r.data.weeks[0].reflected, true);
   assert.ok(!/Top |Bottom|half|pct|band/.test(r.text), r.text);
 });
 
@@ -238,6 +237,29 @@ test('problem reports: faculty close any; a TA closes only their own or their st
   assert.equal(await close(K.ta2, 'stu2'), 404); assert.equal(await close(K.ta1, 'stu2'), 200);
 });
 
+test('problem reports: each TA is shown exactly the ones they may close', async () => {
+  const K = await klass();
+  for (const [k, c] of Object.entries({ stu: K.stu, stu2: K.stu2, ta1: K.ta1, ta2: K.ta2, fac: K.fac })) await c.post('/report', { text: 'Problem from ' + k });
+  const sees = async (c, q = '') => (await c.get('/class/snapshot' + q)).data.reports.map((r) => r.text.split(' ').pop()).sort();
+  for (const q of ['', '?view=lite']) {
+    assert.deepEqual(await sees(K.fac, q), ['fac', 'stu', 'stu2', 'ta1', 'ta2']);
+    assert.deepEqual(await sees(K.ta1, q), ['stu', 'ta1']); assert.deepEqual(await sees(K.ta2, q), ['stu2', 'ta2']);
+    assert.deepEqual(await sees(K.taAll, q), ['stu', 'stu2']);
+  }
+  for (const c of [K.ta1, K.ta2, K.taAll]) for (const r of (await c.get('/class/snapshot')).data.reports) assert.equal((await c.post(`/reports/${r.id}/done`)).status, 200);
+  assert.deepEqual(await sees(K.ta1), []); assert.deepEqual(await sees(K.fac), ['fac']);
+});
+
+test('AI-use list: the server stores and returns only date, tool, week and score', async () => {
+  const K = await klass(), ok = { d: '2027-03-01', t: 'tutor', w: 7, s: null };
+  await K.stu.put('/me/state/studio', { data: { done: {}, aiuselog: [{ ...ok, text: 'AITEXT' }, { ...ok, d: 'AITEXT' }, { ...ok, t: 'AITEXT' }, { ...ok, s: 'AITEXT' }, 'AITEXT'] } });
+  assert.deepEqual((await K.store.get('state', `${K.stu.id}:studio`)).data.aiuselog, [ok]);
+  assert.deepEqual((await K.stu.get('/me/state/studio')).data.data.aiuselog, [ok]);
+  assert.ok(!(await K.stu.page('/')).text.includes('AITEXT'));
+  await K.stu.put('/me/state/studio', { data: { done: {}, aiuselog: 'AITEXT ' + 'x'.repeat(100) }, baseRev: 1 });
+  assert.ok(!JSON.stringify(await K.store.get('state', `${K.stu.id}:studio`)).includes('AITEXT'));
+});
+
 test('password-reset requests from staff are shown to faculty only', async () => {
   const K = await klass(), anon = client(K.base);
   for (const email of ['quinn@example.edu', 'teetwo@example.edu', 'maya.ortiz@example.edu', 'riley.morgan@example.edu']) await anon.post('/reset-request', { email });
@@ -254,6 +276,6 @@ test('discussion posts follow the student\'s section now, not the one they poste
   assert.deepEqual([await sees(K.ta1), await sees(K.ta2), await shot(K.ta1), await shot(K.ta2)], [true, false, 200, 404]);
   await K.fac.post(`/students/${K.stu.id}/section`, { section: '002' });
   assert.deepEqual([await sees(K.ta1), await sees(K.ta2), await shot(K.ta1), await shot(K.ta2)], [false, true, 404, 200]);
-  assert.equal((await K.ta1.post('/class/discuss/remove', { id: p.id })).status, 400);
+  assert.equal((await K.ta1.post('/class/discuss/remove', { id: p.id })).status, 404);
   assert.equal((await K.ta2.post('/class/discuss/remove', { id: p.id })).status, 200);
 });

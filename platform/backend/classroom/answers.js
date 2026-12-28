@@ -3,8 +3,8 @@
 //
 // The browser sends an answer and nothing else. The server decides which attempt it is, when it arrived and whether it
 // was right. An answer is written once, under an id that names the attempt, so two tabs can't both make a first try.
-// The running summary (progress) is written after it, under the same lock. If the server stops between the two, the
-// next request notices that an answer is newer than the summary and rebuilds it.
+// The running summary (progress) is written with it. On a store that can't write both at once, the next request
+// notices an answer that is newer than the summary and rebuilds it.
 //
 // What a student is never told early: the hint before a wrong try, the AI's part before their own answer is locked,
 // the key before the item is finished, and that a "before" answer was right or wrong until they have decided.
@@ -26,9 +26,10 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 export function register(api, ctx) {
   const { store, env, clock, auth, HttpError, bad, str, withLock, classOf, sameClass, settingsOf, logger } = ctx;
   const zone = ctx.courseTz || env.COURSE_TZ || 'America/New_York';
-  const dueAt = (cls, w) => (ctx.dueAt ? ctx.dueAt(cls, w) : dueTime(cls, w, zone));
+  ctx.dueAt ||= (cls, w) => dueTime(cls, w, zone);
+  const dueAt = (cls, w) => ctx.dueAt(cls, w);
   const lastCall = (cls, w) => { const d = dueAt(cls, w); return d == null ? Infinity : d + GRACE_MS; };
-  const answerLimit = ctx.rateLimiter({ max: 150, windowMs: 10 * 60_000 });
+  const answerLimit = ctx.rateLimiter({ max: Number(env.ANSWER_LIMIT) || 150, windowMs: 10 * 60_000 });
   const readLimit = ctx.rateLimiter({ max: 400, windowMs: 10 * 60_000 });
   const lockOf = (userId) => 'answers:' + userId;
   const refuse = (status, code, message) => new HttpError(status, code, message);
@@ -90,6 +91,12 @@ export function register(api, ctx) {
     for (const f of fixes.sort((a, b) => a.n - b.n)) { const w = (p.weeks[f.week] ??= {}); if (f.credited === null) delete w.fix; else w.fix = f.credited; }
     for (const w of Object.keys(p.weeks)) updateWeek(p, (await weekOfClass(cls, +w)).def, dueAt(cls, +w));
     return save(userId, cls.id, p);
+  }
+  /** All writes together where the store can do that. Otherwise the new answer goes first, and a summary that was missed is rebuilt. */
+  async function writeAll(list) {
+    if (store.writeAll) return store.writeAll(list);
+    for (const { coll, id, doc, create } of list) if (create) { if (!await store.create(coll, id, doc)) return false; } else await store.put(coll, id, doc);
+    return true;
   }
   async function save(userId, classId, p) { return store.put('progress', userId, { ...p, userId, classId }); }
   /** Makes a student's progress record again from their saved answers and credit corrections. */
@@ -270,17 +277,25 @@ export function register(api, ctx) {
           if (it.item.measured && typeof first === 'boolean') rec.first = first ? 1 : 0;
           if (staged && it.kind !== 'call' && before.v === it.v) own = markOf(it, before).correct;
         }
-        const next = foldAnswer(structuredClone(p), rec), c = weekCredit(next, W.def, t.due);
+        const next = foldAnswer(p, rec), c = weekCredit(next, W.def, t.due);
         const doneNow = W.def.required.length > 0 && W.def.required.every((m) => c[m]) && !c.late;
         if (doneNow && !next.weeks[week].earned) { rec.completes = true; next.weeks[week].earned = at; }
-        if (typeof own === 'boolean') { before.correct = own; await store.put('answers', before.id, before); }
+        updateWeek(next, W.def, t.due);
+        const writes = [{ coll: 'answers', id: id(stage, attempt), doc: rec, create: true }, { coll: 'progress', id: user.id, doc: { ...next, userId: user.id, classId: cls.id } }];
+        if (typeof own === 'boolean') { before.correct = own; writes.push({ coll: 'answers', id: before.id, doc: before }); }
         // Insert only: if another server saved this attempt first, start again from what is there.
-        if (!await store.create('answers', id(stage, attempt), rec)) { if (round) throw refuse(409, 'busy', 'Another tab is saving the same question. Try again.'); p = await rebuildLocked(user.id, cls) || p; continue; }
-        await save(user.id, cls.id, updateWeek(next, W.def, t.due));
+        if (!await writeAll(writes)) { if (round) throw refuse(409, 'busy', 'Another tab is saving the same question. Try again.'); p = await rebuildLocked(user.id, cls) || p; continue; }
         return reply([...recs, rec], rec, next);
       }
     });
   };
+
+  // Deleting an account waits for an answer that is being saved, then takes everything this module keeps about the person.
+  ctx.eraseHooks?.push((user) => withLock(lockOf(user.id), async () => {
+    const n = {};
+    for (const coll of ['answers', 'progress', 'creditfixes']) for (const d of await store.find(coll, { userId: user.id })) { await store.del(coll, d.id); n[coll] = (n[coll] || 0) + 1; }
+    return n;
+  }));
 
   /* ---------- routes ---------- */
   const weekParam = (v) => { const w = Number(v); if (!Number.isInteger(w) || w < 1 || w > 14) throw bad('Choose a week from 1 to 14.'); return w; };

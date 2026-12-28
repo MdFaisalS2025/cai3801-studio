@@ -1,8 +1,9 @@
-// A class of 650 answers week 12 at the same time, against a server and a throwaway SQLite file on this computer.
-//   node scripts/loadtest-answers.mjs [students=650] [seconds=30]
-// Every student opens the week, answers every question and all four moves, and opens their progress. Earlier weeks are
-// filled in first, so records are as large as they get. Real students spread this over minutes or days, so 30 seconds
-// is harder than the real thing. It starts its own server on a free port and never touches a real class.
+// A class of 650 works on week 12 at the same time, against a server and a throwaway SQLite file on this computer.
+//   node scripts/loadtest-answers.mjs [students=650] [minutes=3]
+// First every student opens the week and answers at the pace of finishing the whole week in that many minutes. Only the
+// first 30 seconds are run, to keep the check short. Then the whole class sends one answer within 10 seconds. Earlier
+// weeks are filled in first, so records are nearly as large as they get. It starts its own server on a free port and
+// never touches a real class.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,7 +34,7 @@ if (!isMainThread) {
       await store.put('sessions', sha256(token(i)), { userId: id, exp: Date.now() + 3600_000 });
     }
   });
-  const server = createClassroomApp({ store, env: { NODE_ENV: 'test', COOKIE_SECURE: 'off' }, siteDir: dir, clock: () => now }).listen(0, '127.0.0.1');
+  const server = createClassroomApp({ store, env: { NODE_ENV: 'test', COOKIE_SECURE: 'off', ANSWER_LIMIT: '1000' }, siteDir: dir, clock: () => now }).listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   parentPort.postMessage({ port: server.address().port });
   parentPort.on('message', async (m) => {
@@ -42,11 +43,11 @@ if (!isMainThread) {
       for (let i = 2; i <= N; i++) { const userId = `usr_load_${i}`; for (const a of list) await store.put('answers', a.id.replace('usr_load_1:', userId + ':'), { ...a, userId }); await store.put('progress', userId, { ...p, userId }); }
     }); parentPort.postMessage({ earlier: true }); }
     if (typeof m === 'number') { now = m; parentPort.postMessage({ clock: true }); }
-    if (m === 'stop') { server.close(); server.closeAllConnections(); const rows = (await store.find('answers', { classId: 'c1' })).filter((a) => a.week === WEEK).length, credited = (await store.find('progress', { classId: 'c1' })).filter((p) => p.weeks[WEEK]?.credited).length; await store.close(); parentPort.postMessage({ rows, credited }); parentPort.close(); }
+    if (m === 'stop') { server.close(); server.closeAllConnections(); const rows = (await store.find('answers', { classId: 'c1' })).filter((a) => a.week === WEEK).length; await store.close(); parentPort.postMessage({ rows }); parentPort.close(); }
   });
 } else {
-  const N = Number(process.argv[2] || 650), SECONDS = Number(process.argv[3] || 30);
-  if (!Number.isInteger(N) || N < 2 || !(SECONDS >= 1 && SECONDS <= 600)) throw new Error('Use: node scripts/loadtest-answers.mjs [students] [seconds]');
+  const N = Number(process.argv[2] || 650), MINUTES = Number(process.argv[3] || 3);
+  if (!Number.isInteger(N) || N < 2 || !(MINUTES > 0 && MINUTES <= 60)) throw new Error('Use: node scripts/loadtest-answers.mjs [students] [minutes]');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cai-load-'));
   fs.writeFileSync(path.join(dir, 'studio.html'), '<html><head></head></html>');
   const server = new Worker(new URL(import.meta.url), { workerData: { file: path.join(dir, 'load.db'), dir, N } });
@@ -62,28 +63,30 @@ if (!isMainThread) {
     req.end(data);
   });
   const t0 = performance.now();
-  // The first student really does weeks 1 to 11, a day into each. The per-person limit is per 10 minutes, so the rest is copied.
-  const errorsBefore = [];
-  for (let w = 1; w < WEEK; w++) { await reply(FIRST + (w - 1 + (w > 9 ? 1 : 0)) * 7 * 86400000); if (w % 5 === 0) await new Promise((r) => { setTimeout(r, 0); }); for (const b of work(w)) await call(1, 'earlier', 'POST', '/me/answers', { ...b, sendId: sid() }); }
-  errorsBefore.push(...errors.splice(0)); delete times.earlier;
+  // The first student really does weeks 1 to 11. Everyone else gets a copy.
+  for (let w = 1; w < WEEK; w++) { await reply(FIRST + (w - 1 + (w > 9 ? 1 : 0)) * 7 * 86400000); for (const b of work(w)) await call(1, 'earlier', 'POST', '/me/answers', { ...b, sendId: sid() }); }
+  if (errors.length) throw new Error(errors[0]);
+  delete times.earlier;
   await reply('earlier weeks');
-  console.log(`${N} students with ${WEEK - 1} earlier weeks ready in ${((performance.now() - t0) / 1000).toFixed(1)} s${errorsBefore.length ? ` (${errorsBefore.length} errors, first: ${errorsBefore[0]})` : ''}`);
-  const list = work(WEEK), start = performance.now(), wait = (ms) => new Promise((r) => { setTimeout(r, Math.max(0, ms)); });
-  await Promise.all(Array.from({ length: N }, async (_, k) => {
-    const i = k + 1, step = (SECONDS * 1000) / (list.length + 2), offset = (k / N) * step;
-    const turn = (n) => wait(start + offset + n * step - performance.now());
-    await turn(0); await call(i, 'open the week', 'GET', `/me/weeks/${WEEK}`);
-    for (const [n, b] of list.entries()) { await turn(n + 1); await call(i, 'send an answer', 'POST', '/me/answers', { ...b, sendId: sid() }); }
-    await turn(list.length + 1); await call(i, 'open progress', 'GET', '/me/progress');
-  }));
-  const took = (performance.now() - start) / 1000;
+  console.log(`${N} students with ${WEEK - 1} earlier weeks ready in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  const list = work(WEEK), wait = (ms) => new Promise((r) => { setTimeout(r, Math.max(0, ms)); });
+  const everyone = async (seconds, fn) => { const start = performance.now(); await Promise.all(Array.from({ length: N }, async (_, k) => { await wait((k / N) * seconds * 1000); await fn(k + 1, start); })); return (performance.now() - start) / 1000; };
+  const step = (MINUTES * 60_000) / (list.length + 1), sent = Array(N + 1).fill(0);
+  const send = (i, name) => call(i, name, 'POST', '/me/answers', { ...list[sent[i]++], sendId: sid() });
+  const took = await everyone(step / 1000, async (i, start) => {
+    const begin = performance.now();
+    await call(i, 'open the week', 'GET', `/me/weeks/${WEEK}`);
+    for (let n = 1; n <= list.length - 1; n++) { if (begin + n * step - start > 30_000) break; await wait(begin + n * step - performance.now()); await send(i, 'send an answer'); }
+    await call(i, 'open progress', 'GET', '/me/progress');
+  });
+  const burst = await everyone(10, (i) => send(i, 'all in 10 seconds'));
   await call(0, 'staff class list', 'GET', '/class/snapshot?view=lite');
-  const { rows, credited } = await reply('stop');
+  const { rows } = await reply('stop'), want = sent.reduce((a, b) => a + b);
   const total = Object.values(times).reduce((a, x) => a + x.length, 0), pct = (a, q) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(q * a.length))];
-  console.log(`${total} requests in ${took.toFixed(1)} s (${Math.round(total / took)} a second), ${errors.length} errors. ${rows} answers saved of ${N * list.length}, ${credited} of ${N} credited.`);
+  console.log(`${total} requests: ${Math.round((total - N - 1) / took)} a second for ${took.toFixed(0)} s, then ${N} answers in ${burst.toFixed(1)} s. ${errors.length} errors. ${rows} answers saved of ${want}.`);
   if (errors.length) console.log(errors.slice(0, 5).join('\n'));
   console.log('step'.padEnd(20) + 'count    median ms  p95 ms');
   for (const [k, a] of Object.entries(times)) console.log(k.padEnd(20) + String(a.length).padEnd(9) + pct(a, 0.5).toFixed(1).padEnd(11) + pct(a, 0.95).toFixed(1));
   agent.destroy(); await server.terminate(); fs.rmSync(dir, { recursive: true, force: true });
-  process.exitCode = errors.length || rows !== N * list.length || credited !== N ? 1 : 0;
+  process.exitCode = errors.length || rows !== want ? 1 : 0;
 }

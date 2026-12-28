@@ -69,7 +69,8 @@ for (const [name, make] of [['memory', async () => createMemoryDocStore()], ['sq
   });
 
   test(`a server that stops between the answer and the summary loses nothing: ${name}`, async () => {
-    const store = await make(), E = await engine({ store }), u = await E.user('u1'), it = ofKind('call', (x) => x.week === 1);
+    const store = await make(); delete store.writeAll; // a store that can only write one thing at a time
+    const E = await engine({ store }), u = await E.user('u1'), it = ofKind('call', (x) => x.week === 1);
     const put = store.put; let broken = true;
     store.put = async (c, ...a) => { if (broken && c === 'progress') throw new Error('stopped'); return put.call(store, c, ...a); };
     const id = sid(), wrong = response(it, 'before', true);
@@ -373,6 +374,35 @@ test('credit by hand: faculty only, with a reason, logged, and undone by going b
   assert.equal((await K.stu.get('/me/progress')).data.weeks[0].credited, false);
   const off = await K.fac.post(url, { week: 1, credited: null, reason: 'Checked again' }); assert.deepEqual([off.data.corrected, off.data.changes.length], [false, 3]);
   assert.equal((await K.store.find('creditfixes', {})).length, 3);
+  const log = (await K.store.find('accesslog', {})).filter((x) => x.action === 'correct credit'); assert.ok(log.some((x) => x.allowed && x.studentId === K.stu.id)); assert.ok(log.some((x) => !x.allowed), 'refused tries are logged too');
+});
+
+test('end to end: a student answers, the deadline passes, and the Canvas credit file shows 1 for that student', async () => {
+  const K = await klass(), other = await K.join('Riley Morgan');
+  const people = [['Ortiz, Maya', '500001', 'U1', 'maya1', K.stu.id], ['Morgan, Riley', '500002', 'U2', 'riley2', other.id]];
+  for (const [name, canvasId, sisUserId, sisLoginId, userId] of people) await K.store.put('roster', `${K.cls.id}:${sisLoginId}`, { classId: K.cls.id, name, canvasId, sisUserId, sisLoginId, section: '001', status: 'active', userId });
+  const csv = ['Student,ID,SIS User ID,SIS Login ID,Section,Studio practice week 1 (12345)', '    Points Possible,,,,,1', ...people.map((p) => `"${p[0]}",${p.slice(1, 4).join(',')},CAI3801-001,`)].join('\n');
+  const up = await K.fac.post('/canvas-files/gradebook', { text: csv, apply: true }); assert.equal(up.status, 200, up.text);
+  K.now = T('2027-01-17T23:40:00-05:00');
+  const send = async (c, b) => { const r = await c.post('/me/answers', { ...b, sendId: sid() }); assert.equal(r.status, 200, r.text); return r.data; };
+  for (const x of (await K.stu.get('/me/weeks/1')).data.items) for (const b of bodies(BY_ID[x.id].item, true)) await send(K.stu, b);
+  await send(K.stu, { itemId: 'w01-design', stage: 'only', response: written.design }); await send(K.stu, { itemId: 'w01-say', stage: 'only', response: written.say });
+  K.now = T('2027-01-18T00:10:00-05:00');
+  assert.equal((await send(K.stu, { itemId: 'w01-stretch', stage: 'before', response: written.own })).credited, true, 'inside the 15 minutes');
+  await send(other, { itemId: 'w01-say', stage: 'only', response: written.say });
+  assert.equal((await K.fac.post('/canvas-files/credit/preview', { week: 1 })).data.error, 'too_early');
+  K.now = T('2027-01-18T00:16:00-05:00');
+  const scores = async () => { const p = await K.fac.post('/canvas-files/credit/preview', { week: 1 }); assert.equal(p.status, 200, p.text); assert.deepEqual(p.data.problems, []); const f = await K.fac.post('/canvas-files/credit/file', { week: 1, stamp: p.data.stamp }); assert.equal(f.status, 200, f.text); return f.data.text.trim().split(/\r?\n/).slice(2).map((l) => [/"(.*?)"/.exec(l)[1], l.split(',').pop()]); };
+  assert.deepEqual(await scores(), [['Ortiz, Maya', '1'], ['Morgan, Riley', '0']]);
+  await K.fac.post(`/students/${other.id}/credit`, { week: 1, credited: true, reason: 'Campus network was down' });
+  assert.deepEqual(await scores(), [['Ortiz, Maya', '1'], ['Morgan, Riley', '1']]);
+});
+
+test('deleting an account takes its answers, progress and corrections with it', async () => {
+  const K = await klass(); await K.stu.post('/me/answers', { itemId: 'w01-say', stage: 'only', response: written.say, sendId: sid() });
+  await K.fac.post(`/students/${K.stu.id}/credit`, { week: 1, credited: true, reason: 'Testing this' });
+  const r = await K.fac.post(`/students/${K.stu.id}/delete`, { confirm: 'maya.ortiz@example.edu', email: 'maya.ortiz@example.edu' }); assert.equal(r.status, 200, r.text);
+  for (const c of ['answers', 'progress', 'creditfixes']) assert.equal((await K.store.find(c, {})).length, 0, c);
 });
 
 test('the key of an instructor\'s own question is not in the student\'s page', async () => {

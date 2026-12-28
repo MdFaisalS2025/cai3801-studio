@@ -32,6 +32,8 @@ function instrument(inner) {
     async get(c, id) { const v = await inner.get(c, id); if (hooks.afterGet) await hooks.afterGet(c, id); return v; },
     async put(c, id, d) { colls.add(c); if (hooks.put) await hooks.put(c, id, d); return inner.put(c, id, d); },
     async create(c, id, d) { colls.add(c); if (hooks.create) await hooks.create(c, id, d); return inner.create(c, id, d); },
+    async putIf(c, id, d, rev) { colls.add(c); if (hooks.put) await hooks.put(c, id, d); return inner.putIf(c, id, d, rev); },
+    async putMany(c, docs) { colls.add(c); return inner.putMany(c, docs); },
     del: (c, id) => inner.del(c, id),
     find: (c, w, o) => inner.find(c, w, o),
     close: () => inner.close(),

@@ -9,7 +9,7 @@ const rules = {
   "no-unused-vars": ["error", { args: "none", varsIgnorePattern: "^ABBR_STATE$", caughtErrors: "none", ignoreRestSiblings: true }],
 };
 module.exports = [
-  { ignores: ["**/node_modules/", "site/", "**/data/"] },
+  { ignores: ['.claude/**', "**/node_modules/", "site/", "**/data/"] },
   { linterOptions: { reportUnusedDisableDirectives: "off" } },
   { files: ["platform/backend/**/*.js", "platform/backend/**/*.mjs"], languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: node }, rules },
   { files: ["build-*.js", "sync-tutor.js", "core/*.js", "content/**/*.js", "grader/*.js", "tests/*.js"], languageOptions: { ecmaVersion: 2024, sourceType: "commonjs", globals: { ...node, ...names("__dirname __filename") } }, rules },

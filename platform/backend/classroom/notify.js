@@ -39,6 +39,8 @@ const T = {
     ? { title: `New reply: Week ${d.week} discussion`, body: `${d.from} replied to your post.` }
     : { title: `${d.from} answered you`, body: `Someone in your Week ${d.week} group read your post and had thoughts. Your move, ${first(u)}.` }),
   announce: (u, d) => ({ title: `From ${d.from}`, body: d.text }),
+  contactlist: (u, d) => ({ title: `Week ${d.week} contact list`, body: `${d.n} student${d.n === 1 ? '' : 's'} to check in with this week. The reasons are on the list.` }),
+  contactnudge: (u, d) => ({ title: `Week ${d.week} contact list`, body: 'Nothing is recorded yet this week. If you already wrote to people, tick them off.' }),
   appeal: (u, d) => ({ title: 'Review requested', body: `${d.from} asked for a full review of Week ${d.week}.` }),
   due: (u, d) => (u.notify?.tone === 'plain'
     ? { title: `Week ${d.week} is due tomorrow`, body: `${d.left} of 4 steps left.` }
@@ -51,6 +53,7 @@ const first = (u) => String(u.name || '').trim().split(/\s+/)[0] || 'there';
 // Push payloads stay generic: no grades, no other people's names.
 const PUSH_SAFE = { grades: (d) => ({ title: 'CAI 3801', body: `Week ${d.week} feedback is ready.` }), review: (d) => ({ title: 'CAI 3801', body: 'Your review request has an answer.' }),
   replies: (d) => ({ title: 'CAI 3801', body: `New reply in your Week ${d.week} discussion.` }), announce: () => ({ title: 'CAI 3801', body: 'New announcement from your instructor.' }),
+  contactlist: () => ({ title: 'CAI 3801', body: 'Your contact list for this week is ready.' }), // the Thursday reminder stays in the bell only
   appeal: () => ({ title: 'CAI 3801', body: 'A student asked for a full review.' }) };
 
 /** Runs fn over a list, at most n at a time. */

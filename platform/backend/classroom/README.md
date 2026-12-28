@@ -33,6 +33,10 @@ whose records these are, and writes a row to `accesslog` before it answers. If t
 Rows hold ids, never names. The same list opened again within 10 minutes adds to a count in `accessrepeats` instead of a new
 row. Opening one student's record always adds a row.
 
+With TA groups on, `caseload.js` makes each TA a weekly contact list from fixed rules, with no AI and no score. The hourly job
+adds a note on Monday and, if nothing is recorded, on Thursday. Contact notes are staff records: in the class export, not in a
+student's own download.
+
 ## Run it locally
 
 From `platform/backend`:
@@ -85,6 +89,7 @@ Things to tell students, also shown on the Account page:
 | `TURSO_CONCURRENCY` | 20 | Most database calls at once, for `libsql` |
 | `COURSE_TZ` | `America/New_York` | Time zone for weeks, due dates and reminders |
 | `CLASS_DB` | `./data/classroom.db` | SQLite or local libSQL file. Back it up. |
+| `CLASS_BANK_DIR` | off | Local use only: a folder of private week files (`week-01.json` to `week-14.json`), read at startup. Uploads in Class activities win over it |
 | `SITE_DIR` | `../../site` | Built site (`node build-site.js`) |
 | `LLM_PROVIDER` | none | Leave unset for the free setup (everyone uses their own key). Set `vertex-gemini` only if the course pays for a shared model that USF has approved; `openai-compatible` for Ollama on a laptop. Read "The course's own AI" in `BACKEND.md` first. |
 | `AI_CLASS_DAILY_TOKENS`, `AI_CLASS_TOTAL_TOKENS`, `AI_BURST_PER_MINUTE`, `AI_STAFF_DAILY`, `AI_CONCURRENCY`, `AI_QUEUE`, `AI_TIMEOUT_MS` | see `BACKEND.md` | Limits for the course's own AI |

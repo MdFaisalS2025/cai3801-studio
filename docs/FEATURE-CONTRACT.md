@@ -46,9 +46,9 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `answers` | `{userId}:{itemId}:{stage}:{attempt}` | v, week, comp, move, response, correct true/false/null, at, sendId. stage is `before`, `after` or `only` |
 | `progress` | `{userId}` | running summary rebuilt from `answers`: `{ items: {itemId: {...}}, weeks: {w: {judge, design, say, stretch, credited, at, startedAt}} }` |
 | `bank` | `{classId}:{itemId}` | v, kind, week, data |
-| `contactlists` | `{groupId}:w{n}` | list `[{userId, reasons, order, removed, note}]` |
-| `contacts` | id | userId, taId, week, contactedAt, repliedAt, action, outcome |
-| `marks`, `pulse` | `{userId}:{itemId}`, `{userId}:w{n}` | |
+| `contactlists` | `{groupId}:w{n}` | groupId, week, list `[{sisLoginId, userId, reasons: [{code, text}], order, added, removed: {reason, at}, snoozeUntil}]`, waiting `[{sisLoginId, userId}]` (qualified but did not fit). `userId` is null for a student with no account |
+| `contacts` | id | sisLoginId, userId, groupId, taId, week, contactedAt, how, repliedAt, outcome, note, originalNote. Contacts and list rows also keep updatedBy, updatedAt and changes `[{field, from, by, at}]` |
+| `marks`, `pulse` | `{userId}:{itemId}`, `{userId}:w{n}` | The contact list reads `pulse` as `{ classId, userId, week, help: true }` when a student asks for help |
 | `momententries` | `{momentId}:{userId}` | week, data |
 | `canvasdata` | `{classId}:{kind}` | imported column IDs, missing work, lab outcomes |
 | `packs`, `changes`, `doublemarks` | id | |
@@ -70,6 +70,7 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 - `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited: `{ credited }` at least.
 - `ctx.missingWork(classId)` returns `{ at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }` from the latest missing-work file. `userId` is null for a student who has not joined. Added by `canvas-files.js`.
 - `ctx.outcomeSnapshots(classId)` returns `[{ week, at, rows }]`, one saved copy of Learning Mastery for each week. Added by `canvas-files.js`.
+- Class activities (`moments.js`, rules in `core/moments-core.js`). `momentstate` `{classId}:wNN` holds `{ week, status, until, released, tas, results }`. One flag, `released`, decides whether any view may show an answer, reveal, debrief or class result. `ctx.momentPieces(userId)` returns what one student wrote in activities, `[{ week, kind, text, at }]`, for that student's own portfolio. `CLASS_BANK_DIR` names a folder of `week-NN.json` private files for local use.
 - `CLS.wrapHelp(fn)` on the page changes the Help text: `fn` gets the HTML and returns it.
 
 ## Week files

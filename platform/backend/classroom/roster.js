@@ -132,7 +132,7 @@ export function register(api, ctx) {
       importedAt: rows.map((r) => r.importedAt).sort().pop() || null, rosterOnly: !!req.cls.rosterOnly, active: on.length, claimed: on.length - waiting.length, waiting,
       links: { live: count('live'), none: count('none'), locked: count('locked'), expired: count('expired') },
       dropped: rows.filter((r) => r.status === 'dropped').map((r) => ({ login: r.sisLoginId, name: r.name, section: r.section, account: !!r.userId })),
-      unmatched: rows.length ? users.filter((u) => u.role === 'student' && !u.sisLoginId).map((u) => ({ id: u.id, name: u.name, email: u.email, section: u.section || null, maybe: waiting.find((r) => looksLike(u, { name: r.name, sisLoginId: r.login })) || null })) : [],
+      unmatched: rows.length ? users.filter((u) => u.role === 'student' && !u.sisLoginId).map((u) => ({ id: u.id, name: u.name, email: u.emailFreedAt ? null : u.email, freed: !!u.emailFreedAt, section: u.section || null, maybe: waiting.find((r) => looksLike(u, { name: r.name, sisLoginId: r.login })) || null })) : [],
     });
   });
 
@@ -195,10 +195,36 @@ export function register(api, ctx) {
       if (!r) throw new HttpError(404, 'not_found', 'No such student on the roster.');
       if (r.userId) throw new HttpError(409, 'taken', 'That student already has an account.');
       if (!u || u.role !== 'student' || u.sisLoginId) throw bad('That account is already matched.');
+      // An account whose email was freed gets the roster's email back, once faculty say whose account it is.
+      if (u.emailFreedAt) {
+        const email = emailOf(r.sisLoginId);
+        await claimEmail(email, u.id, 'That student\'s USF email is used by another account.');
+        await editUser(u.id, (v) => { v.email = email; v.disabled = false; delete v.emailFreedAt; });
+      }
       await store.put('roster', id, { ...r, userId: u.id });
       await followRoster(u.id, r);
       for (const t of await claimsOf(cid)) if (t.login === r.sisLoginId) await store.del('tokens', t.id);
       await ctx.linkMember(cid, r.sisLoginId, u.id);
+    });
+    dropSnap(cid);
+    res.json({ ok: true });
+  });
+  // Someone signed up with an email that is not theirs, so its owner can't use their personal link. This takes the email
+  // off that account and turns it off. Nothing they did is deleted, and matching the account later undoes it.
+  staffRoute('post', '/class/roster/free-email', { action: 'free email', student: async (req) => str(req.body?.userId, 40), ...faculty }, async (req, res) => {
+    const cid = req.user.classId;
+    await withLock('roster:' + cid, async () => {
+      const u = await store.get('users', req.student.id);
+      if (!u || u.role !== 'student') throw bad('Only a student account can be freed.');
+      if (u.sisLoginId || (await rosterOf(cid)).some((r) => r.userId === u.id)) throw new HttpError(409, 'matched', 'This account is matched to a student on the roster, so its email stays.');
+      if (u.emailFreedAt) return;
+      if (norm(req.body?.confirm) !== norm(u.email)) throw bad('The account changed. Reload the page and check the email again.');
+      const old = u.email;
+      await editUser(u.id, (v) => { v.email = `freed-${v.id}@invalid`; v.emailFreedAt = nowIso(); v.disabled = true; });
+      for (const x of await store.find('sessions', { userId: u.id })) await store.del('sessions', x.id);
+      for (const t of await store.find('tokens', { classId: cid })) if (t.userId === u.id) await store.del('tokens', t.id);
+      if (await store.get('resetreq', u.id)) await store.del('resetreq', u.id);
+      await releaseEmail(old, u.id); // last, so the email is never free while the account still has it
     });
     dropSnap(cid);
     res.json({ ok: true });
@@ -227,6 +253,7 @@ export function register(api, ctx) {
       const r = await store.get('roster', id);
       if (!r || r.status !== 'dropped' || r.userId) throw bad('Only a dropped student with no account can be removed here.');
       await forget(cid, login);
+      await ctx.eraseContacts({ classId: cid, id: null, sisLoginId: login });
       await ctx.dropMember(cid, login); await store.del('roster', id);
     });
     res.json({ ok: true });
@@ -302,7 +329,7 @@ export function register(api, ctx) {
       return withLock('roster:' + t.classId, async () => {
         const { r } = await openClaim(id);
         const user = { id: newId('usr'), email: emailOf(t.login), name: r.name, role: 'student', classId: t.classId, section: r.section, sisLoginId: t.login, pw, createdAt: at, consentAt: at, promptConsent: req.body?.promptConsent === true, promptConsentAt: at }; // prompts are not saved unless they say so
-        await claimEmail(user.email, user.id, 'Your USF email already has an account here. Ask your instructor to match it to the roster.');
+        await claimEmail(user.email, user.id, 'Your USF email already has an account here. Ask your instructor to match it to you, or to free the email if that account is not yours.');
         if (!await store.create('tokenuse', id, { at, exp: t.exp })) { await releaseEmail(user.email, user.id); throw DEAD(); }
         try {
           await store.put('users', user.id, user);

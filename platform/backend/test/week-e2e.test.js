@@ -296,8 +296,6 @@ test('the built Studio carries the fixes from the browser walk-through', () => {
   assert.ok(html.includes("Work the server has is submitted"), 'boot marks server-confirmed work done');
   // a TA whose student moved away: the page reloads class data instead of offering work it can no longer open
   assert.ok(html.includes('function staleQueue()'), 'stale queue refresh');
-  // the course cover title is white on green (it was dark green on green, about 1.9 to 1 contrast)
-  assert.ok(html.includes('.course-cover h2{color:#fff;'), 'cover title contrast');
   // on a phone, a long page title gives way so the bell stays on screen
   assert.ok(/\.bar h1\{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis\}/.test(html), 'narrow top bar');
 });

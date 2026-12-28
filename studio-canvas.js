@@ -24,6 +24,8 @@ if(window.CLS&&CLS.features.gradebook==="canvas")(function(){
   ST.handed=ST.handed||{};
   /* work the Studio had when the class moved to Canvas, but never graded, is still to be handed in there */
   if(student)(SRV.grades||[]).forEach(g=>{if(g.status!=="released"&&!ST.handed[g.key])delete ST.done[g.key];});
+  /* changes written but never submitted before the move are the draft to hand in */
+  if(student)for(const [id,d] of Object.entries(ST.rev||{}))if(isWork(id)&&!isRel(id)){ST.reflect[id]=d.txt;(ST.gev=ST.gev||{})[id]=d.gev;(ST.aiuse=ST.aiuse||{})[id]=d.aiuse;delete ST.rev[id];}
 
   /* ---- menus and pages that belong to grading here ---- */
   const oldGrades=student&&released().length>0;
@@ -77,7 +79,7 @@ if(window.CLS&&CLS.features.gradebook==="canvas")(function(){
     return {week:w,title:actSet(id).title||a[2],name:me.name,section:me.section||"",date:today(),aiuse:d.aiuse,text:composeSubmission(id),lab:labRecord(w)};}
   function setHanded(id,on){const had=!!ST.done[id];if(on){ST.handed[id]=new Date().toISOString();ST.done[id]=true;if(!had){logEvent("completed",id,weekOfId(id));toast(`Marked as handed in. +${actXP(id)} XP`);}}else{delete ST.handed[id];delete ST.done[id];toast("Marked as not handed in");}save();}
   const fileName=w=>`CAI3801_Week${String(w).padStart(2,"0")}_${me.name.trim().replace(/[^\p{L}\p{N}]+/gu,"_").replace(/^_|_$/g,"")}.html`;
-  document.addEventListener("input",e=>{const b=document.querySelector("[data-cvsave]");if(!b||!e.target.closest(".panel")||!e.target.matches('#txt,#gev,input[name="aiuse"]'))return;clearTimeout(keep.t);keep.t=setTimeout(()=>{if(b.isConnected)keep(b.dataset.cvsave);},700);});
+  document.addEventListener("input",e=>{const b=document.querySelector("[data-cvsave]");if(!b||!e.target.closest(".panel")||!e.target.matches('#txt,#gev,input[name="aiuse"]'))return;/* UX.flush saves it at once when the page closes or redraws */UX.keep=()=>{if(b.isConnected)keep(b.dataset.cvsave);};clearTimeout(UX.dt);UX.dt=setTimeout(()=>{UX.dt=null;UX.keep&&UX.keep();},700);});
   document.addEventListener("click",async e=>{const say=t=>{const m=$("#cvmsg");if(m)m.textContent=t;};
     const s=e.target.closest("[data-cvsave]");if(s){keep(s.dataset.cvsave);say("Draft saved.");return;}
     const c=e.target.closest("[data-cvcopy]");if(c){const o=workFor(c.dataset.cvcopy);if(!o)return;const t=cvText(o),box=$("#cvcopy");

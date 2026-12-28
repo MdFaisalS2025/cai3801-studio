@@ -165,8 +165,8 @@ function portfolioHTML(){const P=portVals();
 function portText(){const P=portVals();return ["Evidence portfolio",...PORT_FIELDS.map(([k,l])=>`${l}: ${String(P[k]||"").trim()}`),...portEvidence().map(e=>`\n${e.t} (Week ${e.w})\n${e.note||"Not completed."}`)].join("\n");}
 function portAdd(){const P=ST.port=Object.assign({},portVals()),miss=PORT_FIELDS.find(([k])=>!String(P[k]||"").trim());
   if(miss){toast("Still to fill in: "+miss[1]+".");const el=document.getElementById("port-"+miss[0]);if(el)el.focus();return;}
-  const id="w14-build",box=document.getElementById("txt"),cur=box?box.value:((ST.reflect||{})[id]||""),t=portText();ST.reflect=ST.reflect||{};
-  ST.reflect[id]=P.last&&cur.includes(P.last)?cur.replace(P.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;P.last=t;save();render();
+  const id="w14-build",box=document.getElementById("txt"),cur=box?box.value:draftOf(id).txt,t=portText();UX.flush();
+  const txt=P.last&&cur.includes(P.last)?cur.replace(P.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;P.last=t;keepDraft(id,{txt});render();
   const el=document.getElementById("txt");if(el){el.focus();el.scrollIntoView({block:"nearest"});}toast("Added to your submission. Read it through, then submit.");}
 /* the finished exercise as plain text, for the week's assignment box */
 function lsPackNote(it,st){const f=st.log[0],l=st.log[st.log.length-1];return `Before. I gave it: ${lsPackNames(it,f)}. It said: "${lsPackReply(it,f).say}"\nAfter. I gave it: ${lsPackNames(it,l)}. It said: "${lsPackReply(it,l).say}"\nNo policy in force (Chairs). I chose: ${it.stress.o[st.s2]}.\nWhat I changed and why: ${st.text}`;}
@@ -246,8 +246,8 @@ function lsAct(key,act,arg){const it=lsItemAt(key);if(!it)return;const st=lsSt(k
     st.log=[...(st.log||[]),sel];if(st.log.length>12)st.log.splice(1,1);st.tries=(st.tries||0)+1;st.good=!!lsPackReply(it,sel).ok;}
   else if(act==="stress"){if(!st.good||st.s2===it.stress.a||(st.s2n||0)>=LTRIES)return;st.s2=+arg;st.s2n=(st.s2n||0)+1;}
   else if(act==="packdone"){if(!st.good||st.s2==null)return;const el=document.getElementById("lp-"+key);const t=(el?el.value:st.text||"").trim();if(t.split(/\s+/).filter(Boolean).length<8){toast("Explain it in at least a full sentence (8 words or more).");return;}st.text=t;st.done=true;st.ok=lsGrade(it,st);}
-  else if(act==="use"){const w=lsWeekOf(key),id=LV(w).acts[2][0],note=lsNote(it,st);ST.reflect=ST.reflect||{};const cur=ST.reflect[id]||"";
-    if(!cur.includes(note))ST.reflect[id]=(cur?cur+"\n\n":"")+note;ST.opened=ST.opened||{};ST.opened[w]=id;save();go("week",{week:w});toast("Added to your assignment. "+(it.next||"Now write the reply to Legal."));return;}
+  else if(act==="use"){const w=lsWeekOf(key),id=LV(w).acts[2][0],note=lsNote(it,st),cur=draftOf(id).txt;
+    if(!cur.includes(note))keepDraft(id,{txt:(cur?cur+"\n\n":"")+note});ST.opened=ST.opened||{};ST.opened[w]=id;save();go("week",{week:w});toast("Added to your assignment. "+(it.next||"Now write the reply to Legal."));return;}
   else if(act==="sort"){if(st.sortDone)return;if(Object.keys(st.sel||{}).length<it.cases.length){toast("Decide all eight orders first.");return;}
     st.tries=(st.tries||0)+1;st.sortOk=it.cases.every((c,i)=>st.sel[i]===c[2]);if(st.sortOk||st.tries>=LTRIES)st.sortDone=true;}
   else if(act==="count"){if(st.numDone||(it.k==="eval"&&!st.sortDone))return;const N=it.k==="eval"?lsEvalNums(it):lsLedgerNums(it);if(N.some((x,i)=>lsNum((st.num||{})[i])==null)){toast("Fill in every number first.");return;}
@@ -301,11 +301,11 @@ function vReview(){const keys=lsReviewKeys(null);
 function backLink(w){if(!w||!LV(w))return "";return `<p class="fromwk"><span class="tiny soft">From Week ${w}</span> <button class="link small" data-go='{"view":"week","week":${w}}'>${esc(LV(w).t)}: reading and practice set</button></p>`;}
 
 /* the tools say which week they belong to, and can save to the library */
-{const lede=(h,w)=>h.replace(/(<p class="soft lede">[\s\S]*?<\/p>)/,m=>m+backLink(w));
+{const lede=(h,w)=>swap(h,/<h2>[^<]*<\/h2>(<p class="soft lede">[\s\S]*?<\/p>)?/,m=>m+backLink(w));
  const _vp=vPrompt;vPrompt=function(){const P=ST.prompt||{};const t=PROMPT_TASKS.find(x=>x.id===(P.cur||"caption"));
-   return lede(_vp(),t&&t.week).replace(/(<textarea id="ptext"[\s\S]*?<\/textarea>)/,m=>m+'<button class="link small libsv" data-libsave="promptlab">Save this prompt to my library</button>');};
+   return swap(lede(_vp(),t&&t.week),/(<textarea id="ptext"[\s\S]*?<\/textarea>)/,m=>m+'<button class="link small libsv" data-libsave="promptlab">Save this prompt to my library</button>');};
  const _vb=vBuild;vBuild=function(){const b=ST.build||{};const p=PROJECTS.find(x=>x.id===(b.cur||"discount"));
-   return lede(_vb(),p&&p.week).replace(/(<textarea id="bprompt"[\s\S]*?<\/textarea>)/,m=>m+'<button class="link small libsv" data-libsave="builder">Save this prompt to my library</button>');};
+   return swap(lede(_vb(),p&&p.week),/(<textarea id="bprompt"[\s\S]*?<\/textarea>)/,m=>m+'<button class="link small libsv" data-libsave="builder">Save this prompt to my library</button>');};
  const _vt=vTrainer;vTrainer=function(){const T=ST.trainer||{};const t=TRAINERS.find(x=>x.id===(T.cur||"reconcile"));return lede(_vt(),t&&t.week);};}
 /* clicks and typing for practice sets and the library */
 document.addEventListener("click",e=>{
@@ -343,13 +343,12 @@ document.addEventListener("input",e=>{const pf=e.target.closest&&e.target.closes
 /* My activity shows the review queue and links to it */
 {const _ma=vMyActivity;vMyActivity=function(){const n=lsReviewKeys(null).length,saved=libMine().length;
   const card=`<section class="card"><h3>Practice and prompts</h3><p class="small">${n?`<b>${n} missed item${n>1?"s":""}</b> waiting for review. Getting them right later is how they stick.`:"Nothing waiting for review."} ${saved?`${saved} prompt${saved>1?"s":""} in your library.`:""}</p><div class="row">${n?`<button class="btn sm" data-v="review">Review what you missed</button>`:""}<button class="btn sm alt" data-v="library">Open the Prompt library</button></div></section>`;
-  return _ma().replace('<section class="card"><h3>All weeks</h3>',m=>card+m);};}
+  return swap(_ma(),'<section class="card"><h3>All weeks</h3>',m=>card+m);};}
 
 /* The week page opens with this week's brief: the story that ties the four steps together. */
 function missionHTML(w){const m=MISSIONS[w];if(!m)return "";
   return `<section class="mission" aria-label="This week's brief"><div class="mhead"><span class="mfrom"><b>${esc(MISSION_FROM.name)}</b> · ${esc(MISSION_FROM.role)}</span><span class="mcase">Case file ${w} of 14</span></div>
    <p class="mmsg">“${esc(m.msg)}”</p><p class="small"><b>Your job this week:</b> ${esc(m.task)} Read, practice, then do it in Apply.</p><p class="tiny soft">${esc(MISSION_FROM.note)}</p></section>`;}
-{const _vw=vWeek;vWeek=function(){const w=ST.week||NOW;return _vw().replace('<section><h3 style="font-size:18px;margin-bottom:6px">This week\'s 4 steps',m=>missionHTML(w)+m);};}
 
 /* the demo: move saved practice answers once (the class does this in studio-server.js, after its state loads) */
 if(!window.CAI_BOOT&&lsMigrate(ST,[]))save();

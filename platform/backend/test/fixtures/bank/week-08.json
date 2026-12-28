@@ -1,0 +1,69 @@
+{
+ "week": 8,
+ "entries": [
+  {
+   "id": "w08-contest",
+   "v": 1,
+   "kind": "contest",
+   "week": 8,
+   "data": {
+    "title": "Mug forecast",
+    "intro": "Forecast three months.",
+    "madeUp": true,
+    "unit": "mugs",
+    "metric": "mae",
+    "train": [
+     {
+      "period": "M1",
+      "value": 10
+     },
+     {
+      "period": "M2",
+      "value": 12
+     },
+     {
+      "period": "M3",
+      "value": 14
+     },
+     {
+      "period": "M4",
+      "value": 16
+     },
+     {
+      "period": "M5",
+      "value": 18
+     },
+     {
+      "period": "M6",
+      "value": 20
+     }
+    ],
+    "hiddenPeriods": [
+     "M7",
+     "M8",
+     "M9"
+    ],
+    "answers": [
+     72211,
+     72233,
+     72255
+    ],
+    "baseline": [
+     70101,
+     70102,
+     70103
+    ],
+    "baselineName": "Repeat the last month",
+    "tries": 2,
+    "rules": [
+     "Send three numbers."
+    ],
+    "debrief": "CANARY-contest-debrief",
+    "twist": "CANARY-contest-twist",
+    "staff": {
+     "note": "CANARY-staff-contest"
+    }
+   }
+  }
+ ]
+}

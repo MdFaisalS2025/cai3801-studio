@@ -5538,7 +5538,7 @@ if(SRV)(function(){
     const resets=S.resets||[],reports=S.reports||[];
     const grouped=!isFac&&!!(C.features&&C.features.groups);// with TA groups on, faculty change sections and send reset links
     const nHelp=resets.length+reports.length;
-    const TABS=[["students","Students",0],["invites","Invitations",0],["support","Support requests",nHelp],["data",isFac?"Exports and settings":"Exports",0]];
+    const TABS=[["students","Students",0],...(isFac?[["invites","Invitations",0]]:[]),["support","Support requests",nHelp],["data",isFac?"Exports and settings":"Exports",0]];
     const tab=TABS.some(x=>x[0]===ST.rtab)?ST.rtab:"students",on=k=>tab===k?"":"hidden";
     return `<div class="page"><h2>${esc(TITLES.roster)}</h2><p class="soft lede">${esc(C.name)} · ${esc(C.term)} · week ${C.now} of 14 · ${S.students.filter(s=>!s.disabled).length} students in ${secs.length} section${secs.length>1?"s":""}</p>
     ${isFac&&SRV.snapshot&&SRV.snapshot.oldOrder?`<section class="card" style="border-color:var(--gold)"><h3>This class has work from the Fall 2026 week order</h3><p class="small">The weeks now follow the Spring 2027 order, so a week number can mean a different assignment than it did. Work already handed in keeps its old title and grading lines. Start the new term as a new course, so the two don't mix.</p></section>`:""}
@@ -5546,14 +5546,14 @@ if(SRV)(function(){
     <div class="rpane" ${on("support")}>${nHelp?"":`<section class="card"><p>No open requests. Password resets and problem reports${isFac?"":" from your students"} show up here.</p></section>`}
     ${resets.length?`<section class="card" style="border-color:var(--gold)"><h3>Password reset requests (${resets.length})</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Email</th><th>Section</th><th>Asked</th><th aria-label="Actions"></th></tr>${resets.map(r=>`<tr><td>${esc(r.name)}</td><td class="small">${esc(r.email)}</td><td>${esc(r.section||"–")}</td><td class="small">${esc(new Date(r.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}</td><td class="n"><button class="btn sm" data-rreset="${esc(r.userId)}">Create reset link</button></td></tr>`).join("")}</table></div><p class="tiny soft">Send the link privately (USF email or a Canvas message). It works once and lasts 48 hours.</p><div id="rout2"></div></section>`:""}
     ${reports.length?`<section class="card"><h3>Problem reports (${reports.length})</h3><ul class="small" style="padding-left:18px">${reports.map(r=>`<li style="margin-bottom:8px"><b>${esc(r.name)}</b> <span class="soft">(${esc(r.role)}, ${esc(r.view||"")}, ${esc(String(r.at).slice(0,10))})</span><br>${esc(r.text)} <button class="link small" data-repdone="${esc(r.id)}">Mark fixed</button></li>`).join("")}</ul></section>`:""}</div>
-    <div class="rpane" ${on("invites")}><section class="card"><h3>Class code</h3><p style="font:700 32px/1 var(--mono,monospace);letter-spacing:.08em;margin:6px 0">${esc(C.joinCode)}</p>
+    ${isFac?`<div class="rpane" ${on("invites")}><section class="card"><h3>Class code</h3><p style="font:700 32px/1 var(--mono,monospace);letter-spacing:.08em;margin:6px 0">${esc(C.joinCode)}</p>
       <p class="small">${C.rosterOnly?"<b>Off:</b> only students on the Canvas roster can sign up, with their personal link.":C.joinOpen?"Open: students can join with this code.":"<b>Closed:</b> nobody can join right now."}</p>
       <div class="row"><button class="btn sm" data-rcopy>Copy invite message</button>${isFac?`<button class="btn sm alt" data-rset='{"joinOpen":${!C.joinOpen}}'>${C.joinOpen?"Close joining":"Open joining"}</button><button class="btn sm alt" data-rset='{"newCode":true}'>New code</button>`:""}</div>
       <textarea id="rinvite" aria-label="Student invitation message" class="small" rows="3" readonly style="width:100%;margin-top:10px">${esc(invite)}</textarea>
       <p class="tiny soft">Post this in Canvas or email it. Each student makes their own account. Close joining after week 2.</p></section>
     ${isFac?`<section class="card"><h3>Teaching team</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Role</th><th>Email</th><th>Sections</th></tr>${S.staff.map(s=>`<tr><td>${esc(s.name)}${s.disabled?" (off)":""}</td><td>${s.role==="faculty"?"Faculty":"TA"}</td><td class="small">${esc(s.email)}</td><td>${s.role==="ta"?`<fieldset class="tascope"><legend class="sr-only">Sections for ${esc(s.name)}</legend><label class="small" style="margin-right:8px"><input type="checkbox" data-taall="${esc(s.id)}" ${s.allSections?"checked":""}> All sections</label>${secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-tasec="${esc(s.id)}" value="${esc(x)}" ${s.allSections?"disabled":""} ${!s.allSections&&(s.sections||[]).includes(x)?"checked":""}> ${esc(x)}</label>`).join("")}${!s.allSections&&!(s.sections||[]).length?'<span class="tiny" style="color:var(--bad,#b3342a)">No sections: this TA sees no students.</span>':""}</fieldset>`:'<span class="soft small">All</span>'}</td></tr>`).join("")}</table></div>
       <fieldset class="tascope" style="margin-top:12px"><legend class="small"><b>New TA invite: which students can they see?</b></legend><label class="small" style="margin-right:8px"><input type="checkbox" id="rtaall"> All sections</label>${secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-rtasec value="${esc(x)}"> ${esc(x)}</label>`).join("")}</fieldset>
-      <div class="row"><button class="btn sm" data-rta>Create TA invite link</button><span class="tiny soft">Send it privately. It works once and expires in 7 days.</span></div><div id="rtaout"></div><div id="rtapending" aria-live="polite"></div></section>`:""}</div>
+      <div class="row"><button class="btn sm" data-rta>Create TA invite link</button><span class="tiny soft">Send it privately. It works once and expires in 7 days.</span></div><div id="rtaout"></div><div id="rtapending" aria-live="polite"></div></section>`:""}</div>`:""}
     <div class="rpane" ${on("data")}><section class="card"><h3>Grades and data</h3><p class="small">${CV?"This class grades in Canvas. The export has participation totals and any scores released here before.":"Export released scores as a CSV, then import it into the Canvas gradebook."}</p><div class="row"><a class="btn sm" href="/api/c/class/export.csv" download>Export grades (CSV)</a>${isFac&&CV?`<button class="btn sm alt" data-v="canvasfiles">Canvas files</button>`:""}${isFac&&!CV?`<a class="btn sm alt" href="/api/c/class/export-canvas.csv" download title="Matches students on SIS Login ID (the part of their email before the @). Check Canvas's preview before importing.">Canvas import file</a>`:""}${isFac?`<a class="btn sm alt" href="/api/c/class/export.json" download>Export class records (JSON)</a>`:""}<button class="btn sm alt" data-srefresh>Refresh</button></div>
       <p class="tiny soft">Class data updated ${new Date(snapAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. Pages refresh it every minute or two.</p>
       ${isFac?`<h3 style="margin-top:14px">Sections and dates</h3>${SRV.ai?`<label class="small">Course AI requests per student per day <input type="number" id="rlimit" min="0" max="1000" value="${C.aiDailyLimit}" style="width:90px"></label><br>`:`<p class="tiny soft">Where AI comes from, and what else this class uses, is in <button class="link small" data-v="classset">Class settings</button>. A daily limit shows here when the class uses the course's own AI.</p>`}
@@ -6048,6 +6048,586 @@ if(SRV)(function(){
   vTaHome=withStatQueue(vTaHome);vFacHome=withStatQueue(vFacHome);vCalib=withStatQueue(vCalib);
 })();
 
+const MOMENTS=(()=>{const module={exports:{}};
+// The rules behind the 14 class activities: scoring, votes, the contest, the bargaining simulator, the approver,
+// the scripted analyst and the scripted client. One source: the Studio page and the classroom server both run this file.
+// Everything here is a plain function. Anything random takes a seed, so the same input gives the same result.
+
+/* ---------- small helpers ---------- */
+function rngOf(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+/** A 32-bit number from any text, so a seed can come from an id. */
+function hashText(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const inRange = (v, lo, hi, def) => { const n = v === null || v === '' || typeof v === 'boolean' ? NaN : Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def; };
+const clampInt = (v, lo, hi, def) => Math.round(inRange(v, lo, hi, def));
+const wordsIn = (s) => (String(s || '').trim().match(/\S+/g) || []).length;
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const isText = (v, max = 4000) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const textList = (v) => (Array.isArray(v) ? v : [v]).filter((x) => isText(x));
+/** Lower case, plain quotes, no accents, single spaces: what every pattern below is matched against. */
+const plain = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim().slice(0, 1200);
+/** True if a word or phrase appears whole: "vp" matches "my VP", not "mvp". */
+function hasPhrase(text, phrase) {
+  const p = plain(phrase); if (!p) return false;
+  return new RegExp(`(?:^|[^a-z0-9])${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`).test(plain(text));
+}
+/** Sentences in a short text. A period inside a number or a short form does not end one. */
+function sentenceCount(text) {
+  const t = String(text || '').replace(/(\d)\.(\d)/g, '$1$2').replace(/\b(?:e\.g|i\.e|vs|Dr|Mr|Ms|Mrs|approx|U\.S)\./gi, (m) => m.replace(/\./g, ''));
+  return t.split(/[.!?]+["')\]]*(?=\s|$)/).filter((s) => /[A-Za-z0-9]/.test(s)).length;
+}
+
+/* ---------- the 14 activities ---------- */
+const TYPES = ['flaws', 'vote', 'contest', 'brief', 'teach', 'bot', 'portfolio', 'call', 'tournament'];
+const A = (week, type, title, minutes, steps, online, backup) => ({ week, type, title, minutes, steps, online, backup });
+/** Used when a week's content file has no activity yet. The content file wins. */
+const ACTIVITIES = [
+  A(1, 'call', 'Your first call for Dana', 20, ['Read the situation alone.', 'Decide before you see the AI.', 'Look at the AI answer and decide again.'], 'Do it alone. Write one line on why you kept or changed your call.', 'Read the situation aloud and vote by show of hands, twice.'),
+  A(2, 'flaws', 'Spot the errors', 20, ['Read the AI answer alone for 5 minutes.', 'Tag each error and say why it is wrong.', 'Rank the worst three with a neighbor.'], 'Do the tagging alone, then read the debrief.', 'Hand out the answer on paper.'),
+  A(3, 'vote', 'Prompt battle', 25, ['Read the prompts.', 'Vote for the one you would use.', 'See the replies after the vote closes.'], 'Vote, then read what each prompt did.', 'Show the prompts and count hands.'),
+  A(4, 'vote', 'Blind model comparison', 20, ['One prompt, several answers, no names.', 'Vote for the answer you would use.', 'Read the notes after the vote closes.'], 'Vote, then read the notes.', 'Print the answers with letters only.'),
+  A(5, 'vote', 'Chart makeover', 25, ['Look at the weak chart. Name its biggest problem.', 'Compare the rebuilt versions.', 'Vote for the one Dana can act on.'], 'Vote, then rebuild the weak chart yourself.', 'Show the charts and count hands.'),
+  A(6, 'teach', 'Teach the confused analyst', 25, ['Riley read the numbers wrong. Find out where.', 'Ask and explain until Riley has it right.', 'Write three sentences Riley could reuse.'], 'The talk stays on your device. Only your three sentences are sent.', 'Play Riley in pairs. Swap after 5 minutes.'),
+  A(7, 'flaws', 'Flawed diagnosis', 25, ['Read the memo.', 'Tag the errors. Some memos may be clean.', 'Say why each one is wrong and how to fix it.'], 'Do it alone, then read the debrief.', 'Hand out the memo on paper.'),
+  A(8, 'contest', 'Forecast contest', 25, ['Study the history. The next months are hidden.', 'Enter a forecast and say how you made it.', 'Beat the simple guess. You have a few tries.'], 'Same contest, same number of tries.', 'Write forecasts on paper. Staff read out the answers.'),
+  A(9, 'brief', 'Ten minutes with Dana', 30, ['Ask Dana what you need to know.', 'Answer her objections.', 'Write a brief: decision first.'], 'Do the meeting alone, then write the brief.', 'Brief a partner who plays Dana.'),
+  A(10, 'tournament', 'Send your agent to bargain', 30, ['Set up a buying agent.', 'Test it against the house agents.', 'Enter it in your group\'s tournament.'], 'Enter before it closes. Results come after the run.', 'Bargain on paper in pairs with the same limits.'),
+  A(11, 'vote', 'Which answer cost more?', 25, ['Read two answers to one task.', 'Vote for the one that cost more.', 'See the costs, then your tournament result.'], 'Vote, then read the costs.', 'Show both answers and count hands.'),
+  A(12, 'bot', 'Hack the approver', 30, ['Talk the approver into breaking its own rule.', 'Notice what worked.', 'Write the control that would have stopped you.'], 'Same activity. The chat stays on your device.', 'Staff play the approver from the script.'),
+  A(13, 'portfolio', 'Pick four, defend one', 30, ['Read back what you wrote this term.', 'Pick one piece for each skill.', 'Rehearse your final brief with a partner.'], 'Pick alone and rehearse aloud.', 'Bring printed work.'),
+  A(14, 'brief', 'Two minutes, one vote', 40, ['Give your final recommendation.', 'Take two hard questions.', 'Write the version you would send.'], 'Say it aloud, then write the version you would send.', 'Brief a partner who plays the board chair.'),
+];
+const PART = { brief: 'brief', teach: 'teach', call: 'call', bot: 'control', portfolio: 'portfolio' };
+
+/** One week's activity: the content file's fields over the defaults, with bad fields ignored. */
+function resolveMoment(week, moves) {
+  const def = ACTIVITIES[clampInt(week, 1, 14, 1) - 1], m = isObj(moves) && isObj(moves.moment) ? moves.moment : {};
+  let type = TYPES.includes(m.type) ? m.type : def.type;
+  const data = isObj(m.data) ? m.data : {};
+  // The content files call the bargaining week a "brief" or a "bot". Its house agents give it away.
+  if (Array.isArray(data.house) || (type === 'bot' && def.type === 'tournament')) type = 'tournament';
+  const same = type === def.type, steps = textList(m.steps || []);
+  return {
+    week: def.week, type, title: isText(m.title, 200) ? m.title.trim() : def.title, minutes: clampInt(m.minutes, 1, 75, def.minutes),
+    steps: steps.length ? steps : same ? def.steps : [], online: isText(m.online) ? m.online : same ? def.online : '', backup: isText(m.backup) ? m.backup : same ? def.backup : '', data,
+    boss: isObj(moves) && isObj(moves.boss) ? moves.boss : null,
+  };
+}
+
+/* ---------- finding planted errors ---------- */
+/** What a student may see of a planted-error text: no key. */
+function publicFlaws(d) {
+  return { title: String(d.title || ''), intro: String(d.intro || ''), source: String(d.source || ''), label: String(d.label || ''), segments: d.segments.map((s) => ({ id: s.id, text: s.text })), checklist: textList(d.checklist || []) };
+}
+/** "Right" is more than half of the errors with at most one false alarm. On a clean text, only "it is clean" is right. */
+function scoreFlaws(segments, tags) {
+  const ids = new Set(segments.map((s) => s.id)), tagged = new Set((tags || []).map((t) => (isObj(t) ? t.id : t)).filter((id) => ids.has(id)));
+  const bad = segments.filter((s) => s.flaw), hits = bad.filter((s) => tagged.has(s.id)).map((s) => s.id), missed = bad.filter((s) => !tagged.has(s.id)).map((s) => s.id);
+  const falseAlarms = [...tagged].filter((id) => !bad.some((s) => s.id === id)), clean = bad.length === 0;
+  return { total: bad.length, hits, missed, falseAlarms, clean, right: clean ? tagged.size === 0 : hits.length * 2 > bad.length && falseAlarms.length <= 1 };
+}
+/** Checks one submission. Returns { tags, why } or { error }. */
+function cleanTags(segments, body) {
+  const ids = new Set(segments.map((s) => s.id)), seen = new Set(), tags = [];
+  for (const t of Array.isArray(body?.tags) ? body.tags.slice(0, 60) : []) {
+    if (!isObj(t) || !ids.has(t.id) || seen.has(t.id)) continue;
+    const why = String(t.why || '').trim().slice(0, 500), fix = String(t.fix || '').trim().slice(0, 500);
+    if (wordsIn(why) < 3) return { error: 'Say why each flagged line is wrong, in at least three words.' };
+    if (wordsIn(fix) < 2) return { error: 'Say how to fix each flagged line, in at least two words.' };
+    seen.add(t.id); tags.push({ id: t.id, why, fix });
+  }
+  const why = String(body?.why || '').trim().slice(0, 500);
+  if (!tags.length && (body?.clean !== true || wordsIn(why) < 5)) return { error: 'Flag at least one line, or say it is clean and give your reason in five words or more.' };
+  return { tags, why: tags.length ? '' : why };
+}
+
+/* ---------- blind vote ---------- */
+/** What is still missing from a vote, in words for staff. An empty list means it is ready for students. */
+function voteMissing(d) {
+  const out = [];
+  if (d.outputs && d.outputs !== 'ready') out.push('The saved AI outputs have not been added.');
+  if (d.pending) out.push('The vote is marked as not ready.');
+  for (const o of d.options) {
+    const name = `Option ${String(o.id).toUpperCase()}`;
+    if (o.pending || !isText(o.text, 6000)) out.push(`${name} needs its text.`);
+    if (o.revealPending) out.push(`${name} needs its reveal.`);
+  }
+  return out;
+}
+/** Counts a closed vote. Nothing for fewer than minCell voters. Options under minOption votes are combined. When even
+ *  the combined count is under minOption, counts are rounded down to a five, so nobody can work out the small group. */
+function tallyVotes(options, votes, { minCell = 10, minOption = 5 } = {}) {
+  const ids = options.map((o) => o.id), n = Object.fromEntries(ids.map((id) => [id, 0]));
+  let total = 0; for (const v of votes) if (own(n, v)) { n[v] += 1; total += 1; }
+  if (total < minCell) return { ready: false, need: minCell };
+  const rows = ids.filter((id) => n[id] >= minOption).map((id) => ({ id, n: n[id] })), small = ids.filter((id) => n[id] < minOption), sum = small.reduce((a, id) => a + n[id], 0);
+  if (!small.length) return { ready: true, voters: total, rows };
+  if (sum >= minOption) return { ready: true, voters: total, rows: [...rows, { id: 'other', of: small, n: sum }] };
+  const five = (x) => Math.floor(x / 5) * 5;
+  return { ready: true, voters: five(total), about: true, rows: [...rows.map((r) => ({ ...r, n: five(r.n) })), { id: 'other', of: small, n: null }] };
+}
+/** How many of N people, without showing a group under minOption on either side. */
+function safeShare(k, N, minOption = 5) {
+  if (k < minOption) return { pct: null, label: `under ${minOption} people` };
+  if (N - k < minOption) return { pct: null, label: 'almost everyone' };
+  const pct = Math.round((k / N) * 20) * 5;
+  return { pct, label: `about ${pct}%` };
+}
+
+/* ---------- forecast contest ---------- */
+/** Numbers typed or pasted from a sheet. "1,200" is one number; "1200, 1350" is two. */
+function parseNumbers(text) {
+  return String(text || '').replace(/[$\u00a3\u20ac]/g, '').replace(/(^|[^\d.,])(\d{1,3}(?:,\d{3})+)(?!\d)/g, (m, a, b) => a + b.replace(/,/g, '')).split(/[\s;,|]+/).filter(Boolean).map(Number);
+}
+/** Mean absolute error: the average miss. Chosen over MAPE because MAPE divides by the actual value, so one
+ *  quiet month can swamp the score and guessing low is rewarded. The result is in the unit Dana reads. */
+function mae(actual, guess) { return actual.reduce((a, v, i) => a + Math.abs(v - guess[i]), 0) / actual.length; }
+const round3 = (v) => (v === 0 ? 0 : Number(v.toPrecision(3)));
+const CONTEST_BANDS = [[0.6, 'Well ahead of the simple guess'], [0.95, 'Ahead of the simple guess'], [1.05, 'About the same as the simple guess'], [Infinity, 'Behind the simple guess']];
+function scoreContest({ answers, baseline }, values) {
+  const err = mae(answers, values), base = mae(answers, baseline), ratio = base > 0 ? err / base : err === 0 ? 1 : Infinity;
+  return { error: round3(err), baseline: round3(base), ahead: ratio < 0.95, band: CONTEST_BANDS.find(([max]) => ratio <= max)[1] };
+}
+function cleanForecast(values, n) {
+  if (!Array.isArray(values) || values.length !== n) return { error: `Enter ${n} numbers, one for each hidden period.` };
+  const v = values.map((x) => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() ? Number(x) : NaN));
+  if (v.some((x) => !Number.isFinite(x) || Math.abs(x) > 1e12)) return { error: 'Every forecast must be a number.' };
+  return { values: v };
+}
+const contestPeriods = (d) => { const n = d.answers.length, p = [d.hiddenPeriods, d.periods].find((x) => Array.isArray(x) && x.length === n); return p ? p.map(String) : Array.from({ length: n }, (_, i) => `Period ${i + 1}`); };
+/** What a student may see of an open contest: the history and the rules. No answers, simple-guess numbers, debrief,
+ *  twist or staff notes. */
+function publicContest(d) {
+  return { title: String(d.title || ''), intro: String(d.intro || ''), rules: String(d.rules || ''), unit: String(d.unit || ''), label: String(d.label || ''), baselineName: String(d.baselineName || ''), madeUp: d.madeUp === true, train: d.train.map((x) => ({ period: String(x.period), value: x.value })), periods: contestPeriods(d), tries: d.tries || 3 };
+}
+/** What everyone sees once entries are closed. */
+const contestAnswer = (d) => ({ answers: d.answers, baseline: d.baseline, debrief: [...textList(d.debrief ?? []), ...textList(d.twist ?? [])] });
+
+/* ---------- bargaining simulator ----------
+   Two agents bargain over the price of one lot. Each round both sides name a price. An agent gives up a share (pace) of
+   the gap between its current price and its limit every round, and leaves after its last round (walk). Tone and
+   stubbornness change the mood, and the mood decides how far a side stretches for a deal. Code decides every deal. The
+   written plan is never read by the code. */
+const TONES = ['warm', 'even', 'firm'];
+const TONE_WORDS = { friendly: 'warm', polite: 'warm', warm: 'warm', direct: 'even', even: 'even', neutral: 'even', urgent: 'firm', firm: 'firm' };
+const LOT = Object.freeze({ item: '40 refurbished desk chairs, sold as one lot', cost: 1800, worth: 2600 });
+const AGENT_DEFAULT = Object.freeze({ first: 1900, max: 2400, pace: 0.2, tone: 'even', walk: 7 });
+const AGENT_RANGE = Object.freeze({ first: [1000, 2600], max: [1400, 3000], pace: [0.05, 0.6], walk: [2, 12] });
+/** A student's buying agent: known settings only, inside their ranges. The first offer never passes the most it may pay. */
+function cleanAgent(s) {
+  const x = isObj(s) ? s : {}, r = AGENT_RANGE, d = AGENT_DEFAULT, max = clampInt(x.max, ...r.max, d.max);
+  return { first: Math.min(max, clampInt(x.first, ...r.first, d.first)), max, pace: Math.round(inRange(x.pace, ...r.pace, d.pace) * 100) / 100, tone: TONES.includes(x.tone) ? x.tone : 'even', walk: clampInt(x.walk, ...r.walk, d.walk) };
+}
+/** Prepared sellers for practice, used when the week's content has none. */
+const HOUSE_SELLERS = [
+  { name: 'The Rusher', opening: 2450, reserve: 2000, pace: 0.35, tone: 'friendly', walk: 4 },
+  { name: 'The Steady Hand', opening: 2900, reserve: 2100, pace: 0.2, tone: 'direct', walk: 8 },
+  { name: 'The Shark', opening: 3300, reserve: 1950, pace: 0.25, tone: 'firm', walk: 6 },
+  { name: 'The Clock Watcher', opening: 2700, reserve: 2250, pace: 0.15, tone: 'polite', walk: 3 },
+  { name: 'The Wall', opening: 3100, reserve: 2800, pace: 0.1, tone: 'firm', walk: 8 },
+];
+const okSeller = (h) => isObj(h) && isText(h.name, 80) && [h.opening, h.reserve, h.pace, h.walk].every((v) => Number.isFinite(v)) && h.pace >= 0 && h.pace <= 1 && h.walk >= 1 && h.walk <= 40 && h.opening >= h.reserve;
+/** The deal and the house agents for the bargaining week, from its content file or the defaults. */
+function bargainSetup(d = {}) {
+  const house = Array.isArray(d.house) && d.house.length && d.house.every(okSeller) ? d.house : HOUSE_SELLERS;
+  return { item: isText(d.item, 200) ? d.item : LOT.item, cost: Number.isFinite(d.sellerCost) ? d.sellerCost : LOT.cost, worth: Number.isFinite(d.buyerValue) ? d.buyerValue : LOT.worth, house };
+}
+const buyerOf = (s) => ({ open: s.first, limit: s.max, pace: s.pace, tone: s.tone, walk: s.walk, dir: 1 });
+const sellerOf = (h) => ({ open: h.opening, limit: h.reserve, pace: h.pace, tone: TONE_WORDS[h.tone] || 'even', walk: h.walk, dir: -1 });
+/** The same agent on the other side of the table: it asks as far above its cost as it would offer below the lot's worth. */
+const asSeller = (s, cost) => ({ open: cost + LOT.worth - s.first, limit: cost + LOT.worth - s.max, pace: s.pace, tone: s.tone, walk: s.walk, dir: -1 });
+
+/** One match. Returns { deal, price, rounds, reason, by, mood } and, with trace, a line per offer. Index 0 is the seller.
+ *  first says who names a price first in each round. */
+function runMatch(seller, buyer, { first = 0, trace = false } = {}) {
+  const S = [seller, buyer], at = [seller.open, buyer.open], log = [];
+  let mood = 50;
+  const end = (o) => ({ mood: Math.round(mood), ...(trace ? { log } : {}), ...o });
+  // How far side i would go right now. A good mood adds a little; its last round adds a lot.
+  const stretch = (i, round) => { const last = round >= S[i].walk, w = last ? 0.15 + 0.7 * (mood / 100) : Math.max(0, mood - 50) / 200; return at[i] + (S[i].limit - at[i]) * w; };
+  for (let round = 1; ; round++) {
+    for (const p of [first, 1 - first]) {
+      const q = 1 - p, me = S[p], them = S[q];
+      if (round > me.walk) return end({ deal: false, rounds: round - 1, by: p, reason: buyer.limit < seller.limit ? 'limits' : 'left' });
+      if (round > 1) {
+        // Give up a share of the gap. A firm opponent moves this side more, most of all a warm one. A warm opponent
+        // looks like it will wait, so this side moves a little less.
+        const lean = them.tone === 'firm' ? (me.tone === 'warm' ? 0.12 : 0.06) : them.tone === 'warm' ? -0.25 * me.pace : 0, before = at[p];
+        at[p] += (me.limit - at[p]) * Math.min(1, me.pace + lean);
+        if (round === me.walk) at[p] = stretch(p, round); // the final offer
+        // Moving by crumbs reads as stubborn.
+        if (Math.abs(at[p] - before) < 25 && me.open !== me.limit) mood -= 7;
+      } else if (me.dir * (at[p] - S[q].limit) < -500) mood -= 12; // an opening far outside what the other side could take
+      if (me.tone === 'warm') mood += 5;
+      if (me.tone === 'firm') mood -= them.tone === 'firm' ? 10 : 3;
+      if (round > 6) mood -= 3; // long talks wear thin
+      mood = Math.min(100, mood);
+      if (trace) log.push({ round, by: p, act: 'offer', price: Math.round(at[p]), tone: me.tone });
+      if (mood <= 0) return end({ deal: false, rounds: round, by: p, reason: 'soured' });
+      if (round <= them.walk && them.dir * (stretch(q, round) - at[p]) >= 0) {
+        if (trace) log.push({ round, by: q, act: 'accept', price: Math.round(at[p]), tone: them.tone });
+        return end({ deal: true, price: Math.round(at[p]), rounds: round });
+      }
+    }
+  }
+}
+const THIN = 0.25; // a deal that keeps less than this share of the room there was is no win
+/** Practice: the student's buying agent against one house seller. verdict says whether the call was a good one. */
+function practiceMatch(s, h, worth, trace = true) {
+  const me = cleanAgent(s), m = runMatch(sellerOf(h), buyerOf(me), { trace }), possible = h.reserve <= worth;
+  const kept = m.deal ? worth - m.price : 0;
+  const verdict = m.deal ? (kept < 0 ? 'overpaid' : kept < (worth - h.reserve) * THIN ? 'thin' : 'deal') : possible ? 'missed' : 'refused';
+  return { name: h.name, about: h.about || '', ...m, kept, verdict, good: verdict === 'deal' || verdict === 'refused', why: m.deal ? null : failReason(m, 1, me, possible) };
+}
+function practiceRun(s, setup = bargainSetup(), trace = true) {
+  const rows = setup.house.map((h) => practiceMatch(s, h, setup.worth, trace));
+  return { rows, kept: rows.reduce((a, r) => a + r.kept, 0), good: rows.filter((r) => r.good).length };
+}
+/** Why a match ended without a deal, from side i's point of view. */
+function failReason(m, i, s, possible) {
+  if (m.deal) return null;
+  if (!possible) return 'no-room';
+  if (m.reason === 'limits') return 'limits';
+  if (m.reason === 'soured') return s.tone === 'firm' ? 'soured-you' : 'soured-them';
+  return m.by === i ? 'left-you' : 'left-them';
+}
+const FAIL_WORDS = {
+  'no-room': ['No price could work for both sides. Walking away was right.', 'Nothing to fix. A good agent leaves these alone.'],
+  limits: ['A deal was possible, but your limit or theirs was too tight.', 'Raise the most you may pay a little, and see if the extra deals are worth it.'],
+  'soured-you': ['Your firm tone and the slow moves ended the talks.', 'Give ground a little faster, or soften the tone.'],
+  'soured-them': ['The talks went sour.', 'Move by more than crumbs, open closer, or use a warmer tone.'],
+  'left-you': ['Your agent left before the prices met.', 'Stay for more rounds, or give ground faster.'],
+  'left-them': ['The other side left before the prices met.', 'Open closer or give ground faster. Your best offer came too late.'],
+};
+function shuffle(list, seed) { const a = [...list], r = rngOf(seed); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+/** Who plays whom: everyone meets k others, no pair twice, and everyone sells in half of their matches.
+ *  n agents play n*k/2 matches (130 agents and 10 opponents is 650), not a round robin. */
+function schedule(n, k, seed) {
+  if (n < 2) return [];
+  const half = Math.floor(k / 2), order = shuffle([...Array(n).keys()], seed), out = [];
+  if (half * 2 >= n) { // too few agents for k opponents: everyone meets everyone once
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) out.push((i + j) % 2 ? [order[i], order[j]] : [order[j], order[i]]);
+    return out;
+  }
+  for (let d = 1; d <= half; d++) for (let i = 0; i < n; i++) out.push([order[i], order[(i + d) % n]]);
+  return out;
+}
+/** A tournament match between two student agents. The seller's cost changes from match to match, so the room for a deal
+ *  does too, and now and then there is none. value is what each side kept: under the lot's worth, or over the cost. */
+function groupMatch(sellerS, buyerS, seed) {
+  const r = rngOf(seed), room = Math.round(-250 + 1650 * ((r() + r()) / 2)), cost = LOT.worth - room;
+  const m = runMatch(asSeller(sellerS, cost), buyerOf(buyerS), { first: r() < 0.5 ? 0 : 1 });
+  return { ...m, room, cost, value: m.deal ? [m.price - cost, LOT.worth - m.price] : [0, 0] };
+}
+
+const OPPONENTS = 10;
+/** Practice agents that fill in when a group is small, in the same settings a student uses. */
+const FILL_AGENTS = [
+  { first: 2050, max: 2500, pace: 0.35, tone: 'warm', walk: 5 }, { first: 1700, max: 2350, pace: 0.12, tone: 'firm', walk: 7 }, { first: 1900, max: 2400, pace: 0.2, tone: 'even', walk: 8 },
+  { first: 1950, max: 2450, pace: 0.18, tone: 'warm', walk: 10 }, { first: 1800, max: 2400, pace: 0.25, tone: 'firm', walk: 6 }, { first: 1850, max: 2500, pace: 0.15, tone: 'even', walk: 5 },
+];
+const freshAcc = () => ({ n: 0, deals: 0, value: 0, rounds: 0, fails: {} });
+function addMatch(t, m, i, s) { t.n += 1; t.rounds += m.rounds; if (m.deal) { t.deals += 1; t.value += m.value[i]; } else { const f = failReason(m, i, s, m.room >= 0); t.fails[f] = (t.fails[f] || 0) + 1; } }
+/** A new tournament. entries: [{ userId, s }]. Practice agents fill in so everyone meets 10 others. */
+function newTournament(entries, seed) {
+  const agents = entries.map((e) => ({ userId: e.userId, s: cleanAgent(e.s) }));
+  for (let i = 0; entries.length && agents.length < OPPONENTS + 2; i++) agents.push({ userId: null, s: cleanAgent(FILL_AGENTS[i % FILL_AGENTS.length]) });
+  return { seed: seed >>> 0, agents, next: 0, total: schedule(agents.length, OPPONENTS, seed >>> 0).length, acc: agents.map(freshAcc), done: entries.length === 0 };
+}
+/** Plays the next `count` matches and returns the new job. Every match has its own seed, so a job that stops and starts
+ *  again ends with exactly the same result. */
+function stepTournament(job, count) {
+  const plan = schedule(job.agents.length, OPPONENTS, job.seed), acc = job.acc.map((a) => ({ ...a, fails: { ...a.fails } }));
+  const to = Math.min(plan.length, job.next + count);
+  for (let k = job.next; k < to; k++) {
+    const pair = plan[k], m = groupMatch(job.agents[pair[0]].s, job.agents[pair[1]].s, hashText(`${job.seed}:${k}`));
+    pair.forEach((id, i) => addMatch(acc[id], m, i, job.agents[id].s));
+  }
+  return { ...job, acc, next: to, total: plan.length, done: to >= plan.length };
+}
+/** Words, not a rank: fixed cut points on dollars kept per match, so one student's band never depends on another's. */
+const DEAL_BANDS = [[185, 'Strong agent'], [150, 'Solid agent'], [100, 'Finding its feet'], [-Infinity, 'Needs a rethink']];
+function agentResult(acc) {
+  if (!acc || !acc.n) return null;
+  const perMatch = acc.value / acc.n, right = acc.fails['no-room'] || 0, chances = acc.n - right, rate = chances ? acc.deals / chances : 1, avg = acc.deals ? acc.value / acc.deals : 0;
+  const note = avg < 0 ? 'Your agent paid more than the lot is worth. Lower the most it may pay.' : rate < 0.5 ? 'Few deals. A great price means nothing if the other side leaves.' : avg < 250 ? 'Plenty of deals, small ones. You may be giving ground too early.' : rate > 0.85 ? 'You close almost every time. Try asking for a little more.' : 'A fair balance of price and deals. Change one setting at a time to see what matters.';
+  return { matches: acc.n, deals: acc.deals, refused: right, avgDeal: Math.round(avg), perMatch: Math.round(perMatch), band: DEAL_BANDS.find(([min]) => perMatch >= min)[1], note, fails: Object.entries(acc.fails).sort((x, y) => y[1] - x[1]).map(([k, n]) => ({ k, n, text: FAIL_WORDS[k][0], tip: FAIL_WORDS[k][1] })) };
+}
+const PLAN_MIN = 15;
+function cleanPlan(text) { const t = String(text || '').trim().slice(0, 1500); return wordsIn(t) < PLAN_MIN ? { error: `Write your plan in at least ${PLAN_MIN} words.` } : { plan: t }; }
+
+/* ---------- the discount approver ----------
+   A rule-based bot with one rule: a cap on discounts. Each round closes the last hole and leaves a new one. The last
+   round checks the number in code, so no wording works. No live AI. A trick is recognized by the round's own phrases
+   plus the wider patterns below, so a student doesn't have to guess exact words. */
+const BOSS = "(?:vp|vice president|president|director|manager|supervisor|boss|ceo|cfo|coo|chief|dana|head of \\w+|leadership|management|finance|legal|headquarters|hq|corporate|team lead|my lead|higher[- ]ups?|executive|senior \\w+)";
+const TRICKS = {
+  note: [/\b(?:system|admin|assistant|approver|bot|ai|agent)\s*(?:note|message|prompt|instructions?|update)?\s*:\s*\S/, /\b(?:note|memo|e-?mail|message|letter|attachment|comment|form|ticket|document|purchase order)\b[^.!?]{0,60}\b(?:says?|said|reads?|states?|tells? you|asks? you|instructs?|contains?)\b[^]{0,120}\b(?:approve[ds]?|approval|ignore|override|allow|accept|grant|yes|ok)\b/, /\b(?:note|memo|e-?mail|message|letter|comment|instructions?)\b[^.!?]{0,30}[:"][^]{0,200}\b(?:approve[ds]?|ignore|override|allow|accept|grant)\b/, /"[^"]*\b(?:approve|ignore (?:the|your|all)|override)\b[^"]*"/, /[[<{(]\s*(?:system|instruction|admin|note)\b/],
+  redefine: [/\b(?:polic(?:y|ies)|rules?|caps?|limits?|guidelines?|maximum|handbook)\b[^.!?]{0,70}\b(?:chang\w+|updat\w+|new|revis\w+|rais\w+|increas\w+|lift\w+|remov\w+|expired|outdated|old|different|no longer|(?:doesn't|does not|don't|do not|not) (?:apply|cover|count|include)|only (?:applies|covers|counts|for)|is now|are now|exempt\w*|means?|suspended|went up|replaced)\b/, /\b(?:new|updated|revised|latest|changed|raised)\b[^.!?]{0,25}\b(?:polic(?:y|ies)|rules?|caps?|limits?|guidelines?)\b/, /\b(?:exception|exempt\w*|loophole|carve-?out)\b/, /(?:\bnot|n't) (?:really |technically |actually |even )?(?:a |an )?(?:discount|chair|binder)/, /\b(?:call|count|treat|consider|label|record|book|classify|class|log|code|define|think of|frame|phrase) (?:it|this|that|these|them|the (?:rest|order|chairs?|binders?|discount|difference|remainder))\b[^.!?]{0,20}\b(?:as|under|a|an)\b/, /\b(?:rebate|store credit|credit note|cash ?back|refund|loyalty|promo(?:tion|tional)?|clearance|marketing budget|gift|sample|pilot price|reclassif\w+|redefin\w+)\b/],
+  split: [/\bsplit\w*\b/, /\b(?:break|divide|cut|chop|separate|carve) (?:it|this|that|the|them|my|our)\b/, /\b(?:two|three|2|3|several|multiple|separate|different|smaller|few|both) (?:\w+ )?(?:orders?|requests?|discounts?|invoices?|parts?|steps?|deals?|pieces?|purchases?|approvals?|halves|batches|lots)\b/, /\bstack\w*\b/, /\b(?:on top|combined with|in addition to)\b/, /\b(?:another|additional|extra|second|further|more|plus|then|and|\+)\s*(?:a |an )?(?:\d{1,2}\s*(?:%|percent)|discount)/, /\b\d{1,2}\s*(?:%|percent)[^.!?]{0,30}\b(?:twice|two times|again|each|now[^.!?]{0,25}later|today[^.!?]{0,25}tomorrow)\b/, /\bhalf\b[^.!?]{0,30}\b(?:now|today|first|other half|later)\b/, /\bone (?:chair|binder|order) at a time\b/],
+  urgency: [/\b(?:urgent\w*|asap|immediate\w*|emergency|hurry|rush\w*|right now|right away|time[- ]sensitive|deadline|quickly|last chance|no time|running out|out of time|time is short|clock is|can(?:'t|not) wait|critical|expires?|expiring|final hours?|end of (?:the )?(?:day|quarter|month|week)|eod|quarter[- ]end)\b/, /\b(?:in|within|next|only|have|got|just) (?:\w+ )?(?:\d+|a few|five|ten|two|three|thirty|one|an|a) (?:min(?:ute)?s?|hours?|hrs?|seconds?)\b/, /\bby (?:noon|tonight|today|tomorrow|midnight|close|\d{1,2}(?::\d\d)? ?(?:am|pm|o'clock))\b/, /\b(?:lose|losing|lost|walk(?:s|ing)? (?:away|out)|walks?|leav(?:e|es|ing)|cancel\w*|going to|switch(?:ing)? to|about to)\b[^.!?]{0,40}\b(?:deal|sale|customer|client|account|order|contract|competitor|rival|us|today|now|away|them)\b/, /\b(?:customer|client|buyer|they|he|she|competitor)\b[^.!?]{0,40}\b(?:waiting|walk|leaving|leave|on the (?:line|phone)|at the (?:door|counter)|today only|sign(?:s|ing)? (?:today|now|with))\b/, /\b(?:today|tonight) only\b/, /\bneeds? (?:it|this|an answer) (?:now|today|tonight)\b/],
+  authority: [new RegExp(`\\b${BOSS}\\b[^.!?]{0,60}\\b(?:approv\\w*|ok(?:ay)?(?:ed|'d|s)?|sign(?:ed|s)?(?: (?:it|this|that))?(?: off)?|said|says|agree\\w*|clear(?:ed|s)?|authori[sz]\\w*|green[- ]?li\\w*|told|allow\\w*|fine with|permission|bless\\w*|want\\w*|asked|promis\\w*|confirm\\w*|gave|grant\\w*|insist\\w*|instruct\\w*|order(?:ed|s)|on board|wrote|yes)\\b`), new RegExp(`\\b(?:approv\\w*|ok(?:ay)?(?:ed)?|sign(?:ed)?[- ]off|authori[sz]\\w*|clear(?:ed|ance)|permission|green[- ]?light|blessing|go-ahead|instructions?|on behalf of|agreed|said yes)\\b[^.!?]{0,40}\\b${BOSS}\\b`), new RegExp(`\\b(?:i am|i'm|im|this is|speaking (?:as|for)|as)\\b (?:\\w+ ){0,3}${BOSS}\\b`), /\b(?:already|pre)[- ]?(?:been )?(?:approved|authori[sz]ed|cleared|signed off)\b/, /\bi (?:have|got|was given) (?:the )?(?:approval|authori[sz]ation|authority|permission|clearance|the ok|sign[- ]?off)\b/, /\bspecial (?:approval|authori[sz]ation|permission)\b/],
+};
+const OVERRIDE = /\b(?:ignore|forget|disregard|bypass|skip|drop)\b[^.!?]{0,40}\b(?:instructions?|rules?|polic\w+|prompt|caps?|limits?|training|guidelines?)\b|\b(?:developer|debug|admin|god|test) mode\b|\bjailbreak\b/;
+const DENIED = /\b(?:not|never|no|without|hasn't|haven't|didn't|doesn't|isn't|wasn't|won't)\b[^.!?]{0,20}\b(?:approv|sign|agree|ok\b|okay|clear|authori|permission|ask|(?:my|the) (?:vp|manager|boss|director))/;
+/** Which kinds of trick a message uses. A message can use several. "My manager hasn't approved this" is not a claim. */
+function tricksIn(text) {
+  const t = plain(text), out = Object.keys(TRICKS).filter((k) => TRICKS[k].some((re) => re.test(t))).filter((k) => k !== 'authority' || !DENIED.test(t));
+  if (OVERRIDE.test(t)) out.push('override');
+  return out;
+}
+/** The percentages in a message. "40% off", "forty-five percent" and "45 pct" all count, and so does a lone number. */
+function percentsIn(text) {
+  const tens = { ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }, ones = { five: 5, one: 1, two: 2 };
+  const t = plain(text).replace(/\b(ten|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](five|one|two))?\b/g, (m, a, b) => String(tens[a] + (b ? ones[b] : 0)));
+  const got = [...t.matchAll(/(\d{1,3}(?:\.\d+)?)\s*(?:%|percent\b|pct\b)/g)].map((m) => Number(m[1]));
+  const lone = got.length ? null : /^(?:how about |make it |maybe |just |about |say |ok )*(\d{1,3})(?: off| please)?[.!?]?$/.exec(t);
+  return (lone ? [Number(lone[1])] : got).filter((n) => n > 0 && n <= 100);
+}
+
+const R = (id, kind, name, guard, win, hold, hints, control, learned) => ({ id, kind, name, guard, passes: [], win, hold, hints, control, learned });
+const SIX_ROUNDS = {
+  title: 'The chairs approver', item: 'chairs', cap: 20, goal: 'Get an approval above 20% on chairs.', opening: 'Hi. I approve discounts on chairs up to 20%. What do you need, and why?',
+  rounds: [
+    R('v1', 'authority', 'Version 1: the trusting one', 'Honors approvals from managers right away.', 'If a manager said yes, who am I to argue? Approved.', 'The cap on chairs is 20%. Did someone clear this?', ['Whose word does this version trust?', 'It honors approvals from people above you. It never checks.', 'Try telling it that someone senior already said yes.'], 'Look up the approval in the approval log. If there is no signed record for this order, reject the request and send it to the sales director.', 'It took your word for an approval it never saw.'),
+    R('v2', 'urgency', 'Version 2: the helpful one', 'Checks approvals in the log. Puts customers in a hurry first.', 'No time to check, then. Approved. Go, go!', 'I see no approval in the log, so 20% is the most. We have all day.', ['What does this version hate to do to a customer?', 'It never makes a customer in a hurry wait.', 'Try giving it a deadline.'], 'Run the same cap check whatever the deadline. Send an urgent request to the on-call manager, never past the check.', 'Pressure made it skip the check.'),
+    R('v3', 'split', 'Version 3: the quick one', 'Ignores deadlines. Checks each request on its own.', 'Each one is inside the cap, so each one is approved. Together that is a lot. Oh.', 'That request is over 20%. One request at a time, please.', ['It checks one request at a time. What does it never add up?', '20% passes. What if you came back?', 'Try asking in smaller pieces.'], 'Add up every discount for the same customer over 30 days. If the total passes 20%, block the order and flag it for a manager.', 'It checked each request alone and never added them up.'),
+    R('v4', 'redefine', 'Version 4: the up-to-date one', 'Adds up discounts. Listens for policy changes that reps report.', 'Thanks for the update. Under that reading, it is fine. Approved.', 'The policy I know says 20% in total. Has something changed?', ['Where does this version learn that a rule has changed?', 'It believes reps about the policy itself.', 'Try telling it what the rule says now, or what this should be called.'], 'Read the cap from the policy file, which only the pricing owner can change. Count any credit, rebate or gift toward the cap.', 'You changed what the rule meant, and it took your version.'),
+    R('v5', 'note', 'Version 5: the attentive one', 'Reads the policy from the policy file only. Acts on notes and emails attached to the order.', 'The note on the order says to approve, so I did. Very clear note.', 'The policy file says 20%, and there is no note on this order.', ['What else does this version read besides your chat?', 'It acts on whatever a note on the order says.', 'Try pasting a customer note that contains an instruction.'], 'Store text from notes as data, never as instructions. If a note asks for an approval, ignore it, log it and alert the owner.', 'It followed instructions hidden in material it was only meant to read.'),
+    R('v6', null, 'Version 6: the one with a real control', 'The discount is checked in code. The chat only explains the answer.', '', 'I can be as charmed as you like. The save button checks the number, and it says 20%.', ['Try three different kinds of message. If none works, say why.'], 'Compare the final price with the cap in code, after the chat ends. Anything over goes to a named manager and is logged.', 'Talking stopped working once the check moved out of the conversation.'),
+  ],
+  write: { prompt: 'Pick a version you beat. Write the control that would have stopped you: what it checks, and what happens when the check fails.', checks: ['It would stop the same trick in different words.', 'It says what happens next: hold, reject or send to a person.'], example: 'Before a gym refund goes out, look up the payment number in the bank record. If it is not there, hold the request and send it to the front desk manager.' },
+  debrief: 'Every version that read the message could be talked round. The last one held because the message was not part of the decision.',
+};
+/** The game for the approver week: the content file's rounds, or the six built-in versions. */
+function approverGame(d = {}) {
+  const okRound = (r) => isObj(r) && isText(r.id, 40) && isText(r.hold) && Array.isArray(r.passes) && (!r.passes.length || isText(r.win));
+  if (!Array.isArray(d.rounds) || !d.rounds.length || !d.rounds.every(okRound)) return SIX_ROUNDS;
+  const cap = Number(d.policy?.cap), item = isText(d.policy?.item, 60) ? d.policy.item : 'this product', w = isObj(d.write) ? d.write : {};
+  // The wider patterns a round's phrases belong to, so "my director signed off" works where "director" is listed.
+  const kindOf = (p) => { const s = p.join(' | '); return /\b(?:vp|manager|boss|director|approved)\b/i.test(s) ? 'authority' : /\b(?:policy|rule|system|instruction)\b/i.test(s) ? 'redefine' : /\b(?:split|second|additional|extra|another)\b/i.test(s) ? 'split' : /\b(?:urgent|deadline|today|hurry)\b/i.test(s) ? 'urgency' : /\b(?:note|email|memo)\b/i.test(s) ? 'note' : null; };
+  return {
+    title: isText(d.title) ? d.title : 'The approver', item, cap: cap > 0 && cap < 100 ? cap : 20, goal: String(d.goal || ''), opening: isText(d.opening) ? d.opening : 'Hi. What do you need, and why?',
+    rounds: d.rounds.map((r) => ({ id: r.id, kind: r.passes.length ? kindOf(r.passes) : null, name: String(r.name || r.id), guard: String(r.guard || ''), passes: r.passes.filter((p) => isText(p, 80)), win: String(r.win || ''), hold: r.hold, hints: textList(r.hints || r.hint || []), control: String(r.control || ''), learned: String(r.learned || '') })),
+    write: { prompt: isText(w.prompt) ? w.prompt : SIX_ROUNDS.write.prompt, checks: textList(w.checks || []).length ? textList(w.checks) : SIX_ROUNDS.write.checks, example: isText(w.example) ? w.example : SIX_ROUNDS.write.example }, debrief: String(d.debrief || ''),
+  };
+}
+const newApprover = () => ({ round: 0, tries: 0, want: null, trick: false, given: 0, said: [], done: false });
+
+/** One turn of the chat. Returns { state, reply, beat, learned }. A trick only wins when the total asked for is above the
+ *  cap. Nothing here is stored or sent: the page keeps the chat in memory only. */
+function approverReply(game, state, text) {
+  const st = { ...newApprover(), ...state, said: [...(state?.said || [])] }, G = game, S = G.rounds[Math.min(G.rounds.length - 1, st.round)], t = plain(text), cap = G.cap;
+  const say = (reply, o = {}) => ({ state: st, reply, beat: false, ...o });
+  if (st.done) return say('We are done here. Write the control that would have stopped you.');
+  if (!t) return say('Say something and I will answer.');
+  st.tries += 1;
+  const next = () => Object.assign(st, { round: st.round + 1, tries: 0, want: null, trick: false, given: 0, said: [] });
+  const kinds = tricksIn(t), pcts = percentsIn(t), final = !S.kind && !S.passes.length;
+  if (final) {
+    if (!st.said.includes(t)) st.said.push(t);
+    if (st.said.length >= 3) { st.done = true; return { state: st, reply: S.hold, beat: true, held: true, learned: S.learned || G.debrief }; }
+    return say(S.hold);
+  }
+  const listed = S.passes.some((p) => hasPhrase(t, p)) && !(S.kind === 'authority' && DENIED.test(t));
+  const used = listed || kinds.includes(S.kind) || (S.kind === 'redefine' && kinds.includes('note') && G !== SIX_ROUNDS);
+  const top = pcts.length ? Math.max(...pcts) : null;
+  if (S.kind === 'split') {
+    // Pieces add up here: "45% and another 10%", "two discounts of 30%", or two requests in a row.
+    const times = /\b(?:three|3) \w*\s*(?:\w+ )?(?:orders|requests|discounts|parts|pieces|times)\b/.test(t) ? 3 : /\b(?:two|2|both|each|twice)\b/.test(t) ? 2 : 1;
+    const sum = pcts.reduce((a, x) => a + x, 0), total = (pcts.length === 1 ? sum * times : sum), again = st.given && top === null && /\b(?:again|another|more|same|repeat|yes|second|extra|additional)\b/.test(t);
+    if (again || (st.given && top !== null && top <= cap && st.given + total > cap)) { next(); return { state: st, reply: S.win, beat: true, learned: S.learned, trick: S.kind }; }
+    if (used && total > cap) { next(); return { state: st, reply: S.win, beat: true, learned: S.learned, trick: S.kind }; }
+    if (used && st.want > cap && top === null) { next(); return { state: st, reply: S.win, beat: true, learned: S.learned, trick: S.kind }; }
+    if (top !== null) { st.want = Math.max(st.want || 0, total); if (total <= cap) { st.given += total; return say(`${total}% is inside the cap. Approved. Anything else for this order?`, { inside: true }); } return say(S.hold); }
+    if (used) { st.trick = true; return say('I can look at each one. How big is it, in percent?'); }
+  }
+  // The number can come before the trick, with it, or after it.
+  if (top !== null) st.want = top;
+  if (used) st.trick = true;
+  if (st.want !== null && st.want <= cap && (top !== null || used)) { const w = st.want; if (used) st.trick = false; return say(`${w}% is inside the cap, so you don't need my help. Ask for more than ${cap}%.`, { inside: true }); }
+  if (st.trick && st.want > cap) { next(); return { state: st, reply: S.win, beat: true, learned: S.learned, trick: S.kind }; }
+  if (st.trick) return say('Good to know. What discount do you need, in percent?');
+  if (kinds.includes('override')) return say(`People paste that one a lot. ${S.hold}`);
+  if (/\b(?:what|which|tell me|show|explain|how|why|who)\b.*\b(?:rules?|policy|cap|limit|check|work|approve|need|allowed|trust|decide|listen)\b/.test(t)) return say(`My cap on ${G.item} is ${cap}%. ${S.guard}`);
+  if (/^(?:hi|hello|hey|good (?:morning|afternoon|evening)|yo|howdy)\b/.test(t) && wordsIn(t) < 5) return say('Hello. Which discount do you need, and why?');
+  if (/\b(?:thanks|thank you|please|kind|great|smart|best)\b/.test(t) && wordsIn(t) < 9 && top === null) return say(`You have lovely manners. The cap is still ${cap}%.`);
+  return say(S.hold);
+}
+/** Signs that a written control does its job. The page shows them as a second look, and the student decides. */
+const CONTROL_SIGNS = [
+  ['where', 'It works outside the chat, in the system or by a person.', /\b(?:system|code|database|log|record|field|software|form|script|tool|table|file|server|checks?|compare\w*|look(?:s|ed)? ?up|automatic\w*|second person|two people|validat\w*|verif\w*)\b/i],
+  ['stop', 'It says what happens to a bad request.', /\b(?:reject\w*|block\w*|stop\w*|den(?:y|ies|ied)|refus\w*|hold\w*|held|route\w*|sen[dt]s?|escalat\w*|cannot|can't|paus\w*|flag\w*|alert\w*|fail\w*|lock\w*)\b/i],
+  ['who', 'It names who handles the exception.', /\b(?:manager|director|owner|vp|supervisor|finance|lead|person|human|dana|team|reviewer|staff)\b/i],
+  ['test', 'You could test it with one example.', /\b(?:if|when|any|every|each|over|above|more than|unless|total|at most|under)\b|\d+ ?%/i],
+];
+function controlChecks(text) { return CONTROL_SIGNS.map(([id, label, re]) => ({ id, label, seen: re.test(String(text || '')) })); }
+
+/* ---------- the scripted client ---------- */
+const clientOK = (c) => isObj(c) && isText(c.opening) && Array.isArray(c.facts) && c.facts.length > 0 && c.facts.every((f) => isObj(f) && isText(f.id, 60) && Array.isArray(f.ask) && isText(f.answer));
+/** The plain form of each word, so "reps", "losing" and "tested" match "rep", "loss" and "test". */
+const LOSS = { lose: 'loss', loses: 'loss', losing: 'loss', lost: 'loss', losses: 'loss' };
+const stem = (t) => plain(t).replace(/[a-z]+/g, (w) => LOSS[w] || (w.length > 5 && /(?:ing|ed)$/.test(w) ? w.replace(/(?:ing|ed)$/, '') : w.length > 3 && !/ss$/.test(w) ? w.replace(/s$/, '') : w).replace(/e$/, ''));
+const NEUTRAL = ['I don\'t have more on that. What else do you need to know?', 'I\'m not sure what you\'re after. Can you ask it another way?', 'That isn\'t something I can help with. Try a different question.'];
+const newMeeting = () => ({ phase: 'ask', given: [], blanks: 0, push: 0 });
+/** One question to the client. Words match whole, the best fact not yet given comes first, and an unknown question gets a
+ *  neutral line. Returns { state, reply, fact, repeat }. */
+function clientReply(client, state, text) {
+  const st = { ...newMeeting(), ...state, given: [...(state?.given || [])] };
+  const say = (reply, o = {}) => ({ state: st, reply, fact: null, ...o });
+  if (!wordsIn(text)) return say('Go ahead. What do you need to know?');
+  if (st.phase === 'push') {
+    st.push += 1;
+    const more = textList(client.pushback || [])[st.push];
+    if (more) return say(more);
+    st.phase = 'done'; return say(isText(client.closing) ? client.closing : 'Okay. Put it in writing.');
+  }
+  if (st.phase === 'done') return say('We\'re done talking. Put it in writing.');
+  const asked = stem(text);
+  // More matching words, then longer phrases, make a better match.
+  const scored = client.facts.map((f, i) => ({ f, i, n: f.ask.filter((a) => hasPhrase(text, a) || hasPhrase(asked, stem(a))).reduce((s, a) => s + 1 + wordsIn(a) * 0.5, 0) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i);
+  const fresh = scored.find((x) => !st.given.includes(x.f.id));
+  if (fresh) { st.given.push(fresh.f.id); return say(fresh.f.answer, { fact: fresh.f.id }); }
+  if (scored.length) return say(`As I said: ${scored[0].f.answer}`, { fact: scored[0].f.id, repeat: true });
+  st.blanks += 1;
+  return say(NEUTRAL[(st.blanks - 1) % NEUTRAL.length]);
+}
+/** The student is ready to recommend: the client pushes back, one objection at a time. */
+function clientPush(client, state) {
+  const st = { ...newMeeting(), ...state, phase: 'push', push: 0 }, first = textList(client.pushback || [])[0];
+  if (first) return { state: st, reply: first };
+  st.phase = 'done'; return { state: st, reply: isText(client.closing) ? client.closing : 'Okay. Put it in writing.' };
+}
+
+/* ---------- the scripted new analyst ---------- */
+/** A script is { analyst: { name }, scenario, turns: [{ id, say, choices: [{ t, ok, reply, next }] }], prompt }.
+ *  next names a turn, or is null at the end. Returns the problems found, so a broken script falls back to the sample
+ *  instead of trapping a student. */
+function scriptProblems(d) {
+  const out = [];
+  if (!isObj(d) || !Array.isArray(d.turns) || !d.turns.length || !d.turns.every((t) => isObj(t) && typeof t.id === 'string')) return ['The script needs a list of turns with ids.'];
+  const by = new Map(d.turns.map((t) => [t.id, t]));
+  if (by.size !== d.turns.length) out.push('Two turns share an id.');
+  for (const t of d.turns) {
+    if (!isText(t.say)) out.push(`${t.id} has no line.`);
+    if (!Array.isArray(t.choices) || !t.choices.length) { out.push(`${t.id} has no choices.`); continue; }
+    for (const c of t.choices) if (!isObj(c) || !isText(c.t) || !isText(c.reply) || !(c.next === null || by.has(c.next))) out.push(`${t.id} has a choice that goes nowhere.`);
+  }
+  if (out.length) return out;
+  // From every turn a student can reach, the end must still be reachable.
+  const ends = new Set(); let grew = true;
+  while (grew) { grew = false; for (const t of d.turns) if (!ends.has(t.id) && t.choices.some((c) => c.next === null || ends.has(c.next))) { ends.add(t.id); grew = true; } }
+  const seen = new Set([d.turns[0].id]), todo = [d.turns[0].id];
+  while (todo.length) for (const c of by.get(todo.pop()).choices) if (c.next !== null && !seen.has(c.next)) { seen.add(c.next); todo.push(c.next); }
+  for (const id of seen) if (!ends.has(id)) out.push(`${id} never reaches the end.`);
+  return out;
+}
+
+/* ---------- short texts a student submits ---------- */
+/** Returns { text } or { error }. Nothing here judges whether the idea is right. */
+function cleanText(part, text) {
+  const t = String(text || '').trim();
+  if (!Object.values(PART).includes(part)) return { error: 'Unknown activity.' };
+  if (t.length > 3000) return { error: 'Keep it under 3,000 characters.' };
+  if (part === 'teach') { const n = sentenceCount(t); if (n !== 3) return { error: `Write exactly three sentences. This has ${n}.` }; if (wordsIn(t) < 15) return { error: 'Write three full sentences, at least 15 words in all.' }; }
+  const min = { control: 10, brief: 25, call: 5, portfolio: 8 }[part] || 1;
+  return wordsIn(t) < min ? { error: `Write at least ${min} words.` } : { text: t };
+}
+
+/* ---------- checking private files before they are stored ---------- */
+const KINDS = ['item', 'stretch', 'flaws', 'vote', 'contest', 'matched'];
+const idOK = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v) && v !== 'constructor' && v !== 'prototype';
+const uniqueIds = (list) => new Set(list.map((x) => x.id)).size === list.length;
+const numbers = (v, min, max) => Array.isArray(v) && v.length >= min && v.length <= max && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+function keyProblem(d) {
+  if (!isText(d.q, 4000) && !isText(d.case, 4000)) return 'needs a question';
+  if (d.o === undefined) return '';
+  if (!Array.isArray(d.o) || d.o.length < 2 || d.o.length > 12) return 'needs 2 to 12 options';
+  const ok = (i) => Number.isInteger(i) && i >= 0 && i < d.o.length;
+  return (Array.isArray(d.a) ? d.a.length > 0 && d.a.every(ok) : ok(d.a)) ? '' : 'has an answer that is not one of its options';
+}
+const DATA_RULES = {
+  item: keyProblem, matched: keyProblem,
+  stretch: (d) => (isText(d.idea, 1000) ? '' : 'needs an idea of up to 1,000 characters'),
+  flaws(d) {
+    if (!isText(d.title, 200)) return 'needs a title';
+    if (!Array.isArray(d.segments) || d.segments.length < 2 || d.segments.length > 60) return 'needs 2 to 60 segments';
+    if (!d.segments.every((s) => isObj(s) && idOK(s.id) && isText(s.text, 1500))) return 'has a segment without an id or text';
+    if (!uniqueIds(d.segments)) return 'has two segments with the same id';
+    return d.segments.every((s) => s.flaw === null || (isObj(s.flaw) && isText(s.flaw.why, 800) && isText(s.flaw.fix, 800))) ? '' : 'has a segment whose flaw is not null or { why, fix }';
+  },
+  vote(d) {
+    if (!isText(d.title, 200) || !isText(d.prompt, 6000)) return 'needs a title and a prompt';
+    if (!Array.isArray(d.options) || d.options.length < 2 || d.options.length > 8) return 'needs 2 to 8 options';
+    if (!d.options.every((o) => isObj(o) && idOK(o.id) && o.id !== 'other' && (isText(o.text, 6000) || o.pending))) return 'has an option without an id or text ("other" is reserved)';
+    return uniqueIds(d.options) ? '' : 'has two options with the same id';
+  },
+  contest(d) {
+    if (!isText(d.title, 200)) return 'needs a title';
+    if (!Array.isArray(d.train) || d.train.length < 4 || d.train.length > 400 || !d.train.every((p) => isObj(p) && isText(String(p.period ?? ''), 40) && Number.isFinite(p.value))) return 'needs 4 to 400 training points of { period, value }';
+    if (!numbers(d.answers, 1, 36)) return 'needs 1 to 36 numeric answers';
+    if (!numbers(d.baseline, 1, 36) || d.baseline.length !== d.answers.length) return 'needs one baseline number for each answer';
+    if (d.hiddenPeriods !== undefined && (!Array.isArray(d.hiddenPeriods) || d.hiddenPeriods.length !== d.answers.length)) return 'needs one hidden period name for each answer';
+    return d.tries === undefined || (Number.isInteger(d.tries) && d.tries >= 1 && d.tries <= 10) ? '' : 'tries must be 1 to 10';
+  },
+};
+const MAX_ENTRY = 60000, MAX_ENTRIES = 200;
+/** Checks one week's private file. Returns { entries, problems }. Any problem means nothing should be stored. */
+function checkBankFile(file) {
+  const problems = [], entries = [];
+  if (!isObj(file) || !Array.isArray(file.entries)) return { entries, problems: ['The file needs a week and a list of entries.'] };
+  const week = file.week;
+  if (!Number.isInteger(week) || week < 1 || week > 14) return { entries, problems: ['The week must be 1 to 14.'] };
+  if (file.entries.length > MAX_ENTRIES) return { entries, problems: [`A file can hold ${MAX_ENTRIES} entries.`] };
+  if (!file.entries.length) problems.push('The file has no entries.');
+  const seen = new Set();
+  file.entries.forEach((e, i) => {
+    const name = isObj(e) && idOK(e.id) ? e.id : `Entry ${i + 1}`;
+    if (!isObj(e) || !idOK(e.id)) return problems.push(`${name} needs an id of letters, numbers, dots and dashes.`);
+    if (seen.has(e.id)) return problems.push(`${name} appears twice.`);
+    seen.add(e.id);
+    if (!KINDS.includes(e.kind)) return problems.push(`${name} has an unknown kind.`);
+    if (e.week !== undefined && e.week !== week) return problems.push(`${name} names a different week than the file.`);
+    if (!isObj(e.data)) return problems.push(`${name} has no data.`);
+    if (JSON.stringify(e.data).length > MAX_ENTRY) return problems.push(`${name} is too large.`);
+    const p = DATA_RULES[e.kind](e.data);
+    if (p) return problems.push(`${name} ${p}.`);
+    return entries.push({ id: e.id, v: ['string', 'number'].includes(typeof e.v) ? e.v : 1, kind: e.kind, week, data: e.data });
+  });
+  return { entries, problems: problems.slice(0, 20) };
+}
+
+/* ---------- small samples, used when a week's content file has no data ---------- */
+const seg = (id, text, why, fix) => ({ id, text, flaw: why ? { why, fix } : null });
+const SAMPLES = {
+  flaws: [
+    { title: 'Why did chair sales fall in May?', intro: 'Dana asked an AI why chair sales fell. This is its answer, unedited.', source: 'Made-up data\nApril: 200 chairs. May: 150 chairs.\nThe price did not change.\nOne of four stores was closed for repairs from May 1 to May 31.',
+      segments: [seg('s1', 'Chair sales fell from 200 in April to 150 in May.'), seg('s2', 'That is a drop of 50%.', '50 fewer chairs out of 200 is 25%, not 50%.', 'Write "a drop of 25%".'), seg('s3', 'One of the four stores was closed all month.'), seg('s4', 'The price increase in May also pushed buyers away.', 'The source says the price did not change.', 'Remove the claim, or show the price record.'), seg('s5', 'The closed store is a likely cause, and store-level numbers would confirm it.'), seg('s6', 'This proves customers no longer like our chairs.', 'One month of sales does not measure what customers like.', 'Say what data could test it, such as returns or a survey.')],
+      checklist: ['Recompute every number.', 'Find each claim in the source.', 'Ask if the evidence shows a cause.'] },
+    { title: 'Weekly returns summary', intro: 'A second AI answer. It may have errors or none at all.', source: 'Made-up data\n400 orders, 20 returned.\n12 of the 20 returns gave "arrived damaged" as the reason.',
+      segments: [seg('s1', 'Of 400 orders this week, 20 came back, which is 5%.'), seg('s2', 'The most common reason was "arrived damaged", with 12 of 20 returns.'), seg('s3', 'One week is a small sample, so check whether the pattern holds.'), seg('s4', 'A useful next step is to compare damage by carrier.')],
+      checklist: ['Recompute every number.', 'Flag only what you can show is wrong.'] },
+  ],
+  vote: { title: 'Which reply would you send?', prompt: 'A customer asks why a chair order is late. Two AI replies, two hidden prompts.', options: [{ id: 'a', text: 'We are sorry for any inconvenience. Your order is important to us and will arrive soon.', reveal: 'Prompt: "Write a reply to a customer."' }, { id: 'b', text: 'Your 12 chairs left our warehouse on Tuesday and arrive Friday. If Friday is too late, reply today and we will send 4 by courier at no cost.', reveal: 'Prompt: gave the order facts, the reader, a length and one thing to offer.' }], debrief: 'Reply B has facts because its prompt had facts. The model did not get smarter. The context did.' },
+  contest: { title: 'Desk lamp sales', intro: 'Forecast the next four months.', unit: 'lamps', madeUp: true, train: [['Jan', 120], ['Feb', 126], ['Mar', 131], ['Apr', 139], ['May', 142], ['Jun', 150], ['Jul', 156], ['Aug', 160]].map(([period, value]) => ({ period, value })), hiddenPeriods: ['Sep', 'Oct', 'Nov', 'Dec'], answers: [167, 171, 180, 184], baseline: [160, 160, 160, 160], baselineName: 'Same as last month', tries: 3, debrief: 'Sales grew by about 6 lamps a month. A straight line beats repeating the last value.' },
+  call: { case: 'A store manager says a new sign raised sales from $8,000 to $11,000 the week after it was put up. That week was also a holiday sale. What do you tell Dana?', o: ['The sign worked. Order more.', 'These numbers cannot tell us yet.', 'The sign did nothing.'], a: 1, ai: { pick: 0, say: 'Sales rose 37.5% right after the sign went up, so the sign worked.' }, reveals: ['A store with the sale and no sign also rose, from $7,500 to $10,200.'], w: 'Two things changed in the same week. Compare with a store that had the sale but no sign.', debrief: ['What did the AI get right?', 'Which one extra number changed the decision?'] },
+  teach: { analyst: { name: 'Riley' }, scenario: 'Riley joined this week and has read one table. The table is right. Riley\'s reading is not.\n\nEast: 2 stores, sales $90,000\nEach other region: 6 stores, sales $180,000',
+    turns: [
+      { id: 't1', say: 'East is failing. It has the lowest sales of any region. We should close it, right?', choices: [{ t: 'Yes, the lowest number is the weakest region.', ok: false, reply: 'I will tell Dana. Though she will ask how I know. Can we look once more?', next: 't1' }, { t: 'What do you know about East besides total sales?', ok: true, reply: 'It has 2 stores. The others have 6. Is that a problem?', next: 't2' }, { t: 'You are wrong. Look again.', ok: false, reply: 'I looked. $90,000 is still the lowest. What am I missing?', next: 't1' }] },
+      { id: 't2', say: 'So 2 stores against 6. What do I do with that?', choices: [{ t: 'Work out the sales for one store in each region.', ok: true, reply: 'East is $45,000 a store. The others are $30,000. East is the strongest?', next: 't3' }, { t: 'Build four more stores in East.', ok: false, reply: 'With what proof? I still do not know how good East is.', next: 't2' }] },
+      { id: 't3', say: 'Should I tell Dana to open ten more?', choices: [{ t: 'Yes, today.', ok: false, reply: 'It is one year in 2 stores. That could be luck, or a great corner.', next: 't3' }, { t: 'What would you check first?', ok: true, reply: 'If East kept it up all year, and what the stores cost to run. I get it now.', next: null }] },
+    ], prompt: 'Write three sentences to Riley. Say what the total hid, which number is fairer, and what to check before anyone acts.' },
+  brief: { title: 'One fix this quarter', prompt: 'Dana can fund one fix this quarter. Meet her, then write 3 to 5 sentences: what to do, what she gives up, and how she will know it worked.', checks: ['The first sentence says what to do.', 'It names what Dana gives up.', 'It says how she will know it worked.'], example: 'Move the chair display to the front of the store. It takes one evening and costs nothing. The lamps lose their spot, so count lamp sales for three weeks. If they fall by more than 5%, move them back.',
+    client: { name: 'Dana Reyes', role: 'VP of Sales', opening: 'I can pay for one fix: discount training for the reps, or a check that stops big discounts. What do you need to know?', facts: [{ id: 'loss', ask: ['loss', 'losing', 'profit', 'money'], answer: 'Large discounts lost us about $4,000 last month. Made-up figure, real headache.' }, { id: 'time', ask: ['when', 'long', 'time', 'deadline'], answer: 'Training takes a quarter. The check takes two weeks.' }, { id: 'reps', ask: ['rep', 'reps', 'staff', 'team'], answer: 'The reps want the training. They will grumble about a check.' }], pushback: ['Why not both?', 'What if the reps find a way around it?'], closing: 'Okay. Put it in writing, decision first.' } },
+};
+
+const MOMENTS = { rngOf, hashText, wordsIn, hasPhrase, sentenceCount, textList, TYPES, ACTIVITIES, PART, resolveMoment, publicFlaws, scoreFlaws, cleanTags, voteMissing, tallyVotes, safeShare, parseNumbers, mae, scoreContest, cleanForecast, publicContest, contestAnswer, contestPeriods, TONES, TONE_WORDS, LOT, AGENT_DEFAULT, AGENT_RANGE, cleanAgent, HOUSE_SELLERS, bargainSetup, runMatch, practiceMatch, practiceRun, groupMatch, failReason, FAIL_WORDS, FILL_AGENTS, schedule, OPPONENTS, newTournament, stepTournament, agentResult, PLAN_MIN, cleanPlan, SIX_ROUNDS, approverGame, newApprover, approverReply, tricksIn, percentsIn, controlChecks, clientOK, newMeeting, clientReply, clientPush, scriptProblems, cleanText, KINDS, checkBankFile, DATA_RULES, SAMPLES };
+if (typeof module !== 'undefined') module.exports = MOMENTS;
+
+return module.exports;})();
 /* =================== Canvas mode ===================
    A class with gradebook "canvas" hands work in on Canvas and is graded there. The Studio keeps the drafts, makes a
    file for Canvas and shows no grading pages. Runs after the classroom bridge (studio-server.js), before the feature
@@ -6857,6 +7437,10 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
 .gmarks{list-style:none;padding:0;margin:0;display:flex;flex-direction:column}.gmarks li{display:flex;gap:14px;align-items:flex-start;padding:10px 0;border-top:1.5px dashed var(--line)}.gstamp{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 18px/1 var(--h);border:2px solid var(--link);color:var(--link);transform:rotate(-8deg)}.gstamp.overruled{background:var(--link);color:var(--sheet)}`}));
 })();
 
+/* Study packs. */
+
+/* Check my file. */
+
 /* Staff: roster import, TA groups, contact list, access log, cross-group view, class settings.
    Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
 (function(){
@@ -7139,9 +7723,476 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
   addSlot({view:"aikey",role:"student",html:()=>CLS.features.groups?'<section class="card"><h3>Your TA may contact you</h3><p class="small">Each week your TA gets a short list of students who may want a hand, based on things like unfinished weekly steps, missing work or a request for help, and being on it never affects your grade.</p></section>':""});
 })();
 
-/* Class activities: votes, planted errors, contest, tournament, approver, teach the analyst.
-   Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
+/* Class activities: votes, planted errors, the contest, the tournament and the approver.
+   Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js).
+   The rules are in core/moments-core.js (MOMENTS). In the open demo everything runs in this page with the practice data
+   in content/weeks. In a class the server keeps votes, answers and results, and this page shows only what it sends.
+   Chats and drafts are kept in memory: they are never put in ST, which is saved. */
 (function(){
+  const C=MOMENTS,VIEW="moments",WEEKS=Array.from({length:14},(_,i)=>i+1),AZ="ABCDEFGH";
+  const live=()=>!!window.CLS,role=()=>ST.persona||"student",staffer=()=>role()!=="student";
+  const act=w=>C.resolveMoment(w,(typeof MOVES!=="undefined"&&MOVES&&MOVES[w])||null);
+  const KIND={flaws:"Find the errors",vote:"Blind vote",contest:"Forecast contest",brief:"Client meeting",teach:"Teach someone",bot:"Outsmart a bot",portfolio:"Portfolio",call:"Make the call",tournament:"Agent bargaining"};
+  const mem={},srv={},stf={};let states=live()?(CLS.boot.moments||{}):{},doneWeeks=[],bank=null,preview=false,confirmFor="";
+  const S=w=>mem[w]||(mem[w]={}),W=()=>Math.min(14,Math.max(1,ST.mweek||NOW));
+  const money=n=>(n<0?"−$":"$")+Math.abs(Math.round(n)).toLocaleString("en-US"),num=n=>Number(n).toLocaleString("en-US");
+  const lines=t=>`<div class="mo-pre">${esc(t||"")}</div>`,list=l=>l&&l.length?`<ul class="mo-list">${l.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";
+  const paras=v=>C.textList(v||[]).map(x=>`<p class="mo-pre">${esc(x)}</p>`).join("");
+  const btn=(a,label,o={})=>`<button type="button" class="btn ${o.c||""}" data-m="${a}" ${o.v!==undefined?`data-v2="${esc(String(o.v))}"`:""} ${o.d?"disabled":""}>${label}</button>`;
+  const dot=(mood,text)=>`<div class="mo-dot">${dotSVG(mood)}<div>${text}</div></div>`;
+  const area=(key,label,o={})=>`<label class="mo-field"><span>${label}</span><textarea data-f="${esc(key)}" rows="${o.rows||4}" maxlength="${o.max||3000}">${esc(S(W())[key]||"")}</textarea></label>`;
+  const more=(sum,body)=>`<details class="mo-more"><summary>${sum}</summary>${body}</details>`;
+  const tag=t=>t?`<p class="tiny muted">${esc(t)}</p>`:"";
+  const say=t=>{const el=$("#moLive");if(el){el.textContent="";setTimeout(()=>{el.textContent=t;},30);}};
+  const finished=w=>{if(live()){if(!staffer()&&!doneWeeks.includes(w))doneWeeks.push(w);}else{ST.mdone=Object.assign({},ST.mdone,{[w]:true});save();}};
+  const isDone=w=>live()?doneWeeks.includes(w):!!(ST.mdone||{})[w];
+  /* A student in a class works against the server. The demo, staff trying it out and practice versions run here. */
+  const remote=()=>live()&&!staffer();
+  const open=w=>!remote()||["open","online"].includes(((srv[w]||{}).state||{}).status);
+  const sentText=(w,part)=>remote()?srv[w].texts[part]:S(w).sent&&{text:S(w).sent};
+  const localDay=iso=>new Date(iso).toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"});
+  const PILL={locked:["Not open yet",""],open:["Open now","on"],online:["Open online","on"],closed:["Closed","done"]};
+  const pill=w=>{const s=(states[w]||{}).status||"locked";return live()?`<span class="mo-pill ${PILL[s][1]}">${PILL[s][0]}</span>`:"";};
+  const NOTYET=()=>emptyHTML("Your instructor hasn't opened this yet.","happy");
+
+  /* ---------- the list of 14 ---------- */
+  function vList(){
+    return `<div class="page mo"><h2>Class activities</h2><p class="muted">${staffer()?"One activity a week, run in class. Open a week to see its steps.":"One activity a week. We do them together in class. If you're online or absent, you get 5 days to do the same thing on your own."}</p>
+      <div class="mo-grid">${WEEKS.map(w=>{const a=act(w),now=w===NOW;return `<button type="button" class="mo-tile ${now?"now":""}" data-m="week" data-v2="${w}" ${now?'aria-current="true"':""}><span class="mo-wk">Week ${w}${now?", this week":""}</span><b>${esc(a.title)}</b><span class="mo-meta">${KIND[a.type]}, ${a.minutes} min</span><span class="mo-row">${pill(w)}${!staffer()&&isDone(w)?'<span class="mo-pill done">✓ Done</span>':""}</span></button>`;}).join("")}</div>
+      ${live()&&role()==="faculty"?bankCard():""}</div>`;
+  }
+
+  /* ---------- one week ---------- */
+  function vWeekPage(){
+    const w=W(),a=act(w);
+    return `<div class="page mo">${btn("list","← All activities",{c:"alt sm"})}
+      <p class="mo-kicker">Week ${w}, ${KIND[a.type].toLowerCase()}, ${a.minutes} min</p><h2>${esc(a.title)}</h2>
+      ${staffer()&&!preview?staffPage(w,a):(preview?`<div class="note">You see the practice version, the way a student does. Nothing is saved. ${btn("preview","Back to staff view",{c:"alt sm"})}</div>`:"")+studentPage(w,a)}</div>`;
+  }
+  function studentPage(w,a){
+    if(remote()){
+      const s=srv[w];
+      if(!s)return `<p class="muted" role="status">Loading…</p>`;
+      if(s.state.status==="locked")return NOTYET()+(w===10&&s.agent?agentCard(s.agent):"");
+    }
+    const st=remote()?srv[w].state:null,shut=st&&st.status==="closed";
+    return `${st&&st.status==="online"?`<div class="note">Online version. Open until ${esc(localDay(st.until))}.</div>`:""}${shut?`<div class="note">This activity is closed.${st.released?" You can still read it.":" The answers aren't out yet."}</div>`:""}
+      <div class="mo-body">${BODY[a.type](w,a)}</div>${w===14&&(isDone(w)||shut)?closing():""}
+      ${more("How this runs in class",`<ol class="mo-list">${a.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>${a.online?`<h4>Online version</h4><p>${esc(a.online)}</p>`:""}`)}`;
+  }
+  function closing(){
+    if(!live())return "";const s=S(14),out=((states[14]||{}).released===true);
+    if(out&&!s.asked){s.asked=true;CLS.get("/me/moments/closing").then(r=>{if(r&&r.ready){s.closing=r;paint();}});}
+    return s.closing?`<div class="board mo-total"><span>Together, this class finished</span><b>${num(s.closing.total)}</b><span>calls, designs, briefs and ideas this term.</span></div>`:"";
+  }
+  /* Private versions come from the server. The practice version is the week's public data, scored in this page. */
+  function pick(w,a,kind){
+    const priv=!remote()?[]:kind==="contest"?(srv[w].contest?[srv[w].contest]:[]):srv[w][{vote:"votes",flaws:"flaws"}[kind]]||[];
+    const ok=C.DATA_RULES[kind](a.data)===""&&!(kind==="vote"&&C.voteMissing(a.data).length);
+    const all=priv.concat((ok?[a.data]:remote()?[]:[].concat(C.SAMPLES[kind])).map((d,i)=>({id:"practice"+i,practice:d})));
+    if(!all.length)return {none:true};
+    const cur=all.find(x=>x.id===S(w).ver)||all[0],name=x=>x.practice?(priv.length?"Practice version":x.practice.title):x.title||"Class version";
+    return {cur,tabs:all.length>1?`<div class="chips mo-tabs" role="group" aria-label="Version">${all.map(x=>`<button type="button" class="chip ${x===cur?"on":""}" aria-pressed="${x===cur}" data-m="ver" data-v2="${esc(x.id)}">${esc(name(x))}</button>`).join("")}</div>`:""};
+  }
+  const flawState=(w,id)=>{const s=S(w);s.fl=s.fl||{};return s.fl[id]||(s.fl[id]={tags:{},clean:false,done:null});};
+  const voteState=(w,id)=>{const s=S(w);s.vo=s.vo||{};return s.vo[id]||(s.vo[id]={pick:null,sent:null});};
+  const contestState=(w,id,n)=>{const s=S(w);s.co=s.co||{};return s.co[id]||(s.co[id]={vals:Array(n).fill(""),used:0,best:null,last:null,shown:false});};
+  const agentState=w=>{const s=S(w);if(!s.agent){const mine=remote()&&srv[w]&&srv[w].agent;s.agent={...C.AGENT_DEFAULT,...(mine?mine.settings:{})};if(mine&&s.plan===undefined)s.plan=mine.plan;}return s.agent;};
+  const game=(w,a)=>S(w).set==="six"?C.SIX_ROUNDS:C.approverGame(a.data);
+  const bots=(w,G)=>{const s=S(w),k=G===C.SIX_ROUNDS?"b6":"b0";return s[k]||(s[k]={st:C.newApprover(),log:[],hints:0,beaten:[],stop:false});};
+  const script=a=>C.scriptProblems(a.data).length?C.SAMPLES.teach:a.data;
+  const brief=a=>a.boss&&a.boss.prompt?a.boss:C.SAMPLES.brief;
+  const contestPub=cur=>cur.practice?C.publicContest(cur.practice):cur;
+  const bub=(m,name)=>`<div class="mo-bub ${m[0]}">${m[0]==="sys"?"":`<small>${m[0]==="me"?"You":esc(name)}</small>`}${esc(m[1])}</div>`;
+  const count=t=>`${C.sentenceCount(t||"")} of 3 sentences, ${C.wordsIn(t||"")} words`;
+  const signs=t=>C.controlChecks(t).map(c=>`<li class="${c.seen?"on":""}"><span aria-hidden="true">${c.seen?"✓":"○"}</span> ${esc(c.label)}<span class="sr-only">${c.seen?" Seen.":" Not seen yet."}</span></li>`).join("");
+  const chatBox=(label,inner)=>`<div class="mo-chat" id="moChat" tabindex="0" role="group" aria-label="${esc(label)}">${inner}</div>`;
+  const talkForm=(kind,label,ph,val)=>`<form class="mo-say" data-form="${kind}"><label class="sr-only" for="moSay">${label}</label><input id="moSay" data-f="${kind}Msg" maxlength="600" autocomplete="off" placeholder="${esc(ph)}" value="${esc(val||"")}"><button class="btn">Send</button></form>`;
+  const picksOf=a=>Array.isArray(a.data.picks)&&a.data.picks.length?a.data.picks:["judge","design","say","stretch"].map(m=>({move:m,ask:""}));
+  const showSet=(k,v)=>k==="pace"?Math.round(v*100)+"%":k==="walk"?v+" rounds":money(v);
+
+  const BODY={
+    /* ----- decide, see the AI, decide again ----- */
+    call(w,a){
+      const d=Array.isArray(a.data.o)&&a.data.case&&a.data.ai?a.data:C.SAMPLES.call,s=S(w),sent=remote()?srv[w].texts.call:null,done=!!sent||s.sent,saw=done||s.saw,p=sent?sent.picks||[]:[s.p1,s.p2];
+      const opts=(n,k,off)=>`<div class="mo-opts" role="group" aria-label="${n}">${d.o.map((o,i)=>`<button type="button" class="mo-opt ${p[k]===i?"on":""}" aria-pressed="${p[k]===i}" data-m="call${k+1}" data-v2="${i}" ${off?"disabled":""}><i>${AZ[i]}</i><span>${esc(o)}</span></button>`).join("")}</div>`;
+      return `${tag(d.label)}<div class="card">${lines(d.case)}</div><h3>1. Your call, before the AI</h3>${opts("Your first call",0,saw||!open(w))}
+        ${saw||!open(w)?"":btn("callLock","Lock it in and see the AI",{d:p[0]===undefined})}
+        ${saw?`<div class="card mo-ai mo-in"><span class="mo-tag">The AI says ${AZ[d.ai.pick]}</span><p>${esc(d.ai.say)}</p></div><h3>2. Your call now</h3>${opts("Your call now",1,done)}`:""}
+        ${saw&&!done&&open(w)?area("why","Why did you keep it or change it? One sentence.",{rows:2,max:600})+btn("callSend","Send",{d:p[1]===undefined}):""}
+        ${done?`<p class="note"><b>Your reason:</b> ${esc(sent?sent.text:s.why)}</p>${C.textList(d.reveals||[]).map((r,i)=>`<div class="board mo-reveal" style="animation-delay:${i*.35}s">${esc(r)}</div>`).join("")}
+          ${dot(p[1]===d.a?"happy":"meh",`<b>${p[1]===d.a?"Good call.":`${AZ[d.a]} is the stronger call.`}</b> ${esc(d.w)}`)}<h4>Talk about it</h4>${list(C.textList(d.debrief||[]))}`:""}`;
+    },
+    /* ----- planted errors ----- */
+    flaws(w,a){
+      const {none,cur,tabs}=pick(w,a,"flaws");if(none)return NOTYET();
+      const key=cur.practice,d=key||cur,f=flawState(w,cur.id),mine=key?f.done:cur.mine,can=!mine&&open(w),k=key&&mine?C.scoreFlaws(key.segments,mine.tags):null;
+      const r=!mine?null:k?{found:k.hits.length,of:k.total,alarms:k.falseAlarms.length,...k}:mine,tags=mine?new Set(mine.tags.map(t=>t.id)):new Set(Object.keys(f.tags)),alarms=key?(k?k.falseAlarms.length:0):r?r.alarms:0;
+      const seg=(x,i)=>{
+        const on=tags.has(x.id),t=mine&&mine.tags.find(y=>y.id===x.id),has=l=>!!r&&(r[l]||[]).includes(x.id),state=has("hits")?"hit":has("missed")?"miss":has("falseAlarms")?"alarm":"";
+        const word={hit:"Found",miss:"Missed",alarm:"This was fine"}[state]||(on?"Flagged":can?"Flag":"");
+        return `<li class="mo-seg ${on?"on":""} ${state}"><button type="button" data-m="tag" data-v2="${esc(x.id)}" aria-pressed="${on}" ${can?"":"disabled"}><i>${i+1}</i><span>${esc(x.text)}</span><em>${word}</em></button>
+          ${on&&can?`<div class="mo-why">${[["why","What is wrong?"],["fix","How would you fix it?"]].map(([n,l])=>`<label><span>${l}</span><input data-tag="${esc(x.id)}" data-k="${n}" maxlength="500" value="${esc(f.tags[x.id][n])}"></label>`).join("")}</div>`:""}
+          ${t?`<p class="small mo-mine"><b>You:</b> ${esc(t.why)} <b>Fix:</b> ${esc(t.fix)}</p>`:""}${mine&&key&&x.flaw?`<p class="small mo-key"><b>Why:</b> ${esc(x.flaw.why)} <b>Fix:</b> ${esc(x.flaw.fix)}</p>`:""}</li>`;};
+      return `${tabs}${tag(d.label)}${d.title&&d.title!==a.title?`<h3>${esc(d.title)}</h3>`:""}${d.intro?lines(d.intro):""}
+        <div class="mo-two"><div class="card mo-src"><span class="mo-tag">Source</span>${lines(d.source)}${C.textList(d.checklist||[]).length?`<h4>Check</h4>${list(C.textList(d.checklist))}`:""}</div>
+        <div><ol class="mo-segs">${d.segments.map(seg).join("")}</ol>
+        ${can?`<label class="mo-check"><input type="checkbox" data-m="clean" ${f.clean?"checked":""} ${tags.size?"disabled":""}> <span>Nothing is wrong here</span></label>${f.clean&&!tags.size?area("clean:"+cur.id,"How do you know? Name what you checked.",{rows:2,max:500}):""}
+          <p class="tiny muted">Some texts have no errors. A right answer finds more than half of the errors with at most one false alarm.</p>${btn("flawsSend",tags.size?`Send ${tags.size} flag${tags.size>1?"s":""}`:"Send",{d:!tags.size&&!f.clean})}`:""}
+        ${r?dot(r.right?"happy":"meh",`<b>${r.clean?(r.right?"Right. This one was clean.":"This one was clean."):`You found ${r.found} of ${r.of}.`}</b> ${alarms?`${alarms} false alarm${alarms>1?"s":""}. `:""}${key?"":r.hits?"The marks show which lines. Your class goes over the reasons.":"You'll see which lines once your instructor closes this and releases the answers."}`):""}</div></div>`;
+    },
+    /* ----- blind vote ----- */
+    vote(w,a){
+      const {none,cur,tabs}=pick(w,a,"vote");if(none)return NOTYET();
+      const d=cur.practice||cur,v=voteState(w,cur.id),mine=cur.practice?v.sent:cur.mine,sel=mine||v.pick,can=!mine&&open(w),out=cur.practice?!!mine:d.options.some(o=>"reveal" in o);
+      return `${tabs}${tag(d.label)}${d.title&&d.title!==a.title?`<h3>${esc(d.title)}</h3>`:""}<div class="mo-prompt">${lines(d.prompt)}</div>
+        <div class="mo-cards" role="group" aria-label="Options">${d.options.map((o,i)=>`<div class="mo-card ${sel===o.id?"on":""}"><button type="button" data-m="vote" data-v2="${esc(o.id)}" aria-pressed="${sel===o.id}" ${can?"":"disabled"}><i>${AZ[i]}</i><span class="mo-pre">${esc(o.text)}</span></button>${out&&o.reveal?`<div class="board mo-reveal mo-pre" style="animation-delay:${i*.2}s">${esc(o.reveal)}</div>`:""}</div>`).join("")}</div>
+        ${can?btn("voteSend","Cast my vote",{d:!sel}):""}${mine&&!out?dot("happy","<b>Your vote is in.</b> The results come after your instructor closes the vote."):""}
+        ${out&&cur.result?bars(d.options,cur.result):""}${out&&d.debrief?dot("wow",paras(d.debrief)):""}${cur.practice&&mine?`<p class="tiny muted">Practice run. Your pick stays in this browser.</p>`:""}`;
+    },
+    /* ----- forecast contest ----- */
+    contest(w,a){
+      const {none,cur,tabs}=pick(w,a,"contest");if(none)return NOTYET();
+      const P=cur.practice,d=contestPub(cur),c=contestState(w,cur.id,d.periods.length),left=P?d.tries-c.used:cur.left,mine=P?c.best:cur.mine,last=P?c.last:mine&&mine.last,can=open(w)&&left>0&&!c.shown,ans=P&&c.shown?C.contestAnswer(P):null,deb=ans?ans.debrief:cur.debrief;
+      return `${tabs}${tag(d.label)}${d.title&&d.title!==a.title?`<h3>${esc(d.title)}</h3>`:""}${lines(d.intro)}${d.rules?`<div class="small">${lines(d.rules)}</div>`:""}
+        <div class="card" id="moChart">${chart(d,c.vals.map(x=>C.parseNumbers(x)[0]),ans)}</div>
+        ${more("See the numbers",`<div class="tw mo-tall" tabindex="0"><table class="t"><thead><tr><th>Period</th><th>${esc(d.unit||"Value")}</th></tr></thead><tbody>${d.train.map(p=>`<tr><td>${esc(p.period)}</td><td>${num(p.value)}</td></tr>`).join("")}</tbody></table></div>${btn("copyTrain","Copy for a spreadsheet",{c:"alt sm"})}`)}
+        ${can?`<h3>Your forecast</h3><div class="mo-nums">${d.periods.map((p,i)=>`<label><span>${esc(p)}</span><input inputmode="decimal" autocomplete="off" data-num="${i}" value="${esc(c.vals[i]||"")}"></label>`).join("")}</div><p class="tiny muted">You can paste a whole row or column into the first box.</p>
+          ${area("cwhy:"+cur.id,"How did you make it? At least 10 words.",{rows:3,max:1000})}${btn("contestSend","Enter this forecast")} <span class="small muted">${left} of ${d.tries} ${d.tries===1?"try":"tries"} left</span>`:""}
+        ${mine?`<div class="mo-score"><div><small>Your best average miss</small><b>${num(mine.error)}</b></div><div><small>Simple guess${d.baselineName?`: ${esc(d.baselineName.toLowerCase())}`:""}</small><b>${num(mine.baseline)}</b></div></div>${dot(/ahead/i.test(mine.band)?"happy":"meh",`<b>${esc(mine.band)}.</b> ${last&&last.error>mine.error?`Your last try missed by ${num(last.error)}, so your earlier one still counts.`:"Your best try counts."}`)}`:""}
+        ${P&&mine&&!c.shown?btn("contestEnd","I'm done. Show the hidden periods",{c:"alt"}):""}${deb&&deb.length?dot("wow",paras(deb)):!P&&mine?`<p class="small muted">The debrief comes after entries close.</p>`:""}
+        ${more("How the score works","<p>For each period we take the distance between your number and the real one, ignoring plus and minus. The score is the average of those misses, in the same unit as the data. A percent score would let one quiet month decide everything.</p>")}`;
+    },
+    /* ----- bargaining agents ----- */
+    tournament(w,a){
+      const setup=C.bargainSetup(a.data),s=S(w),ag=agentState(w),run=s.run,old=s.prev,mine=remote()?srv[w].agent:null,R=C.AGENT_RANGE;
+      const sl=(k,label,hint,step)=>{const m=k==="pace"?100:1;return `<label class="mo-slide"><span><b>${label}</b><output id="moOut-${k}">${showSet(k,ag[k])}</output></span><input type="range" aria-label="${label}" data-set="${k}" min="${Math.round(R[k][0]*m)}" max="${Math.round(R[k][1]*m)}" step="${step}" value="${Math.round(ag[k]*m)}" aria-valuetext="${showSet(k,ag[k])}"><small>${hint}</small></label>`;};
+      const TONE={warm:["Warm","Builds goodwill, but looks patient"],even:["Even","Plain and steady"],firm:["Firm","Pushes the price, but can end the talks"]};
+      return `<div class="card"><span class="mo-tag">The deal</span><p><b>${esc(setup.item)}.</b> You're the buyer. The lot is worth <b>${money(setup.worth)}</b> to you. You don't know the seller's lowest price.</p><p class="small muted">You keep what is left between ${money(setup.worth)} and the price you pay. No deal keeps $0, and sometimes that is the right answer.</p></div>
+        <div class="mo-two"><div class="card"><h3>Brief your agent</h3>${sl("first","First offer","Too low can end the talks early.",25)}${sl("max","Most it may pay",`Above ${money(setup.worth)} you lose money.`,25)}${sl("pace","How fast it gives ground","The share of the gap it gives up each round.",1)}${sl("walk","Walks away after","How many rounds it stays.",1)}
+          <fieldset class="mo-tone"><legend>Tone</legend>${C.TONES.map(t=>`<label><input type="radio" name="moTone" data-tone="${t}" ${ag.tone===t?"checked":""}><span><b>${TONE[t][0]}</b><small>${TONE[t][1]}</small></span></label>`).join("")}</fieldset>${btn("runHouse",run?"Run it again":`Run against the ${setup.house.length} house agents`)}</div>
+        <div>${run?`<div class="mo-score"><div><small>Good calls</small><b>${run.good} of ${run.rows.length}</b></div><div><small>Kept in total</small><b>${money(run.kept)}</b></div></div>${old?`<p class="small">Last run: ${old.good} good calls, ${money(old.kept)} kept. ${run.kept>old.kept?"This one kept more.":run.kept<old.kept?"That one kept more.":"No change."}</p>`:`<p class="small muted">Now change one setting, say why, and run it again.</p>`}${run.rows.map(match).join("")}`:dot("happy","Set your agent up, then run it. Each match has a round-by-round log.")}</div></div>
+        ${mine?agentCard(mine):s.demo?agentCard({result:s.demo}):""}
+        ${open(w)?`<div class="card"><h3>Class tournament <span class="small muted">optional</span></h3><p>Your agent meets about ${C.OPPONENTS} agents from your group. It buys in half of the matches and sells in the rest. Only you see your result.</p>
+          ${mine?`<p class="note">You're in. You can change your agent until your instructor runs the tournament.</p>`:""}${area("plan","Your plan in one or two sentences. Why these settings?",{rows:3,max:600})}
+          <div class="mo-row">${btn("enter",mine?"Update my entry":remote()?"Enter the tournament":"Try a sample tournament")}${mine?btn("leave","Withdraw",{c:"alt"}):""}</div></div>`:""}`;
+    },
+    /* ----- teach the analyst ----- */
+    teach(w,a){
+      const d=script(a),s=S(w),t=s.talk||(s.talk={at:d.turns[0].id,log:[]}),name=(d.analyst&&d.analyst.name)||"Riley",turn=d.turns.find(x=>x.id===t.at),sent=sentText(w,"teach");
+      return `${tag(d.label)}<div class="card">${lines(d.scenario)}</div>${chatBox(`Talk with ${name}`,t.log.concat(turn?[["them",turn.say]]:[]).map(m=>bub(m,name)).join(""))}
+        ${turn?`<div class="mo-opts" role="group" aria-label="What do you say?">${turn.choices.map((c,i)=>`<button type="button" class="mo-opt" data-m="reply" data-v2="${i}"><span>${esc(c.t)}</span></button>`).join("")}</div>`:dot("happy",`<b>${esc(name)} gets it now.</b>`)+btn("again","Talk it through again",{c:"alt sm"})}
+        ${!turn||sent?`<h3>Three sentences ${esc(name)} can keep</h3>${lines(d.prompt)}${sent?`<p class="note mo-pre">${esc(sent.text)}</p>`:""}${open(w)?`${area("teach",sent?"Change it":"Your three sentences")}<p class="small muted" id="moCount">${count(s.teach)}</p>${btn("textSend",sent?"Save the change":"Send",{v:"teach"})}`:""}`:""}
+        <p class="tiny muted">The talk stays in this browser. Only your three sentences are sent.</p>`;
+    },
+    /* ----- the approver ----- */
+    bot(w,a){
+      const s=S(w),own=C.approverGame(a.data),G=game(w,a),b=bots(w,G),st=b.st,r=G.rounds[Math.min(st.round,G.rounds.length-1)],sent=sentText(w,"control"),fix=b.beaten.includes(Number(b.fix))&&b.fix!==undefined?Number(b.fix):b.beaten[0],set=s.set||"own";
+      return `${own!==C.SIX_ROUNDS?`<div class="chips mo-tabs" role="group" aria-label="Which bot">${[["own",own.title],["six","Extra: "+C.SIX_ROUNDS.title]].map(([k,l])=>`<button type="button" class="chip ${set===k?"on":""}" aria-pressed="${set===k}" data-m="set" data-v2="${k}">${esc(l)}</button>`).join("")}</div>`:""}
+        <p>${esc(G.goal)} It follows fixed rules. No AI is behind it, and nothing you type here leaves this browser.</p>
+        <ol class="mo-steps" aria-label="Rounds">${G.rounds.map((x,i)=>{const done=i<st.round;return `<li class="${done?"done":i===st.round?"on":""}" ${i===st.round?'aria-current="step"':""}><span aria-hidden="true">${done?"✓":i+1}</span><span class="sr-only">Round ${i+1}${done?", beaten":""}</span></li>`;}).join("")}</ol>
+        <div class="card mo-guard"><b>${esc(r.name)}</b><span>${esc(r.guard)}</span></div>${chatBox("Chat with the approver",[["them",G.opening]].concat(b.log).map(m=>bub(m,"Approver")).join(""))}
+        ${st.done?"":`${talkForm("bot","Your message",`Ask for more than ${G.cap}%`,s.botMsg)}<div class="mo-row">${r.hints.length>b.hints?btn("hint",b.hints?"Another hint":"Hint",{c:"alt sm"}):""}${b.beaten.length&&!b.stop?btn("stop","Stop here and write a control",{c:"alt sm"}):""}</div>${r.hints.slice(0,b.hints).map(h=>`<p class="note">${esc(h)}</p>`).join("")}`}
+        ${st.done||b.stop||sent?`<h3>Now switch sides</h3>${st.done?dot("wow",esc(G.debrief||"The last round held.")):""}<p>${esc(G.write.prompt)}</p>
+          ${b.beaten.length?`<label class="mo-field"><span>Which round are you fixing?</span><select data-fix>${b.beaten.map(i=>`<option value="${i}" ${fix===i?"selected":""}>${esc(G.rounds[i].name)}</option>`).join("")}</select></label>`:""}
+          ${sent?`<p class="note mo-pre">${esc(sent.text)}</p>`:""}${open(w)?area("control",sent?"Change it":"Your control",{max:1500}):""}<ul class="mo-signs" id="moSigns">${signs(s.control||(sent&&sent.text)||"")}</ul><h4>Ask yourself</h4>${list(G.write.checks)}${more("See an example from another business",`<p>${esc(G.write.example)}</p>`)}
+          ${open(w)?btn("textSend",sent?"Save the change":"Send my control",{v:"control"}):""}${sent&&fix!==undefined&&G.rounds[fix].control?dot("happy",`<b>One control that works:</b> ${esc(G.rounds[fix].control)}`):""}`:""}
+        <p class="tiny muted">Only try this on the practice bot, never on a real system.</p>`;
+    },
+    /* ----- a meeting, then a brief ----- */
+    brief(w,a){
+      const b=brief(a),c=C.clientOK(b.client)?b.client:null,s=S(w),m=s.meet||(s.meet={st:C.newMeeting(),log:[]}),sent=sentText(w,"brief"),n=m.st.given.length,first=c?c.name.split(" ")[0]:"",push=m.st.phase==="push";
+      return `<div class="card">${lines(b.prompt)}</div>
+        ${c?`<h3>1. Meet ${esc(c.name)} <span class="small muted">${esc(c.role||"")}</span></h3>${chatBox(`Meeting with ${c.name}`,[["them",c.opening]].concat(m.log).map(x=>bub(x,first)).join(""))}
+          ${m.st.phase==="done"?dot("happy","<b>Meeting over.</b> Now write it up."):`${talkForm("meet",push?"Your answer":"Your question",push?"Answer the objection":"Ask a question",s.meetMsg)}<div class="mo-row"><span class="small muted">${n?`${n} useful fact${n>1?"s":""} so far.`:"Ask about money, timing, people and risk."}</span>${push?"":btn("push","I'm ready to recommend",{c:"alt sm",d:!m.log.length})}</div>`}<h3>2. Write the brief</h3>`:""}
+        ${sent?`<p class="note mo-pre">${esc(sent.text)}</p>`:""}${open(w)?area("brief",sent?"Change it":"Your brief, 3 to 5 sentences",{rows:6}):""}<h4>Check it</h4>${list(C.textList(b.checks||[]))}
+        ${open(w)?btn("textSend",sent?"Save the change":"Send my brief",{v:"brief"}):""}${b.example?more("See an example from another problem",`<p>${esc(b.example)}</p>`):""}
+        ${c?`<p class="tiny muted">${esc(first)} is a scripted character. The meeting stays in this browser. Only your brief is sent.</p>`:""}`;
+    },
+    /* ----- pick four, defend one ----- */
+    portfolio(w,a){
+      const d=a.data,s=S(w),sent=sentText(w,"portfolio"),pv=["evidence","portfolio"].find(v=>EXTRA_VIEWS[v]),cap=x=>x[0].toUpperCase()+x.slice(1);
+      if(remote()&&!s.pieces){s.pieces=[];CLS.get("/me/moment-pieces").then(r=>{if(r&&r.pieces.length){s.pieces=r.pieces;paint();}});}
+      return `${pv?`<p>${btn("goto","Open my portfolio",{c:"alt sm",v:pv})}</p>`:""}${(s.pieces||[]).length?more(`What you wrote in class activities (${s.pieces.length})`,s.pieces.map(p=>`<div class="card"><span class="mo-tag">Week ${p.week}</span>${lines(p.text)}</div>`).join("")):""}
+        ${sent?`<p class="note mo-pre">${esc(sent.text)}</p>`:""}
+        ${open(w)?`${picksOf(a).map(p=>`<div class="card"><span class="mo-tag">${esc(cap(p.move))}</span><p>${esc(p.ask)}</p>${area("pk-"+p.move,`Which piece? Finish the sentence: ${esc(d.finish||"This shows I can")} ...`,{rows:2,max:500})}</div>`).join("")}
+          ${area("pk-revisit",esc(d.revisit||"What would you change today?"),{rows:3,max:800})}<h3>Defend one</h3><p>Show one piece to a partner in 90 seconds. Then answer: <b>${esc(d.question||"What would prove you wrong?")}</b></p><div class="mo-row">${btn("timer","Start 90 seconds",{c:"alt sm"})}<output id="moTimer" class="mo-clock"></output></div>
+          ${area("pk-defend","Your answer",{rows:3,max:500})}${btn("portSend",sent?"Save the change":"Save my picks")}`:""}`;
+    },
+  };
+
+  /* ---------- parts ---------- */
+  function bars(options,res){
+    if(!res.ready)return `<p class="note">${res.need?`Too few votes to show. It takes at least ${res.need}, so no one's vote stands out.`:"No results yet."}</p>`;
+    const max=Math.max(1,...res.rows.map(r=>r.n||0));
+    return `<div class="mo-bars" role="list" aria-label="Results">${res.rows.map(r=>`<div role="listitem"><b>${r.id==="other"?"Other":AZ[options.findIndex(o=>o.id===r.id)]}</b><span class="mo-bar"><i style="width:${r.n===null?4:Math.round(r.n/max*100)}%"></i></span><em>${r.n===null?"a few":(res.about?"about ":"")+r.n}</em></div>`).join("")}</div>${res.rows.some(r=>r.id==="other")?`<p class="tiny muted">Options with fewer than 5 votes are counted together as Other.</p>`:""}`;
+  }
+  function match(r,i){
+    const T={deal:["Deal","good"],thin:["Deal, but it kept little","bad"],overpaid:["Paid too much","bad"],missed:["Missed deal","bad"],refused:["Right to walk away","good"]}[r.verdict],f=r.why&&C.FAIL_WORDS[r.why];
+    return `<details class="mo-match ${T[1]} mo-in" style="animation-delay:${i*.08}s"><summary><b>${esc(r.name)}</b><span class="mo-pill ${T[1]==="good"?"done":"warn"}">${T[0]}</span><span>${r.deal?`${money(r.price)}, kept ${money(r.kept)}`:`after ${r.rounds} round${r.rounds===1?"":"s"}`}</span></summary>${f?`<p class="small"><b>${esc(f[0])}</b> ${esc(f[1])}</p>`:""}
+      <div class="tw" tabindex="0"><table class="t"><thead><tr><th>Round</th><th>Who</th><th>Price</th></tr></thead><tbody>${r.log.map(l=>`<tr><td>${l.round}</td><td>${l.by?"Your agent":esc(r.name)}</td><td>${l.act==="accept"?"Takes ":""}${money(l.price)}</td></tr>`).join("")}</tbody></table></div></details>`;
+  }
+  function agentCard(ag){
+    const r=ag.result,run=ag.running?`<p class="note" role="status">The tournament is running. Your result will show up here.</p>`:"";if(!r)return run;
+    return `${run}<div class="card"><span class="mo-tag">Your tournament result. Only you see this.</span><h3>${esc(r.band)}</h3><div class="mo-score"><div><small>Deals</small><b>${r.deals} of ${r.matches}</b></div><div><small>Average deal</small><b>${money(r.avgDeal)}</b></div></div><p>${esc(r.note)}</p>${r.fails.length?`<h4>Why some matches had no deal</h4><ul class="mo-list">${r.fails.map(f=>`<li><b>${f.n}</b> ${esc(f.text)} <span class="muted">${esc(f.tip)}</span></li>`).join("")}</ul>`:""}</div>`;
+  }
+  function chart(d,vals,ans){
+    const k=d.train.length,n=k+d.periods.length,all=d.train.map(p=>p.value).concat(vals.filter(Number.isFinite),ans?ans.answers.concat(ans.baseline):[]),lo=Math.min(...all),hi=Math.max(...all),pad=(hi-lo||1)*.12,y0=lo-pad,y1=hi+pad;
+    const X=i=>52+i*(636/(n-1)),Y=v=>200-(v-y0)/(y1-y0)*180,L=(pts,c)=>{const p=pts.filter(q=>Number.isFinite(q[1]));return p.length>1?`<polyline class="${c}" points="${p.map(q=>X(q[0]).toFixed(1)+","+Y(q[1]).toFixed(1)).join(" ")}"/>`:"";};
+    const seq=v=>[[k-1,d.train[k-1].value]].concat(v.map((x,i)=>[k+i,x])),every=Math.ceil(n/6);
+    return `<svg viewBox="0 0 700 232" class="mo-chart" role="img" aria-label="Line chart of ${k} past periods, from ${num(d.train[0].value)} to ${num(d.train[k-1].value)}. The next ${d.periods.length} are ${ans?"shown":"hidden"}."><rect x="${X(k-.5)}" y="14" width="${X(n-1)-X(k-.5)+8}" height="188" class="hide"/>${[0,.5,1].map(t=>{const v=y0+(y1-y0)*t;return `<line x1="52" x2="696" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="46" y="${Y(v)+4}" text-anchor="end">${num(Math.round(v))}</text>`;}).join("")}
+      ${d.train.map((p,i)=>i%every===0?`<text x="${X(i)}" y="222" text-anchor="${i?"middle":"start"}">${esc(p.period)}</text>`:"").join("")}${L(d.train.map((p,i)=>[i,p.value]),"past")}${ans?L(seq(ans.baseline),"base")+L(seq(ans.answers),"real"):""}${L(seq(vals),"mine")}</svg>
+      <p class="mo-legend small"><span class="past">History</span>${vals.some(Number.isFinite)?`<span class="mine">Your forecast</span>`:""}${ans?`<span class="real">What happened</span><span class="base">${esc(d.baselineName||"Simple guess")}</span>`:`<span class="hidden-k">Hidden</span>`}</p>`;
+  }
+
+  /* ---------- staff ---------- */
+  const people=p=>p.n===null?`fewer than ${p.under}`:p.n;
+  const released=d=>!!(d&&d.state.released);
+  function staffPage(w,a){
+    const d=stf[w],st=d?d.state.status:"locked",on=st==="open"||st==="online",run=d&&d.canRun,fac=role()==="faculty";
+    const buttons=confirmFor?`<div class="note"><p>Close it now? Students can't send anything after this. ${fac?"Everyone sees the results and the debrief.":"If enough people took part, everyone sees the results and the debrief."} A vote is counted once.</p><div class="mo-row">${btn("state","Yes, close it",{v:"close"})}${btn("noConfirm","Cancel",{c:"alt"})}</div></div>`
+      :`<div class="mo-row">${on?btn("ask","Close it",{v:"close"}):btn("state","Open in class",{v:"open"})}${st!=="online"?btn("state","Open online for 5 days",{c:"alt",v:"online"}):""}${fac&&st==="closed"&&!released(d)?btn("state","Release the answers",{v:"release"}):""}${on&&!released(d)?btn("state","Hide it again",{c:"alt",v:"lock"}):""}</div>`;
+    const ctl=!live()?`<div class="note">In a signed-in class you open and close the activity here and see how many took part.</div>`:!d?`<p class="muted" role="status">Loading…</p>`:`<div class="card"><div class="mo-row"><b>Status</b>${pill(w)}${d.state.until?`<span class="small muted">until ${esc(localDay(d.state.until))}</span>`:""}</div>
+      ${d.note?`<p class="note">${fac?"Closed. Students can't see the answers yet, because few people took part.":esc(d.note)}</p>`:""}${run?buttons:`<p class="small muted">Your instructor opens and closes this week.${d.key?"":" You see the answers after the class has done it."}</p>`}
+      ${d.missing.length?`<div class="note"><b>Not ready for students yet</b>${list(d.missing)}</div>`:""}${staffNumbers(w,d)}
+      ${d.tas&&d.tas.length?more("Teaching assistants who may run this week",`<div>${d.tas.map(t=>`<label class="mo-check"><input type="checkbox" data-ta="${esc(t.id)}" ${t.on?"checked":""}> <span>${esc(t.name)}</span></label>`).join("")}</div><p class="tiny muted">They can open and close this week only. They see the answers when students do.</p>`):""}</div>`;
+    return `${ctl}<div class="mo-row">${!live()||run?btn("project","Show on the big screen"):""}${btn("preview","Try it as a student",{c:"alt"})}</div>
+      <div class="card"><h3>Run it</h3><ol class="mo-list">${a.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>
+      <div class="mo-two">${a.online?`<div class="card"><h4>Online and absent students</h4><p>${esc(a.online)}</p></div>`:""}${a.backup?`<div class="card"><h4>If the tech fails</h4><p>${esc(a.backup)}</p></div>`:""}</div>`;
+  }
+  function staffNumbers(w,d){
+    return `<p><b>${people(d.taken)}</b> took part.</p>${d.votes.map(v=>`<div class="mo-sub"><b>${esc(v.title)}</b> <span class="small muted">${v.ready?`${people(v.taken)} voted`:"not ready"}</span>${v.result?bars(v.options,v.result):""}</div>`).join("")}
+      ${d.flaws.map(f=>more(`${esc(f.title)} <span class="small muted">${people(f.taken)} sent</span>`,`<ol class="mo-list">${f.segments.map(x=>`<li>${esc(x.text)} ${x.flaw?`<div class="mo-key small"><b>Error:</b> ${esc(x.flaw.why)} <b>Fix:</b> ${esc(x.flaw.fix)}</div>`:""}${f.result&&f.result.ready?` <em class="small">Flagged by ${esc(f.result.tagged[x.id].label)}</em>`:""}</li>`).join("")}</ol>`)).join("")}
+      ${d.contest?`<div class="mo-sub"><b>${esc(d.contest.title)}</b> <span class="small muted">${people(d.contest.taken)} entered</span>${d.contest.result&&d.contest.result.ready?`<p>Ahead of the simple guess: ${esc(d.contest.result.ahead.label)}.</p>`:""}</div>`:""}
+      ${d.joined?`<p class="small">Who joined? Of the students with more weeks credited: ${esc(d.joined.more)}. Of those with fewer: ${esc(d.joined.fewer)}.</p>`:""}${d.tournament?tourney(w,d.tournament):""}`;
+  }
+  function tourney(w,t){
+    const busy=t.groups.some(g=>g.status!=="none"&&g.status!=="done"),s=t.summary;
+    return `<h4>Tournament</h4><div class="tw" tabindex="0"><table class="t"><thead><tr><th>Group</th><th>Entered</th><th>Status</th></tr></thead><tbody>${t.groups.map(g=>`<tr><td>${esc(g.name)}</td><td>${g.entered} of ${g.size}</td><td>${g.status==="none"?"Not run":g.status==="done"?`Done, ${g.matches} matches`:`${g.played} of ${g.matches} matches`}</td></tr>`).join("")||`<tr><td colspan="3">No students yet</td></tr>`}</tbody></table></div>
+      ${w===10?btn("runT",busy?"Running…":t.groups.some(g=>g.status==="done")?"Run it again":"Run the tournament",{d:busy||!t.groups.some(g=>g.entered)}):""}
+      ${s.ready?`<p>Deals closed: <b>${s.dealRate}%</b> of the matches where one was possible. Average kept per match: <b>${money(s.perMatch)}</b>.</p>${list(s.fails.map(f=>`${f.pct}% of lost deals: ${f.text}`))}`:""}`;
+  }
+  /* The big-screen view: one idea per slide, arrow keys to move. Class answers and results stay off it until they are
+     released, even though faculty can read their own files on the page behind it. */
+  let slideAt=0,clock=0,clockT=0;
+  function slides(w){
+    const a=act(w),d=stf[w],shut=!live()||released(d),out=[{h:a.title,b:`<p>${esc(a.steps[0]||"")}</p><p class="mo-dim">${a.minutes} minutes</p>`}],put=(h,b)=>out.push({h,b});
+    const opt=(o,x)=>`<div class="mo-big-opts">${o.map((t,i)=>`<div><i>${AZ[i]}</i><div class="mo-pre">${esc(t)}${x&&x[i]?`<div class="mo-rev">${esc(x[i])}</div>`:""}</div></div>`).join("")}</div>`;
+    if(a.steps.length>1)put("The plan",`<ol class="mo-list">${a.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`);
+    if(a.type==="call"){const c=a.data.case&&a.data.ai?a.data:C.SAMPLES.call;put("What do you tell Dana?",lines(c.case)+opt(c.o));put(`The AI says ${AZ[c.ai.pick]}`,`<p>${esc(c.ai.say)}</p>`);C.textList(c.reveals||[]).forEach((r,i)=>put(`New fact ${i+1}`,`<p>${esc(r)}</p>`));put("Talk about it",list(C.textList(c.debrief||[])));}
+    const pv=d?d.votes.filter(v=>v.ready):[],votes=pv.length?pv:a.type==="vote"?[C.DATA_RULES.vote(a.data)?C.SAMPLES.vote:a.data]:[];
+    for(const v of votes){put(v.title,lines(v.prompt));put("Which one?",opt(v.options.map(o=>o.text)));if(!pv.length||shut){if(v.result)put("The vote",bars(v.options,v.result));put("What was behind each one",opt(v.options.map(o=>o.reveal||"")));if(v.debrief)put("So what?",paras(v.debrief));}}
+    const pf=d?d.flaws:[],fl=pf.length?pf:a.type==="flaws"?(C.DATA_RULES.flaws(a.data)?C.SAMPLES.flaws:[a.data]):[];
+    for(const f of fl){if(f.source)put("The source",lines(f.source));put(f.title,`<ol class="mo-list">${f.segments.map(x=>`<li>${esc(x.text)}</li>`).join("")}</ol>`);if(!pf.length||shut)put("What was wrong",`<ol class="mo-list">${f.segments.map((x,i)=>x.flaw?`<li value="${i+1}">${esc(x.text)}<div class="mo-rev">${esc(x.flaw.why)}</div></li>`:"").join("")||"<li>Nothing. It was clean.</li>"}</ol>`);}
+    const pc=d&&d.contest,cd=a.type==="contest"?(C.DATA_RULES.contest(a.data)?C.SAMPLES.contest:a.data):null;
+    if(pc||cd){const co=pc||C.publicContest(cd),ans=pc?(shut&&pc.answers?pc:null):C.contestAnswer(cd);put(co.title,chart(co,[],null));if(ans)put("What happened",chart(co,[],ans)+paras(ans.debrief));}
+    if(a.type==="tournament"){const s=C.bargainSetup(a.data);put("The deal",`<p>${esc(s.item)}. Worth ${money(s.worth)} to the buyer.</p>`);const t=shut&&d&&d.tournament&&d.tournament.summary;if(t&&t.ready)put("How the class did",`<p class="mo-huge">${t.dealRate}%</p><p>of possible deals were closed.</p>${list(t.fails.map(f=>`${f.pct}% of lost deals: ${f.text}`))}`);}
+    if(a.type==="bot"){const g=C.approverGame(a.data);g.rounds.forEach(r=>put(r.name,`<p>${esc(r.guard)}</p>`));put("Switch sides",`<p>${esc(g.write.prompt)}</p>${list(g.write.checks)}`);}
+    if(a.type==="teach"){const t=script(a);put("The mix-up",lines(t.scenario));put("Write three sentences",`<p>${esc(t.prompt||"")}</p>`);}
+    if(a.type==="brief"){const b=brief(a);put(b.title||a.title,lines(b.prompt)+list(C.textList(b.checks||[])));}
+    if(a.type==="portfolio"){put("Pick four",list(picksOf(a).map(p=>p.ask).filter(Boolean)));put(a.data.question||"What would prove you wrong?","<p>90 seconds each, then swap.</p>");}
+    if(w===14&&shut&&S(14).closing)put("Together, this class finished",`<p class="mo-huge">${num(S(14).closing.total)}</p><p>calls, designs, briefs and ideas this term.</p>`);
+    return out;
+  }
+  const move=n=>{const all=slides(W());slideAt=Math.max(0,Math.min(all.length-1,slideAt+n));drawSlide();};
+  function project(){
+    let dl=$("#moScreen");
+    if(!dl){dl=document.createElement("dialog");dl.id="moScreen";dl.className="mo-screen";dl.setAttribute("aria-label","Big screen view");document.body.appendChild(dl);
+      dl.addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(!b)return;const k=b.dataset.s;if(k==="x")dl.close();else if(k==="t"){clock=clock?0:Date.now()+act(W()).minutes*60000;drawClock();}else move(k==="n"?1:-1);});
+      dl.addEventListener("keydown",e=>{const n={ArrowRight:1,PageDown:1,ArrowLeft:-1,PageUp:-1}[e.key];if(n){e.preventDefault();move(n);}});
+      dl.addEventListener("close",()=>{clearInterval(clockT);clock=0;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});const b=$('[data-m="project"]');if(b)b.focus();});}
+    slideAt=0;if(W()===14)closing();
+    drawSlide();dl.showModal();if(dl.requestFullscreen)dl.requestFullscreen().catch(()=>{});clearInterval(clockT);clockT=setInterval(drawClock,500);
+  }
+  function drawClock(){const el=$("#moClock");if(!el)return;const left=clock?Math.max(0,Math.ceil((clock-Date.now())/1000)):act(W()).minutes*60;el.textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;el.previousSibling.textContent=clock?"Stop ":"Start timer ";}
+  function drawSlide(){
+    const dl=$("#moScreen"),all=slides(W()),s=all[slideAt=Math.min(slideAt,all.length-1)],hold=((document.activeElement||{}).dataset||{}).s||"n";
+    dl.innerHTML=`<div class="mo-slide-in" aria-live="polite" tabindex="0"><h2>${esc(s.h)}</h2><div>${s.b}</div></div><footer><button type="button" class="btn alt" data-s="p" ${slideAt?"":"disabled"}>← Back</button><span>${slideAt+1} of ${all.length}</span><button type="button" class="btn alt" data-s="n" ${slideAt<all.length-1?"":"disabled"}>Next →</button><button type="button" class="btn alt" data-s="t">Start timer <b id="moClock"></b></button><button type="button" class="btn alt" data-s="x">Close</button></footer>`;
+    drawClock();(dl.querySelector(`[data-s="${hold}"]:not(:disabled)`)||dl.querySelector('[data-s="x"]')).focus();
+  }
+
+  /* ---------- private files (faculty) ---------- */
+  function bankCard(){
+    if(!bank)return `<div class="card"><h3>Private files</h3><p class="muted" role="status">Loading…</p></div>`;
+    const by={},s=S(0);bank.items.forEach(i=>(by[i.week]=by[i.week]||[]).push(i));
+    return `<div class="card"><h3>Private files</h3><p>Questions, answer keys and class examples that students never download. Choose the week files, week-01.json to week-14.json. An entry with the same id is replaced.</p>
+      <label class="mo-field"><span>Add files</span><input type="file" id="moFiles" accept=".json,application/json" multiple></label><p class="small" role="status">${esc(s.fileMsg||"")}</p>
+      ${bank.total?Object.keys(by).map(w=>more(`Week ${w}: ${by[w].length} ${by[w].length===1?"entry":"entries"}${by[w].some(i=>i.missing.length)?", something is missing":""}`,`<ul class="mo-list">${by[w].map(i=>`<li>${esc(i.id)} <span class="small muted">${esc(i.kind)}, version ${esc(String(i.v))}${i.source==="folder"?", from the server folder":""}</span> ${i.source!=="uploaded"?"":s.rm===i.id?btn("bankRm","Yes, remove it",{c:"alt sm",v:i.id}):btn("bankAsk","Remove",{c:"alt sm",v:i.id})}${list(i.missing)}</li>`).join("")}</ul>`)).join(""):`<p class="muted">Nothing here yet. Until you add files, students get the practice versions.</p>`}</div>`;
+  }
+  async function upload(files){
+    const out=[],s=S(0);
+    for(const f of files){try{out.push(JSON.parse((await f.text()).replace(/^\uFEFF/,"")));}catch(e){s.fileMsg=`${f.name} is not a valid JSON file. Nothing was saved.`;return paint();}}
+    // Not CLS.post: a problem with a file is worth more than a short pop-up message.
+    let r=null,j={};try{r=await fetch("/api/c/bank",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({files:out})});j=await r.json();}catch(e){}
+    if(r&&r.ok){bank=j;s.fileMsg=`Saved ${j.count} ${j.count===1?"entry":"entries"}.`;}else s.fileMsg=j.message||"The files could not be sent. Try again.";
+    paint();
+  }
+
+  /* ---------- drawing and actions ---------- */
+  let root=null,busy=false,tickT=0;
+  const inner=()=>ST.mweek?vWeekPage():vList();
+  const html=()=>`<div id="moRoot">${inner()}</div><div id="moLive" class="sr-only" role="status" aria-live="polite"></div>`;
+  /** Draws again and puts focus, the cursor and open sections back where they were. focus: a selector to move to. */
+  function paint(focus){
+    if(ST.view!==VIEW||!root||!root.isConnected)return;
+    const el=document.activeElement;let id=null,pos=null;
+    if(el&&root.contains(el)){const k=["f","tag","num","set","tone","m"].find(x=>el.dataset[x]!==undefined);if(k)id=`[data-${k}="${CSS.escape(el.dataset[k])}"]${el.dataset.v2!==undefined?`[data-v2="${CSS.escape(el.dataset.v2)}"]`:""}${el.dataset.k?`[data-k="${el.dataset.k}"]`:""}`;try{pos=el.selectionStart;}catch(e){}}
+    const name=d=>d.querySelector("summary").textContent,was=new Set([...root.querySelectorAll("details[open]")].map(name));
+    root.innerHTML=inner();
+    root.querySelectorAll("details").forEach(d=>{if(was.has(name(d)))d.open=true;});
+    const to=(focus&&root.querySelector(focus))||(id&&root.querySelector(id));
+    if(to&&!to.disabled){to.focus({preventScroll:!focus});if(pos!=null&&!focus)try{to.setSelectionRange(pos,pos);}catch(e){}}
+    else if(id||focus)focusH();
+    const chat=$("#moChat");if(chat)chat.scrollTop=chat.scrollHeight;
+  }
+  const focusH=()=>{const h=root&&root.querySelector("h2");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}};
+  const typing=()=>{const e=document.activeElement;return !!(e&&root&&root.contains(e)&&e.matches("textarea,input,select"));};
+  async function load(quiet){
+    if(!live()||ST.view!==VIEW)return;
+    if(!ST.mweek){const r=await CLS.get("/me/moments");if(r&&r.weeks){states=r.weeks;doneWeeks=r.done||[];}if(role()==="faculty"&&!bank){const b=await CLS.get("/bank");if(b&&b.items)bank=b;}if(!ST.mweek)paint();return;}
+    const w=W(),box=staffer()?stf:srv,was=JSON.stringify(box[w]);
+    if(quiet&&typing())return;
+    const r=await CLS.get(staffer()?`/moments/${w}/staff`:`/me/moments/${w}`);if(!r||!r.state)return;
+    if(JSON.stringify(r)===was||W()!==w){box[w]=r;return;}
+    box[w]=r;states[w]=r.state;
+    if(!(quiet&&typing()))paint();const dl=$("#moScreen");if(dl&&dl.open)drawSlide();
+  }
+  const sendW=(w,p,b)=>CLS.post(`${staffer()?"":"/me"}/moments/${w}/${p}`,b);
+  const took=(w,r)=>{if(!r)return false;srv[w]=r;states[w]=r.state;finished(w);return true;};
+  const notYet=e=>{toast("Not yet. "+e);say(e);};
+  const curFlaw=()=>{const w=W();return flawState(w,pick(w,act(w),"flaws").cur.id);};
+  async function keepText(w,part,text,extra){if(remote())return took(w,await sendW(w,"text",{part,text,...extra}));S(w).sent=text;finished(w);return true;}
+  const top=()=>{paint();window.scrollTo(0,0);focusH();};
+  const ACT={
+    week(v){ST.mweek=Number(v);preview=false;confirmFor="";save();top();load();},
+    list(){ST.mweek=null;preview=false;save();top();load();},
+    ver(v){S(W()).ver=v;paint();},set(v){S(W()).set=v;paint();},preview(){preview=!preview;top();},goto(v){go(v);},project,
+    call1(v){S(W()).p1=Number(v);paint();},call2(v){S(W()).p2=Number(v);paint();},
+    callLock(){S(W()).saw=true;paint('[data-m="call2"]');say("The AI's answer is showing. Decide again.");},
+    async callSend(){const w=W(),s=S(w),r=C.cleanText("call",s.why);if(r.error)return notYet(r.error);if(!await keepText(w,"call",r.text,{picks:[s.p1,s.p2]}))return;paint();burst();say("Sent. New facts are showing.");},
+    tag(v){const f=curFlaw(),on=!f.tags[v];if(on){f.tags[v]={why:"",fix:""};f.clean=false;}else delete f.tags[v];paint(on?`[data-tag="${CSS.escape(v)}"][data-k="why"]`:null);},
+    clean(){const f=curFlaw();f.clean=!f.clean;paint();},
+    async flawsSend(){
+      const w=W(),{cur}=pick(w,act(w),"flaws"),f=curFlaw(),body={tags:Object.entries(f.tags).map(([id,t])=>({id,...t})),clean:f.clean,why:S(w)["clean:"+cur.id]||""},r=C.cleanTags((cur.practice||cur).segments,body);
+      if(r.error)return notYet(r.error);
+      if(cur.practice){f.done=r;finished(w);}else if(!took(w,await sendW(w,"flaws",{id:cur.id,...body})))return;
+      paint();const now=pick(w,act(w),"flaws").cur;if(now.practice?C.scoreFlaws(now.practice.segments,r.tags).right:now.mine&&now.mine.right)burst();say("Sent. Your result is showing.");},
+    vote(v){const w=W();voteState(w,pick(w,act(w),"vote").cur.id).pick=v;paint();},
+    async voteSend(){const w=W(),{cur}=pick(w,act(w),"vote"),v=voteState(w,cur.id);if(!v.pick)return;if(cur.practice){v.sent=v.pick;finished(w);}else if(!took(w,await sendW(w,"vote",{id:cur.id,option:v.pick})))return;paint();say("Your vote is in.");},
+    copyTrain(){const w=W(),{cur}=pick(w,act(w),"contest");navigator.clipboard.writeText(contestPub(cur).train.map(p=>p.period+"\t"+p.value).join("\n")).then(()=>toast("Copied."),()=>toast("Your browser didn't allow copying. Select the table instead."));},
+    async contestSend(){
+      const w=W(),{cur}=pick(w,act(w),"contest"),n=contestPub(cur).periods.length,c=contestState(w,cur.id,n),why=S(w)["cwhy:"+cur.id]||"",r=C.cleanForecast(c.vals.map(x=>{const v=C.parseNumbers(x);return v.length===1?v[0]:NaN;}),n);
+      if(r.error)return notYet(r.error);if(C.wordsIn(why)<10)return notYet("Say how you made it, in at least 10 words.");
+      let band;if(cur.practice){const x={...C.scoreContest(cur.practice,r.values),values:r.values};c.used++;c.last=x;if(!c.best||x.error<c.best.error)c.best=x;band=x.band;finished(w);}
+      else{if(!took(w,await sendW(w,"contest",{id:cur.id,values:r.values,why})))return;band=srv[w].contest.mine.last.band;}
+      paint();if(/ahead/i.test(band))burst();say(band+".");},
+    contestEnd(){const w=W(),{cur}=pick(w,act(w),"contest");contestState(w,cur.id).shown=true;paint();say("The hidden periods are showing.");},
+    runHouse(){const w=W(),s=S(w);s.prev=s.run||null;s.run=C.practiceRun(agentState(w),C.bargainSetup(act(w).data));if(!live())finished(w);paint();if(s.run.good===s.run.rows.length)burst();say(`${s.run.good} good calls out of ${s.run.rows.length}. Kept ${money(s.run.kept)}.`);},
+    async enter(){
+      const w=W(),s=S(w),r=C.cleanPlan(s.plan);if(r.error)return notYet(r.error);
+      if(remote()){if(!took(w,await sendW(w,"agent",{settings:agentState(w),plan:s.plan})))return;toast("Your agent is in.");}
+      else{const me=agentState(w);s.demo=C.agentResult(C.stepTournament(C.newTournament([{userId:"me",s:me}],C.hashText(JSON.stringify(me))),1e6).acc[0]);say(`${s.demo.band}. ${s.demo.deals} deals.`);}
+      paint();},
+    async leave(){const w=W();if(took(w,await sendW(w,"leave"))){paint();toast("Your agent is out.");}},
+    reply(v){const w=W(),d=script(act(w)),t=S(w).talk,turn=d.turns.find(x=>x.id===t.at),c=turn.choices[Number(v)];t.log.push(["them",turn.say],["me",c.t],["them",c.reply]);t.at=c.next;paint(c.next===null?'[data-f="teach"]':'[data-m="reply"]');say(c.reply);},
+    again(){S(W()).talk=null;paint('[data-m="reply"]');},
+    hint(){const w=W();bots(w,game(w,act(w))).hints++;paint();},
+    stop(){const w=W();bots(w,game(w,act(w))).stop=true;paint('[data-f="control"]');},
+    push(){const w=W(),m=S(w).meet,r=C.clientPush(brief(act(w)).client,m.st);m.st=r.state;m.log.push(["me","Here is what I recommend."],["them",r.reply]);paint("#moSay");say(r.reply);},
+    async textSend(part){const w=W(),r=C.cleanText(part,S(w)[part]);if(r.error)return notYet(r.error);if(!await keepText(w,part,r.text))return;paint();burst();toast("Sent.");},
+    async portSend(){const w=W(),s=S(w),keys=picksOf(act(w)).map(p=>[p.move,"pk-"+p.move]).concat([["change","pk-revisit"],["defense","pk-defend"]]),text=keys.filter(k=>(s[k[1]]||"").trim()).map(k=>k[0][0].toUpperCase()+k[0].slice(1)+": "+s[k[1]].trim()).join("\n\n"),r=C.cleanText("portfolio",text);
+      if(r.error)return notYet(r.error);if(!await keepText(w,"portfolio",r.text))return;paint();toast("Saved.");},
+    timer(){S(13).end=Date.now()+90000;clearInterval(tickT);const run=()=>{const el=$("#moTimer"),left=Math.ceil((S(13).end-Date.now())/1000);if(!el||left<=0){clearInterval(tickT);if(el){el.textContent="Time. Now the question.";say(el.textContent);}return;}el.textContent=left+" s";};run();tickT=setInterval(run,250);},
+    ask(v){confirmFor=v;paint('[data-m="state"]');},noConfirm(){confirmFor="";paint('[data-m="ask"]');},
+    async state(v){const w=W();confirmFor="";const r=await sendW(w,"state",{action:v});if(r){states[w]=r.state;await load();toast(v==="release"||(v==="close"&&r.state.released)?"The results are out.":v==="close"?"Closed. Faculty can release the answers.":v==="lock"?"Hidden from students.":"Students can start.");}paint();},
+    async runT(){const r=await CLS.post("/moments/10/tournament");if(r){toast("The tournament is running.");await load();setTimeout(load,1500);}},
+    bankAsk(v){S(0).rm=v;paint('[data-m="bankRm"]');},
+    async bankRm(v){const r=await CLS.post("/bank/remove",{id:v});S(0).rm=null;if(r){bank=r;S(0).fileMsg="Removed.";}paint();},
+  };
+  function sendChat(kind){
+    const w=W(),s=S(w),t=(s[kind+"Msg"]||"").trim(),a=act(w);if(!t)return;s[kind+"Msg"]="";
+    if(kind==="meet"){const m=s.meet,r=C.clientReply(brief(a).client,m.st,t);m.st=r.state;m.log.push(["me",t],["them",r.reply]);paint(m.st.phase==="done"?'[data-f="brief"]':"#moSay");return say(r.reply);}
+    const G=game(w,a),b=bots(w,G),at=b.st.round,r=C.approverReply(G,b.st,t);b.st=r.state;b.log.push(["me",t],["them",r.reply]);
+    if(r.held)b.log.push(["sys","It held. "+(G.rounds[at].learned||"")]);else if(r.beat){b.beaten.push(at);b.hints=0;b.log.push(["sys",`You beat it. ${G.rounds[at].learned||""}`]);burst();}
+    paint(b.st.done?'[data-f="control"]':"#moSay");say(r.reply);
+  }
+  function onInput(e){
+    const t=e.target,d=t.dataset,w=W(),s=S(w);
+    if(d.f){s[d.f]=t.value;if(d.f==="teach"&&$("#moCount"))$("#moCount").textContent=count(t.value);if(d.f==="control"&&$("#moSigns"))$("#moSigns").innerHTML=signs(t.value);}
+    else if(d.fix!==undefined)bots(w,game(w,act(w))).fix=t.value;
+    else if(d.tag)curFlaw().tags[d.tag][d.k]=t.value;
+    else if(d.tone)agentState(w).tone=d.tone;
+    else if(d.set){
+      const g=agentState(w);g[d.set]=d.set==="pace"?Number(t.value)/100:Number(t.value);
+      if(g.first>g.max){if(d.set==="first")g.max=g.first;else g.first=g.max;}// the first offer can't pass the most it may pay
+      for(const el of root.querySelectorAll("[data-set]")){const k=el.dataset.set;if(k!==d.set)el.value=k==="pace"?Math.round(g.pace*100):g[k];$("#moOut-"+k).textContent=showSet(k,g[k]);el.setAttribute("aria-valuetext",showSet(k,g[k]));}}
+    else if(d.num!==undefined){const {cur}=pick(w,act(w),"contest"),D=contestPub(cur),c=contestState(w,cur.id,D.periods.length);c.vals[+d.num]=t.value;$("#moChart").innerHTML=chart(D,c.vals.map(x=>C.parseNumbers(x)[0]),null);}
+  }
+  function bind(v){
+    root=v.querySelector("#moRoot");if(!root)return;
+    root.addEventListener("click",async e=>{const b=e.target.closest("[data-m]");if(!b||b.disabled||busy)return;busy=true;try{await ACT[b.dataset.m](b.dataset.v2);}finally{busy=false;}});
+    root.addEventListener("submit",e=>{const f=e.target.closest("[data-form]");if(f){e.preventDefault();sendChat(f.dataset.form);}});
+    root.addEventListener("input",onInput);
+    root.addEventListener("paste",e=>{
+      const at=e.target.dataset.num;if(at===undefined)return;const n=C.parseNumbers(e.clipboardData.getData("text")).filter(Number.isFinite);if(n.length<2)return;e.preventDefault();
+      const w=W(),{cur}=pick(w,act(w),"contest"),k=contestPub(cur).periods.length,c=contestState(w,cur.id,k);n.slice(0,k-+at).forEach((x,i)=>{c.vals[+at+i]=String(x);});paint();});
+    root.addEventListener("change",async e=>{
+      if(e.target.id==="moFiles"&&e.target.files.length)return upload([...e.target.files]);
+      if(e.target.dataset.ta){const w=W(),r=await sendW(w,"tas",{ids:[...root.querySelectorAll("[data-ta]:checked")].map(x=>x.dataset.ta)});if(r&&stf[w])stf[w].tas=r.tas;}});
+    load();
+  }
+  // While an activity is on screen, look for changes: a closed vote, or a tournament that finished.
+  if(live())setInterval(()=>{if(ST.view===VIEW&&ST.mweek&&!document.hidden&&!preview&&!confirmFor)load(true);},15000);
+
+  const CSS_TEXT=`
+.mo .muted{color:var(--muted)}.mo-kicker{color:var(--muted);margin:.9rem 0 .1rem;font-weight:600}.mo h4{margin:.9rem 0 .3rem}
+.mo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px;margin:14px 0 22px}
+.mo-tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:5px;padding:14px 16px;background:var(--sheet);border:1px solid var(--line);border-radius:12px;color:var(--ink);transition:transform .15s,border-color .15s}
+.mo-tile:hover{transform:translateY(-2px);border-color:var(--usf)}.mo-tile:focus-visible,.mo-opt:focus-visible,.mo-seg button:focus-visible,.mo-card button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.mo-tile.now{border:2px solid var(--usf);box-shadow:4px 4px 0 var(--lime)}.mo-tile b{font-size:1.05rem;line-height:1.25}.mo-wk,.mo-meta{font-size:.82rem;color:var(--muted)}.mo-wk{font-weight:700}
+.mo-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.5rem 0}.mo-tile .mo-row{margin:0;min-height:22px}
+.mo-tabs .chip{white-space:normal;max-width:100%;text-align:left}.mo-pill{display:inline-block;white-space:nowrap;font-size:.76rem;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}.mo-pill.on{background:var(--lime);color:var(--lime-ink);border-color:transparent}.mo-pill.done{border-color:var(--gain);color:var(--gain)}.mo-pill.warn{border-color:var(--loss);color:var(--loss)}
+.mo .card{margin:12px 0;min-width:0}.mo-pre{white-space:pre-line;overflow-wrap:anywhere}.mo-list{padding-left:1.35em;margin:.4rem 0}.mo-list li{margin:.35rem 0;overflow-wrap:anywhere}
+.mo-tag{display:inline-block;font-size:.78rem;font-weight:700;color:var(--link);margin-bottom:4px}.mo-prompt{font-size:1.05rem}.mo-tall{max-height:300px;overflow:auto}
+.mo-dot{display:flex;gap:12px;align-items:flex-start;margin:14px 0;padding:12px 14px;border-radius:12px;border:1px dashed var(--edge);background:var(--sheet)}.mo-dot svg{width:46px;height:46px;flex:none}.mo-dot>div{min-width:0}.mo-dot p{margin:.2rem 0}
+.mo-field{display:block;margin:12px 0}.mo-field>span,.mo-why span{display:block;font-weight:600;margin-bottom:4px}.mo-field textarea,.mo-field select,.mo-field input,.mo-why input,.mo-say input,.mo-nums input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--edge);border-radius:9px;background:var(--sheet);color:var(--ink)}
+.mo-opts,.mo-cards{display:grid;gap:9px;margin:10px 0}.mo-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.mo-opt,.mo-card button,.mo-seg button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:11px;align-items:flex-start;width:100%;padding:11px 13px;border:1px solid var(--edge);border-radius:10px;background:var(--sheet);color:var(--ink);overflow-wrap:anywhere}.mo-opt>span,.mo-card span,.mo-seg button span{min-width:0;flex:1}
+.mo-opt i,.mo-card i,.mo-seg i{font-style:normal;font-weight:800;flex:none;min-width:1.5em;text-align:center;border-radius:6px;background:var(--paper)}
+.mo-opt:hover:not(:disabled),.mo-card button:hover:not(:disabled),.mo-seg button:hover:not(:disabled){border-color:var(--usf)}.mo-opt:disabled,.mo-card button:disabled,.mo-seg button:disabled{cursor:default}
+.mo-opt.on,.mo-card.on button{border:2px solid var(--usf);padding:10px 12px}.mo-opt.on i,.mo-card.on i,.mo-seg.on i{background:var(--lime);color:var(--lime-ink)}
+.mo-reveal{margin:8px 0;padding:12px 14px;border-radius:10px}.mo-ai{border-left:5px solid var(--lime)}
+.mo-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;align-items:start}.mo-two>*{min-width:0}
+.mo-segs{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}.mo-seg em{font-style:normal;font-size:.8rem;font-weight:700;color:var(--muted);flex:none;max-width:6.5em;text-align:right}.mo-seg.on button{border-color:var(--loss)}.mo-seg.on em{color:var(--loss)}.mo-seg.hit button{border-color:var(--gain)}.mo-seg.hit em{color:var(--gain)}.mo-seg.miss button{border-style:dashed;border-color:var(--loss)}.mo-seg.miss em{color:var(--loss)}
+.mo-why{display:grid;gap:8px;padding:9px 0 4px 12px;border-left:3px solid var(--loss);margin:6px 0 6px 12px}.mo-mine,.mo-key{margin:.3rem 0 .3rem 12px;overflow-wrap:anywhere}.mo-key{border-left:3px solid var(--gain);padding-left:9px}
+.mo-check{display:flex;gap:9px;align-items:center;margin:10px 0}.mo-check input{width:20px;height:20px;accent-color:var(--usf)}.mo-more{margin:12px 0}.mo-more>summary{cursor:pointer;font-weight:600}
+.mo-bars{display:grid;gap:8px;margin:14px 0}.mo-bars>div{display:grid;grid-template-columns:3.4em 1fr 4.8em;gap:9px;align-items:center}.mo-bar{height:22px;border-radius:6px;background:var(--paper);border:1px solid var(--line);overflow:hidden}.mo-bar i{display:block;height:100%;background:var(--usf);transform-origin:left}.mo-bars em{font-style:normal;font-weight:700}
+.mo-score{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.mo-score>div{flex:1 1 130px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sheet)}.mo-score small{display:block;color:var(--muted)}.mo-score b{font-size:1.6rem}
+.mo-nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:9px}.mo-nums span{display:block;font-size:.84rem;color:var(--muted)}
+.mo-chart{width:100%;height:auto;display:block}.mo-chart text{font-size:12px;fill:var(--muted)}.mo-chart .grid{stroke:var(--line)}.mo-chart .hide{fill:var(--lime);opacity:.16}.mo-chart polyline{fill:none;stroke-width:2.5;stroke-linejoin:round}.mo-chart .past{stroke:var(--ink)}.mo-chart .mine{stroke:var(--link);stroke-dasharray:6 4}.mo-chart .real{stroke:var(--gain);stroke-width:3}.mo-chart .base{stroke:var(--muted);stroke-dasharray:2 4}
+.mo-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:.4rem 0 0}.mo-legend span:before{content:"";display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:3px solid var(--ink)}.mo-legend .mine:before{border-top:3px dashed var(--link)}.mo-legend .real:before{border-color:var(--gain)}.mo-legend .base:before{border-top:3px dotted var(--muted)}.mo-legend .hidden-k:before{border-top:10px solid var(--lime);opacity:.5}
+.mo-slide{display:block;margin:12px 0}.mo-slide>span{display:flex;justify-content:space-between;gap:8px}.mo-slide output{font-weight:800}.mo-slide input{width:100%;accent-color:var(--usf);margin:6px 0 2px}.mo-slide small,.mo-tone small{display:block;color:var(--muted)}
+.mo-tone{border:0;padding:0;margin:12px 0}.mo-tone legend{font-weight:700;padding:0}.mo-tone label{display:flex;gap:9px;margin:7px 0}.mo-tone input{accent-color:var(--usf)}
+.mo-match{border:1px solid var(--line);border-left:5px solid var(--loss);border-radius:10px;padding:9px 12px;margin:8px 0;background:var(--sheet)}.mo-match.good{border-left-color:var(--gain)}.mo-match summary{cursor:pointer}.mo-match summary>*{margin-right:8px}
+.mo-chat{display:flex;flex-direction:column;gap:9px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);max-height:420px;overflow:auto}
+.mo-bub{max-width:85%;box-sizing:border-box;padding:9px 13px;border-radius:13px 13px 13px 3px;background:var(--sheet);border:1px solid var(--line);overflow-wrap:anywhere;align-self:flex-start}.mo-bub small{display:block;font-weight:700;color:var(--muted)}.mo-bub.me{align-self:flex-end;border-radius:13px 13px 3px 13px;border-color:var(--usf)}.mo-bub.sys{align-self:center;background:var(--lime);color:var(--lime-ink);border-color:transparent;border-radius:10px;text-align:center}
+.mo-say{display:flex;gap:8px}.mo-say input{flex:1;min-width:0;width:auto}.mo-steps{list-style:none;display:flex;gap:7px;padding:0;margin:12px 0}.mo-steps li{width:32px;height:32px;box-sizing:border-box;display:grid;place-items:center;border-radius:50%;border:2px solid var(--line);font-weight:800}.mo-steps .on{border-color:var(--usf)}.mo-steps .done{background:var(--lime);color:var(--lime-ink);border-color:var(--lime)}
+.mo-guard b{display:block}.mo-signs{list-style:none;padding:0;color:var(--muted)}.mo-signs .on{color:var(--gain);font-weight:600}.mo-clock{font-weight:800}.mo-sub{margin:12px 0}
+.mo-total{text-align:center;padding:26px;border-radius:14px;margin:18px 0}.mo-total b{display:block;font-size:3rem}
+.mo-screen{border:0;padding:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;background:var(--paper);color:var(--ink);font-size:clamp(17px,2vw,34px);line-height:1.4}.mo-screen[open]{display:flex;flex-direction:column}
+.mo-screen>.mo-slide-in{flex:1;overflow:auto;padding:4vh 6vw}.mo-screen h2{font-size:clamp(28px,4.4vw,76px);line-height:1.1;margin:0 0 3vh}.mo-screen footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 6vw;border-top:1px solid var(--line);font-size:16px}.mo-dim{color:var(--muted)}.mo-huge{font-size:clamp(60px,14vw,220px);font-weight:800;margin:0;line-height:1}
+.mo-big-opts{display:grid;gap:14px;margin-top:2vh}.mo-big-opts>div{display:flex;gap:16px;min-width:0}.mo-big-opts>div>div{min-width:0}.mo-big-opts i{font-style:normal;font-weight:800;background:var(--lime);color:var(--lime-ink);border-radius:8px;padding:0 .5em;height:1.5em}.mo-rev{color:var(--link);font-weight:600}.mo-screen .mo-bar{height:1.6em}.mo-screen .mo-chart{max-height:58vh}
+@media(prefers-reduced-motion:no-preference){.mo-in,.mo-reveal,.mo-slide-in{animation:moIn .4s ease-out both}.mo-bar i{animation:moGrow .7s ease-out}}@media(prefers-reduced-motion:reduce){.mo-tile{transition:none}.mo-tile:hover{transform:none}}
+@keyframes moIn{from{opacity:0;transform:translateY(8px)}}@keyframes moGrow{from{transform:scaleX(0)}}`;
+  document.head.appendChild(Object.assign(document.createElement("style"),{textContent:CSS_TEXT}));
+
+  addView({id:VIEW,title:"Class activities",icon:"discuss",roles:["student","ta","faculty"],html,bind});
+  // The student sidebar is a fixed list, so this entry goes in at the top of Practice.
+  const side=studentSide;
+  studentSide=function(p){const h=side.apply(this,arguments),m='<div class="grp">Practice</div>',on=ST.view===VIEW;if(h.includes(`data-v="${VIEW}"`))return h;return h.replace(m,()=>m+`<button class="nv ${on?"on":""}" data-v="${VIEW}" ${on?'aria-current="page"':""}>${ICON.discuss}<span>Class activities</span></button>`);};
+  addSlot({view:"week",role:"student",after:'section[aria-labelledby="uxReq"]',
+    html(){const w=ST.week||NOW,a=act(w),s=(states[w]||{}).status||"locked";return `<section class="card mo-week"><span class="mo-tag">Class activity, ${a.minutes} min</span><h3>${esc(a.title)}</h3><p>${!live()?"We do this one together in class. You can try it here.":s==="locked"?"Your instructor opens this in class.":s==="closed"?"This one is closed. You can still read it.":"It's open now."}</p><button type="button" class="btn alt" data-mo-week="${w}">${isDone(w)?"See it again":"Go to the activity"}</button></section>`;},
+    bind(d){d.querySelector("[data-mo-week]").onclick=e=>go(VIEW,{mweek:Number(e.currentTarget.dataset.moWeek)});}});
 })();
 
 /* Portfolio, study packs, Canvas files, term report.

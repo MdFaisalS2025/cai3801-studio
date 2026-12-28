@@ -46,6 +46,9 @@ export const COLLECTIONS = Object.freeze([
   { name: 'pulse', owner: 'user', student: true, klass: false, erase: 'delete' },
   { name: 'goals', owner: 'none', student: false, klass: true, erase: 'keep' }, // the day's figures, no names
   { name: 'momententries', owner: 'user', student: true, klass: true, erase: 'delete' },
+  { name: 'momentstate', owner: 'none', student: false, klass: true, erase: 'keep' }, // open or closed, and class totals
+  // A tournament job names its players only while it runs; then each result is in the player's own entry.
+  { name: 'momentjobs', owner: 'list', student: false, klass: false, erase: 'unlink' },
   // Staff records: in the class export, never in the student's own download. Rows carry userId and sisLoginId, because a
   // student with no account yet can be on a list. caseload.js adds an erase hook that covers both.
   { name: 'contactlists', owner: 'list', student: false, klass: true, erase: 'unlink' },

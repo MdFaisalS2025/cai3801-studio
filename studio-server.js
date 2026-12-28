@@ -42,7 +42,7 @@ if(SRV)(function(){
   if(!PROMPTS_ON&&ROLE!=="student")hideNav("pinsights");
 
   ST=Object.assign({view:PERSONAS[ROLE].nav[0][0],week:NOW,done:{},quiz:{},reflect:{},events:[],queue:[],settings:{llm:"server",mcp:{}},opened:{},sel:null,seenStart:false},SRV.state.studio||{},{persona:ROLE,seeded:true,queueV2:1,queue:[]});
-  lsMigrate(ST);// practice answers saved under the old week order
+  lsMigrate(ST,lsOwnWeeks());// practice answers saved under the old week order, or by place instead of by item id
   if(!VIEWS.has(ST.view)&&ST.view!=="tutor")ST.view=PERSONAS[ROLE].nav[0][0];
   /* Work the server has is submitted, even if this browser's last progress save never arrived. */
   if(ROLE==="student")(SRV.grades||[]).forEach(g=>{ST.done[g.key]=true;ST.reflect=ST.reflect||{};

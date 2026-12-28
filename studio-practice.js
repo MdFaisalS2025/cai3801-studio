@@ -248,7 +248,7 @@ function verifyClick(e){const cs=e.target.closest("[data-vcase]"),lb=e.target.cl
 /* ---------- Features: everything the Studio does, and what's next ---------- */
 const FEATURES=[
  ["Learning","Weekly quests","Read, check, build, reflect each week, mapped to skills.","Live","Student"],
- ["Learning","Skills radar","Nine competencies from practice and weekly work.","Live","Student"],
+ ["Learning","Skills radar","Eight skills from practice and weekly work.","Live","Student"],
  ["Learning","Next steps","Up to three suggestions, each with its reason.","Live","Student"],
  ["Learning","Spaced quick review","Earlier weeks come back on a schedule: misses tomorrow, confident right answers in up to 30 days. Up to 3 a day.","Live","Student"],
  ["Learning","Confidence check","Rate how sure you are before answering, then see how often sure means right.","Live","Student"],

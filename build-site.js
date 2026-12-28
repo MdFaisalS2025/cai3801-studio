@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const dir = __dirname;
+execFileSync(process.execPath, [path.join(dir, "build-weeks.js")], { stdio: "inherit" });
 execFileSync(process.execPath, [path.join(dir, "sync-tutor.js")], { stdio: "inherit" });
 execFileSync(process.execPath, [path.join(dir, "build-desk.js")], { stdio: "inherit" });
 execFileSync(process.execPath, [path.join(dir, "build-waypoint.js")], { stdio: "inherit" });

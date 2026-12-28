@@ -44,10 +44,15 @@ for (const id of Object.keys(R)) { const e = (R[id].ex || [])[0]; if (e) practic
 const practiceStr = "const PRACTICE=" + JSON.stringify(practice).replace(/<\//g, "<\\/") + ";";
 const compStr = "const COMP_HTML=" + JSON.stringify(comp).replace(/<\//g, "<\\/") + ";";
 
-const skillsJs = read(path.join(dir, "core", "week-skills.js"));
-must(!/<\/script/i.test(skillsJs), "week-skills js contains a closing script tag");
 const aitextJs = read(path.join(dir, "core", "ai-text.js"));
 must(!/<\/script/i.test(aitextJs), "ai-text js contains a closing script tag");
+// competencies, week skills and marking, then the week data written in content/weeks
+const skillsJs = read(path.join(dir, "core", "competencies.js")) + "\n" + read(path.join(dir, "core", "week-skills.js")) +
+  "\nconst MARK=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "item-mark.js")) + "\nreturn module.exports;})();";
+must(!/<\/script/i.test(skillsJs), "competencies, week-skills or item-mark js contains a closing script tag");
+const { WEEKS, pageJs } = require("./build-weeks.js");
+const weeksJs = pageJs(WEEKS);
+must(!/<\/script/i.test(weeksJs), "week data contains a closing script tag");
 const practiceJs = read(path.join(dir, "studio-practice.js"));
 const aiJs = read(path.join(dir, "studio-ai.js"));
 const promptsJs = read(path.join(dir, "studio-prompts.js"));
@@ -68,10 +73,11 @@ must(!/<\/script/i.test(lessonsJs), "lessons js contains a closing script tag");
 must(!/<\/script/i.test(promptsJs + buildJs + serverJs), "prompts/build js contains a closing script tag");
 must(!/<\/script/i.test(aiJs), "ai js contains a closing script tag");
 must(!/<\/script/i.test(practiceJs), "practice js contains a closing script tag");
-for (const ph of ["/*__SKILLS_JS__*/", "/*__AITEXT_JS__*/", "/*__DESK_TOKENS__*/", "/*__DESK_STRINGS__*/", "/*__DESK_JS__*/", "/*__COMP_STRING__*/", "/*__PRACTICE__*/", "/*__PRACTICE_JS__*/", "/*__AI_JS__*/", "/*__PROMPTS_JS__*/", "/*__BUILD_JS__*/", "/*__LESSONS_JS__*/", "/*__NOTIFY_JS__*/", "/*__UX_JS__*/", "/*__SERVER_JS__*/", "/*__FEATURES_JS__*/"]) must(shell.includes(ph), "placeholder missing " + ph);
+for (const ph of ["/*__SKILLS_JS__*/", "/*__WEEKS_JS__*/", "/*__AITEXT_JS__*/", "/*__DESK_TOKENS__*/", "/*__DESK_STRINGS__*/", "/*__DESK_JS__*/", "/*__COMP_STRING__*/", "/*__PRACTICE__*/", "/*__PRACTICE_JS__*/", "/*__AI_JS__*/", "/*__PROMPTS_JS__*/", "/*__BUILD_JS__*/", "/*__LESSONS_JS__*/", "/*__NOTIFY_JS__*/", "/*__UX_JS__*/", "/*__SERVER_JS__*/", "/*__FEATURES_JS__*/"]) must(shell.includes(ph), "placeholder missing " + ph);
 // function replacements: inserted code contains $ sequences
 const out = shell
   .replace("/*__SKILLS_JS__*/", () => skillsJs)
+  .replace("/*__WEEKS_JS__*/", () => weeksJs)
   .replace("/*__DESK_TOKENS__*/", () => tokens)
   .replace("/*__DESK_STRINGS__*/", () => strings)
   .replace("/*__DESK_JS__*/", () => js)

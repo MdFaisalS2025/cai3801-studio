@@ -12,6 +12,8 @@ A standalone learning platform for CAI 3801 (AI & Analytics for Organizations, U
 
 ## Competencies (every lesson targets 2–3)
 
+This table belongs to the early prototype and is frozen. The live course uses the fifteen competencies in `core/competencies.js`.
+
 | id | Name |
 |---|---|
 | `critical` | Critical thinking |

@@ -69,5 +69,15 @@ module.exports = {
     },
   },
   matched: null,
-  hints: {},
+  hints: {
+    "w13-trace-one-number": "Read down the column and stop at the first row that differs from the one above it. How big is the jump? Section 13.2 shows how to follow a number.",
+    "w13-tool-jobs": "Follow a sales figure from the raw data to the page a manager reads. Which tool cuts the data down, which one holds it, which one moves it, and which one shows the result?",
+    "w13-where-to-check": "A mistake can come in with the data or appear in the writing. What would each check catch, and what would it miss? See section 13.2.",
+    "w13-filter-targets": "For each control, ask which sheets should change when someone uses it. If a sheet already has its own State filter, a second one can cause trouble.",
+    "w13-map-click": "What question does the forecast answer, and should a click on another state change that question? Then ask what a map click is connected to.",
+    "w13-missing-sales": "How far apart are the two totals? The dashboard is the lower one.",
+    "w13-say-the-finding": "Read each one aloud to someone who can't see the screen. Which leaves them knowing what you found, not only what you drew?",
+    "w13-safe-fallback": "Nobody can see the stock right now. For each option, ask what it costs if the guess is wrong, and whether a person would find out. Section 13.1 covers safe fallbacks.",
+    "w13-dot-no-check": "Two sentences describe how the workflow is built. One makes a promise about the result. Has anything in this course earned that promise? See section 13.2."
+  },
 };

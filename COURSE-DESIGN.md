@@ -86,8 +86,9 @@ Every week has the same four steps, in order (meeting of 28 November: "read befo
    answer check where one exists.
 4. **Reflect.** Two or three sentences in the student's own words, no AI.
 
-Each item is tagged with the thinking skill it builds (critical, design, computational, systems
-thinking, creativity, communication), as the meeting asked.
+Each item is tagged with the one competency it builds, from the fifteen in `core/competencies.js`. Students see them
+as eight skill lines; staff see all fifteen. In "make the call" items the AI is right 10 times out of 23, so agreeing
+or disagreeing by habit doesn't work.
 
 ## How the pieces connect
 
@@ -112,9 +113,14 @@ Reading ──► Practice set ──► Apply (assignment / lab)
 
 ## Adding or changing content
 
-Practice sets, Prompt Library templates and the week each tool belongs to live in
-`studio-lessons.js`. Each item is plain data (see the comment at the top of the file). After editing:
-`node build-site.js`, then `node --test tests/lessons.test.js` checks every item is well formed.
+Each week has a folder, `content/weeks/NN`: `week.js` (lesson, Dana's message, skill lines), `items.js` (practice set)
+and `moves.js` (weekly moves, class activity and hints). `content/index.js` explains the fields. Item kinds are listed at
+the top of `studio-lessons.js`, which also holds the Prompt Library templates. After editing: `node build-site.js`, then
+`node --test tests/*.test.js` checks every item is well formed.
+
+- An item's `id` is permanent. Saved answers follow it.
+- Raise `v` when the wording or the key changes.
+- The items and their keys are public. They suit low-stakes practice; private questions belong in the question bank.
 
 ## First-time student walkthrough (4 December 2026)
 

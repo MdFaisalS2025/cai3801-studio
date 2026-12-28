@@ -91,5 +91,16 @@ module.exports = {
     w: "Last year: 20% of 10 plus 80% of 30 is 26%. This year: half of 12 plus half of 31 is 21.5%. Both groups improved, and the total still fell, because the mix changed.",
     comp: "critical"
   },
-  hints: {}
+  hints: {
+    "w07-diagnostic-question": "Three of these can be answered by reading a number off a chart. Which one needs an explanation?",
+    "w07-tables-or-discounts": "If the product were the problem, what would you expect to see for a different product? Now look at the states.",
+    "w07-change-formula": "You're measuring growth from a starting point. Which year is the starting point?",
+    "w07-margin-drivers": "Match the signs first: which drivers would raise the margin, and which would lower it? Then use the sizes to check that the total is −5.",
+    "w07-no-prior-year": "What would the card need in order to show a change? Check which years the dataset covers.",
+    "w07-sales-down-profit-up": "For each option, ask what it does to sales and what it does to the profit on each sale. You need the two to move in opposite directions.",
+    "w07-dot-blames-product": "One sentence jumps from a pattern to a cause. What other explanation fits the same pattern? See Section 7.3.",
+    "w07-fair-comparison": "What else could make one state's orders smaller? Look for the comparison that holds it still. See Section 7.3.",
+    "w07-guess-as-fact": "For each sentence, try to point to the evidence in the order data. Is it there, or did the writer add it?",
+    "w07-margin-reversal": "Compare each group's margin with its own margin last year. Then look at the sales columns and see what moved. See Section 7.2."
+  }
 };

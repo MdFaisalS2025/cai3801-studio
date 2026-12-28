@@ -88,5 +88,17 @@ module.exports = {
     w: "Four of the five months sit between 40 and 43. The hotel order was real, but nothing suggests it repeats every month. Plan for the usual level and say out loud what could break the plan.",
     comp: "predictive",
   },
-  hints: {},
+  hints: {
+    "w08-mase": "MASE is a comparison, not a percentage. Ask what your errors are being compared with, and which side of 1 is better. Section 8.1 has the worked idea, and 8.2 explains the scale.",
+    "w08-share-of-target": "You want the forecast month as a share of the target. Which of the two numbers goes on the bottom?",
+    "w08-forecast-limits": "Ask what a forecast is built from. Does it hold anything about how customers would react to a change nobody has tried? See section 8.3.",
+    "w08-forecast-steps": "Build the view before you ask anything of it. What has to be on the chart before a forecast can be drawn, and before its error can be read?",
+    "w08-stock-to-target": "Go down the rows and compare the two columns each time. Then ask which column says what is likely, and which says what someone hopes for.",
+    "w08-read-the-band": "For each line, ask whether a range could tell you that. Then ask whether a sales figure could really take that value. Section 8.3 covers what an interval promises.",
+    "w08-dot-mase": "Two sentences describe what a forecast shows and one gives a rule for reading a score. Test each against section 8.1, and check which way every comparison points.",
+    "w08-holdout": "Two columns measure two different things: months a model has seen and months it hasn't. Which one is closer to the job Dana needs done? Divide within that column. Section 8.2 covers this.",
+    "w08-vendor-baseline": "Is 12% good? You can't tell from one number alone. What would you hold it up against? See the start of section 8.2.",
+    "w08-second-shift": "Mark $11,000 on the range from $7,000 to $11,800. Then ask what each plan does if sales end up on either side of the mark. Section 8.3 covers staged commitments.",
+    "w08-answer-for-dana": "Dana asked a yes or no question about a range. Which reply answers it and still shows how sure you are?"
+  },
 };

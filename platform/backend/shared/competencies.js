@@ -1,3 +1,4 @@
+// Frozen with the early prototype (platform/). The live course uses the fifteen competencies in core/competencies.js.
 // Competencies, agentic skills and level bands (SPEC: Competencies, Agentic skills).
 // Pure module: no I/O.
 

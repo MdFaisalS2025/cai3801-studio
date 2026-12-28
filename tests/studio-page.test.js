@@ -235,3 +235,28 @@ test("in Canvas mode the last stage keeps Copy, Download and the tick, and saved
   const p = open({ boot: b, api: queueApi([]) }); await p.settle();
   for (const s of ["[data-cvcopy]", "[data-cvdown]", "[data-cvsave]", "[data-cvhand]"]) { const e = p.$(s); assert.ok(e, s); const sec = e.closest("[data-apsec]"); assert.equal(sec.dataset.apsec, "3"); assert.equal(sec.hidden, false); }
 });
+
+const side = (p) => p.$$("#side .nv span").map((s) => s.textContent.replace(/ Week \d+$/, "").trim());
+test("the student menu has seven places at most, leaves out what is off, and links every other page from its group", async () => {
+  const p = open({ persona: "student" }); await p.settle(); const off = !p.run('!!EXTRA_VIEWS.moments');
+  const want = ["Home", "This week", "Practice", "Labs", ...(off ? [] : ["Class activities"]), "Readings & tutor", "My progress"];
+  assert.deepEqual(side(p).slice(1, 1 + want.length), want);
+  for (const n of p.run('PERSONAS.student.nav.map(n=>n[0])')) { if (n === "tutor" || n === "skills") continue; p.run(`go("${n}")`); await p.settle(); assert.ok(n === "home" || p.$$("#side [aria-current]").length === 1, n); assert.ok(p.$(`#side [data-v="${n}"]`) || p.$(`.subnav [data-v="${n}"]`), n + " has no link"); }
+  p.run('go("prompt")'); assert.ok(p.$('.subnav [data-v="practice"]').getAttribute("aria-current")); p.click('.subnav [data-v="library"]'); assert.equal(p.run("ST.view"), "library");
+});
+test("every old student address still opens a page", async () => {
+  const same = ["home", "lessons", "labs", "practice", "review", "library", "build", "grades", "myactivity", "myprompts", "prompt", "trainer", "agent", "role", "verify", "lab", "progress", "moves", "tutor"];
+  for (const [hash, view] of [...same.map((v) => [v, v]), ["week-5", "week"], ["skills", "progress"], ["discuss", "home"], ["help", "home"], ["queue", "home"], ["nonsense", "home"]]) {
+    const p = open({ persona: "student", hash: "#" + hash }); await p.settle(); assert.equal(p.run("ST.view"), view, hash);
+  }
+  const b = boot("student"); b.class.features = Object.assign({}, b.class.features, { pods: false });
+  for (const [hash, view] of [["discuss", "home"], ["help", "help"], ["aikey", "aikey"], ["skills", "skills"]]) { const p = open({ boot: b, hash: "#" + hash, api: queueApi([]) }); await p.settle(); assert.equal(p.run("ST.view"), view, hash); assert.ok(p.html().length > 100, hash); }
+  const c = open({ boot: inMode("student", "canvas"), api: queueApi([]) }); await c.settle(); c.run('go("grades")'); assert.match(c.text(), /Grades are in Canvas/); assert.ok(!c.$('.subnav [data-v="grades"]'));
+});
+test("Account and Help sit under the student's name, and the phone bar's More opens the menu and takes focus back", async () => {
+  const p = open({ boot: boot("student"), api: queueApi([]) }); await p.settle(); const s = side(p);
+  assert.deepEqual(s.slice(-3), ["Account", "Help", "Sign out"]);
+  assert.deepEqual(p.$$("#phonebar span").map((x) => x.textContent), ["Home", "This week", "Practice", "Readings", "More"]);
+  p.click(".phmore"); assert.equal(p.$(".phmore").getAttribute("aria-expanded"), "true"); p.click(".ux-close"); assert.ok(p.doc.activeElement === p.$(".phmore"));
+  const f = open({ persona: "faculty" }); await f.settle(); assert.equal(f.$("#phonebar").hidden, true); assert.ok(!f.$(".subnav"));
+});

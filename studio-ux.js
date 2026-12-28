@@ -58,29 +58,51 @@ function nextStep(w){const l=LV(w);return l.acts.find(a=>!ST.done[a[0]])||null;}
 function weekState(w){const l=LV(w),n=l.acts.filter(a=>ST.done[a[0]]).length;return {n,of:l.acts.length,done:n===l.acts.length};}
 function stateChip([c,t]){return `<span class="ux-state ${c}">${esc(t)}</span>`;}
 
-/* ---- student menu: visible text, the main four first, nothing hidden in closed groups ---- */
+/* ---- student menu: seven places. Each opens its first page, and the page shows links to the others in its group. ----
+   A page with no group here (addView without `menu`) gets its own line, so nothing a feature adds is lost. */
+const SMENU=[["home","Home","home",["home"]],["week","This week","week",["week","lessons","moves"]],["practice","Practice","practice",["practice","review","library","build","prompt","trainer","agent","role","verify"]],
+  ["labs","Labs","lab",["labs","lab"]],["class","Class activities","discuss",["moments","discuss"]],["tutor","Readings &amp; tutor","tutor",["tutor"]],["progress","My progress","skills",["progress","skills","grades","myactivity","myprompts"]]];
+const STAB={week:"This week",lessons:"Schedule",labs:"Labs",moments:"Class activities",discuss:"Study Pod",practice:"Practice tools",review:"Review",library:"Prompt library",build:"App Builder",progress:"My progress",skills:"My skills",grades:"Grades &amp; feedback",myactivity:"My activity",myprompts:"My prompting"};
+const SALWAYS=["week","review"];// pages every student has that are not in the persona's list
+const sNav=()=>PERSONAS.student.nav,sHas=id=>sNav().some(n=>n[0]===id)||SALWAYS.includes(id);
+const sGroup=v=>SMENU.find(g=>g[3].includes(v)||(EXTRA_VIEWS[v]&&EXTRA_VIEWS[v].menu===g[0]));
+/* the pages of a group that get a link: on in this class, in menu order */
+function sTabs(g){const own=sNav().filter(n=>EXTRA_VIEWS[n[0]]&&EXTRA_VIEWS[n[0]].menu===g[0]&&!g[3].includes(n[0])).map(n=>n[0]);
+  return g[3].filter(id=>STAB[id]&&sHas(id)&&!(id==="skills"&&sHas("progress"))).concat(own);}
+const sTabName=id=>id==="grades"||!STAB[id]?esc((sNav().find(n=>n[0]===id)||[])[1]||TITLES[id]):STAB[id];
+const sFirst=g=>g[0]==="home"||g[0]==="tutor"?g[0]:sTabs(g)[0];
+/* An old link always lands somewhere: a page this class doesn't have opens the first page of its group, or Home. */
+const SPAGES=["home","week","lessons","grades","practice","prompt","trainer","agent","role","verify","review","library","build","labs","lab","myactivity","myprompts","tutor"];
+function sPage(v){if(v==="skills")return sHas("progress")?"progress":"skills";const e=EXTRA_VIEWS[v];
+  if(SPAGES.includes(v)||sHas(v)||(e&&e.roles.includes("student")))return v;const g=sGroup(v);return (g&&sFirst(g))||"home";}
 function studentSide(p){
-  const has=id=>p.nav.some(n=>n[0]===id),lab=id=>(p.nav.find(n=>n[0]===id)||[])[1];
-  const onW=ST.view==="week"&&(ST.week||NOW)===NOW;
-  const item=(v,label,ic,on,extra)=>`<button class="nv ${on?"on":""}" ${extra||`data-v="${v}"`} ${on?'aria-current="page"':""}>${ICON[ic]||ICON.info}<span>${label}</span></button>`;
-  const isOn=v=>ST.view===v||(v==="practice"&&["prompt","trainer","agent","role","verify"].includes(ST.view));
-  const course=[item("home","Home","home",ST.view==="home"),
-    item("week",`This week <small class="nvw">Week ${NOW}</small>`,"week",onW,`data-go='{"view":"week","week":${NOW}}'`),
-    item("lessons","Schedule","lessons",ST.view==="lessons"||(ST.view==="week"&&!onW)),
-    item("grades","Grades &amp; feedback","grades",ST.view==="grades")].join("");
-  const prac=[["labs","Labs","lab"],["practice","Practice tools","practice"],["review","Review what you missed","practice"],["library",lab("library")||"Prompt library","practice"],["build","App Builder","build"],["skills","My skills","skills"],["myactivity","My activity","activity"],["myprompts","My prompting","activity"]]
-    .filter(([v])=>v==="review"||has(v)).map(([v,l,ic])=>item(v,l,ic,isOn(v))).join("");
-  const help=[["tutor","Readings &amp; tutor","tutor"],["discuss","Study Pod","discuss"],["help","Help","info"]].filter(([v])=>has(v)).map(([v,l,ic])=>item(v,l,ic,isOn(v))).join("");
+  const has=id=>p.nav.some(n=>n[0]===id),nowW=ST.view!=="week"||(ST.week||NOW)===NOW;
+  /* "page" marks the page itself, "true" the group it belongs to */
+  const item=(v,label,ic,cur)=>`<button class="nv ${cur?"on":""}" ${v==="week"?`data-go='{"view":"week","week":${NOW}}'`:`data-v="${v}"`} ${cur?`aria-current="${cur}"`:""}>${ICON[ic]||ICON.info}<span>${label}</span></button>`;
+  const at=sGroup(ST.view),main=SMENU.map(g=>{const v=sFirst(g);if(!v)return "";const label=g[0]==="week"?`This week <small class="nvw">Week ${NOW}</small>`:v==="discuss"?"Study Pod":g[1];
+    return item(v,label,g[2],g!==at?"":ST.view===v&&nowW?"page":"true");}).join("");
+  const rest=p.nav.filter(n=>!sGroup(n[0])&&!["aikey","help"].includes(n[0])).map(([v,l,ic])=>item(v,esc(l),ic,ST.view===v?"page":"")).join("");
+  const low=(v,l,ic)=>has(v)?item(v,l,ic,ST.view===v?"page":""):"";
   return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · ${esc(termName())}</small></span></div>
    <button class="nv ux-close" data-act="nav" aria-label="Close menu">${ICON.out}<span>Close menu</span></button>
-   <div class="grp">Course</div>${course}
-   <div class="grp">Practice</div>${prac}
-   <div class="grp">Help</div>${help}
+   ${main}${rest}
    <span class="grow"></span>
    <button class="nv" data-act="tour">${ICON.info}<span>Reviewer tour</span></button>
    <button class="nv" data-act="about">${ICON.info}<span>About this prototype</span></button>
-   <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>${has("aikey")?item("aikey",lab("aikey"),"settings",ST.view==="aikey"):""}
+   <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>${low("aikey",(p.nav.find(n=>n[0]==="aikey")||[])[1],"settings")}${low("help","Help","info")}
    <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;};
+/* the links to the other pages of the group, above the page */
+function studentTabs(){document.querySelectorAll("#view>.subnav").forEach(n=>n.remove());if(ST.persona!=="student"||ST.view==="tutor"||ST.view==="lab")return;
+  const g=sGroup(ST.view);if(!g)return;const ids=sTabs(g);if(ids.length<2)return;const tool=!ids.includes(ST.view)&&g[0]==="practice";
+  const n=document.createElement("nav");n.className="subnav";n.setAttribute("aria-label",g[1].replace("&amp;","and")+" pages");
+  n.innerHTML=ids.map(id=>{const on=id===ST.view&&(id!=="week"||(ST.week||NOW)===NOW)?"page":tool&&id==="practice"?"true":"";return `<button data-v="${id}" ${on?`aria-current="${on}"`:""}>${sTabName(id)}</button>`;}).join("");
+  $("#view").prepend(n);}
+/* phones: the main few at the bottom of the screen, and More opens the whole menu */
+function phoneBar(){const b=$("#phonebar");if(!b)return;const on=ST.persona==="student";b.hidden=!on;if(!on){b.innerHTML="";return;}
+  const at=sGroup(ST.view),main=[["home","Home"],["week","This week"],["practice","Practice"],["tutor","Readings"]],open=document.body.classList.contains("navopen");
+  const cur=v=>at&&at[0]===v?`aria-current="${ST.view===v&&(v!=="week"||(ST.week||NOW)===NOW)?"page":"true"}"`:"";
+  const more=!main.some(m=>at&&at[0]===m[0]);
+  b.innerHTML=main.map(([v,l])=>`<button data-v="${v}" ${cur(v)}>${ICON[v==="tutor"?"tutor":v]}<span>${l}</span></button>`).join("")+`<button data-act="nav" class="phmore ${more?"on":""}" aria-controls="side" aria-expanded="${open}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><span>More</span></button>`;}
 
 /* ---- staff menus: the work first, then what supports it ---- */
 const STAFF_ORDER={
@@ -113,12 +135,13 @@ function syncSidebar(){const student=ST.persona==="student",wide=!compactNavigat
   const open=document.body.classList.contains("navopen");const side=$("#side");
   if(side){if(!wide||["tutor","lab"].includes(ST.view)){side.inert=!open;side.setAttribute("aria-hidden",String(!open));}else{side.inert=false;side.removeAttribute("aria-hidden");}}
   const m=$(".ux-menu");if(m){m.setAttribute("aria-expanded",String(open));m.querySelector("span").textContent=open?"Close":"Menu";}
+  const pm=$(".phmore");if(pm)pm.setAttribute("aria-expanded",String(open));
   const main=$(".main");if(main)main.inert=open&&!wide;};
-function uxOpenMenu(){document.body.classList.add("navopen");syncSidebar();const f=$("#side [aria-current=page]")||$("#side .nv:not(.ux-close)");if(f)f.focus();}
-function uxCloseMenu(back){document.body.classList.remove("navopen");syncSidebar();if(back){const m=$(".ux-menu");if(m)m.focus();}}
+function uxOpenMenu(){document.body.classList.add("navopen");syncSidebar();const f=$("#side [aria-current]")||$("#side .nv:not(.ux-close)");if(f)f.focus();}
+function uxCloseMenu(back){document.body.classList.remove("navopen");syncSidebar();if(back){const m=(UX.moreMenu&&$(".phmore"))||$(".ux-menu");if(m)m.focus();}}
 /* our own handler runs first; it replaces the old minimize/restore toggles */
 document.addEventListener("click",e=>{const t=e.target.closest('[data-act="nav"]');if(!t)return;e.stopImmediatePropagation();
-  if(document.body.classList.contains("navopen"))uxCloseMenu(true);else uxOpenMenu();},true);
+  if(document.body.classList.contains("navopen"))uxCloseMenu(true);else{UX.moreMenu=!!t.closest(".phmore");uxOpenMenu();}},true);
 document.addEventListener("keydown",e=>{if(!document.body.classList.contains("navopen"))return;
   if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();uxCloseMenu(true);return;}
   if(e.key==="Tab"){const f=[...document.querySelectorAll("#side button:not([disabled]),#side a[href]")].filter(x=>x.offsetParent!==null);if(!f.length)return;
@@ -254,18 +277,18 @@ render=function(){const hadPanel=document.activeElement&&document.activeElement.
 /* one visible title per page: the bar's title is for screen readers wherever the page shows its own */
 /* wide tables scroll sideways on small screens; make those reachable by keyboard */
 function uxScrollers(){document.querySelectorAll("#view .tw").forEach(t=>{if(t.scrollWidth>t.clientWidth+1&&!t.querySelector("a[href],button,input,select,textarea")){t.tabIndex=0;t.setAttribute("role","region");t.setAttribute("aria-label","Table, scrolls sideways");}});}
-function uxTitles(){uxScrollers();const t=uxTitle();document.title=`${t} · CAI 3801 Studio`;
+function uxTitles(){studentTabs();phoneBar();uxScrollers();const t=uxTitle();document.title=`${t} · CAI 3801 Studio`;
   const h2=$("#view:not(.hidden) .page>h2"),bt=$(".ux-bartitle");if(bt)bt.classList.toggle("sr-only",!!h2||ST.view==="tutor"||ST.view==="lab");}
 /* the address follows the page, so Back works and a page can be bookmarked */
 const UX_ROUTE_OK=v=>!!(TITLES[v]||UX_TITLES[v]);
 const _uxGo=go;
-go=function(v,extra){_uxGo(v,extra);const hash="#"+(v==="week"?"week-"+(ST.week||NOW):v);if(location.hash!==hash&&!UX.popping)try{history.pushState({v,week:ST.week},"",hash);}catch(e){}};
+go=function(v,extra){if(ST.persona==="student")v=sPage(v);_uxGo(v,extra);const hash="#"+(v==="week"?"week-"+(ST.week||NOW):v);if(location.hash!==hash&&!UX.popping)try{history.pushState({v,week:ST.week},"",hash);}catch(e){}};
 window.addEventListener("popstate",()=>{const m=/^#([a-z]+)(?:-(\d+))?$/.exec(location.hash);if(!m||!ST.persona)return;const v=m[1]==="week"?"week":m[1];if(!UX_ROUTE_OK(v))return;
   UX.popping=true;try{go(v,v==="week"?{week:+m[2]||NOW}:{});}finally{UX.popping=false;}});
 /* opening a bookmarked address: applied once, at the first render, after the account is known */
 function uxHashStart(){if(UX.hashDone)return;UX.hashDone=true;const m=/^#([a-z]+)(?:-(\d+))?$/.exec(location.hash);if(!m||!ST.persona)return;const v=m[1];
   if(v==="week"&&+m[2]>=1&&+m[2]<=14&&ST.persona==="student"){ST.view="week";ST.week=+m[2];}
-  else if(UX_ROUTE_OK(v)&&(v==="lab"?ST.persona==="student":PERSONAS[ST.persona].nav.some(n=>n[0]===v)))ST.view=v;}
+  else if(UX_ROUTE_OK(v)){if(ST.persona==="student")ST.view=sPage(v);else if(PERSONAS[ST.persona].nav.some(n=>n[0]===v))ST.view=v;}}
 /* the first page gets an address too, so Back can return to it */
 function uxHashFirst(){if(!location.hash)try{history.replaceState({v:ST.view,week:ST.week},"","#"+(ST.view==="week"?"week-"+(ST.week||NOW):ST.view));}catch(e){}}
 /* written work is kept as a draft while the student types, so a refresh or a dropped connection loses nothing */

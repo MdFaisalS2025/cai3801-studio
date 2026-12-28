@@ -103,7 +103,8 @@ function nPanelHTML(){const P=nPrefs(),list=nAll(),staffRole=window.CAI_BOOT&&wi
   return `<div class="npanel" role="dialog" aria-label="Notifications" id="npanel"><div class="nhead"><b>Notifications</b><span><button class="link small" data-nread>Mark all read</button> <button class="link small" data-nsettings aria-expanded="${!!ST.nset}">${ST.nset?"Done":"Settings"}</button></span></div>
    ${settings}${ann}${list.length?`<ul class="nlist">${list.map(nItemHTML).join("")}</ul>`:`<p class="small soft nempty">Nothing yet. Dot will speak up when something's worth your time.</p>`}</div>`;}
 function nRefreshBell(){const b=document.querySelector("[data-bell]");if(b)b.outerHTML=bellHTML();const p=document.getElementById("npanel");if(p&&ST.nopen)p.outerHTML=nPanelHTML();}
-function nOpen(open){ST.nopen=open;let p=document.getElementById("npanel");if(p)p.remove();if(open){const pop=document.getElementById("npop");if(pop)pop.remove();}if(open){document.body.insertAdjacentHTML("beforeend",nPanelHTML());const f=document.querySelector("#npanel button");if(f)f.focus();}const b=document.querySelector("[data-bell]");if(b)b.setAttribute("aria-expanded",String(open));if(!open&&b)b.focus();}
+/* focus goes back to the bell only when the bell or Escape closed the list */
+function nOpen(open,back){ST.nopen=open;let p=document.getElementById("npanel");if(p)p.remove();if(open){const pop=document.getElementById("npop");if(pop)pop.remove();}if(open){document.body.insertAdjacentHTML("beforeend",nPanelHTML());const f=document.querySelector("#npanel button");if(f)f.focus();}const b=document.querySelector("[data-bell]");if(b)b.setAttribute("aria-expanded",String(open));if(!open&&back&&b)b.focus();}
 /* Dot's card: the day's reminder, once, in the corner */
 /* only on the start page, so it never covers a reading or an answer; the same note stays under the bell */
 const N_HOME=v=>v==="home"||v==="tahome"||v==="fhome";
@@ -130,9 +131,9 @@ async function nPush(cmd){const msg=t=>{const m=document.getElementById("npushms
   catch(e){msg("Couldn't turn it on: "+(e&&e.message?e.message:"try again"));}}
 
 /* ---------- wiring ---------- */
-{const _tb=topBar;topBar=function(t){return _tb(t).replace('<span class="end">',()=>'<span class="end">'+bellHTML());};}
+{const _tb=topBar;topBar=function(t){return swap(_tb(t),'<span class="end">',()=>'<span class="end">'+bellHTML());};}
 document.addEventListener("click",e=>{
-  if(e.target.closest("[data-bell]")){nOpen(!ST.nopen);return;}
+  if(e.target.closest("[data-bell]")){nOpen(!ST.nopen,true);return;}
   if(ST.nopen&&!e.target.closest("#npanel")&&!e.target.closest("[data-bell]")&&!e.target.closest("#npop")){nOpen(false);}
   const a=e.target.closest("[data-nact]");if(a){const n=nAll().find(x=>x.id===a.dataset.nact)||(ST.nlog||[]).find(x=>x.id===a.dataset.nact);const pop=document.getElementById("npop");if(pop)pop.remove();nOpen(false);nRun(n);return;}
   const pl=e.target.closest("[data-nplan]");if(pl){const [w,d]=pl.dataset.nplan.split("|");(ST.plan=ST.plan||{})[w]=d;save();toast(`Done. Dot will remind you on ${d}.`);const pop=document.getElementById("npop");if(pop)pop.remove();nRefreshBell();return;}
@@ -148,7 +149,7 @@ document.addEventListener("change",e=>{
   if(e.target.name==="ntone"){nSavePrefs({tone:e.target.value});return;}
   if(e.target.id==="nquiet"){nSavePrefs({quiet:e.target.checked});}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ST.nopen)nOpen(false);});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ST.nopen)nOpen(false,true);});
 /* On load: count today's visit, maybe one reminder, and keep server notes fresh while the tab is visible. */
 function nBoot(){if(!ST||!ST.persona)return;const first=ST.nlastSeen;const today=nDayNum(Date.now());const item=nMaybeNudge();ST.nlastSeen=today;save();
   if(item)setTimeout(()=>nPop(item),900);nRefreshBell();

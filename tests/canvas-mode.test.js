@@ -66,3 +66,9 @@ test("the HTML file escapes everything a student typed", () => {
 test("the pages say Canvas is the record, and never that the Studio knows", () => {
   for (const f of ["studio-canvas.js", "desk.src.html"]) assert.match(read(f), /The Studio can't see Canvas, and Canvas is the record/);
 });
+test("everything Canvas mode replaces is a top-level name of the page", () => {
+  const src = read("studio-canvas.js"), page = ["studio.src.html", "studio-ux.js", "studio-lessons.js", "studio-server.js"].map(read).join("\n");
+  const names = new Set([...src.matchAll(/(?:^|[;{\s])(v[A-Z]\w+|taBoard|sideNav|act[A-Z]\w+|stepState|skillLinesHTML|topBar)=(?!=)/g)].map((m) => m[1]));
+  assert.ok(names.size > 8, [...names].join());
+  for (const n of names) assert.match(page, new RegExp(`^(?:async )?(?:function ${n}\\b|(?:let|var) (?:[^\\n]*[, ])?${n}\\b)`, "m"), n + " is not a global, so Canvas mode would stop with an error");
+});

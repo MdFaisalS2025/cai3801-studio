@@ -639,6 +639,7 @@ if(SRV)(function(){
     ["Points and XP","XP and levels are for fun and never count toward your grade. Participation points are what your instructor may use. Your points are yours: they are never ranked against anyone else's."],
     ["AI rules for each activity","Every activity shows what AI use is allowed: AI OK, AI tutor OK, AI OK but disclose it, or No AI. Some assignments limit how many tutor prompts you can use; the reader shows how many you have left."]];};
   const _vHelpP=vHelp;vHelp=()=>{const extra=POINTS_HELP().map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("");return _vHelpP().replace(/(<section class="card"><h3>Still stuck\?)/,extra+"$1");};
+  CLS.wrapHelp=fn=>{const h=vHelp;vHelp=()=>fn(h());};
 
   /* ---- consent for saving AI prompts (students) ---- */
   if(ROLE==="student"){

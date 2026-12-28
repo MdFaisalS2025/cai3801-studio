@@ -44,10 +44,10 @@ if(window.CLS&&CLS.features.gradebook==="canvas")(function(){
 
   /* ---- words that name the Studio's own grading ---- */
   const card=(h,t,text)=>h.replace(new RegExp(`(<section class="card"><h3>)${t}(</h3><p class="small">)[\\s\\S]*?(</p></section>)`),(m,a,b,c)=>text?a+t+b+text+c:"");
-  const _help=vHelp;vHelp=function(){let h=_help();
+  CLS.wrapHelp(h=>{
     if(student){h=card(h,"Submitting","Write your weekly work here, then choose Copy for Canvas or Download for Canvas and hand it in on Canvas. In the Discount Desk lab, check your case, download the case file and upload it to Canvas. The Studio can't see what you hand in.");h=card(h,"Grades","Your grades and feedback are in Canvas.");return h.replace("reflections, submissions, grades and the Discount Desk lab","reflections and the Discount Desk lab").replace("Schedule (all 14 weeks) and Grades &amp; feedback","and Schedule (all 14 weeks)").replace(". The Menu has This week, and Schedule",". The Menu has This week and Schedule");}
     if(CLS.role==="ta"){h=card(h,"Your queue","");h=card(h,"Routing","");return h.replace(/(<section class="card"><h3>Students<\/h3>)/,'<section class="card"><h3>Grading</h3><p class="small">Grade in Canvas with SpeedGrader and the lab rubric. For the Week 12 lab, the case checker reads the files students upload.</p></section>$1');}
-    return card(h,"Grading","Work is handed in and graded in Canvas. Canvas files has the setup files, the weekly practice credit and the imports. Set AI rules, points, tries, tutor prompt limits and the Canvas link for each activity in Course plan.");};
+    return card(h,"Grading","Work is handed in and graded in Canvas. Canvas files has the setup files, the weekly practice credit and the imports. Set AI rules, points, tries, tutor prompt limits and the Canvas link for each activity in Course plan.");});
   const _home=vHome;vHome=function(){const late=LESSONS.filter(l=>l.w<=NOW&&l.w>=(CLS.features.firstWeek||1)).map(l=>l.acts[2]).filter(a=>!ST.done[a[0]]).slice(-4);
     return _home().replace(/<section class="card" aria-labelledby="uxFb">[\s\S]*?<\/section>/,()=>`<section class="card" aria-labelledby="uxFb"><h3 id="uxFb">Hand in on Canvas</h3><p>Your work is handed in and graded in Canvas.</p>${late.length?`<p class="small">Not marked as handed in: ${late.map(a=>`<button class="link" data-go='{"view":"week","week":${weekOfId(a[0])}}'>Week ${weekOfId(a[0])}</button>`).join(", ")}</p>`:'<p class="small">You marked everything up to this week as handed in.</p>'}${oldGrades?'<button class="btn sm alt" data-v="grades">Earlier grades</button>':""}</section>`)
       .replace("<b>grades</b> come from your TA","<b>grades</b> are in Canvas");};
@@ -58,6 +58,7 @@ if(window.CLS&&CLS.features.gradebook==="canvas")(function(){
   const _lab=LS.labStatus;LS.labStatus=function(){if(ST.done["w12-lab"])return {txt:isRel("w12-lab")?"Graded":HANDED,ok:true};const s=_lab(),L=SRV.state.lab,n=L&&L.done?Object.keys(L.done).length:0;return s?{txt:n+" of 7 steps, draft saved",ok:false}:null;};
   /* staff home pages: no queue to open */
   if(CLS.role==="ta")taBoard=()=>`<header class="board"><div><h2>Hi Alex</h2><p style="margin-top:8px">Week ${NOW} of 14. You grade in Canvas; the Studio shows who may need help.</p><div class="row"><button class="btn" data-v="risk">Students to check on</button></div></div></header><!--/board-->`;
+  const _ta=vTaHome;vTaHome=function(){return _ta().replace(/<div class="stat"><span>Sent to faculty<\/span>[\s\S]*?<\/div>/,"");};
   const _fac=vFacHome;vFacHome=function(){return _fac().replace(/<li><button class="btn[^"]*" data-qfocus="[^"]*">[\s\S]*?<\/button><\/li>\s*/g,"").replace("Needs you","Go to").replace('<li><button class="btn alt" data-v="roster">','<li><button class="btn alt" data-v="canvasfiles">Canvas files</button></li><li><button class="btn alt" data-v="roster">')
     .replace(/<div class="stat"><span>Lowest AI–TA agreement[\s\S]*?<\/div>/,"").replace(/<div class="stat"><span>Waiting for you<\/span>[\s\S]*?<\/div>/,"").replace(/<button class="btn sm alt" data-v="calib">[\s\S]*?<\/button>/,"");};
 
@@ -66,10 +67,11 @@ if(window.CLS&&CLS.features.gradebook==="canvas")(function(){
   const linkFor=id=>{const u=actSet(id).canvasUrl;return /^https:\/\//.test(u||"")?u:"";};
   const openBtn=id=>linkFor(id)?`<a class="btn alt" href="${esc(linkFor(id))}" target="_blank" rel="noopener noreferrer">Open in Canvas<span class="sr-only"> (new tab)</span></a>`:"";
   function handBox(id){return `<div class="cvbox"><label><input type="checkbox" data-cvhand="${id}" ${ST.done[id]?"checked":""}> <b>I handed this in on Canvas</b></label><p class="tiny soft">This tick is for your own to-do list. The Studio can't see Canvas, and Canvas is the record of what you handed in and when.</p></div>`;}
+  const _lines=skillLinesHTML;skillLinesHTML=w=>_lines(w,false); // the four rows of the rubric faculty import into Canvas
   const _panel=actPanel;actPanel=function(l,a){const id=a[0],h=_panel(l,a);if(a[1]!=="build"||isRel(id))return h;
     return h.replace(/<button class="btn" data-savetxt="[^"]*">Submit<\/button>/,()=>`<button class="btn" data-cvcopy="${id}">Copy for Canvas</button><button class="btn alt" data-cvdown="${id}">Download for Canvas</button>${openBtn(id)}<button class="btn alt" data-cvsave="${id}">Save draft</button>`)
       .replace(/<p class="small" id="wfb"/,m=>`<p class="small" id="cvmsg" role="status"></p><textarea id="cvcopy" class="small" rows="6" readonly hidden aria-label="Text to copy into Canvas"></textarea>${handBox(id)}${m}`)
-      .replace(" · graded on these three, 5 points each"," · these three are marked in Canvas").replace("Your TA will see your answer; explain","Your answer goes in your file; explain");};
+      .replace("· graded on these three, 5 points each","· each one is marked met or not met in Canvas").replace("Your TA will see your answer; explain","Your answer goes in your file; explain");};
   function keep(id){const t=$("#txt"),ev=$("#gev"),ai=document.querySelector('input[name="aiuse"]:checked');if(t)ST.reflect[id]=t.value;if(ev)(ST.gev=ST.gev||{})[id]=ev.value.trim();if(ai)(ST.aiuse=ST.aiuse||{})[id]=ai.value;save();}
   function workFor(id){const d=readActivityDraft(id);if(!d)return null;keep(id);const w=weekOfId(id),a=LV(w).acts[2];
     return {week:w,title:actSet(id).title||a[2],name:me.name,section:me.section||"",date:today(),aiuse:d.aiuse,text:composeSubmission(id),lab:labRecord(w)};}

@@ -71,7 +71,7 @@ injection attempt (flag, routed to faculty). Week 12 Discount Desk submissions f
 | `HOST` | `0.0.0.0` | MCP HTTP bind address. `127.0.0.1` turns on DNS rebinding protection. |
 | `MCP_ROLE`, `MCP_USER` | `ta`, `ta_01` | Demo identity for the stdio MCP server |
 | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` | none, `us-central1` | Vertex AI, Firestore, BigQuery |
-| `GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model (2.5 shut down on Vertex AI on 20 October 2026) |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model. 3.5 Flash is available on Vertex AI until at least May 19, 2027. Vertex retires 3.6 Flash on January 28, 2027 (checked December 28, 2026). |
 | `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_API_KEY` | none | OpenAI-compatible endpoint. Key comes from Secret Manager in production. |
 | `OPENAI_JSON_MODE` | `on` | `off` if the server rejects `response_format` |
 | `VERTEX_OPEN_URL`, `VERTEX_OPEN_MODEL` | none, `default` | Model Garden endpoint |

@@ -81,5 +81,15 @@ module.exports = {
     data: {},
   },
   matched: null,
-  hints: {},
+  hints: {
+    "w09-whatif-formulas": "Work in the order the money moves: undo the old discount, apply the new one, then see what that does to profit. Try it on a $100 item at 50% off. Section 9.1 has the fields.",
+    "w09-cap-80": "A cap only changes orders above it. Which orders in this data would an 80% cap touch? Section 9.1 can help.",
+    "w09-gain-per-month": "The total covers 48 months and the question asks about one. Check that you divided by months and not by years.",
+    "w09-pilot-first": "Ask what has to be true for the $1,120 to appear. Has anyone seen customers behave that way? Section 9.2 is about this step.",
+    "w09-spot-assumption": "For each part, ask how the writer could know it. Could you find it in the data or the what-if, or would you have to go and see?",
+    "w09-dot-whatif": "Two sentences are arithmetic and one makes a claim about people. Reread section 9.2 and ask what a formula can and can't show.",
+    "w09-clear-decision": "Imagine Dana reads it and then has to do something on Monday. Which message leaves the fewest questions about what, where and until when?",
+    "w09-added-orders": "One group shows what happens with the offer, and the other shows what happens without it. Both groups are the same size. Section 9.3 explains the comparison.",
+    "w09-campaign-control": "Before you multiply anything, ask how many of the 200 would have bought anyway. The control group tells you. Then set the profit from the rest beside the cost."
+  },
 };

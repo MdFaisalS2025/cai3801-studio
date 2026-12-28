@@ -36,7 +36,7 @@ async function start(newClass) {
   await ta.post('/link/use', { token: inv.data.link.split('#')[1], name: 'Tia Assistant', email: 'tia@example.edu', password: PW });
   const j = await stu.post('/join', { code: s.data.class.joinCode, email: 'avery@example.edu', name: 'Avery Brooks', password: PW, section: '001', consent: true });
   assert.equal(j.status, 201);
-  return { store, prof, ta, stu, uid: j.data.user.id, features: s.data.class.features, mode: (gradebook) => prof.post('/class/settings', { features: { gradebook } }) };
+  return { store, prof, ta, stu, uid: j.data.user.id, features: s.data.class.features, mode: (gradebook) => prof.post('/class/features', { gradebook }) };
 }
 let S, N; // S: a class in studio mode. N: a class made now, in Canvas mode
 before(async () => { S = await start(); N = await start(NEW_CLASS); });
@@ -103,8 +103,8 @@ test('a class with open work cannot move to Canvas until faculty release or clos
 });
 
 test('only faculty change class settings, and unknown values are dropped', async () => {
-  assert.equal((await N.ta.post('/class/settings', { features: { gradebook: 'studio' } })).status, 403);
-  const r = await N.prof.post('/class/settings', { features: { gradebook: 'paper', firstWeek: 4, nonsense: true } });
+  assert.equal((await N.ta.post('/class/features', { gradebook: 'studio' })).status, 403);
+  const r = await N.prof.post('/class/features', { gradebook: 'paper', firstWeek: 4, nonsense: true });
   assert.deepEqual([r.data.class.features.gradebook, r.data.class.features.firstWeek, r.data.class.features.nonsense], ['canvas', 4, undefined]);
 });
 

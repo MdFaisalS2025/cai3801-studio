@@ -37,16 +37,6 @@ export function participation(stats, now, P = PART_DEFAULT) {
   return { weeks, total, max: partMax(P) * now };
 }
 
-/** Where a total sits in the class. Needs at least 5 students so nobody can be singled out. */
-export function standing(mine, others) {
-  const n = others.length + 1;
-  if (n < 5) return { n, band: null, pct: null };
-  const below = others.filter((t) => t < mine).length;
-  const pct = below / (n - 1);
-  const band = pct >= 0.9 ? 'Top 10%' : pct >= 0.75 ? 'Top 25%' : pct >= 0.5 ? 'Top half' : pct >= 0.2 ? 'Lower half' : 'Bottom 20%';
-  return { n, band, pct: Math.round(pct * 100) };
-}
-
 // ---- per-activity settings the instructor controls ----
 export const AI_RULES = ['ok', 'tutor', 'disclose', 'no'];
 const ACT_ID = /^w\d{1,2}-(read|practice|build|lab|reflect)$/;

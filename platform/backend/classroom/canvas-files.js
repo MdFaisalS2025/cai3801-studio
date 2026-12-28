@@ -21,37 +21,32 @@ const GRACE_MS = 15 * 60_000;
 /** The name of the weekly practice column in Canvas. */
 export const COLUMN = (w) => `Studio practice week ${w}`;
 
-export const DEFAULT_COMPETENCIES = [
-  { id: 'critical', name: 'Critical thinking', d: 'Checks the evidence, weighs alternatives and says what is uncertain.' },
-  { id: 'design', name: 'Critical design', d: 'Designs for a user and a decision, tests where it fails, and says who approves.' },
-  { id: 'communication', name: 'Communication', d: 'Gives a named reader a clear recommendation, the evidence and the next step.' },
-  { id: 'creativity', name: 'Creativity', d: 'Finds more than one useful way to solve the problem.' },
-  { id: 'ailit', name: 'AI literacy and responsible use', d: 'Says what AI can and cannot do, and uses it safely and openly.' },
-  { id: 'genai', name: 'Generative AI', d: 'Uses generative AI for a business task and checks what it makes.' },
-  { id: 'llm', name: 'Large language models', d: 'Explains why a language model can be fluent and wrong.' },
-  { id: 'prompt', name: 'Prompt engineering', d: 'Writes, tests and improves a prompt one change at a time.' },
-  { id: 'context', name: 'Context engineering', d: 'Gives a model the right facts, limits and format, and no more.' },
-  { id: 'descriptive', name: 'Descriptive analytics', d: 'Reports what happened with totals that reconcile.' },
-  { id: 'diagnostic', name: 'Diagnostic analytics', d: 'Finds the likely cause of a change and tests other explanations.' },
-  { id: 'predictive', name: 'Predictive analytics', d: 'Makes a forecast and measures how wrong it could be.' },
-  { id: 'prescriptive', name: 'Prescriptive analytics', d: 'Recommends an action within limits and shows the trade-off.' },
-  { id: 'story', name: 'Data storytelling', d: 'Turns a result into a message a manager can act on.' },
-  { id: 'agentic', name: 'Agentic AI', d: 'Builds a workflow with tools, checks and a person who approves.' },
-];
-
-/** The course's 15 competencies, from core/competencies.js when it is there. */
-export function competencies() {
-  for (const p of [path.join(here, '..', 'core', 'competencies.js'), path.join(here, '..', '..', '..', 'core', 'competencies.js')]) {
-    if (!fs.existsSync(p)) continue;
-    const m = { exports: {} };
-    new Function('module', 'exports', fs.readFileSync(p, 'utf8'))(m, m.exports);
-    const x = Array.isArray(m.exports) ? m.exports : m.exports.COMPETENCIES || m.exports.competencies;
-    const list = (Array.isArray(x) ? x : Object.entries(x || {}).map(([id, c]) => ({ id, ...(typeof c === 'string' ? { name: c } : c) })))
-      .map((c) => ({ id: String(c.id || ''), name: String(c.name || c.title || ''), d: String(c.d || c.description || c.desc || '') })).filter((c) => c.id && c.name);
-    if (list.length === 15) return list;
-  }
-  return DEFAULT_COMPETENCIES;
-}
+/** What each competency asks for, in the Outcomes file. The names come from core/competencies.js. */
+const DESCRIBE = {
+  critical: 'Checks the evidence, weighs alternatives and says what is uncertain.',
+  design: 'Designs for a user and a decision, tests where it fails, and says who approves.',
+  communication: 'Gives a named reader a clear recommendation, the evidence and the next step.',
+  creativity: 'Finds more than one useful way to solve the problem.',
+  ailit: 'Says what AI can and cannot do, and uses it safely and openly.',
+  genai: 'Uses generative AI for a business task and checks what it makes.',
+  llm: 'Explains why a language model can be fluent and wrong.',
+  prompt: 'Writes, tests and improves a prompt one change at a time.',
+  context: 'Gives a model the right facts, limits and format, and no more.',
+  descriptive: 'Reports what happened with totals that reconcile.',
+  diagnostic: 'Finds the likely cause of a change and tests other explanations.',
+  predictive: 'Makes a forecast and measures how wrong it could be.',
+  prescriptive: 'Recommends an action within limits and shows the trade-off.',
+  story: 'Turns a result into a message a manager can act on.',
+  agentic: 'Builds a workflow with tools, checks and a person who approves.',
+};
+// core/competencies.js is the file the pages use too. It is run as a plain script, for the reason given in loadCaseCore (app.js).
+const compFile = [path.join(here, '..', 'core', 'competencies.js'), path.join(here, '..', '..', '..', 'core', 'competencies.js')].find((p) => fs.existsSync(p));
+if (!compFile) throw new Error('core/competencies.js is missing: the Outcomes file cannot be made without it.');
+const core = { exports: {} };
+new Function('module', 'exports', fs.readFileSync(compFile, 'utf8'))(core, core.exports);
+/** The course's 15 competencies: { id, name, d }. */
+const COMPS = core.exports.COMPETENCIES.map((c) => ({ id: c.id, name: c.name, d: DESCRIBE[c.id] || '' }));
+export const competencies = () => COMPS;
 
 // ---------- reading files ----------
 const low = (v) => String(v ?? '').trim().toLowerCase();
@@ -210,12 +205,12 @@ export function outcomesCsv(comps = competencies()) {
     ...comps.map((c) => ['cai3801-' + c.id, 'outcome', c.name, c.d, 'latest', 1, group, 'active', 1, 'Met', 0, 'Not met']),
   ]);
 }
-/** Canvas's rubric import: one row per line of the rubric, each met (1) or not met (0). */
+/** Canvas's rubric import: the four rows of rubric version 4 for each week, each met (1) or not met (0). */
 export function rubricsCsv(weeks) {
   const rate = ['Rating Name', 'Rating Description', 'Rating Points'];
   return toCsv([
     ['Rubric Name', 'Criteria Name', 'Criteria Description', 'Criteria Enable Range', ...rate, ...rate],
-    ...weeks.flatMap((w) => (RUBRICS['skills-' + w] || []).map((c) => [`Week ${w} lab`, c.name, c.d, 'false', 'Met', 'The work shows this.', 1, 'Not met', 'The work does not show this yet.', 0])),
+    ...weeks.flatMap((w) => (RUBRICS['skills-v4-' + w] || []).map((c) => [`Week ${w} lab`, c.name, c.d, 'false', 'Met', c.test, 1, 'Not met', 'The work does not show this yet.', 0])),
   ]);
 }
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

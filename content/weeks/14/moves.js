@@ -81,5 +81,16 @@ module.exports = {
     data: {},
   },
   matched: null,
-  hints: {},
+  hints: {
+    "w14-control-total": "Did the total go up or down after the join? Think back to Week 6, and ask what could make the same sale appear more than once.",
+    "w14-your-region": "The ranges and regions are listed in the final project brief. Find your own last name first, then fill in the rest.",
+    "w14-below-minimum": "In this policy the number is a floor, not a ceiling. Is 5% above it or below it? Then use the same three results you used in Week 12.",
+    "w14-video-parts": "Think about what your manager needs to see to trust you and your agent. Then ask whether each option would help or hurt a talk that should sound like you.",
+    "w14-project-order": "Ask what each step needs from an earlier one. The policy needs a what-if, and everything needs data you can trust. See section 14.1.",
+    "w14-dot-price-rule": "One sentence points the rule the wrong way. Try it with a real number: if the minimum is 10%, what should happen to a quote of 15%?",
+    "w14-show-safe-failure": "Your manager has already seen it work. What would they still be nervous about? Show them that. Section 14.2 has a plan for the last minute.",
+    "w14-quote-results": "Two questions, in order: is there a row for this product, and is the quote at least the minimum? Remember which side of the line \"at least\" includes.",
+    "w14-opening-line": "Which opening could only have been written by someone who looked at the data, and tells the listener what to do about it? Compare them with section 14.2.",
+    "w14-three-beats": "The reader may stop after one sentence. What should that sentence give them, and what do they need before they'll accept an action?"
+  },
 };

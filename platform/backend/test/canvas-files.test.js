@@ -3,9 +3,12 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { createMemoryDocStore } from '../classroom/store.js';
+import { readFileSync } from 'node:fs';
 import { register, readGradebook, readMissing, readMastery, outcomesCsv, rubricsCsv, checklistHtml, competencies, idIndex, COLUMN } from '../classroom/canvas-files.js';
 import { HttpError } from '../classroom/app.js';
 import { parseCsv, toCsv } from '../classroom/csv.js';
+
+const core = (name) => { const m = { exports: {} }; new Function('module', readFileSync(new URL('../../../core/' + name, import.meta.url), 'utf8'))(m); return m.exports; };
 
 // ---------- a sample Canvas export, in the layout Canvas's own exporter writes ----------
 const FIRST = ['Ava', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivo', 'José'], LAST = ['Abel', "O'Neil", 'Cruz', 'Núñez', 'Smith-Lee', 'Fox', 'Garza', 'Hall', 'Ito', 'Jones'];
@@ -218,13 +221,15 @@ test('setup files: practice columns, outcomes and rubrics', async () => {
   const o = parseCsv(outcomesCsv());
   assert.deepEqual(o[0], ['vendor_guid', 'object_type', 'title', 'description', 'calculation_method', 'mastery_points', 'parent_guids', 'workflow_state', 'ratings', '', '', '']);
   assert.equal(o.length, 17);
-  assert.equal(competencies().length, 15);
+  const { COMPETENCIES } = core('competencies.js'), { weekRubric4 } = core('week-skills.js');
+  assert.deepEqual(o.slice(2).map((r) => [r[0], r[2]]), COMPETENCIES.map((c) => ['cai3801-' + c.id, c.name]), 'the same names the Studio uses');
+  assert.ok(competencies().length === 15 && competencies().every((c) => c.d), 'every outcome says what it asks for');
   for (const r of o.slice(2)) assert.deepEqual([r[1], r[4], r[5], r[6], ...r.slice(8)], ['outcome', 'latest', '1', 'cai3801-skills', '1', 'Met', '0', 'Not met']);
   assert.deepEqual(o[1].slice(4, 6), ['', ''], 'a group has no calculation or mastery');
 
   const r = parseCsv(rubricsCsv([4, 5]));
   assert.deepEqual(r[0], ['Rubric Name', 'Criteria Name', 'Criteria Description', 'Criteria Enable Range', 'Rating Name', 'Rating Description', 'Rating Points', 'Rating Name', 'Rating Description', 'Rating Points']);
-  assert.equal(r.length, 7);
+  assert.deepEqual(r.slice(1).map((x) => [x[0], x[1], x[2], x[5]]), [4, 5].flatMap((w) => weekRubric4(w).map((c) => [`Week ${w} lab`, c.name, c.d, c.test])), 'the four met or not met rows');
   assert.deepEqual([r[1][0], r[1][4], r[1][6], r[1][7], r[1][9]], ['Week 4 lab', 'Met', '1', 'Not met', '0']);
 });
 

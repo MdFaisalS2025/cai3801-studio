@@ -11,19 +11,28 @@ const queueApi = (subs, seen) => (m, p, b) => {
   if (p.startsWith("/class/queue")) return { items: subs, rubrics: {}, total: subs.length, cursor: 0, nextCursor: null, prevCursor: null, counts: { scope: { total: subs.length, reviewed: 0 }, status: {}, section: {}, week: {} } };
   if (/^\/subs\/[^/]+$/.test(p)) return { sub: subs.find((s) => p.endsWith(s.id)) };
   if (p.startsWith("/class/snapshot")) return boot("ta").snapshot;
+  if (/^\/(canvas-files|class\/(roster|groups|accesslog))/.test(p)) return null; /* the page draws its "did not load" state */
   if (/review$/.test(p)) return { sub: Object.assign({}, subs.find((s) => p.includes(s.id)), { status: "released", ta: b.scores, comment: b.comment, rev: 2 }) };
   if (p.includes("/discuss/")) return { week: 12, group: "A", prompt: "What did you check?", posts: [], people: [], groups: {}, escalated: [], podMembers: [] };
   return /participation/.test(p) ? undefined : { invites: [], notes: [], subs: [] };
 };
 
+const inMode = (role, gradebook) => { const b = boot(role); b.class.features = { gradebook }; return b; };
 test("every text patch over a page still finds its text", async () => {
-  for (const role of ["student", "ta", "faculty"]) for (const live of [false, true]) {
-    const p = open(live ? { boot: boot(role), api: queueApi([sub("a", { status: "faculty", why: "flagged" })]) } : { persona: role });
+  for (const role of ["student", "ta", "faculty"]) for (const live of ["", "studio", "canvas"]) {
+    const p = open(live ? { boot: inMode(role, live), api: queueApi([sub("a", { status: "faculty", why: "flagged" })]) } : { persona: role });
     await p.settle();
     const views = p.run(`[...new Set(PERSONAS[ST.persona].nav.map(n=>n[0]))].filter(v=>v!=="tutor").concat(ST.persona==="student"?["week","practice","prompt","trainer","agent","role","verify","review","library"]:[])`);
     for (const v of views) { p.run(`go(${JSON.stringify(v)},{})`); await p.settle(); assert.ok(p.html().length > 100, `${role} ${v} is empty`); }
-    assert.equal(p.run('[...SWAP_MISS].join(" and ")'), "", `${role}, ${live ? "class" : "demo"}`);
+    assert.equal(p.run('[...SWAP_MISS].join(" and ")'), "", `${role}, ${live || "demo"}`);
   }
+});
+
+test("in a Canvas class, changes made before the move become the draft, and leaving the page saves typing", async () => {
+  const b = inMode("student", "canvas"); b.state = { studio: { done: { "w3-build": true }, reflect: { "w3-build": "sent" }, rev: { "w3-build": { txt: "changed", gev: "", aiuse: "None" } } } };
+  const p = open({ boot: b, api: queueApi([]) }); await p.settle(); p.run('go("week",{week:3,opened:{3:"w3-build"}})'); await p.settle();
+  assert.equal(p.$("#txt").value, "changed"); assert.equal(p.run('!!ST.rev["w3-build"]'), false);
+  p.type("#txt", "changed again"); p.fire("pagehide"); assert.equal(p.run('ST.reflect["w3-build"]'), "changed again");
 });
 
 test("typed scores stay with their submission when the queue redraws, and clear once confirmed", async () => {

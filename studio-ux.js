@@ -85,7 +85,7 @@ function studentSide(p){
 /* ---- staff menus: the work first, then what supports it ---- */
 const STAFF_ORDER={
   ta:[["queue","Grading queue"],["roster","My students"],["risk","Students to check on"],["activity","Class activity"],["labs","Labs"],["pinsights","Prompt insights"],["discuss","Study Pod"],["tahome","Overview"],["tutor","Preview student content"]],
-  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["planner","Course plan"],["classset","Class settings"],["labs","Labs"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
+  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["groups","Roster and groups"],["planner","Course plan"],["classset","Class settings"],["labs","Labs"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
 function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";if(ST.persona==="student")return studentSide(p);
   const order=STAFF_ORDER[ST.persona]||[];const has=id=>id==="signoff"||p.nav.some(n=>n[0]===id);const icon=id=>(p.nav.find(n=>n[0]===id)||[])[2]||(id==="signoff"?"calib":"info");
   const signOn=ST.view==="queue"&&ST.qf&&ST.qf.status==="faculty";
@@ -241,7 +241,7 @@ vFacHome=function(){const S=(window.CAI_BOOT&&window.CAI_BOOT.snapshot&&window.C
    <li><button class="btn alt" data-v="${UX.live()?"roster":"planner"}">${UX.live()?"Roster &amp; invitations":"Course plan"}</button></li></ul></section>`;
   return swap(_uxFac(),'<div class="stats">',()=>box+'<div class="stats">');};
 const _uxTa=vTaHome;
-vTaHome=function(){return swap(_uxTa(),'<button class="btn alt" data-v="risk">Students to check on</button>',m=>m+(UX.live()?'<button class="btn alt" data-v="roster">My students</button>':""));};
+vTaHome=function(){return swap(_uxTa(),/<button class="btn(?: alt)?" data-v="risk">Students to check on<\/button>/,m=>m+(UX.live()?'<button class="btn alt" data-v="roster">My students</button>':""));};
 
 /* =================== every page: a title, a main landmark, a single visible heading, focus =================== */
 const UX_TITLES={signoff:"Awaiting sign-off",roster:"Roster & invitations",discuss:"Study Pod",help:"Help",aikey:"Account"};

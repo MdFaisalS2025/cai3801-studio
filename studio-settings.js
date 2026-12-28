@@ -4,7 +4,7 @@
    warn(from,to): what a change hides or takes away, or "" when it hides nothing. */
 const CLASS_SETTINGS=[
   {title:"Where work is graded",items:[
-    {k:"gradebook",name:"Submissions and grades",does:"Decides where students hand in assignments and see their grades.",note:"Finish or return open submissions before you switch to Canvas.",
+    {k:"gradebook",name:"Submissions and grades",does:"Decides where students hand in assignments and see their grades.",note:"Release or close open submissions before you switch to Canvas. You can close them on the Canvas files page.",
       opts:[["studio","In the Studio","Students submit here, and TAs grade in the grading queue."],["canvas","In Canvas","Students submit in Canvas, and the Studio shows no grades."]],
       warn:(a,b)=>b==="canvas"?"Submitting, the grading queue and grades in the Studio close. Students use Canvas for both.":""},
     {k:"serverMarking",name:"Mark practice answers on the server",does:"The server checks practice answers, and weekly credit and progress come from that record.",

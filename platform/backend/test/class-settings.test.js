@@ -69,8 +69,7 @@ test('AI text stored before this rule is never sent out again, by any route', as
   const K = await klass({ newClass: LEGACY });
   const key = `${K.stu.id}:studio`;
   await K.store.put('state', key, { userId: K.stu.id, classId: K.cls.id, app: 'studio', data: AI_STATE(), rev: 3 });
-  const views = { own: await K.stu.get('/me/state/studio'), page: await K.stu.page('/'), export: await K.stu.get('/me/export'), staff: await K.ta1.get(`/students/${K.stu.id}/state/studio`),
-    faculty: await K.fac.get(`/students/${K.stu.id}/state/studio`), records: await K.fac.get('/class/export.json'), stale: await K.stu.put('/me/state/studio', { data: {}, baseRev: 1 }) };
+  const views = { own: await K.stu.get('/me/state/studio'), page: await K.stu.page('/'), export: await K.stu.get('/me/export'), records: await K.fac.get('/class/export.json'), stale: await K.stu.put('/me/state/studio', { data: {}, baseRev: 1 }) };
   assert.equal(views.stale.status, 409);
   for (const [k, v] of Object.entries(views)) { assert.ok(!v.text.includes('AITEXT'), k + ' returned AI text'); assert.ok(v.text.includes('WORK'), k + ' keeps the student\'s work'); }
 });
@@ -277,6 +276,6 @@ test('discussion posts follow the student\'s section now, not the one they poste
   assert.deepEqual([await sees(K.ta1), await sees(K.ta2), await shot(K.ta1), await shot(K.ta2)], [true, false, 200, 404]);
   await K.fac.post(`/students/${K.stu.id}/section`, { section: '002' });
   assert.deepEqual([await sees(K.ta1), await sees(K.ta2), await shot(K.ta1), await shot(K.ta2)], [false, true, 404, 200]);
-  assert.equal((await K.ta1.post('/class/discuss/remove', { id: p.id })).status, 400);
+  assert.equal((await K.ta1.post('/class/discuss/remove', { id: p.id })).status, 404);
   assert.equal((await K.ta2.post('/class/discuss/remove', { id: p.id })).status, 200);
 });

@@ -462,7 +462,7 @@ test('saying no to saved prompts removes the ones already saved', async () => {
   const snap = (await fac.get('/api/c/class/snapshot')).data;
   assert.equal(snap.prompts.filter((p) => p.name === 'Wes Park').length, 0);
   await c.put('/api/c/me/state/studio', { data: { plog: [{ text: 'a new question' }], xp: 6 } });
-  const st = (await fac.get(`/api/c/students/${user.id}/state/studio`)).data.data;
+  const st = (await c.get('/api/c/me/state/studio')).data.data;
   assert.equal(st.plog, undefined);
   assert.equal(st.xp, 6);
 });
@@ -590,7 +590,6 @@ test('TAs with sections see and grade only those sections', async () => {
   assert.ok(facRow, 'faculty sees it');
   assert.equal((await ta.get('/api/c/class/snapshot')).data.subs.find((s) => s.name === 'Una Other'), undefined);
   assert.equal((await ta.get('/api/c/subs/' + encodeURIComponent(facRow.id))).status, 404);
-  assert.equal((await ta.get('/api/c/students/' + facRow.userId + '/state/studio')).status, 404);
   assert.equal((await ta.post('/api/c/students/' + facRow.userId + '/reset-link')).status, 404);
 });
 
@@ -696,7 +695,8 @@ test('first visits fill pods in parallel and section transfers assign a new pod'
   assert.equal((await fac.post(route, { section: '001' })).status, 200);
   assert.match((await c.get('/api/c/me/discuss/1')).data.group, /^001-/);
   const faculty = (await fac.get('/api/c/class/snapshot')).data.staff.find((u) => u.role === 'faculty');
-  assert.equal((await ta.get('/api/c/students/' + faculty.id + '/state/studio')).status, 404);
+  assert.equal((await ta.post('/api/c/students/' + faculty.id + '/reset-link')).status, 404);
+  assert.equal((await fac.get('/api/c/students/' + user.id + '/state/studio')).status, 404, 'no staff page reads saved progress');
 });
 
 test('notifications: feedback, replies and announcements reach the bell; preferences and push sign-up', async () => {

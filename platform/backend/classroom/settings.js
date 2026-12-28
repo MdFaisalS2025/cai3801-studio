@@ -18,8 +18,8 @@ export const LEGACY = Object.freeze({
 });
 export const NEW_CLASS = Object.freeze({ ...LEGACY, gradebook: 'canvas', serverMarking: true, pods: false, aiGrading: false, groupGoal: true, courseGoal: true });
 
-const CHOICES = { gradebook: ['studio', 'canvas'], aiSource: ['student', 'usf', 'off'] };
-const RANGES = { goalTarget: [50, 100], minCell: [10, 50], contactSize: [5, 20], firstWeek: [1, 14], caughtItWeek: [1, 14] };
+export const CHOICES = { gradebook: ['studio', 'canvas'], aiSource: ['student', 'usf', 'off'] };
+export const RANGES = { goalTarget: [50, 100], minCell: [10, 50], contactSize: [5, 20], firstWeek: [1, 14], caughtItWeek: [1, 14] };
 
 export function settingsOf(cls) { return { ...LEGACY, ...(cls?.features || {}) }; }
 

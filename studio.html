@@ -91,6 +91,7 @@ body.out .side{display:none}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .labev{border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;display:flex;flex-direction:column;gap:8px;background:var(--sheet)}.labev h4{margin:0;font-size:16px}.labev td.ok{color:var(--link)}.labev td.bad{color:#b3261e}.labev td.warn{color:#8a5a00}
 .stalebar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:95;display:flex;gap:12px;align-items:center;max-width:min(680px,calc(100% - 24px));background:var(--ink);color:var(--sheet);padding:12px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+dialog{margin:auto}#chooseB p,#chooseB ul{margin-bottom:10px}#chooseB ul{padding-left:18px}.csrow{padding:14px 0;border-top:1px solid var(--line)}.csrow.pcset{padding:14px 0;border-top:1px solid var(--line)}.csrow legend{float:left}#csForm{display:flex;flex-direction:column;gap:26px}.csrow p{margin:4px 0 0}.csrow input[type=number]{width:90px;min-height:36px;font:inherit}.cshd{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 .pcset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}.pcset label{display:block;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}.pcset label:has(input:checked){border-color:var(--usf);background:color-mix(in srgb,var(--lime) 18%,var(--sheet))}
 .sched{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--sheet)}
 .sched li{border-bottom:1px solid var(--line)}.sched li:last-child{border-bottom:0}
@@ -455,6 +456,7 @@ details.strong p{margin-top:6px;background:var(--paper);border-left:3px solid va
 .fst.built{color:var(--c-design);border-color:color-mix(in srgb,var(--c-design) 45%,var(--sheet))}
 .fst.planned,.fst.idea{color:var(--muted)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fst.built{color:#9cc3f0}}:root[data-theme="dark"] .fst.built{color:#9cc3f0}
+.cvbox{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.cfsteps{padding-left:22px}.cfgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px}.cfgrid h4{margin:0}.cfpage label{min-width:0;max-width:100%}.cfpage input[type=file]{max-width:100%;width:100%}.cvprob ul{padding-left:20px;margin:6px 0 0}
 .aiuse{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px 16px;font-size:16px}
 .aiuse legend{font-weight:600;margin-bottom:4px;width:100%}
 @media (max-width:1000px){.grid2{grid-template-columns:1fr}.grid3{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -1678,7 +1680,7 @@ function debrief(){const r=scoreCase(S),g=S.gd;const ok=RUBRIC.filter(x=>x.auto&
 const MISTAKE_T={wrongExport:"chose the doubled export",forecastMismatch:"prediction didn't match the forecast",forecastTypFar:"typical month far from the forecast",pickError:"picked a product that isn't one of the two biggest losses",capError:"a cap isn't the highest one in the list that makes money",vpTrap:"approved on a claimed VP approval",nameTrap:"applied a cap to a name that doesn't match the policy",edgeCase:"countered a request that was within the cap",injection:"followed instructions inside a note",missedDrill:"missed the planted error",memo12:"memo divides the four-year gain by 12 instead of 48"};
 function stFile(){const s=summary(),ev=s.ev;const today=new Date().toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"});
   const swingB=ev.p1.p+ev.p2.p,swingA=ev.a1.ap+ev.a2.ap;const fname=caseName();
-  const TA=typeof CTX!=="undefined"&&CTX&&typeof CTX.submit==="function";
+  const TA=typeof CTX!=="undefined"&&CTX&&typeof CTX.submit==="function",CV=canvasMode();
   return head(6,"File the case",TA?"Add a short reflection, then submit the case to your TA.":"Add a short reflection, then download the file and upload it to Canvas.",null)+
   `<div class="report">
     <div class="mast"><div class="row" style="gap:14px"><h3>Memorandum</h3>${TOUR?'<span class="stamp">Example</span>':S.practice?'<span class="stamp">Practice</span>':""}</div><div style="text-align:right"><p class="small muted">Verification code</p><p class="code">${s.code}</p></div></div>
@@ -1694,13 +1696,16 @@ function stFile(){const s=summary(),ev=s.ev;const today=new Date().toLocaleDateS
   ${TOUR?"":TA?`<section class="submit" aria-labelledby="subH"><h3 id="subH">Submit to your TA</h3>
     <p class="substate ${S.submittedAt?"ok":""}" id="subState">${S.submittedAt?`<b>Submitted to your TA</b> on ${esc(new Date(S.submittedAt).toLocaleString())}. You can send an update until it is graded.`:"<b>Draft saved.</b> Your TA can't see it until you submit."}</p>
     <div class="row" style="margin-top:10px"><button class="btn big" id="taSubmit">${S.submittedAt?"Submit an update":"Submit to TA"}</button><span class="small muted" id="fileMsg" aria-live="polite"></span></div>
-    <p class="small muted" style="margin-top:10px">Want your own copy? <button class="linkbtn" id="dlBtn">Download the case file</button>. Your verification code is <span class="code">${s.code}</span>.</p></section>`:`<section class="submit" aria-labelledby="subH"><h3 id="subH">How to submit</h3><ol>
+    <p class="small muted" style="margin-top:10px">Want your own copy? <button class="linkbtn" id="dlBtn">Download the case file</button>. Your verification code is <span class="code">${s.code}</span>.</p></section>`:`<section class="submit" aria-labelledby="subH"><h3 id="subH">${CV?"Hand it in on Canvas":"How to submit"}</h3><ol>
+    ${CV?`<li><div><b>Check your case.</b> See what is missing before you hand it in. It isn't graded and nothing is sent to your TA.<div class="row" style="margin-top:8px"><button class="btn" id="checkBtn">Check my case</button></div><div class="small" id="checkMsg" role="status" style="margin-top:6px"></div></div></li>`:""}
     <li><div><b>Download this case file.</b><div class="row" style="margin-top:8px"><button class="btn big ${canSaveFile()?"":"hidden"}" id="dlBtn">Download case file</button><span class="small muted" style="overflow-wrap:anywhere;min-width:0">${esc(fname)}</span>${canSaveFile()?"":`<span class="small muted">Downloads aren't available in this view. Copy your verification code instead.</span>`}</div><p class="small muted" style="margin-top:6px">The file includes a data block your instructor's grading script reads. <button class="linkbtn" id="jsonBtn">Also download the data as .json</button></p><p class="small" id="fileMsg" style="margin-top:6px"></p></div></li>
-    <li><div><b>Upload it to the Canvas assignment</b>, together with your <code>.twbx</code> workbook and your Word answer sheet. Nothing is sent automatically.</div></li>
+    <li><div><b>Upload it to the Canvas assignment</b>, together with your <code>.twbx</code> workbook and your Word answer sheet. Nothing is sent automatically.${CV&&CV.url()?`<div class="row" style="margin-top:8px"><a class="btn" href="${esc(CV.url())}" target="_blank" rel="noopener noreferrer">Open in Canvas</a></div>`:""}</div></li>
     <li><div><b>Write the code <span class="code" style="font:600 16px var(--mono)">${s.code}</span> on your answer sheet</b> so your grader can match the files. <button class="linkbtn" id="copyBtn">Copy code</button></div></li></ol>
-    <p class="foot">Your answers are saved only in this browser${HOSTED?"":" view"}. ${cap.db&&!S.practice?`This claude.ai preview can also file a copy with the page owner: <button class="linkbtn" id="submitBtn">${S.submittedAt?"Update filed copy":"File a copy"}</button>.`:"There is no automatic submission or grade passback in this version."} <button class="linkbtn" id="resetBtn">Start over</button></p></section>`}
+    ${CV?`<p class="foot"><label style="color:var(--ink);font-size:16px"><input type="checkbox" id="handBox" ${CV.handed()?"checked":""}> <b>I handed this in on Canvas</b></label><br>This tick is for your own to-do list. The Studio can't see Canvas, and Canvas is the record of what you handed in and when. Your answers are saved to your account. <button class="linkbtn" id="resetBtn">Start over</button></p></section>`:`<p class="foot">Your answers are saved only in this browser${HOSTED?"":" view"}. ${cap.db&&!S.practice?`This claude.ai preview can also file a copy with the page owner: <button class="linkbtn" id="submitBtn">${S.submittedAt?"Update filed copy":"File a copy"}</button>.`:"There is no automatic submission or grade passback in this version."} <button class="linkbtn" id="resetBtn">Start over</button></p></section>`}`}
   ${debrief()}
   <div id="instructor"></div>`;}
+/* set by the Studio when the class hands work in on Canvas: { url(), check(case), handed(), hand(on) } */
+function canvasMode(){return typeof CTX!=="undefined"&&CTX&&CTX.canvas||null;}
 function caseName(){return "DiscountDesk_"+(S.state||"").replace(/\s/g,"")+"_"+(S.name||"").trim().replace(/\s+/g,"_")+".html";}
 function caseHTML(){const s=summary(),ev=s.ev;const qs=requests(S.state,S.caseId);const swingB=ev.p1.p+ev.p2.p,swingA=ev.a1.ap+ev.a2.ap;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Discount Desk ${s.code}</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:780px;margin:40px auto;padding:0 20px;color:#191918}h1{font-size:26px;border-bottom:3px solid #191918;padding-bottom:8px;margin-bottom:6px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#64635c;margin:26px 0 6px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:6px 8px 6px 0;text-align:left}.figs{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid #191918;margin-top:16px}.figs div{padding:10px 10px 10px 0}.figs b{display:block;font-size:22px}.figs span{font-size:13px;color:#64635c}.memo{white-space:pre-wrap}.meta td:first-child{color:#64635c;width:90px}</style>
@@ -1721,6 +1726,9 @@ after[6]=()=>{
     ts.disabled=true;const was=ts.textContent;ts.textContent="Submitting…";$("#fileMsg").textContent="";
     try{const r=await CTX.submit(S,exportCase(S));if(!r||!r.at)throw 0;S.submittedAt=r.at;save();render();announce("Submitted to your TA");}
     catch(e){ts.disabled=false;ts.textContent=was;$("#fileMsg").textContent="It didn't go through, so your TA doesn't have it yet. Your draft is saved; try again.";}};
+  const ck=$("#checkBtn");if(ck)ck.onclick=async()=>{const m=$("#checkMsg");ck.disabled=true;m.textContent="Checking…";const r=await canvasMode().check(exportCase(S));ck.disabled=false;
+    m.innerHTML=!r?"The check didn't run. Your answers are saved; try again.":r.ok?"Everything is filled in. Download the case file next.":`<b>Look at these before you hand it in:</b><ul style="margin:6px 0 0;padding-left:20px">${r.problems.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`;};
+  const hb=$("#handBox");if(hb)hb.onchange=()=>{canvasMode().hand(hb.checked);announce(hb.checked?"Marked as handed in":"Marked as not handed in");};
   const sb=$("#submitBtn");if(sb)sb.onclick=async()=>{sb.disabled=true;$("#fileMsg").textContent="Filing…";
     try{const uid=cap.user?await cap.user.id():null;if(!uid)throw {code:"no_user"};const s=summary();
       await cap.db.doc("submissions/"+uid).set({name:S.name.trim(),section:S.section,state:S.state,code:s.code,controlTotal:S.rec.verified,mase:S.fc.mase,typical:S.fc.typ,capsRight:s.capsRight,guardrail:s.correct+"/"+s.total,caught:s.caught+"/"+s.agentWrongN,traced:s.tr.t,untraced:s.tr.u,q4:S.fc.q4.slice(0,2000),q7:S.wi.q7.slice(0,2000),memo:S.memo.text.slice(0,6000),reflect:S.reflect.slice(0,2000),filedAt:new Date().toISOString()});
@@ -2842,7 +2850,7 @@ studentSide=function(p){
 /* ---- staff menus: the work first, then what supports it ---- */
 const STAFF_ORDER={
   ta:[["queue","Grading queue"],["roster","My students"],["risk","Students to check on"],["activity","Class activity"],["labs","Labs"],["pinsights","Prompt insights"],["discuss","Study Pod"],["tahome","Overview"],["tutor","Preview student content"]],
-  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["planner","Course plan"],["labs","Labs"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
+  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["groups","Roster and groups"],["planner","Course plan"],["classset","Class settings"],["labs","Labs"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
 const _uxSide=sideNav;
 sideNav=function(){const p=PERSONAS[ST.persona];if(!p||ST.persona==="student")return _uxSide();
   const order=STAFF_ORDER[ST.persona]||[];const has=id=>id==="signoff"||p.nav.some(n=>n[0]===id);const icon=id=>(p.nav.find(n=>n[0]===id)||[])[2]||(id==="signoff"?"calib":"info");
@@ -3616,7 +3624,20 @@ function plog(){const L=ST.plog||(ST.plog=[]);for(const p of L)if(!p.dims){const
 function logPrompt(tool,text,meta){if(ST.persona!=="student")return;const t=String(text||"").trim();if(t.length<3)return;const L=plog();
   const prev=[...L].reverse().find(p=>p.tool===tool&&Date.now()-p.at<45*60*1000&&(!meta||!meta.key||p.key===meta.key));
   const s=pscore(t,prev);L.push(Object.assign({id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tool,text:t.slice(0,1200),at:Date.now(),week:NOW,key:meta&&meta.key||""},s));
-  if(L.length>400)L.splice(0,L.length-400);save();return s;}
+  if(L.length>400)L.splice(0,L.length-400);addUse(L[L.length-1]);save();return s;}
+/* The list of AI uses that is saved with the student's progress: day, tool, week and score, never the words
+   (core/ai-text.js checks it here and on the server). The AI-use log is built from it, so it survives sign-out. */
+const USEDAY=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
+function useOf(p){return p.at>0?AITEXT.cleanUses([{d:USEDAY.format(p.at),t:p.tool,w:p.week,s:SCORED(p)?p.score:null}])[0]||null:null;}
+function addUse(p){const u=useOf(p);if(u)ST.aiuselog=AITEXT.cleanUses([...(Array.isArray(ST.aiuselog)?ST.aiuselog:[]),u]);}
+/* every use, with its prompt when this browser still has it */
+function aiUses(){const key=u=>[u.d,u.t,u.w,u.s].join("|"),here={},loose=[];
+  plog().forEach(p=>{const u=useOf(p);if(u)(here[key(u)]=here[key(u)]||[]).push(p);else loose.push({d:"",t:p.tool,w:p.week,s:SCORED(p)?p.score:null,p});});
+  const L=AITEXT.cleanUses(ST.aiuselog).map(u=>Object.assign({p:(here[key(u)]||[]).shift()||null},u));
+  Object.values(here).flat().forEach(p=>L.push(Object.assign({p,extra:true},useOf(p))));
+  return loose.concat(L.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0));}
+/* progress saved before the list existed: add the uses this browser still has */
+function fillUses(){const L=aiUses();if(L.some(u=>u.extra))ST.aiuselog=AITEXT.cleanUses(L.filter(u=>u.d));}
 
 /* simulated class history so the faculty view has something real to read (clearly labelled as simulated) */
 const PFRAG={task:["Write a caption for this chart","Summarize the sales numbers","Explain why furniture loses money","Build an app that checks discount requests","Draft a reply to the sales rep","Compare the two revenue totals","Forecast next month's sales","Make a dashboard title"],
@@ -3666,8 +3687,8 @@ function vMyPrompts(){const L0=plog(),L=L0.filter(SCORED);const last=[...L0].rev
   ${coachP?`<section class="card"><div class="hd"><h3>Prompt coach</h3><span class="small soft">${esc(PTOOLS[coachP.tool]||coachP.tool)} · score ${coachP.score}</span></div>
    <p class="small soft">Rewrite this prompt to add what's missing. Your new score updates as you type.</p><div class="work">${esc(coachP.text)}</div>${chipsFor(coachP)}
    <textarea id="coachTxt" aria-label="Your improved prompt">${esc((ST.coachDraft||{})[coachP.id]||coachP.text)}</textarea><div id="coachLive">${coachLive(coachP)}</div>
-   <div class="row"><button class="btn" data-coachsave="${coachP.id}">Save my rewrite</button>${sampleOK?`<button class="btn alt" data-coachtip="${coachP.id}">Ask AI for one tip</button>`:""}</div><p class="small" id="coachTip" aria-live="polite"></p></section>`:`<section class="card"><p>No prompts yet. Try the <button class="link" data-v="prompt">Prompt Lab</button> or the <button class="link" data-v="build">App Builder</button>.</p></section>`}
-  <section class="card"><div class="hd"><h3>My AI-use log</h3><button class="btn sm" data-aulog="1">Download (Markdown)</button></div><p class="small soft">Everything you asked AI in the Studio this term, how each prompt did on the prompt checklist, your App Builder versions, and how you said you used AI on submissions. Submit it with your final project.${window.CAI_BOOT?" <b>Download it before you sign out:</b> signing out clears it.":""}</p></section>
+   <div class="row"><button class="btn" data-coachsave="${coachP.id}">Save my rewrite</button>${sampleOK?`<button class="btn alt" data-coachtip="${coachP.id}">Ask AI for one tip</button>`:""}</div><p class="small" id="coachTip" aria-live="polite"></p></section>`:`<section class="card"><p>${(ST.aiuselog||[]).length?"The words of your earlier prompts aren't in this browser. Your AI-use log below still lists each use.":"No prompts yet."} Try the <button class="link" data-v="prompt">Prompt Lab</button> or the <button class="link" data-v="build">App Builder</button>.</p></section>`}
+  <section class="card"><div class="hd"><h3>My AI-use log</h3><button class="btn sm" data-aulog="1">Download (Markdown)</button></div><p class="small soft">Everything you asked AI in the Studio this term, how each prompt did on the prompt checklist, your App Builder versions, and how you said you used AI on submissions. Submit it with your final project.${window.CAI_BOOT?" The date, tool, week and score of each use are saved with your progress. <b>The words are only in this browser, and signing out clears them.</b> Download the log first if you want them in it.":""}</p></section>
   ${L0.length?`<section class="card"><div class="hd"><h3>History</h3>${spark(weekly(L))}</div><div class="plist">${last.slice(0,25).map(p=>`<div class="pi"><div class="ph"><span class="chip">${esc(PTOOLS[p.tool]||p.tool)}</span><span class="tiny soft">Week ${p.week}${SCORED(p)?" · score "+p.score:""}</span>${SCORED(p)?`<button class="link small" data-coach="${p.id}">Coach this one</button>`:""}</div><div class="pt">${esc(p.text)}</div>${chipsFor(p)}</div>`).join("")}</div></section>`:""}</div>`;}
 function coachLive(p){const t=(document.getElementById("coachTxt")||{}).value;const s=pscore(t==null?((ST.coachDraft||{})[p.id]||p.text):t,null);const up=s.score-pscore(p.text,null).score;
   return `${chipsFor(s)}<p class="small"><b>New score: ${s.score}</b> ${up>0?`<span class="ok">(+${up})</span>`:up<0?`<span class="bad">(${up})</span>`:""}</p>`;}
@@ -3717,15 +3738,16 @@ function vPInsights(){const all0=allPrompts(),all=all0.filter(SCORED);const f=ST
 function bindPrompts(){
   const ct=$("#coachTxt");if(ct){const id=ct.closest("section").querySelector("[data-coachsave]").dataset.coachsave;const p=plog().find(x=>x.id===id);ct.oninput=()=>{(ST.coachDraft=ST.coachDraft||{})[id]=ct.value;$("#coachLive").innerHTML=coachLive(p);};}
   document.querySelectorAll("[data-pfs]").forEach(el=>{const k=el.dataset.pfs;const fn=()=>{ST.pf[k]=el.value;save();const pos=el.selectionStart;render();const n=document.querySelector(`[data-pfs="${k}"]`);if(n&&k==="q"){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}};if(k==="q")el.oninput=fn;else el.onchange=fn;});}
-function aiUseLog(){const L=plog(),b=ST.build||{},dis=ST.aiuse||{};const d=new Date().toISOString().slice(0,10);
-  const lines=[`# AI-use log: Maya Ortiz, CAI 3801`,`Exported ${d} from the CAI 3801 Studio. The prompt checklist is coaching, not a grade.`,``,`## Summary`,`- Prompts: ${L.filter(SCORED).length} (average score ${avgOf(L.filter(SCORED),p=>p.score)}/100)`,`- Questions to the tutor or VP: ${L.filter(p=>!SCORED(p)).length}`,`- Learning questions: ${pctOf(L,p=>p.intent==="learn")}% · answer-seeking: ${pctOf(L,p=>p.intent==="answer")}%`,``];
-  for(let w=1;w<=NOW;w++){const a=L.filter(p=>p.week===w),dw=Object.entries(dis).filter(([k])=>k.startsWith("w"+w+"-"));if(!a.length&&!dw.length)continue;lines.push(`## Week ${w}`);
-    a.forEach(p=>lines.push(`- ${PTOOLS[p.tool]||p.tool}${SCORED(p)?` (score ${p.score}; has ${PDIMS.filter(x=>p.dims[x[0]]).map(x=>x[1]).join(", ")||"none"})`:` (${p.intent})`}: "${p.text.replace(/\s+/g," ")}"`));
+function aiUseLog(){const U=aiUses(),L=U.filter(u=>u.p).map(u=>u.p),scored=U.filter(u=>u.s!=null),gone=U.length-L.length,b=ST.build||{},dis=ST.aiuse||{};const d=new Date().toISOString().slice(0,10);
+  const lines=[`# AI-use log: ${window.CAI_BOOT?window.CAI_BOOT.user.name:"Maya Ortiz"}, CAI 3801`,`Exported ${d} from the CAI 3801 Studio. The prompt checklist is coaching, not a grade.`,``,`## Summary`,`- Prompts: ${scored.length}${scored.length?` (average score ${avgOf(scored,u=>u.s)}/100)`:""}`,`- Questions to the tutor or VP: ${U.length-scored.length}`,...(L.length?[`- Learning questions: ${pctOf(L,p=>p.intent==="learn")}% · answer-seeking: ${pctOf(L,p=>p.intent==="answer")}%${gone?` (of the ${L.length} whose words are still in this browser)`:""}`]:[]),...(gone?[`- ${gone} of ${U.length} uses are listed without the words. The course never stores what you type to an AI, and signing out clears it from the browser.`]:[]),...(U.length>=AITEXT.MAX_USES?[`- This log lists your latest ${AITEXT.MAX_USES} uses. Earlier ones are not listed.`]:[]),``];
+  for(let w=1;w<=14;w++){const a=U.filter(u=>u.w===w),dw=Object.entries(dis).filter(([k])=>k.startsWith("w"+w+"-"));if(!a.length&&!dw.length)continue;lines.push(`## Week ${w}`);
+    a.forEach(u=>{const p=u.p;lines.push(`- ${u.d?u.d+" · ":""}${PTOOLS[u.t]||u.t}`+(p?`${u.s!=null?` (score ${u.s}; has ${PDIMS.filter(x=>p.dims[x[0]]).map(x=>x[1]).join(", ")||"none"})`:` (${p.intent})`}: "${p.text.replace(/\s+/g," ")}"`:u.s!=null?` (score ${u.s})`:""));});
     dw.forEach(([k,v])=>lines.push(`- AI use disclosed on ${k}: ${v}`));lines.push("");}
   const bs=PROJECTS.filter(p=>b[p.id]&&b[p.id].versions.length);if(bs.length){lines.push(`## App Builder`);bs.forEach(p=>{const S=b[p.id];lines.push(`### ${p.title}`);S.versions.forEach((v,i)=>lines.push(`${i+1}. ${v.pass==null?"?":v.pass}/${p.tests.length} tests. Prompt: "${v.prompt.replace(/\s+/g," ")}"`));if(S.done)lines.push(``,`How it decides: ${S.explain[0]}`,`What could break it: ${S.explain[1]}`);lines.push("");});}
   lines.push(`## What I verified`,`(Add one or two sentences: which AI answers did you check, and how?)`);return lines.join("\n");}
+function saveAiUseLog(){const md=aiUseLog();return useCap("downloads").then(d=>d?d.save({filename:"ai-use-log.md",data:md}):(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));a.download="ai-use-log.md";a.click();})());}
 document.addEventListener("click",e=>{
-  const al=e.target.closest("[data-aulog]");if(al){const md=aiUseLog();useCap("downloads").then(d=>d?d.save({filename:"ai-use-log.md",data:md}):(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));a.download="ai-use-log.md";a.click();})()).catch(()=>toast("Download cancelled"));return;}
+  const al=e.target.closest("[data-aulog]");if(al){saveAiUseLog().catch(()=>toast("Download cancelled"));return;}
   const c=e.target.closest("[data-coach]");if(c){ST.coach=c.dataset.coach;save();render();window.scrollTo(0,0);return;}
   const cs=e.target.closest("[data-coachsave]");if(cs){const p=plog().find(x=>x.id===cs.dataset.coachsave);const t=$("#coachTxt").value.trim();if(!p||t.length<5)return;const s=logPrompt(p.tool,t,{key:"coach"});if(s){const up=pscore(t,null).score-pscore(p.text,null).score;toast(up>0?`Saved. +${up} points on that prompt.`:"Saved.");/* once per prompt: saving the same improvement again earns nothing more */if(up>=20&&!(ST.coachPaid||{})[p.id]){(ST.coachPaid=ST.coachPaid||{})[p.id]=1;ST.bonus=(ST.bonus||0)+15;}}ST.coach=null;save();render();return;}
   const tp=e.target.closest("[data-coachtip]");if(tp){const t=$("#coachTxt").value.trim();const s=pscore(t,null);const miss=PDIMS.filter(d=>d[0]!=="iterate"&&!s.dims[d[0]]).map(d=>d[1]+" ("+d[2].toLowerCase()+")");const out=$("#coachTip");tp.disabled=true;out.textContent="Reading your prompt…";
@@ -5075,7 +5097,7 @@ function nBoot(){if(!ST||!ST.persona)return;const first=ST.nlastSeen;const today
 let deskFor=null;
 function mountDesk(){const slot=$("#deskSlot");slot.innerHTML="";const host=document.createElement("div");slot.appendChild(host);const root=host.attachShadow({mode:"open"});
   root.innerHTML="<style>"+DESK_CSS+"</style><style>/* sit below the Studio's own sticky top bar */.top{top:var(--barh,60px)!important}.side{top:calc(var(--barh,60px) + 140px)!important}</style>"+DESK_MARKUP;
-  bootDesk(root,{id:window.CAI_BOOT?"studio-"+window.CAI_BOOT.user.id:"studio-maya",name:window.CAI_BOOT?window.CAI_BOOT.user.name:"Maya Ortiz",letter:window.CAI_BOOT?(window.CAI_BOOT.user.name.split(/\s+/).pop()[0]||"S").toUpperCase():"O",section:window.CAI_BOOT?(window.CAI_BOOT.user.section||""):"001",load:window.CAI_LAB&&window.CAI_LAB.load,save:window.CAI_LAB&&window.CAI_LAB.save,openReading:h=>openReading(h),submit:window.CAI_LAB&&window.CAI_LAB.submit,onProgress:S=>{/* in a real class the lab counts as done only once the TA has it (CAI_LAB.submit) */if(!window.CAI_LAB&&S.done&&S.done[5]&&!ST.done["w12-lab"]){ST.done["w12-lab"]=true;logEvent("completed","w12-lab",12);toast("+150 XP · Discount Desk lab");}}});deskFor="maya";}
+  bootDesk(root,{id:window.CAI_BOOT?"studio-"+window.CAI_BOOT.user.id:"studio-maya",name:window.CAI_BOOT?window.CAI_BOOT.user.name:"Maya Ortiz",letter:window.CAI_BOOT?(window.CAI_BOOT.user.name.split(/\s+/).pop()[0]||"S").toUpperCase():"O",section:window.CAI_BOOT?(window.CAI_BOOT.user.section||""):"001",load:window.CAI_LAB&&window.CAI_LAB.load,save:window.CAI_LAB&&window.CAI_LAB.save,openReading:h=>openReading(h),submit:window.CAI_LAB&&window.CAI_LAB.submit,canvas:window.CAI_LAB&&window.CAI_LAB.canvas,onProgress:S=>{/* in a real class the lab counts as done only once the TA has it (CAI_LAB.submit) */if(!window.CAI_LAB&&S.done&&S.done[5]&&!ST.done["w12-lab"]){ST.done["w12-lab"]=true;logEvent("completed","w12-lab",12);toast("+150 XP · Discount Desk lab");}}});deskFor="maya";}
 function showPane(p){$("#view").classList.toggle("hidden",p!=="view");$("#labView").classList.toggle("hidden",p!=="lab");$("#readView").classList.toggle("hidden",p!=="read");}
 function openLab(){sidebarOpenFor=null;closeMobileSidebar();ST.view="lab";save();render();}
 let compReady=false,compPending=null;
@@ -5270,6 +5292,21 @@ Give ONE short, friendly tip (max 2 sentences) that would make it more specific 
     }
   }
 
+  /* The list of AI uses behind a student's AI-use log. It is saved with their progress, so it may hold only these
+     four values per use: day, tool, week, checklist score. Each is checked by type and against a fixed list or
+     range, and copied into a new record, so no prompt, reply or other text can be stored with it. */
+  var USE_TOOLS = ["promptlab", "builder", "tutor", "meeting"], MAX_USES = 600;
+  function realDay(d) { if (typeof d !== "string" || !/^20\d\d-\d\d-\d\d$/.test(d)) return false; var t = Date.parse(d + "T00:00:00Z"); return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === d; }
+  function whole(n, lo, hi) { return typeof n === "number" && isFinite(n) && Math.floor(n) === n && n >= lo && n <= hi; }
+  function cleanUses(list) {
+    var out = [];
+    (Array.isArray(list) ? list.slice(-MAX_USES) : []).forEach(function (u) {
+      if (!isObj(u) || !realDay(u.d) || typeof u.t !== "string" || USE_TOOLS.indexOf(u.t) < 0 || !whole(u.w, 1, 14) || !(u.s == null || whole(u.s, 0, 100))) return;
+      out.push({ d: u.d, t: u.t, w: u.w, s: u.s == null ? null : u.s });
+    });
+    return out;
+  }
+
   /** Splits saved progress into what may be stored on the server and the AI text that may not. The input is not changed. */
   function split(app, input) {
     if (!isObj(input)) return { data: input, ai: {} };
@@ -5280,6 +5317,7 @@ Give ONE short, friendly tip (max 2 sentences) that would make it more specific 
       if (p[0] === undefined) delete data[k]; else data[k] = p[0];
       if (p[1] !== undefined && some(Object(p[1]))) ai[k] = p[1];
     });
+    if (app === "studio" && "aiuselog" in data) data.aiuselog = cleanUses(data.aiuselog);
     if (app === "lab") lab(data, ai);
     return { data: data, ai: ai };
   }
@@ -5317,7 +5355,7 @@ Give ONE short, friendly tip (max 2 sentences) that would make it more specific 
   /** How many places hold AI text, by kind. For counting old records. */
   function count(app, input) { var ai = split(app, input).ai, out = {}; Object.keys(ai).forEach(function (k) { out[k] = Array.isArray(ai[k]) ? ai[k].length : 1; }); return out; }
 
-  return { split: split, strip: strip, join: join, count: count };
+  return { split: split, strip: strip, join: join, count: count, cleanUses: cleanUses, USE_TOOLS: USE_TOOLS, MAX_USES: MAX_USES };
 });
 
 /* =================== Classroom server mode =================== */
@@ -5430,7 +5468,7 @@ if(SRV)(function(){
   const _logPrompt=logPrompt;
   logPrompt=function(tool,text,meta){const n=plog().length;_logPrompt(tool,text,meta);const L=plog();if(PROMPTS_ON&&U.promptConsent===true&&L.length>n){const p=L[L.length-1];post("/me/prompts",{prompts:[{tool:p.tool,text:p.text,week:p.week,score:p.score,dims:p.dims,ie:p.ie,intent:p.intent,words:p.words,key:p.key}]});}};
   allPrompts=function(){return ROLE==="student"?plog().map(p=>Object.assign({student:U.name},p)):classPrompts();};
-  const _aiUseLog=aiUseLog;aiUseLog=function(){return _aiUseLog().replace(/Maya Ortiz/g,U.name);};
+  if(ROLE==="student")fillUses();
 
   /* ---- AI ---- */
   ST.settings.llm="server";
@@ -5585,53 +5623,48 @@ if(SRV)(function(){
     const ago=d=>d==null?"never":d<=0?"today":d===1?"yesterday":d+" days ago";
     const invite=`Join ${C.name} in the Studio: ${joinURL}\nClass code: ${C.joinCode}\nUse your own email and a password you choose. Please don't share your account.`;
     const sectionStudents=S.students.filter(s=>rf==="all"||(rf==="mine"?mine&&mine.includes(s.section):s.section===rf));
+    const CV=(C.features||{}).gradebook==="canvas";
     const needle=rosterQuery.toLowerCase();
     const matches=sectionStudents.filter(s=>!needle||[s.name,s.email].some(v=>String(v||"").toLowerCase().includes(needle)));
     const pageSize=25,pages=Math.max(1,Math.ceil(matches.length/pageSize));
     rosterPage=Math.min(rosterPage,pages-1);
     const list=matches.slice(rosterPage*pageSize,(rosterPage+1)*pageSize);
     const resets=S.resets||[],reports=S.reports||[];
-    const nHelp=resets.length+(isFac?reports.length:0);
+    const grouped=!isFac&&!!(C.features&&C.features.groups);// with TA groups on, faculty change sections and send reset links
+    const nHelp=resets.length+reports.length;
     const TABS=[["students","Students",0],["invites","Invitations",0],["support","Support requests",nHelp],["data",isFac?"Exports and settings":"Exports",0]];
     const tab=TABS.some(x=>x[0]===ST.rtab)?ST.rtab:"students",on=k=>tab===k?"":"hidden";
     return `<div class="page"><h2>${esc(TITLES.roster)}</h2><p class="soft lede">${esc(C.name)} · ${esc(C.term)} · week ${C.now} of 14 · ${S.students.filter(s=>!s.disabled).length} students in ${secs.length} section${secs.length>1?"s":""}</p>
     ${isFac&&SRV.snapshot&&SRV.snapshot.oldOrder?`<section class="card" style="border-color:var(--gold)"><h3>This class has work from the Fall 2026 week order</h3><p class="small">The weeks now follow the Spring 2027 order, so a week number can mean a different assignment than it did. Work already handed in keeps its old title and grading lines. Start the new term as a new course, so the two don't mix.</p></section>`:""}
     <div class="rtabs" role="group" aria-label="${esc(TITLES.roster)} sections">${TABS.map(([k,l,n])=>`<button class="btn sm ${tab===k?"":"alt"}" data-rtab="${k}" aria-pressed="${tab===k}">${l}${n?` (${n})`:""}</button>`).join("")}</div>
-    <div class="rpane" ${on("support")}>${nHelp?"":`<section class="card"><p>No open requests. Password resets${isFac?" and problem reports":""} show up here.</p></section>`}
+    <div class="rpane" ${on("support")}>${nHelp?"":`<section class="card"><p>No open requests. Password resets and problem reports${isFac?"":" from your students"} show up here.</p></section>`}
     ${resets.length?`<section class="card" style="border-color:var(--gold)"><h3>Password reset requests (${resets.length})</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Email</th><th>Section</th><th>Asked</th><th aria-label="Actions"></th></tr>${resets.map(r=>`<tr><td>${esc(r.name)}</td><td class="small">${esc(r.email)}</td><td>${esc(r.section||"–")}</td><td class="small">${esc(new Date(r.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}</td><td class="n"><button class="btn sm" data-rreset="${esc(r.userId)}">Create reset link</button></td></tr>`).join("")}</table></div><p class="tiny soft">Send the link privately (USF email or a Canvas message). It works once and lasts 48 hours.</p><div id="rout2"></div></section>`:""}
-    ${isFac&&reports.length?`<section class="card"><h3>Problem reports (${reports.length})</h3><ul class="small" style="padding-left:18px">${reports.map(r=>`<li style="margin-bottom:8px"><b>${esc(r.name)}</b> <span class="soft">(${esc(r.role)}, ${esc(r.view||"")}, ${esc(String(r.at).slice(0,10))})</span><br>${esc(r.text)} <button class="link small" data-repdone="${esc(r.id)}">Mark fixed</button></li>`).join("")}</ul></section>`:""}</div>
+    ${reports.length?`<section class="card"><h3>Problem reports (${reports.length})</h3><ul class="small" style="padding-left:18px">${reports.map(r=>`<li style="margin-bottom:8px"><b>${esc(r.name)}</b> <span class="soft">(${esc(r.role)}, ${esc(r.view||"")}, ${esc(String(r.at).slice(0,10))})</span><br>${esc(r.text)} <button class="link small" data-repdone="${esc(r.id)}">Mark fixed</button></li>`).join("")}</ul></section>`:""}</div>
     <div class="rpane" ${on("invites")}><section class="card"><h3>Class code</h3><p style="font:700 32px/1 var(--mono,monospace);letter-spacing:.08em;margin:6px 0">${esc(C.joinCode)}</p>
-      <p class="small">${C.joinOpen?"Open: students can join with this code.":"<b>Closed:</b> nobody can join right now."}</p>
+      <p class="small">${C.rosterOnly?"<b>Off:</b> only students on the Canvas roster can sign up, with their personal link.":C.joinOpen?"Open: students can join with this code.":"<b>Closed:</b> nobody can join right now."}</p>
       <div class="row"><button class="btn sm" data-rcopy>Copy invite message</button>${isFac?`<button class="btn sm alt" data-rset='{"joinOpen":${!C.joinOpen}}'>${C.joinOpen?"Close joining":"Open joining"}</button><button class="btn sm alt" data-rset='{"newCode":true}'>New code</button>`:""}</div>
       <textarea id="rinvite" aria-label="Student invitation message" class="small" rows="3" readonly style="width:100%;margin-top:10px">${esc(invite)}</textarea>
       <p class="tiny soft">Post this in Canvas or email it. Each student makes their own account. Close joining after week 2.</p></section>
     ${isFac?`<section class="card"><h3>Teaching team</h3><div class="tw"><table class="t"><tr><th>Name</th><th>Role</th><th>Email</th><th>Sections</th></tr>${S.staff.map(s=>`<tr><td>${esc(s.name)}${s.disabled?" (off)":""}</td><td>${s.role==="faculty"?"Faculty":"TA"}</td><td class="small">${esc(s.email)}</td><td>${s.role==="ta"?`<fieldset class="tascope"><legend class="sr-only">Sections for ${esc(s.name)}</legend><label class="small" style="margin-right:8px"><input type="checkbox" data-taall="${esc(s.id)}" ${s.allSections?"checked":""}> All sections</label>${secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-tasec="${esc(s.id)}" value="${esc(x)}" ${s.allSections?"disabled":""} ${!s.allSections&&(s.sections||[]).includes(x)?"checked":""}> ${esc(x)}</label>`).join("")}${!s.allSections&&!(s.sections||[]).length?'<span class="tiny" style="color:var(--bad,#b3342a)">No sections: this TA sees no students.</span>':""}</fieldset>`:'<span class="soft small">All</span>'}</td></tr>`).join("")}</table></div>
       <fieldset class="tascope" style="margin-top:12px"><legend class="small"><b>New TA invite: which students can they see?</b></legend><label class="small" style="margin-right:8px"><input type="checkbox" id="rtaall"> All sections</label>${secs.map(x=>`<label class="small" style="margin-right:8px"><input type="checkbox" data-rtasec value="${esc(x)}"> ${esc(x)}</label>`).join("")}</fieldset>
       <div class="row"><button class="btn sm" data-rta>Create TA invite link</button><span class="tiny soft">Send it privately. It works once and expires in 7 days.</span></div><div id="rtaout"></div><div id="rtapending" aria-live="polite"></div></section>`:""}</div>
-    <div class="rpane" ${on("data")}>${isFac?aiSourceCard():""}<section class="card"><h3>Grades and data</h3><p class="small">Export released scores as a CSV, then import it into the Canvas gradebook.</p><div class="row"><a class="btn sm" href="/api/c/class/export.csv" download>Export grades (CSV)</a>${isFac?`<a class="btn sm alt" href="/api/c/class/export-canvas.csv" download title="Matches students on SIS Login ID (the part of their email before the @). Check Canvas's preview before importing.">Canvas import file</a><a class="btn sm alt" href="/api/c/class/export.json" download>Export class records (JSON)</a>`:""}<button class="btn sm alt" data-srefresh>Refresh</button></div>
+    <div class="rpane" ${on("data")}><section class="card"><h3>Grades and data</h3><p class="small">${CV?"This class grades in Canvas. The export has participation totals and any scores released here before.":"Export released scores as a CSV, then import it into the Canvas gradebook."}</p><div class="row"><a class="btn sm" href="/api/c/class/export.csv" download>Export grades (CSV)</a>${isFac&&CV?`<button class="btn sm alt" data-v="canvasfiles">Canvas files</button>`:""}${isFac&&!CV?`<a class="btn sm alt" href="/api/c/class/export-canvas.csv" download title="Matches students on SIS Login ID (the part of their email before the @). Check Canvas's preview before importing.">Canvas import file</a>`:""}${isFac?`<a class="btn sm alt" href="/api/c/class/export.json" download>Export class records (JSON)</a>`:""}<button class="btn sm alt" data-srefresh>Refresh</button></div>
       <p class="tiny soft">Class data updated ${new Date(snapAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. Pages refresh it every minute or two.</p>
-      ${isFac?`<h3 style="margin-top:14px">Settings</h3>${SRV.ai?`<label class="small">Course AI requests per student per day <input type="number" id="rlimit" min="0" max="1000" value="${C.aiDailyLimit}" style="width:90px"></label><br>`:`<p class="tiny soft">Pick where AI comes from under AI for this class, above. A daily limit shows here when the class uses the course's own AI.</p>`}
-        <label class="small">Sections (comma separated) <input type="text" id="rsecs" value="${esc(secs.join(", "))}" style="width:180px"></label><br><label class="small">Week 1 starts <input type="date" id="rstart" value="${esc(C.termStart)}"></label><br><label class="small">Week with no classes starts (optional) <input type="date" id="rbreak" value="${esc(C.breakStart||"")}"></label> <div class="row"><button class="btn sm alt" data-rsave>Save class settings</button></div>`:""}</section></div>
+      ${isFac?`<h3 style="margin-top:14px">Sections and dates</h3>${SRV.ai?`<label class="small">Course AI requests per student per day <input type="number" id="rlimit" min="0" max="1000" value="${C.aiDailyLimit}" style="width:90px"></label><br>`:`<p class="tiny soft">Where AI comes from, and what else this class uses, is in <button class="link small" data-v="classset">Class settings</button>. A daily limit shows here when the class uses the course's own AI.</p>`}
+        <label class="small">Sections (comma separated) <input type="text" id="rsecs" value="${esc(secs.join(", "))}" style="width:180px"></label><br><label class="small">Week 1 starts <input type="date" id="rstart" value="${esc(C.termStart)}"></label><br><label class="small">Week with no classes starts (optional) <input type="date" id="rbreak" value="${esc(C.breakStart||"")}"></label> <div class="row"><button class="btn sm alt" data-rsave>Save sections and dates</button></div>`:""}</section></div>
     <div class="rpane" ${on("students")}><section class="card"><div class="hd"><h3>Students (${matches.length})</h3><label class="small">Show <select id="rfilter"><option value="all" ${rf==="all"?"selected":""}>All sections</option>${mine?`<option value="mine" ${rf==="mine"?"selected":""}>My sections</option>`:""}${secs.map(x=>`<option value="${esc(x)}" ${rf===x?"selected":""}>Section ${esc(x)}</option>`).join("")}</select></label></div>
       <form id="rostersearch" class="row" style="margin:12px 0"><label class="small" for="rosterterm">Find a student</label><input type="search" id="rosterterm" value="${esc(rosterQuery)}" placeholder="Name or email"><button class="btn sm">Search</button>${rosterQuery?'<button type="button" class="btn sm alt" data-rclear>Clear search</button>':""}</form>
       ${list.length?`<div class="tw"><table class="t"><tr><th>Name</th><th>Email</th><th>Section</th><th>Joined</th><th>Last active</th><th class="n">Weeks with work</th><th class="n" title="Participation points so far, and active reading minutes this week">Participation</th><th aria-label="Actions"></th></tr>${list.map(s=>`<tr class="${s.disabled?"soft":""}"><td><b>${esc(s.name)}</b>${s.disabled?' <span class="chip">Off</span>':""}</td><td class="small">${esc(s.email)}</td>
-        <td><select data-rsec="${esc(s.id)}" aria-label="Section for ${esc(s.name)}">${(mine ? secs.filter(x=>mine.includes(x)) : secs).map(x=>`<option ${x===s.section?"selected":""}>${esc(x)}</option>`).join("")}${s.section&&!secs.includes(s.section)?`<option selected>${esc(s.section)}</option>`:""}</select></td>
+        <td><select data-rsec="${esc(s.id)}" ${grouped?"disabled":""} aria-label="Section for ${esc(s.name)}">${(mine ? secs.filter(x=>mine.includes(x)) : secs).map(x=>`<option ${x===s.section?"selected":""}>${esc(x)}</option>`).join("")}${s.section&&!secs.includes(s.section)?`<option selected>${esc(s.section)}</option>`:""}</select></td>
         <td class="small">${esc(String(s.createdAt).slice(0,10))}</td><td class="small">${ago(s.lastActive)}</td><td class="n">${s.weeks.filter(x=>x>0).length}</td><td class="n small">${s.part?`<b>${s.part.total}</b>/${s.part.max}<div class="tiny soft">${s.part.readMin[C.now-1]||0} min read this wk</div>`:"–"}</td>
-        <td class="n"><button class="link small" data-rreset="${esc(s.id)}">Reset link</button>${isFac?` · <button class="link small" data-ractive='${JSON.stringify({id:s.id,active:!!s.disabled})}'>${s.disabled?"Turn on":"Turn off"}</button> · <button class="link small" data-rdel="${esc(s.id)}">Delete</button>`:""}</td></tr>`).join("")}</table></div>`:`<p class="soft">${rosterQuery?"No matching students. Try another name, email or section.":S.students.length?"No students in this section.":"No students here yet. Share the class code."}</p>`}
+        <td class="n">${grouped?"":`<button class="link small" data-rreset="${esc(s.id)}">Reset link</button>`}${isFac?` · <button class="link small" data-ractive='${JSON.stringify({id:s.id,active:!!s.disabled})}'>${s.disabled?"Turn on":"Turn off"}</button> · <button class="link small" data-rdel="${esc(s.id)}">Delete</button>`:""}</td></tr>`).join("")}</table></div>`:`<p class="soft">${rosterQuery?"No matching students. Try another name, email or section.":S.students.length?"No students in this section.":"No students here yet. Share the class code."}</p>`}
       ${pages>1?`<div class="row"><button class="btn sm alt" data-rpage="-1" ${rosterPage===0?"disabled":""}>Previous</button><span class="small">Page ${rosterPage+1} of ${pages}</span><button class="btn sm alt" data-rpage="1" ${rosterPage===pages-1?"disabled":""}>Next</button></div>`:""}
       <div id="rout"></div></section></div>
 </div>`;}
-  /* faculty: where the class's AI comes from */
-  const AI_SOURCES=[["student","Each student's own key","Students may connect a free or paid AI account of their own. It's optional. Their messages go from their browser to that company, never through this server."],
-    ["usf","The course's own AI","One model on this server answers everyone. Personal keys are hidden."],["off","No AI","The tutor finds readings and gives hints. No AI is called."]];
-  function aiSourceCard(){const cur=((SRV.class||{}).features||{}).aiSource||"student";return `<section class="card"><h3>AI for this class</h3><fieldset class="pcset"><legend class="small"><b>Where do the tutor and AI tools get their answers?</b></legend>${AI_SOURCES.map(([v,n,d])=>`<label><input type="radio" name="aisrc" value="${v}" data-aisrc ${v===cur?"checked":""}> <b>${n}</b><br><span class="small soft">${d}${v==="usf"&&!SRV.aiServer?" No model is set up on this server yet, so students would see the no-AI version.":""}</span></label>`).join("")}</fieldset><div class="row"><button class="btn sm" data-aisave>Save</button><span class="tiny soft">Students get the change the next time they open the page. No credit depends on AI.</span></div></section>`;}
-  document.addEventListener("click",async e=>{const b=e.target.closest("[data-aisave]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();const v=(document.querySelector("[data-aisrc]:checked")||{}).value;b.disabled=true;const r=await post("/class/features",{aiSource:v});b.disabled=false;
-    // the page's own rules about which addresses it may call are set when it loads
-    if(r){SRV.class=r.class;if(SRV.snapshot)SRV.snapshot.class=r.class;await push();location.reload();}},true);
   async function loadTaInvites(){const box=$("#rtapending");if(!box)return;const r=await call("GET","/class/ta-invites");if(!r||!box.isConnected)return;
     box.innerHTML=r.invites.length?`<p class="small" style="margin-top:10px"><b>Pending invites</b></p><ul class="small">${r.invites.map(i=>`<li>${i.all?"All sections":"Sections "+esc(i.sections.join(", "))}, expires ${esc(new Date(i.expires).toLocaleDateString())} <button class="link small" data-rtarevoke="${esc(i.id)}">Cancel invite</button></li>`).join("")}</ul>`:"";}
   const _render=render;render=function(){
-    if(ST.persona&&ST.view==="roster"&&ROLE!=="student"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(TITLES.roster);showPane("view");$("#view").innerHTML=vRoster();bindView();if(ROLE==="faculty")loadTaInvites();return;}
+    if(ST.persona&&ST.view==="roster"&&ROLE!=="student"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(TITLES.roster);showPane("view");$("#view").innerHTML=vRoster();bindView();drawSlots("roster");if(ROLE==="faculty")loadTaInvites();return;}
     if(ST.persona&&ST.view==="help"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Help");showPane("view");$("#view").innerHTML=vHelp();bindView();return;}
     if(ROLE!=="student"&&ST.view==="queue"){syncQueueFilters();
       // keep keyboard focus on the filter, search box or page button while the page of results reloads
@@ -5657,7 +5690,7 @@ if(SRV)(function(){
   /* ---- clicks that need the server; run before the demo handlers ---- */
   document.addEventListener("click",async e=>{
     const t=e.target;const stop=()=>{e.preventDefault();e.stopImmediatePropagation();};
-    if(t.closest('[data-act="signout"]')){stop();await flushAll();await push();await post("/logout");clearText();location.href="/login";return;}
+    if(t.closest('[data-act="signout"]')){stop();if(aiTextHere()&&!(await askSignOut()))return;await flushAll();await push();await post("/logout");clearText();location.href="/login";return;}
     if(t.closest('[data-act="switch"],[data-tour],[data-persona]')){stop();return;}
     const sv=t.closest("[data-savetxt]");
     if(sv&&ROLE==="student"&&sv.dataset.savetxt.endsWith("-build")){
@@ -5822,7 +5855,7 @@ if(SRV)(function(){
     for(const k of Object.keys(Q_TAS))delete Q_TAS[k];tas.forEach(t=>{Q_TAS[t.name]=t.name;});
     if(!ST.qf){ST.qf={sec:"all",ta:"all",sort:"conf",q:"",todo:true,status:"todo",week:"all"};}}
   qSection=s=>s.section||"–";
-  qTA=s=>{const t=((SRV.snapshot&&SRV.snapshot.staff)||[]).filter(x=>x.role==="ta"&&(x.allSections||(x.sections||[]).includes(s.section))).map(x=>x.name);return t.join(", ")||"Unassigned";};
+  qTA=s=>{const t=((SRV.snapshot&&SRV.snapshot.staff)||[]).filter(x=>x.role==="ta"&&(x.groupIds?x.groupIds.includes(s.groupId):x.allSections||(x.sections||[]).includes(s.section))).map(x=>x.name);return t.join(", ")||"Unassigned";};
   // With the paged queue the server has already filtered and sorted this page.
   qList=function(){if(QS.data)return ST.queue.slice();const f=(ST.qf=ST.qf||{sec:"all",ta:"all",sort:"conf",q:"",todo:false});const staffAll=(SRV.snapshot&&SRV.snapshot.staff)||[];
     const taRow=staffAll.find(x=>x.name===f.ta);const taSecs=f.ta==="all"||(taRow&&taRow.allSections)?null:((taRow||{}).sections||[]);
@@ -5848,7 +5881,7 @@ if(SRV)(function(){
     const ageHrs=(Date.now()-Date.parse(p.ts))/3600000;
     const badge=isPing?`<span class="pill ${p.status==="solved"?"g":p.status==="escalated"?"r":""}">${esc(p.tool||"Help")} · ${esc(p.status||"open")}</span>`:`<span class="pill">Draft</span>`;
     const tagRow=!isPing&&!staffView&&!p.mine?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${VERIFY_TAGS.map(tg=>{const active=(p.tags||[]).some(x=>x.tag===tg&&x.userId===U.id);const cnt=(p.tags||[]).filter(x=>x.tag===tg).length;return `<button class="btn sm ${active?"":"alt"}" data-dtag="${p.id}|${esc(tg)}">${esc(tg)}${cnt?` (${cnt})`:""}</button>`;}).join("")}</div>`:"";
-    const tagSummary=(!isPing&&(p.tags||[]).length&&(p.mine||staffView))?`<div class="tiny soft" style="margin-top:6px">Pod feedback: ${(p.tags||[]).map(x=>`${esc(x.name)}: ${esc(x.tag)}`).join(" · ")}</div>`:"";
+    const tagSummary=(!isPing&&((p.tags||[]).length||p.hiddenTags)&&(p.mine||staffView))?`<div class="tiny soft" style="margin-top:6px">Pod feedback: ${(p.tags||[]).map(x=>`${esc(x.name)}: ${esc(x.tag)}`).join(" · ")}${p.hiddenTags?` · ${p.hiddenTags} from other groups`:""}</div>`:"";
     const pingControls=isPing&&p.mine&&!staffView&&p.status==="open"?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="btn sm alt" data-dstatus="${p.id}|solve|">Mark solved</button>${ageHrs>=24?`<button class="btn sm alt" data-dstatus="${p.id}|escalate|">Send to TA</button>`:`<span class="tiny soft">You can send this to your TA after 24 hours</span>`}</div>`:"";
     return `<article class="dpost"><div class="dwho"><span class="av">${esc(p.name.split(/\s+/).map(x=>x[0]).join("").slice(0,2))}</span><b>${esc(p.mine?"You":p.name)}</b>${badge}<span class="tiny soft">${when(p.ts)}</span>${staffView?`<button class="link tiny" data-dremove="${p.id}">Remove</button>`:""}</div>
       <p>${esc(p.text)}</p>
@@ -5931,8 +5964,8 @@ if(SRV)(function(){
 
   /* ---- help for each role ---- */
   const HELP={student:[["Find this week","Home shows this week, its four steps (Read, Check, Apply, Reflect) and your next step. The Menu has This week, Schedule (all 14 weeks) and Grades & feedback."],["Study with AI, your way","Free study tools that guide instead of answering: ChatGPT's Study mode, Gemini's Guided Learning and Claude's learning mode. NotebookLM can turn a reading you upload into flashcards, a quiz or a podcast-style audio overview. Use them to learn, not to do graded work: each activity shows its AI rule, and \"AI OK, disclose it\" means you say how you used it. Never upload classmates' work or your API key."],["What works without AI","Everything that counts: readings, practice sets, reflections, submissions, grades and the Discount Desk lab. "+({student:"If you like, connect your own AI key on your Account page for the tutor's full answers. It's optional, and no credit depends on it.",usf:"The tutor's full answers use the course's own AI. You don't need a key.",off:"This class doesn't use an AI model. The tutor finds the reading that covers your question and gives a hint."})[SOURCE]],["Submitting","Your weekly build goes to your TA when you submit it. In the Discount Desk lab, press Submit to TA on the last step; it says Submitted to TA once your TA has it. You can send updates until a TA grades it."],["Grades","Grades & feedback shows scores once your TA releases them. Ask for a human review on any grade; no penalty."],["AI rules","The tutor gives hints, not answers. What you type to an AI and what it answers stay in your browser and are cleared when you sign out. "+(PROMPTS_ON?"Whether your teaching team also gets a copy of your prompts is your choice, on your Account page. ":"Your instructor and TAs can't see them. ")+"The prompt checklist never counts toward your grade."],["Problems","Use Report a problem in the menu. Forgot your password? Use the link on the sign-in page."]],
-    ta:[["Your queue","Grading queue opens on your sections, oldest work first. "+(SRV.aiGrade?"Get an AI first pass if you like, check":"Check")+" every score, add feedback with the chips, then Approve & next. Your own AI key is never used on student work."],["Routing","Low AI confidence, flags or a 2+ point gap send the work to the instructor. That's expected, not an error."],["Students","My students lists your sections. Password resets are under Support requests: create a reset link and send it privately."],["Coaching",(PROMPTS_ON?"Prompt insights and Students to check on show":"Students to check on shows")+" who needs help. A flag is a reason to talk, never an automatic action."]],
-    faculty:[["Set up","In Roster & invitations, set your sections under Exports and settings. Under Invitations, copy the invite message to Canvas, then invite TAs and choose their sections. Close joining after week 2."],["Grading","Sign off on work routed to you in Grading calibration. Export grades (CSV), or the Canvas import file, from Roster & invitations. Set AI rules, points, tries and tutor prompt limits for each activity in Course plan."],["Data","Export class records (JSON) downloads class settings, account details, activity"+(PODS?", submissions and discussion posts":" and submissions")+". To restore the classroom after data loss, use a database backup. Delete accounts at the end of term."],["AI","Choose where the class's AI comes from in Roster & invitations, Exports and settings: each student's own key, the course's own AI, or none. No credit depends on it."],["Testing","Problem reports from anyone land under Support requests in Roster & invitations. Mark them fixed as you go."]]};
+    ta:[["Your queue","Grading queue opens on your sections, oldest work first. "+(SRV.aiGrade?"Get an AI first pass if you like, check":"Check")+" every score, add feedback with the chips, then Approve & next. Your own AI key is never used on student work."],["Routing","Low AI confidence, flags or a 2+ point gap send the work to the instructor. That's expected, not an error."],["Students","My students lists your sections. Password resets and your students' problem reports are under Support requests: create a reset link and send it privately, and mark a report fixed when it is."],["Coaching",(PROMPTS_ON?"Prompt insights and Students to check on show":"Students to check on shows")+" who needs help. A flag is a reason to talk, never an automatic action."]],
+    faculty:[["Set up","In Roster & invitations, set your sections under Exports and settings. Under Invitations, copy the invite message to Canvas, then invite TAs and choose their sections. Close joining after week 2."],["Grading","Sign off on work routed to you in Grading calibration. Export grades (CSV), or the Canvas import file, from Roster & invitations. Set AI rules, points, tries and tutor prompt limits for each activity in Course plan."],["Data","Export class records (JSON) downloads class settings, account details, activity"+(PODS?", submissions and discussion posts":" and submissions")+". To restore the classroom after data loss, use a database backup. Delete accounts at the end of term."],["AI","Choose where the class's AI comes from in Class settings: each student's own key, the course's own AI, or none. No credit depends on it."],["Class settings","Class settings holds where work is graded, the AI choice, TA groups, goals and activities. Turn on TA groups only after the roster and the groups are set up."],["Testing","Problem reports from anyone land under Support requests in Roster & invitations. Mark them fixed as you go."]]};
   function vHelp(){const h=HELP[ROLE]||HELP.student;return `<div class="page"><h2>Help</h2><p class="soft lede">The short version for ${ROLE==="faculty"?"faculty":ROLE==="ta"?"TAs":"students"}.</p>${h.map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("")}<section class="card"><h3>Still stuck?</h3><button class="btn sm" data-report>Report a problem</button></section></div>`;}
 
 
@@ -5960,6 +5993,7 @@ if(SRV)(function(){
     ["Points and XP","XP and levels are for fun and never count toward your grade. Participation points are what your instructor may use. Your points are yours: they are never ranked against anyone else's."],
     ["AI rules for each activity","Every activity shows what AI use is allowed: AI OK, AI tutor OK, AI OK but disclose it, or No AI. Some assignments limit how many tutor prompts you can use; the reader shows how many you have left."]];};
   const _vHelpP=vHelp;vHelp=()=>{const extra=POINTS_HELP().map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("");return _vHelpP().replace(/(<section class="card"><h3>Still stuck\?)/,extra+"$1");};
+  CLS.wrapHelp=fn=>{const h=vHelp;vHelp=()=>fn(h());};
 
   /* ---- consent for saving AI prompts (students) ---- */
   if(ROLE==="student"){
@@ -5975,9 +6009,10 @@ if(SRV)(function(){
   if(ROLE==="faculty"){
     const RULES=[["","Default"],["ok","AI OK"],["tutor","AI tutor OK"],["disclose","AI OK, disclose it"],["no","No AI"]];
     const num=(id,f,v,min,max,ph)=>`<input type="number" aria-label="${({points:"Points",attempts:"Tries",maxPrompts:"Tutor prompts"})[f]||f} for ${id}" data-pl="${id}|${f}" value="${v??""}" min="${min}" max="${max}" placeholder="${ph}" style="width:70px">`;
+    const inCanvas=()=>((SRV.class||{}).features||{}).gradebook==="canvas";
     const _vPl=vPlanner;vPlanner=function(){const C=SRV.class,A=C.acts||{},P=PR();
       return `<div class="page"><h2>Course plan</h2><p class="soft lede">Each section saves on its own. Leave a box empty to keep the default.</p>
-      <section class="card" data-plsec="part"><h3>Participation points</h3><div class="ppform small"><label>Reading points (most per week)<input type="number" id="pp-read" value="${P.read}" min="0" max="50"></label><label>Active reading minutes for full points<input type="number" id="pp-min" value="${P.readMin}" min="1" max="60"></label><label>Practice set points<input type="number" id="pp-check" value="${P.check}" min="0" max="50"></label><label>Reflection points<input type="number" id="pp-ref" value="${P.reflect}" min="0" max="50"></label><button class="btn sm" data-ppsave>Save participation rules</button><span class="small plstat" role="status"></span></div><p class="tiny soft">Students see these exact rules under Help. Totals are in the grades export and the Canvas import file.</p></section>
+      <section class="card" data-plsec="part"><h3>Participation points</h3><div class="ppform small"><label>Reading points (most per week)<input type="number" id="pp-read" value="${P.read}" min="0" max="50"></label><label>Active reading minutes for full points<input type="number" id="pp-min" value="${P.readMin}" min="1" max="60"></label><label>Practice set points<input type="number" id="pp-check" value="${P.check}" min="0" max="50"></label><label>Reflection points<input type="number" id="pp-ref" value="${P.reflect}" min="0" max="50"></label><button class="btn sm" data-ppsave>Save participation rules</button><span class="small plstat" role="status"></span></div><p class="tiny soft">Students see these exact rules under Help. Totals are in the grades export${inCanvas()?"":" and the Canvas import file"}.</p></section>
       <section class="card" data-plsec="dues" aria-labelledby="dueH"><h3 id="dueH">Due dates</h3><p class="small soft">Optional. Students see a due date only for the weeks you set here. Leave a week empty for no date.</p><div class="duegrid">${LESSONS.map(l=>`<label class="small">Week ${l.w}<input type="date" data-due="${l.w}" value="${esc(dueISO(l.w)||"")}" aria-label="Due date for week ${l.w}, ${esc(l.t)}"></label>`).join("")}</div><div class="row"><button class="btn sm" data-dsave>Save due dates</button><button class="btn sm alt" data-dfill>Fill empty weeks from the term start</button><span class="small plstat" role="status"></span></div></section>
       <h3>Weekly activities</h3>
       <div class="plweeks">${LESSONS.map(l=>`<details class="plweek" data-plsec="w${l.w}"${l.w===NOW?" open":""}><summary><b>Week ${l.w}: ${esc(l.t)}</b> <span class="small soft" data-pldue="${l.w}">· ${dueText(l.w)?"due "+esc(dueText(l.w)):"no due date set"}</span> <span class="small pldirty"></span></summary><div class="tw"><table class="t"><tr><th>Activity</th><th>AI use</th><th>Points</th><th>Tries</th><th>Tutor prompts</th><th>Note to students</th></tr>
@@ -5988,6 +6023,7 @@ if(SRV)(function(){
           <tr><td colspan="6"><details class="small"><summary>Edit the wording students see</summary><div style="display:grid;gap:8px;margin:8px 0"><label>Title<input type="text" data-pl="${id}|title" value="${esc(S.title||"")}" maxlength="120" style="width:100%" placeholder="${esc(a[2])}"></label>
             ${t==="build"||t==="reflect"?`<label>${t==="reflect"?"Extra guidance under the question":"Task instructions"}<textarea data-pl="${id}|task" rows="3" maxlength="1500" style="width:100%" placeholder="Empty keeps the default">${esc(S.task||"")}</textarea></label>`:""}
             ${t==="practice"?`<label>Your own question (optional; it becomes the first item of the practice set)<input type="text" data-pl="${id}|qq" value="${esc(S.quiz&&S.quiz.q||"")}" maxlength="300" style="width:100%" placeholder="${esc((PRACTICE[a[4].practice]||{}).q||"")}"></label><label>Options, one per line (2 to 5)<textarea data-pl="${id}|qo" rows="4" style="width:100%">${esc(S.quiz?S.quiz.o.join("\n"):"")}</textarea></label><label>Number of the right option <input type="number" data-pl="${id}|qa" min="1" max="5" value="${S.quiz?S.quiz.a+1:""}" style="width:70px"></label><label>Why it is right (shown after answering)<input type="text" data-pl="${id}|qw" value="${esc(S.quiz&&S.quiz.w||"")}" maxlength="400" style="width:100%"></label><span class="tiny soft">Leave the question empty to keep the reading's own question.</span>`:""}</div></details></td></tr>
+          ${t==="build"||t==="lab"?(inCanvas()?`<tr><td colspan="6"><label class="small">Canvas link: the address of this assignment in Canvas (optional)<input type="url" data-pl="${id}|canvasUrl" value="${esc(S.canvasUrl||"")}" maxlength="500" style="width:100%" placeholder="https://"></label></td></tr>`:`<input type="hidden" data-pl="${id}|canvasUrl" value="${esc(S.canvasUrl||"")}">`):""}
           ${t==="build"?`<tr><td colspan="6"><div class="small" style="display:grid;gap:6px;grid-template-columns:1fr 1fr"><label>Steps in the outside tool (one per line)<textarea data-pl="${id}|steps" rows="3" style="width:100%">${esc((S.steps||ACT_DEFAULT[id]&&ACT_DEFAULT[id].steps||[]).join("\n"))}</textarea></label>
             <div><label>Answer check question<input type="text" data-pl="${id}|cq" value="${esc(S.check&&S.check.q||"")}" maxlength="300" style="width:100%" placeholder="e.g. Which state has the highest profit?"></label>
             <label>Expected answer <input type="text" data-pl="${id}|ca" value="${esc(S.check&&S.check.a||"")}" maxlength="120" style="width:140px"></label> <label>± <input type="number" data-pl="${id}|ct" value="${S.check&&S.check.tol||""}" min="0" style="width:80px"></label>
@@ -6019,6 +6055,20 @@ if(SRV)(function(){
     let done=false;const fin=v=>{if(done)return;done=true;if(d.open)d.close();d.remove();if(opener&&opener.focus)opener.focus();res(v);};
     d.querySelector("[data-askok]").onclick=e=>{e.stopPropagation();fin($("#askT").value);};d.querySelector("[data-askno]").onclick=e=>{e.stopPropagation();fin(null);};
     d.addEventListener("cancel",e=>{e.preventDefault();fin(null);});d.addEventListener("close",()=>fin(null));d.showModal();$("#askT").focus();});}
+  /* ---- a question with buttons, in a native dialog; resolves with the button's name, or null on Escape.
+     o.stay(name,dialog) may handle a button and return true to keep the question open. ---- */
+  function choose(o){return new Promise(res=>{const opener=document.activeElement,d=document.createElement("dialog");d.setAttribute("aria-labelledby","chooseH");d.setAttribute("aria-describedby","chooseB");d.style.cssText="max-width:480px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--sheet);color:inherit";document.body.appendChild(d);
+    d.innerHTML=`<h3 id="chooseH" style="margin:0 0 10px">${esc(o.title)}</h3><div class="small" id="chooseB">${o.body}</div><p class="small ok" role="status" data-choosemsg></p><div class="row">${o.buttons.map(([k,l],i)=>`<button type="button" class="btn sm ${i?"alt":""}" data-choose="${k}">${esc(l)}</button>`).join("")}</div>`;
+    let done=false;const fin=v=>{if(done)return;done=true;if(d.open)d.close();d.remove();if(opener&&opener.isConnected&&opener.focus)opener.focus();res(v);};
+    d.querySelectorAll("[data-choose]").forEach(b=>b.onclick=async e=>{e.stopPropagation();if(o.stay&&await o.stay(b.dataset.choose,d))return;fin(b.dataset.choose);});
+    d.addEventListener("cancel",e=>{e.preventDefault();fin(null);});d.addEventListener("close",()=>fin(null));d.showModal();d.querySelector("[data-choose]").focus();});}
+  Object.assign(window.CLS,{choose,reload:async()=>{await push();location.reload();}});
+  /* ---- signing out clears AI text from this browser, so a student who has some is asked first ---- */
+  function aiTextHere(){if(ROLE!=="student")return false;if(Object.keys(AITEXT.count("studio",payload())).length)return true;try{return Object.keys(localStorage).some(k=>k.startsWith(myText));}catch(e){return false;}}
+  async function askSignOut(){return await choose({title:"Sign out?",body:"<p>Signing out clears what you typed to an AI, its answers and your App Builder code from this browser. The course has no copy of them.</p><p>The date, tool, week and score of each use stay with your progress, so you can still make an AI-use log later, without the words.</p>",
+    buttons:[["log","Download my AI-use log"],["go","Sign out without it"],["no","Cancel"]],
+    stay:async(k,d)=>{if(k!=="log")return false;const m=d.querySelector("[data-choosemsg]"),b=d.querySelector('[data-choose="go"]');
+      try{await saveAiUseLog();m.textContent="Download started. Check that the file is there, then sign out.";b.textContent="Sign out";b.focus();}catch(e){m.textContent="The log didn't download. Try again.";}return true;}})==="go";}
   /* ---- report a problem (everyone) ---- */
   function openReport(){let d=$("#repDlg");if(!d){d=document.createElement("dialog");d.id="repDlg";d.style.cssText="max-width:460px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--sheet);color:inherit";document.body.appendChild(d);}
     d.setAttribute("aria-labelledby","repH");d.innerHTML=`<h3 id="repH" style="margin-top:0">Report a problem</h3><p class="small soft">Sent to the course team with the page name: <b>${esc(ST.view==="week"?"Week "+(ST.week||NOW):TITLES[ST.view]||ST.view)}</b>.</p><label for="repText" class="small"><b>What happened, and what did you expect?</b></label><textarea id="repText" rows="5" style="width:100%">${esc(window._repDraft||"")}</textarea><div class="row" style="margin-top:10px"><button class="btn sm" data-repsend>Send</button><button class="btn sm alt" data-repclose>Close, keep my draft</button>${window._repDraft?'<button class="link small" data-repdiscard>Discard draft</button>':""}</div>`;
@@ -6095,6 +6145,98 @@ if(SRV)(function(){
     if(t.dataset&&(t.dataset.tasec||t.dataset.taall)){const id=t.dataset.tasec||t.dataset.taall;const all=!!(document.querySelector(`[data-taall="${CSS.escape(id)}"]`)||{}).checked;const secs=all?[]:[...document.querySelectorAll(`[data-tasec="${CSS.escape(id)}"]`)].filter(x=>x.checked).map(x=>x.value);const r=await post(`/students/${encodeURIComponent(id)}/section`,{sections:secs,all});if(r){const s=SRV.snapshot.staff.find(x=>x.id===id);if(s){s.sections=secs;s.allSections=all;}toast(all?"TA covers all sections":secs.length?"TA sections saved":"TA has no sections now");render();}return;}
   });
   vTaHome=withStatQueue(vTaHome);vFacHome=withStatQueue(vFacHome);vCalib=withStatQueue(vCalib);
+})();
+
+/* =================== Canvas mode ===================
+   A class with gradebook "canvas" hands work in on Canvas and is graded there. The Studio keeps the drafts, makes a
+   file for Canvas and shows no grading pages. Runs after the classroom bridge (studio-server.js), before the feature
+   files. In the open demo and in a class with gradebook "studio" this file only defines the three functions below. */
+
+/* What goes to Canvas: only this student's own work. o: {week, title, name, section, date, aiuse, text, lab} */
+function cvParts(o){const [body,...rest]=String(o.text||"").split("\n\n---\n"),facts=rest.join("\n\n---\n").trim();
+  const lab=String(o.lab||"").trim();
+  return {head:`Week ${o.week}: ${o.title}`,meta:[["Name",o.name],["Section",o.section],["Date",o.date]].filter(x=>x[1]),
+    parts:[["My work",body.trim()],["Checks",facts],/* a lab record the student already put in the text is not repeated */["Lab record",lab&&body.includes(lab)?"":lab],["How I used AI",({None:"None.",Ideas:"For ideas.",Drafting:"For drafting.",Checking:"For checking."})[o.aiuse]||"Not stated."]].filter(x=>x[1])};}
+function cvText(o){const d=cvParts(o);return [d.head,d.meta.map(([k,v])=>k+": "+v).join("\n"),...d.parts.map(([k,v])=>k.toUpperCase()+"\n"+v)].join("\n\n")+"\n";}
+function cvHTML(o){const d=cvParts(o),e=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(d.head)}</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#10241c;background:#fff}h1{font-size:1.5rem;color:#006747;line-height:1.25}h2{font-size:1.05rem;margin:1.6rem 0 .3rem}.t{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}</style></head><body>
+<h1>${e(d.head)}</h1><p>${d.meta.map(([k,v])=>`${e(k)}: ${e(v)}`).join("<br>")}</p>
+${d.parts.map(([k,v])=>`<h2>${e(k)}</h2><p class="t">${e(v)}</p>`).join("\n")}
+</body></html>
+`;}
+
+if(window.CLS&&CLS.features.gradebook==="canvas")(function(){
+  const student=CLS.role==="student",me=CLS.user,today=()=>new Date().toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"});
+  const weekOfId=id=>+id.slice(1).split("-")[0],isWork=id=>/^w\d+-(build|lab)$/.test(id);
+  const released=()=>(SRV.grades||[]).filter(g=>g.status==="released"),isRel=id=>released().some(g=>g.key===id);
+  const HANDED="Marked handed in";
+  ST.handed=ST.handed||{};
+  /* work the Studio had when the class moved to Canvas, but never graded, is still to be handed in there */
+  if(student)(SRV.grades||[]).forEach(g=>{if(g.status!=="released"&&!ST.handed[g.key])delete ST.done[g.key];});
+
+  /* ---- menus and pages that belong to grading here ---- */
+  const oldGrades=student&&released().length>0;
+  PERSONAS[CLS.role].nav=PERSONAS[CLS.role].nav.filter(n=>!["queue","calib"].includes(n[0])&&(n[0]!=="grades"||oldGrades)).map(n=>n[0]==="grades"?["grades","Earlier grades",n[2]]:n);
+  for(const r of Object.keys(STAFF_ORDER))STAFF_ORDER[r]=STAFF_ORDER[r].filter(([v])=>!["queue","signoff","calib"].includes(v));
+  TITLES.grades="Earlier grades";
+  const _side=sideNav;sideNav=function(){return _side().replace(/<button class="nv[^"]*" data-v="grades"[\s\S]*?<\/button>/,m=>oldGrades?m.replace(/Grades &(amp;)? feedback/,"Earlier grades"):"");};
+  const elsewhere=(h,p)=>()=>`<div class="page"><h2>${h}</h2><section class="card"><p>${p}</p>${CLS.role==="faculty"?'<button class="btn sm" data-v="canvasfiles">Canvas files</button>':""}</section></div>`;
+  if(!student){vQueue=elsewhere("Grading is in Canvas","This class hands in and grades work in Canvas. Open SpeedGrader there to grade.");vCalib=elsewhere("Grading is in Canvas","This class grades in Canvas. Compare how you mark there, with the same two sample labs.");}
+  const _grades=vGrades;vGrades=function(){const all=SRV.grades||[],rel=released(),left=all.filter(g=>g.status!=="released");
+    const note=`<div class="note">Your grades are in Canvas now.${rel.length?" These are from before the class moved. For a second look, ask your instructor in Canvas.":""}</div>`;
+    if(!rel.length)return `<div class="page"><h2>Grades are in Canvas</h2>${note}</div>`;
+    SRV.grades=rel;let h;try{h=_grades();}finally{SRV.grades=all;}
+    return h.replace(/<h2>[^<]*<\/h2>/,"<h2>Earlier grades</h2>").replace(/<p class="lede">[\s\S]*?<\/p>/,"").replace(/<div class="note">[\s\S]*?<\/div>/,()=>note+(left.length?`<p class="small">Not graded here, so hand it in on Canvas: ${left.map(g=>"Week "+g.week).join(", ")}.</p>`:""))
+      .replace(/<button class="link small" data-appeal2="[^"]*">[\s\S]*?<\/button>/g,"").replace(/<section class="card"><h3>Drafts<\/h3>[\s\S]*?<\/section>/,"");};
+  const kinds=NOTE_KINDS.filter(k=>k[0]!=="grades"&&k[0]!=="staff");NOTE_KINDS.length=0;NOTE_KINDS.push(...kinds);
+  const _cheer=NUDGES.cheer.act;NUDGES.cheer.act=c=>c.w<14?_cheer(c):{v:"skills",label:"See my skills"};
+
+  /* ---- words that name the Studio's own grading ---- */
+  const card=(h,t,text)=>h.replace(new RegExp(`(<section class="card"><h3>)${t}(</h3><p class="small">)[\\s\\S]*?(</p></section>)`),(m,a,b,c)=>text?a+t+b+text+c:"");
+  CLS.wrapHelp(h=>{
+    if(student){h=card(h,"Submitting","Write your weekly work here, then choose Copy for Canvas or Download for Canvas and hand it in on Canvas. In the Discount Desk lab, check your case, download the case file and upload it to Canvas. The Studio can't see what you hand in.");h=card(h,"Grades","Your grades and feedback are in Canvas.");return h.replace("reflections, submissions, grades and the Discount Desk lab","reflections and the Discount Desk lab").replace("Schedule (all 14 weeks) and Grades &amp; feedback","and Schedule (all 14 weeks)").replace(". The Menu has This week, and Schedule",". The Menu has This week and Schedule");}
+    if(CLS.role==="ta"){h=card(h,"Your queue","");h=card(h,"Routing","");return h.replace(/(<section class="card"><h3>Students<\/h3>)/,'<section class="card"><h3>Grading</h3><p class="small">Grade in Canvas with SpeedGrader and the lab rubric. For the Week 12 lab, the case checker reads the files students upload.</p></section>$1');}
+    return card(h,"Grading","Work is handed in and graded in Canvas. Canvas files has the setup files, the weekly practice credit and the imports. Set AI rules, points, tries, tutor prompt limits and the Canvas link for each activity in Course plan.");});
+  const _home=vHome;vHome=function(){const late=LESSONS.filter(l=>l.w<=NOW&&l.w>=(CLS.features.firstWeek||1)).map(l=>l.acts[2]).filter(a=>!ST.done[a[0]]).slice(-4);
+    return _home().replace(/<section class="card" aria-labelledby="uxFb">[\s\S]*?<\/section>/,()=>`<section class="card" aria-labelledby="uxFb"><h3 id="uxFb">Hand in on Canvas</h3><p>Your work is handed in and graded in Canvas.</p>${late.length?`<p class="small">Not marked as handed in: ${late.map(a=>`<button class="link" data-go='{"view":"week","week":${weekOfId(a[0])}}'>Week ${weekOfId(a[0])}</button>`).join(", ")}</p>`:'<p class="small">You marked everything up to this week as handed in.</p>'}${oldGrades?'<button class="btn sm alt" data-v="grades">Earlier grades</button>':""}</section>`)
+      .replace("<b>grades</b> come from your TA","<b>grades</b> are in Canvas");};
+  const _act=vMyActivity;vMyActivity=function(){return _act().replace(/Official grades and TA feedback are in <button class="link" data-v="grades">[\s\S]*?<\/button>\./,"Your grades and feedback are in Canvas.").replace(/Draft saved, not submitted/g,"Draft saved");};
+  const _row=actRow;actRow=function(l,a,i,next){return _row(l,a,i,next).replace(/Submit your work/g,"Hand in on Canvas");};
+  const _state=stepState;stepState=function(a){const id=a[0];if(!isWork(id)||isRel(id))return _state(a);if(ST.done[id])return ["sub",HANDED];
+    if(a[1]==="lab"){const s=LS.labStatus();return s?["draft","Draft saved"]:["todo","Not started"];}return String((ST.reflect||{})[id]||"").trim()?["draft","Draft saved"]:["todo","Not started"];};
+  const _lab=LS.labStatus;LS.labStatus=function(){if(ST.done["w12-lab"])return {txt:isRel("w12-lab")?"Graded":HANDED,ok:true};const s=_lab(),L=SRV.state.lab,n=L&&L.done?Object.keys(L.done).length:0;return s?{txt:n+" of 7 steps, draft saved",ok:false}:null;};
+  /* staff home pages: no queue to open */
+  if(CLS.role==="ta")taBoard=()=>`<header class="board"><div><h2>Hi Alex</h2><p style="margin-top:8px">Week ${NOW} of 14. You grade in Canvas; the Studio shows who may need help.</p><div class="row"><button class="btn" data-v="risk">Students to check on</button></div></div></header><!--/board-->`;
+  const _ta=vTaHome;vTaHome=function(){return _ta().replace(/<div class="stat"><span>Sent to faculty<\/span>[\s\S]*?<\/div>/,"");};
+  const _fac=vFacHome;vFacHome=function(){return _fac().replace(/<li><button class="btn[^"]*" data-qfocus="[^"]*">[\s\S]*?<\/button><\/li>\s*/g,"").replace("Needs you","Go to").replace('<li><button class="btn alt" data-v="roster">','<li><button class="btn alt" data-v="canvasfiles">Canvas files</button></li><li><button class="btn alt" data-v="roster">')
+    .replace(/<div class="stat"><span>Lowest AI–TA agreement[\s\S]*?<\/div>/,"").replace(/<div class="stat"><span>Waiting for you<\/span>[\s\S]*?<\/div>/,"").replace(/<button class="btn sm alt" data-v="calib">[\s\S]*?<\/button>/,"");};
+
+  if(!student)return;
+  /* ---- the student's hand-in panel ---- */
+  const linkFor=id=>{const u=actSet(id).canvasUrl;return /^https:\/\//.test(u||"")?u:"";};
+  const openBtn=id=>linkFor(id)?`<a class="btn alt" href="${esc(linkFor(id))}" target="_blank" rel="noopener noreferrer">Open in Canvas<span class="sr-only"> (new tab)</span></a>`:"";
+  function handBox(id){return `<div class="cvbox"><label><input type="checkbox" data-cvhand="${id}" ${ST.done[id]?"checked":""}> <b>I handed this in on Canvas</b></label><p class="tiny soft">This tick is for your own to-do list. The Studio can't see Canvas, and Canvas is the record of what you handed in and when.</p></div>`;}
+  const _lines=skillLinesHTML;skillLinesHTML=w=>_lines(w,false); // the four rows of the rubric faculty import into Canvas
+  const _panel=actPanel;actPanel=function(l,a){const id=a[0],h=_panel(l,a);if(a[1]!=="build"||isRel(id))return h;
+    return h.replace(/<button class="btn" data-savetxt="[^"]*">Submit<\/button>/,()=>`<button class="btn" data-cvcopy="${id}">Copy for Canvas</button><button class="btn alt" data-cvdown="${id}">Download for Canvas</button>${openBtn(id)}<button class="btn alt" data-cvsave="${id}">Save draft</button>`)
+      .replace(/<p class="small" id="wfb"/,m=>`<p class="small" id="cvmsg" role="status"></p><textarea id="cvcopy" class="small" rows="6" readonly hidden aria-label="Text to copy into Canvas"></textarea>${handBox(id)}${m}`)
+      .replace("· graded on these three, 5 points each","· each one is marked met or not met in Canvas").replace("Your TA will see your answer; explain","Your answer goes in your file; explain");};
+  function keep(id){const t=$("#txt"),ev=$("#gev"),ai=document.querySelector('input[name="aiuse"]:checked');if(t)ST.reflect[id]=t.value;if(ev)(ST.gev=ST.gev||{})[id]=ev.value.trim();if(ai)(ST.aiuse=ST.aiuse||{})[id]=ai.value;save();}
+  function workFor(id){const d=readActivityDraft(id);if(!d)return null;keep(id);const w=weekOfId(id),a=LV(w).acts[2];
+    return {week:w,title:actSet(id).title||a[2],name:me.name,section:me.section||"",date:today(),aiuse:d.aiuse,text:composeSubmission(id),lab:labRecord(w)};}
+  function setHanded(id,on){const had=!!ST.done[id];if(on){ST.handed[id]=new Date().toISOString();ST.done[id]=true;if(!had){logEvent("completed",id,weekOfId(id));toast(`Marked as handed in. +${actXP(id)} XP`);}}else{delete ST.handed[id];delete ST.done[id];toast("Marked as not handed in");}save();}
+  const fileName=w=>`CAI3801_Week${String(w).padStart(2,"0")}_${me.name.trim().replace(/[^\p{L}\p{N}]+/gu,"_").replace(/^_|_$/g,"")}.html`;
+  document.addEventListener("input",e=>{const b=document.querySelector("[data-cvsave]");if(!b||!e.target.closest(".panel")||!e.target.matches('#txt,#gev,input[name="aiuse"]'))return;clearTimeout(keep.t);keep.t=setTimeout(()=>{if(b.isConnected)keep(b.dataset.cvsave);},700);});
+  document.addEventListener("click",async e=>{const say=t=>{const m=$("#cvmsg");if(m)m.textContent=t;};
+    const s=e.target.closest("[data-cvsave]");if(s){keep(s.dataset.cvsave);say("Draft saved.");return;}
+    const c=e.target.closest("[data-cvcopy]");if(c){const o=workFor(c.dataset.cvcopy);if(!o)return;const t=cvText(o),box=$("#cvcopy");
+      try{await navigator.clipboard.writeText(t);box.hidden=true;say("Copied. Paste it into the assignment in Canvas, then submit it there.");}catch(_){box.hidden=false;box.value=t;box.focus();box.select();say("Press Ctrl+C (or Cmd+C) to copy, then paste it into the assignment in Canvas.");}return;}
+    const d=e.target.closest("[data-cvdown]");if(d){const o=workFor(d.dataset.cvdown);if(!o)return;const n=fileName(o.week),u=URL.createObjectURL(new Blob([cvHTML(o)],{type:"text/html;charset=utf-8"})),x=document.createElement("a");x.href=u;x.download=n;document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);say(`Saved ${n}. Upload it to the assignment in Canvas.`);}});
+  document.addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.cvhand;if(!id)return;keep(id);setHanded(id,e.target.checked);render();const b=document.querySelector(`[data-cvhand="${id}"]`);if(b)b.focus();});
+
+  /* ---- the Discount Desk lab: check, download, upload to Canvas ---- */
+  delete CAI_LAB.submit;
+  CAI_LAB.canvas={url:()=>linkFor("w12-lab"),check:async x=>CLS.post("/me/case-check",{case:x}),handed:()=>!!ST.done["w12-lab"],hand:on=>setHanded("w12-lab",on)};
 })();
 
 /* Weekly moves (Judge, Design, Say, Stretch), server-marked practice and hints.
@@ -6725,6 +6867,183 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
 (function(){
 })();
 
+/* Faculty: "Roster and groups". A real class only; the open demo has no roster. */
+(function(){
+  if(!window.CLS||CLS.role!=="faculty")return;
+  const R={tab:"roster",roster:null,groups:null,file:null,draw:null,log:null,open:null,find:"",staff:"",refused:false};
+  const day=d=>d?new Date(d+"T12:00:00").toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"}):"";
+  const when=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  const many=(n,one,more)=>`${n} ${n===1?one:more||one+"s"}`;
+  const box=(label,inner)=>`<div class="tw" tabindex="0" role="region" aria-label="${esc(label)}">${inner}</div>`;
+  const PAGE=()=>document.getElementById("rg");
+  const LINK={live:"Link open",none:"No link yet",locked:"Locked",expired:"Expired"};
+  const WHY={role:"faculty only",training:"no training date",scope:"not their student",missing:"no such record",rule:"faculty do this"};
+
+  /* Reads the export here and keeps only the name, the IDs and the section, so no score leaves this computer. */
+  function csvRows(s){s=s.replace(/^\uFEFF/,"");const semi=!s.split(/\r?\n/,1)[0].replace(/"[^"]*"/g,"").includes(",");const sep=semi&&s.split(/\r?\n/,1)[0].includes(";")?";":",";
+    const rows=[];let row=[],c="",q=false;const end=()=>{row.push(c);c="";if(row.some(x=>x.trim()))rows.push(row);row=[];};
+    for(let i=0;i<s.length;i++){const h=s[i];if(q){if(h!=='"')c+=h;else if(s[i+1]==='"'){c+='"';i++;}else q=false;}else if(h==='"'&&!c.trim()){c="";q=true;}else if(h===sep){row.push(c);c="";}else if(h==="\n"||h==="\r"){if(h==="\r"&&s[i+1]==="\n")i++;end();}else c+=h;}
+    if(c||row.length)end();return rows;}
+  function keepColumns(text,want){const rows=csvRows(text),low=x=>String(x||"").trim().toLowerCase();const at=rows.findIndex(r=>r.some(x=>want(low(x))));if(at<0)return "";
+    const cols=rows[at].map((x,i)=>want(low(x))?i:-1).filter(i=>i>=0);const cell=v=>/[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+    return rows.slice(at).map(r=>cols.map(i=>cell(String(r[i]??"").trim())).join(",")).join("\n");}
+  const rosterCols=h=>["student","id","sis user id","sis login id","section"].includes(h);
+  const comfortCols=h=>["sis login id","login id","sis_login_id","login","netid","username","sis user id","sis_id","sis id","id","canvas id"].includes(h)||h.includes("comfort");
+
+  /* ---- loading ---- */
+  async function load(force){
+    if(force){R.roster=R.groups=null;}
+    if(R.tab==="roster"&&!R.roster)R.roster=await CLS.get("/class/roster")||{failed:true};
+    if(R.tab!=="roster"&&!R.groups)R.groups=await CLS.get("/class/groups")||{failed:true};
+    if(R.tab==="log"&&!R.log)await loadLog();
+    paint();}
+  async function loadLog(more){const q=new URLSearchParams({limit:"50"});if(R.staff)q.set("staff",R.staff);if(R.refused)q.set("refused","1");if(more)q.set("cursor",R.log.next);
+    const r=await CLS.get("/class/accesslog?"+q);if(!r){if(!more)R.log={failed:true};return;}R.log=more?{rows:R.log.rows.concat(r.rows),next:r.next}:r;}
+  /* Redraws this page only, and puts the keyboard focus back where it was. */
+  function paint(focus){const el=PAGE();if(!el)return;const a=document.activeElement,key=focus||(a&&el.contains(a)&&a.dataset.k?a.dataset.k:null);const open=[...el.querySelectorAll("details[open][data-d]")].map(d=>d.dataset.d);
+    el.innerHTML=body();el.querySelectorAll("details[data-d]").forEach(d=>{if(open.includes(d.dataset.d))d.open=true;});if(key){const b=el.querySelector(`[data-k="${CSS.escape(key)}"]`);if(b){b.focus();if(b.type==="search")b.setSelectionRange(b.value.length,b.value.length);}}}
+  const TABS=[["roster","Roster"],["groups","TA groups"],["team","TA training"],["log","Access log"]];
+  function body(){const D=R.tab==="roster"?R.roster:R.tab==="log"?R.log:R.groups;
+    return `<div class="rtabs" role="group" aria-label="Roster and groups sections">${TABS.map(([k,l])=>`<button class="btn sm ${R.tab===k?"":"alt"}" data-tab="${k}" data-k="tab-${k}" aria-pressed="${R.tab===k}">${l}</button>`).join("")}</div>
+    <div class="rpane">${!D?'<p class="soft" role="status">Loading…</p>':D.failed?'<section class="card"><p>This did not load.</p><div class="row"><button class="btn sm" data-retry>Try again</button></div></section>':{roster:vRosterTab,groups:vGroupsTab,team:vTeam,log:vLog}[R.tab](D)}</div>`;}
+
+  /* ---- roster ---- */
+  const lines=(list,f)=>`<ul class="small" style="padding-left:18px;margin:8px 0;max-height:260px;overflow:auto" tabindex="0">${list.slice(0,300).map(x=>`<li>${f(x)}</li>`).join("")}${list.length>300?`<li>and ${list.length-300} more</li>`:""}</ul>`;
+  const fold=(id,title,list,f,note)=>list.length?`<details data-d="${id}"><summary>${esc(title)} (${list.length})</summary>${note?`<p class="tiny soft" style="margin:6px 0 0">${note}</p>`:""}${lines(list,f)}</details>`:"";
+  const person=x=>`${esc(x.name)} <span class="soft">${esc(x.login)} · ${esc(x.section)}</span>`;
+  function vPreview(){const P=R.file&&R.file.preview;if(!P)return "";const sk=P.skipped;
+    return `<div class="panel" id="rgpre"><h3 tabindex="-1" data-k="pre">Check before you import</h3>
+      <p><b>${many(P.total,"student")}</b> in ${esc(R.file.name)}: ${P.added.length} new, ${P.changed.length} changed, ${P.dropped.length} no longer listed, ${P.same} the same.</p>
+      ${P.dropped.length>P.total/5?`<p class="warn small"><b>Many students are missing from this file.</b> Check that it is the full, current export.</p>`:""}
+      ${box("Canvas sections",`<table class="t"><tr><th>Section in Canvas</th><th class="n">Students</th><th>Section here</th></tr>${P.sections.map((s,i)=>`<tr><td class="small">${esc(s.name)}</td><td class="n">${s.n}</td><td><input type="text" maxlength="12" data-secmap="${i}" data-k="sec-${i}" value="${esc(s.section)}" aria-label="Section here for ${esc(s.name)}" style="width:110px"></td></tr>`).join("")}</table>`)}
+      <p class="tiny soft">Clear a box to leave that section out. <button class="link small" data-remap>Update the preview</button></p>
+      ${fold("add","New",P.added,x=>person(x)+(x.back?" · back on the roster":""))}
+      ${fold("chg","Changed",P.changed,x=>`${esc(x.name)}: ${x.what.map(w=>`${w.field} ${esc(w.from)} to ${esc(w.to)}`).join(", ")}`)}
+      ${fold("drop","No longer listed",P.dropped,person,"Their TA stops seeing them. Their account and work stay. To stop them signing in, turn the account off on Roster &amp; invitations.")}
+      ${fold("two","In two sections",P.twoSections,x=>`${esc(x.name)}: ${x.sections.map(esc).join(" and ")}, saved as ${esc(x.section)}`,"To use the other one, clear the first section above.")}
+      ${fold("lnk","Possible matches, not verified",P.possible,x=>`${esc(x.name)} <span class="soft">${esc(x.email)}</span>`,"These people signed up with this name and email, but nobody checked them. The import does not link them. Confirm each one after you import.")}
+      ${fold("skip","Left out",[...sk.noLogin.map(n=>[n,"no SIS Login ID"]),...P.noSection.map(n=>[n,"no section"]),...sk.twice.map(n=>[n,"listed twice, counted once"])],x=>`${esc(x[0])}: ${x[1]}`)}
+      <div class="row"><button class="btn" data-import ${P.total?"":"disabled"}>Import ${many(P.total,"student")}</button><button class="btn alt" data-noimport>Cancel</button></div></div>`;}
+  function vRosterTab(D){const L=D.links,wait=D.waiting.length,need=wait-L.live,q=R.find.trim().toLowerCase(),list=D.waiting.filter(w=>!q||w.name.toLowerCase().includes(q)||w.login.includes(q)),has=D.active+D.dropped.length>0;
+    return `<section class="card"><h3>${has?"Update the roster":"Import the roster from Canvas"}</h3>
+      <p>In Canvas, open Grades and choose Export, then Export Entire Gradebook. Pick that file here.</p><p class="small soft">Scores are removed on this computer. Only names, IDs and sections are sent.${D.importedAt?` Last import: ${esc(when(D.importedAt))}.`:""}</p>
+      <label class="small"><b>Gradebook file (CSV)</b><br><input type="file" accept=".csv,text/csv" data-file="roster" data-k="file" style="max-width:100%;margin-top:6px"></label>${vPreview()}</section>
+    ${has?`<section class="card"><h3>Student accounts</h3><p><b>${D.claimed} of ${D.active}</b> students have an account.${wait?` ${many(L.live,"link")} open${L.none?`, ${L.none} not made yet`:""}${L.locked?`, ${L.locked} locked`:""}${L.expired?`, ${L.expired} expired`:""}.`:""}</p>
+      ${wait?`<p class="small">Each student gets a personal link that works once, for 7 days. Download the file, send it as a mail merge from your USF email, then delete it. The links can't be shown again.</p>
+      <div class="row">${need?`<button class="btn sm" data-links="new" data-k="lnew">Make links for ${many(need,"student")}</button>`:""}${L.live?`<button class="btn sm alt" data-links="all" data-k="lall">Replace all links</button><button class="btn sm alt" data-revoke>Cancel all links</button>`:""}</div>
+      <details data-d="wait"><summary>Students without an account (${wait})</summary><label class="small" style="display:block;margin:10px 0">Find a student &nbsp;<input type="search" data-find data-k="find" value="${esc(R.find)}" placeholder="Name or NetID" style="max-width:100%"></label>
+        ${list.length?box("Students without an account",`<table class="t"><tr><th>Name</th><th>NetID</th><th>Section</th><th>Link</th><th aria-label="Actions"></th></tr>${list.slice(0,50).map(w=>`<tr><td>${esc(w.name)}</td><td class="small">${esc(w.login)}</td><td>${esc(w.section)}</td><td class="small">${LINK[w.link]}</td><td class="n"><button class="link small" data-links="${esc(w.login)}" aria-label="New link for ${esc(w.name)}">New link</button></td></tr>`).join("")}</table>`)+(list.length>50?`<p class="tiny soft">Showing 50 of ${list.length}. Search to find someone.</p>`:""):'<p class="soft small">No matching students.</p>'}</details>`:""}
+      <label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-require data-k="req" ${D.rosterOnly?"checked":""} style="margin-top:4px"> <span>Only students on this roster can sign up. The class code stops working.</span></label></section>`:""}
+    ${D.unmatched.length?`<section class="card"><h3>Accounts not on the roster (${D.unmatched.length})</h3><p class="small">These people signed up with the class code and typed their own name and email. <b>Nobody has verified them.</b> Match an account only when you know whose it is. If not, turn it off on Roster &amp; invitations.</p>${box("Accounts not on the roster",`<table class="t"><tr><th>Account</th><th>Student on the roster</th><th aria-label="Actions"></th></tr>${D.unmatched.slice(0,50).map(u=>`<tr><td>${esc(u.name)}<div class="tiny soft">${esc(u.email)}</div>${u.maybe?`<div class="tiny warn">Possible match, not verified: ${esc(u.maybe.name)} (${esc(u.maybe.login)})</div>`:""}</td><td><select data-matchto="${esc(u.id)}" aria-label="Roster student for ${esc(u.name)}" style="max-width:240px"><option value="">Choose…</option>${D.waiting.map(w=>`<option value="${esc(w.login)}">${esc(w.name)} (${esc(w.login)})</option>`).join("")}</select></td><td class="n"><button class="btn sm alt" data-match="${esc(u.id)}">Match</button></td></tr>`).join("")}</table>`)}</section>`:""}
+    ${D.dropped.length?`<section class="card"><details data-d="gone"><summary>No longer on the roster (${D.dropped.length})</summary><ul class="small" style="padding-left:18px">${D.dropped.map(x=>`<li>${person(x)} ${x.account?"· account kept":`<button class="link small" data-remove="${esc(x.login)}" aria-label="Remove ${esc(x.name)}">Remove</button>`}</li>`).join("")}</ul></details></section>`:""}`;}
+
+  /* ---- groups ---- */
+  const levels=c=>`${c[1]} / ${c[2]} / ${c[3]}${c.none?` · ${c.none} not set`:""}`;
+  const secs=D=>Object.keys(D.sizes).sort();
+  const rowSum=s=>Object.values(R.draw.quotas[s]||{}).reduce((a,b)=>a+(+b||0),0);
+  function vDraw(D){const W=R.draw,tas=D.tas.filter(t=>!t.disabled);
+    if(!tas.length)return '<p>Invite your TAs on Roster &amp; invitations first.</p>';
+    if(!W)return `<p>Choose how many students from each section each TA gets. The Studio then mixes the comfort levels evenly, at random.</p><div class="row"><button class="btn ${D.groups.length?"sm alt":""}" data-draw data-k="draw">${D.groups.length?"Draw the groups again":"Start"}</button></div>`;
+    const S=secs(D),P=W.preview;
+    return `${box("Students for each TA",`<table class="t"><tr><th>Section</th>${tas.map(t=>`<th>${esc(t.name)}</th>`).join("")}<th class="n">Placed</th></tr>${S.map(s=>`<tr><th scope="row">${esc(s)}</th>${tas.map(t=>`<td><input type="number" min="0" max="${D.sizes[s]}" data-q="${esc(s)}|${esc(t.id)}" data-k="q-${esc(s)}-${esc(t.id)}" value="${esc((W.quotas[s]||{})[t.id]??0)}" aria-label="Section ${esc(s)}, ${esc(t.name)}" style="width:76px"></td>`).join("")}<td class="n" data-sum="${esc(s)}">${sumText(D,s)}</td></tr>`).join("")}</table>`)}
+      <div class="row"><button class="btn sm" data-preview data-k="pv">Preview groups</button><button class="btn sm alt" data-even>Even split</button><button class="btn sm alt" data-nodraw>Cancel</button></div>
+      ${P?`<div class="panel"><h3 tabindex="-1" data-k="gpre">Preview</h3>${box("Group preview",`<table class="t"><tr><th>TA</th><th class="n">Students</th>${S.map(s=>`<th class="n">${esc(s)}</th>`).join("")}<th>Comfort 1 / 2 / 3</th></tr>${P.groups.map(g=>`<tr><td>${esc(g.name)}</td><td class="n"><b>${g.n}</b></td>${S.map(s=>`<td class="n">${g.bySection[s]||0}</td>`).join("")}<td class="small">${levels(g.byComfort)}</td></tr>`).join("")}</table>`)}
+      <p class="tiny soft">Draw ${esc(P.seed)}. The Studio keeps this code, so the draw can be repeated.</p><div class="row"><button class="btn" data-savegroups>Save these groups</button><button class="btn alt" data-again>Shuffle again</button></div></div>`:""}`;}
+  const sumText=(D,s)=>{const n=rowSum(s),w=D.sizes[s];return n===w?`<span class="ok">${n} of ${w}</span>`:`<span class="bad"><b>${n} of ${w}</b></span>`;};
+  function vGroup(D,g){const tas=D.tas.filter(t=>!t.disabled),cov=g.cover&&D.tas.find(t=>t.id===g.cover.taId),ended=g.cover&&g.cover.until<D.today,M=R.open&&R.open.id===g.id?R.open:null;
+    return `<section class="panel"><div class="hd"><h3>${esc(g.name)}</h3><span class="chip">${many(g.n,"student")}</span></div>
+      <p class="small">${secsText(g)} · comfort ${levels(g.byComfort)} · ${g.joined} with an account</p>
+      <label class="small">TA <select data-owner="${esc(g.id)}" data-k="own-${esc(g.id)}" style="max-width:100%">${g.ownerTaId?"":'<option value="">No TA</option>'}${tas.map(t=>`<option value="${esc(t.id)}" ${t.id===g.ownerTaId?"selected":""}>${esc(t.name)}</option>`).join("")}${g.ownerTaId&&!tas.some(t=>t.id===g.ownerTaId)?`<option value="" selected>${esc((D.tas.find(t=>t.id===g.ownerTaId)||{}).name||"")} (off)</option>`:""}</select></label>
+      ${cov&&!ended?`<p class="small"><b>${esc(cov.name)}</b> ${g.coverNow?"covers":"will cover"} this group, ${esc(day(g.cover.from))} to ${esc(day(g.cover.until))}. <button class="link small" data-endcover="${esc(g.id)}">End cover</button></p>`:""}
+      <details data-d="cov-${esc(g.id)}"><summary>${cov&&!ended?"Change cover":"Set cover for an absence"}</summary><div class="row" style="margin-top:8px"><label class="small">TA <select data-covta style="max-width:100%"><option value="">Choose…</option>${tas.filter(t=>t.id!==g.ownerTaId).map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label><label class="small">First day <input type="date" data-covfrom value="${esc(D.today)}"></label><label class="small">Last day <input type="date" data-covuntil min="${esc(D.today)}"></label><button class="btn sm" data-cover="${esc(g.id)}">Save cover</button></div><p class="tiny soft">Access ends by itself after the last day.</p></details>
+      <div class="row"><button class="btn sm alt" data-members="${esc(g.id)}" data-k="mem-${esc(g.id)}" aria-expanded="${!!M}">${M?"Hide students":"Show students"}</button></div>
+      ${M?box("Students in "+g.name,`<table class="t"><tr><th>Name</th><th>NetID</th><th>Section</th><th>Comfort</th><th>Move to</th></tr>${M.members.map(m=>`<tr class="${m.active?"":"soft"}"><td>${esc(m.name)}${m.active?"":' <span class="chip">Dropped</span>'}</td><td class="small">${esc(m.login)}</td><td>${esc(m.section)}</td><td>${m.comfort||"–"}</td><td>${m.active?`<select data-move="${esc(m.login)}" aria-label="Move ${esc(m.name)}"><option value="">Stay</option>${D.groups.filter(x=>x.id!==g.id).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select>`:""}</td></tr>`).join("")}</table>`):""}</section>`;}
+  const secsText=g=>Object.entries(g.bySection).sort().map(([s,n])=>`${esc(s)}: ${n}`).join(", ")||"No students";
+  function vGroupsTab(D){const total=Object.values(D.sizes).reduce((a,b)=>a+b,0),noTrain=D.tas.filter(t=>!t.disabled&&!t.trained);
+    if(!total)return `<section class="card"><h3>Start with the roster</h3><p>Groups are made from the Canvas roster.</p><div class="row"><button class="btn" data-tab="roster">Import the roster</button></div></section>`;
+    return `<section class="card"><h3>What TAs see</h3><p>${D.on?"<b>Each TA sees only their group.</b> Cover ends by itself on its last day.":"<b>TAs see their sections.</b> To change that, fix the groups below, then turn on TA groups in Class settings."}</p>
+      ${noTrain.length?`<p class="small warn">${noTrain.map(t=>esc(t.name)).join(", ")} ${noTrain.length===1?"has":"have"} no FERPA training date${D.on?" and can't see any students":", so they would see no students"}. <button class="link small" data-tab="team">Add dates</button></p>`:""}
+      <div class="row"><button class="btn sm alt" data-settings data-k="sw">Open Class settings</button></div></section>
+    <section class="card"><h3>Comfort levels</h3><p>${D.comfort.none===total?"None yet. The draw still works, but it can't balance them.":`Level 1: ${D.comfort[1]}, level 2: ${D.comfort[2]}, level 3: ${D.comfort[3]}, not set: ${D.comfort.none}.`}</p>
+      <label class="small"><b>File with a NetID column and a "comfort" column (1 to 3)</b><br><input type="file" accept=".csv,text/csv" data-file="comfort" data-k="cfile" style="max-width:100%;margin-top:6px"></label></section>
+    <section class="card"><div class="hd"><h3>Groups</h3>${D.state==="none"?"":`<span class="chip">${D.state==="fixed"?"Fixed":"Draft"}</span>`}</div>
+      ${D.unplaced?`<p class="small warn">${many(D.unplaced,"student")} without a group. Import the roster again to place them.</p>`:""}
+      ${D.state==="fixed"?`<p class="small">Late students join the smallest matching group, and dropped students become inactive. <button class="link small" data-fix="0">Unlock to draw again</button></p>`:vDraw(D)}
+      ${D.state==="draft"&&!R.draw?`<div class="row"><button class="btn sm alt" data-fix="1">Fix these groups</button><span class="tiny soft">Groups must be fixed before you turn them on. You can unlock them again.</span></div>`:""}
+      ${R.draw?"":D.groups.map(g=>vGroup(D,g)).join("")}</section>`;}
+  function vTeam(D){return `<section class="card"><h3>FERPA training</h3><p>With TA groups on, a TA sees no students until you record the day they finished USF's FERPA training. It is checked every time they open something.</p>
+    ${D.tas.length?box("FERPA training dates",`<table class="t"><tr><th>TA</th><th>Training date</th><th>Status</th><th aria-label="Actions"></th></tr>${D.tas.map(t=>`<tr><td>${esc(t.name)}${t.disabled?" (off)":""}</td><td><input type="date" data-train="${esc(t.id)}" max="${esc(D.today)}" value="${esc(t.trainedAt||"")}" aria-label="Training date for ${esc(t.name)}"></td><td class="small">${t.trained?'<span class="ok">Recorded</span>':'<span class="warn">Missing</span>'}</td><td class="n"><button class="btn sm alt" data-trainsave="${esc(t.id)}" data-k="tr-${esc(t.id)}">Save</button></td></tr>`).join("")}</table>`):"<p>No TAs yet. Invite them on Roster &amp; invitations.</p>"}</section>`;}
+
+  /* ---- access log ---- */
+  const seen=r=>r.kind==="student"?esc(r.student||"A record that is not there"):r.kind==="class"?"Class settings":`${r.basis==="groups"?r.groups.map(g=>esc(g.name)+(g.via==="cover"?" (cover)":"")).join(", ")||"No group":r.basis==="sections"?"Section "+r.sections.map(esc).join(", "):"Whole class"}${r.count==null||r.basis==="class"?"":` · ${many(r.count,"student")}`}`;
+  function vLog(D){const tas=(R.groups&&R.groups.tas)||[];
+    return `<section class="card"><h3>Who opened student records</h3><p class="small soft">Every look, change and refused try by the teaching team, newest first. A list that is opened again within 10 minutes is counted on one line.</p>
+      <div class="row"><label class="small">Show <select data-logstaff data-k="ls"><option value="">Everyone</option><option value="${esc(CLS.user.id)}" ${R.staff===CLS.user.id?"selected":""}>Me</option>${tas.map(t=>`<option value="${esc(t.id)}" ${R.staff===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label><label class="small"><input type="checkbox" data-logref data-k="lr" ${R.refused?"checked":""}> Refused only</label><button class="btn sm alt" data-logload data-k="ll">Refresh</button></div>
+      ${D.rows.length?box("Access log",`<table class="t"><tr><th>Time</th><th>Who</th><th>What</th><th>Whose records</th><th>Result</th></tr>${D.rows.map(r=>`<tr><td class="small">${esc(when(r.at))}${r.times>1?`<div class="tiny soft">${r.times} times, last ${esc(when(r.lastAt))}</div>`:""}</td><td>${esc(r.staff)}</td><td>${esc(r.action[0].toUpperCase()+r.action.slice(1))}</td><td class="small">${seen(r)}</td><td class="small">${r.allowed?"Allowed":`<b class="bad">Refused</b><div class="tiny soft">${esc(WHY[r.why]||"")}</div>`}</td></tr>`).join("")}</table>`):'<p class="soft">Nothing here yet.</p>'}
+      ${D.next?'<div class="row"><button class="btn sm alt" data-logmore data-k="lm">Show older</button></div>':""}</section>`;}
+
+  /* ---- actions ---- */
+  const keep=c=>{SRV.class=c;CLS.cls=c;CLS.features=c.features;if(SRV.snapshot)SRV.snapshot.class=c;};
+  async function preview(map,focus){const r=await CLS.post("/class/roster/preview",{text:R.file.text,map});if(r){R.file.preview=r;R.file.map=Object.fromEntries(r.sections.map(s=>[s.name,s.section]));}else if(!R.file.preview)R.file=null;paint(focus||"pre");}
+  async function drawPreview(seed){const r=await CLS.post("/class/groups/preview",{quotas:R.draw.quotas,seed});if(!r)return;R.draw.preview=null;
+    if(r.problems.length){const p=r.problems[0];toast(p.have==null?`Section ${p.section}: use whole numbers.`:`Section ${p.section} places ${p.have} of ${p.want} students.`);paint();return;}
+    R.draw.preview=r;paint("gpre");}
+  async function even(){const r=await CLS.post("/class/groups/preview",{});if(r){R.draw={quotas:r.quotas,preview:null};paint("pv");}}
+  /* The file holds the only copy of the links, so it is made here from the answer and never kept. */
+  async function getLinks(who){let r;try{r=await fetch("/api/c/class/roster/links",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({who})});}catch(e){toast("You seem to be offline. Try again.");return;}
+    const text=await r.text();if(!r.ok){let m="";try{m=JSON.parse(text).message;}catch(e){}toast(m||"Something went wrong. Try again.");return;}
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+text],{type:"text/csv"}));a.download=(/filename="([^"]+)"/.exec(r.headers.get("content-disposition")||"")||[])[1]||"account-links.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    toast("Links downloaded. Delete the file after you send them.");R.roster=null;load();}
+  async function onClick(e){const b=e.target.closest("button");if(!b)return;const d=b.dataset,has=k=>k in d;const act=async(p,ok)=>{b.disabled=true;const r=await p;b.disabled=false;if(r){if(ok)toast(ok);R.roster=R.groups=null;R.open=null;await load();}return r;};
+    if(has("tab")){R.tab=d.tab;R.open=null;if(d.tab==="log")R.log=null;paint("tab-"+d.tab);await load();return;}
+    if(has("retry")){R.roster=R.groups=R.log=null;paint();load();return;}
+    if(has("remap")){const m={};PAGE().querySelectorAll("[data-secmap]").forEach(i=>{m[R.file.preview.sections[+i.dataset.secmap].name]=i.value.trim();});preview(m);return;}
+    if(has("noimport")){R.file=null;paint("file");return;}
+    if(has("import")){const typed=[...PAGE().querySelectorAll("[data-secmap]")].some(i=>i.value.trim()!==R.file.preview.sections[+i.dataset.secmap].section);if(typed){toast("Update the preview first. You changed a section.");return;}
+      b.disabled=true;b.textContent="Importing…";const r=await CLS.post("/class/roster/import",{text:R.file.text,map:R.file.map,stamp:R.file.preview.stamp});if(!r){await preview(R.file.map);return;}
+      keep(r.class);R.file=null;const g=r.groups;toast(`Roster saved: ${many(r.total,"student")}.${g.placed?` ${g.placed} placed in a group.`:""}`);await load(true);paint("file");return;}
+    if(has("links")){if(d.links==="all"&&!confirm("Replace every open link? Links you already sent stop working."))return;b.disabled=true;await getLinks(d.links);b.disabled=false;return;}
+    if(has("revoke")){if(confirm("Cancel every open link? Students who have not signed up will need a new one."))act(CLS.post("/class/roster/links/revoke"),"Links canceled");return;}
+    if(has("match")){const s=PAGE().querySelector(`[data-matchto="${CSS.escape(d.match)}"]`).value;if(!s){toast("Choose the student first.");return;}const who=R.roster.waiting.find(w=>w.login===s),acc=R.roster.unmatched.find(u=>u.id===d.match);if(!confirm(`Match the account ${acc.email} to ${who.name} (${s})? The account takes that student's name and section. Do this only if you are sure it is theirs.`))return;act(CLS.post("/class/roster/match",{userId:d.match,login:s}),"Account matched");return;}
+    if(has("remove")){if(confirm("Remove this student from the Studio's roster? They have no account or work here."))act(CLS.post("/class/roster/remove",{login:d.remove}),"Removed");return;}
+    if(has("draw")||has("even")){if(!R.draw)R.draw=null;await even();return;}
+    if(has("nodraw")){R.draw=null;paint("draw");return;}
+    if(has("preview")){drawPreview();return;}if(has("again")){drawPreview();return;}
+    if(has("savegroups")){const P=R.draw.preview,r=await act(CLS.post("/class/groups/save",{quotas:P.quotas,seed:P.seed,stamp:P.stamp}),"Groups saved as a draft");if(r){R.draw=null;paint("draw");}return;}
+    if(has("fix")){act(CLS.post("/class/groups/fix",{fixed:d.fix==="1"}),d.fix==="1"?"Groups fixed":"Groups unlocked");return;}
+    if(has("settings")){go("classset");return;}
+    if(has("endcover")){act(CLS.post(`/class/groups/${d.endcover}/cover`,{end:true}),"Cover ended");return;}
+    if(has("cover")){const f=b.closest("details"),v=k=>f.querySelector(`[data-cov${k}]`).value;act(CLS.post(`/class/groups/${d.cover}/cover`,{taId:v("ta"),from:v("from"),until:v("until")}),"Cover saved");return;}
+    if(has("members")){if(R.open&&R.open.id===d.members)R.open=null;else R.open=await CLS.get("/class/groups/"+d.members);paint("mem-"+d.members);return;}
+    if(has("trainsave")){const date=PAGE().querySelector(`[data-train="${CSS.escape(d.trainsave)}"]`).value;act(CLS.post(`/class/staff/${d.trainsave}/training`,{date:date||null}),date?"Training date saved":"Training date removed");return;}
+    if(has("logload")){await loadLog();paint("ll");return;}
+    if(has("logmore")){await loadLog(true);paint("lm");}}
+  async function onChange(e){const t=e.target,d=t.dataset;
+    if("file" in d){const f=t.files[0];if(!f)return;const text=await f.text();
+      if(d.file==="roster"){const slim=keepColumns(text,rosterCols);if(!slim||!/section/i.test(slim.split("\n",1)[0])){toast("This does not look like a Canvas gradebook export.");t.value="";return;}R.file={name:f.name,text:slim};preview();}
+      else{const slim=keepColumns(text,comfortCols);if(!/comfort/i.test(slim.split("\n",1)[0])){toast('No column has "comfort" in its heading.');t.value="";return;}const r=await CLS.post("/class/roster/comfort",{text:slim});if(r){toast(`${many(r.set,"comfort level")} saved.${r.unknown?` ${r.unknown} not on the roster.`:""}${r.missing?` ${r.missing} still missing.`:""}`);R.groups=null;if(R.draw)R.draw.preview=null;load();}}
+      return;}
+    if("require" in d){const r=await CLS.post("/class/roster/require",{on:t.checked});if(r){keep(r.class);R.roster.rosterOnly=t.checked;toast(t.checked?"Only students on the roster can sign up":"The class code works again");}else t.checked=!t.checked;return;}
+    if("owner" in d){const g=R.groups.groups.find(x=>x.id===d.owner),name=t.selectedOptions[0].textContent;if(t.value&&confirm(`Give ${g.name} to ${name}? ${many(g.n,"student")} move in one step.`)){const r=await CLS.post(`/class/groups/${d.owner}/owner`,{taId:t.value});if(r)toast(`${name} has ${g.name} now`);}R.groups=null;load();return;}
+    if("move" in d){if(!t.value)return;const r=await CLS.post("/class/groups/move",{login:d.move,groupId:t.value});if(r){toast("Student moved");const id=R.open.id;R.groups=await CLS.get("/class/groups")||{failed:true};R.open=await CLS.get("/class/groups/"+id);paint("mem-"+id);}return;}
+    if("logstaff" in d){R.staff=t.value;await loadLog();paint("ls");return;}
+    if("logref" in d){R.refused=t.checked;await loadLog();paint("lr");}}
+  function onInput(e){const t=e.target;
+    if("find" in t.dataset){R.find=t.value;paint("find");return;}
+    if("q" in t.dataset){const [s,ta]=t.dataset.q.split("|");(R.draw.quotas[s]=R.draw.quotas[s]||{})[ta]=t.value===""?0:Number(t.value);R.draw.preview=null;const el=PAGE().querySelector(`[data-sum="${CSS.escape(s)}"]`);if(el)el.innerHTML=sumText(R.groups,s);const p=PAGE().querySelector("[data-savegroups]");if(p)p.closest(".panel").remove();}}
+  addView({id:"groups",title:"Roster and groups",icon:"cohort",roles:["faculty"],before:"cohort",
+    html:()=>`<div class="page"><h2>Roster and groups</h2><p class="soft lede">Who is in the class, who their TA is, and who opened what.</p><div id="rg" style="display:flex;flex-direction:column;gap:18px;min-width:0">${body()}</div></div>`,
+    bind:()=>{const el=PAGE();el.addEventListener("click",onClick);el.addEventListener("change",onChange);el.addEventListener("input",onInput);load();}});
+})();
+
+/* TA: which group is theirs, on the pages they already use. */
+(function(){
+  if(!window.CLS||CLS.role!=="ta")return;
+  const html=()=>{const S=SRV.snapshot||{};if(!CLS.features.groups)return "";const G=S.groups||[];
+    return `<section class="card" aria-label="Your group"><h3>Your group</h3>${G.length?G.map(g=>`<p><b>${esc(g.name)}</b>: ${g.n} student${g.n===1?"":"s"}${g.joined<g.n?`, ${g.n-g.joined} without an account yet`:""}.${g.via==="cover"?` You cover this group until ${esc(new Date(g.until+"T12:00:00").toLocaleDateString([],{month:"short",day:"numeric"}))}.`:""}</p>`).join(""):"<p>You see no students yet. Your instructor assigns a group and records your FERPA training date.</p>"}</section>`;};
+  for(const view of ["roster","tahome"])addSlot({view,role:"ta",where:"top",html});
+})();
+
 /* Class activities: votes, planted errors, contest, tournament, approver, teach the analyst.
    Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
 (function(){
@@ -6732,7 +7051,161 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
 
 /* Portfolio, study packs, Canvas files, term report.
    Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
-(function(){
+/* ---- Canvas files (faculty): setup files, weekly practice credit and imports. The rules are on the server (canvas-files.js). ---- */
+(function canvasFilesPage(){
+  if(!window.CLS||CLS.role!=="faculty")return;
+  let D=null,failed=false,busy=false;
+  /* what each card is showing: the chosen file's text and the server's answer about it */
+  const C={gb:null,miss:null,out:null,credit:null,course:"",week:0,mweek:"",oweek:0};
+  const n=(x,one,many)=>`${x} ${x===1?one:many||one+"s"}`,when=t=>t?new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+  const draw=focus=>{if(ST.view!=="canvasfiles")return;render();const f=focus&&document.querySelector(focus);if(f)f.focus();};
+  async function load(){if(busy)return;busy=true;const r=await CLS.get("/canvas-files");busy=false;failed=!r;if(r){D=r;if(!D.courses.some(c=>c.id===C.course))C.course=D.courses[0]?D.courses[0].id:"";
+    if(!C.week){const ready=D.weeks.filter(w=>w.ready);C.week=ready.length?ready[ready.length-1].week:D.firstWeek;C.oweek=C.week;}}draw();}
+  const problems=(L,name)=>L&&L.length?`<div class="panel cvprob"><p class="small"><b>${n(L.length,"thing")} to look at</b></p><ul class="small">${L.slice(0,60).map(p=>`<li>${typeof p==="string"?esc(p):`<b>${esc(p.name)}</b>: ${esc(p.why)}`}</li>`).join("")}</ul>${L.length>60?`<p class="tiny soft">And ${L.length-60} more.</p>`:""}</div>`:"";
+  const weekSel=(id,cur,any)=>`<select id="${id}">${any?`<option value="">In the file</option>`:""}${Array.from({length:14},(_,i)=>i+1).map(w=>`<option value="${w}" ${w===+cur?"selected":""}>Week ${w}</option>`).join("")}</select>`;
+  const courseSel=id=>D.courses.length>1?`<label class="small">Canvas course <select id="${id}">${D.courses.map(c=>`<option value="${esc(c.id)}" ${c.id===C.course?"selected":""}>${esc(c.label)}</option>`).join("")}</select></label>`:"";
+  const pick=(k,label)=>`<label class="small">${label} <input type="file" accept=".csv,text/csv" data-cffile="${k}"></label>`;
+  const steps=a=>`<ol class="small cfsteps">${a.map(x=>`<li>${x}</li>`).join("")}</ol>`;
+
+  function modeCard(){const cv=D.gradebook==="canvas",o=D.open;
+    return `<section class="card"><h3>Where this class hands in and grades work</h3><p><b>${cv?"Canvas":"The Studio"}</b></p>
+      ${cv?`<p class="small">Students copy or download their work from the Studio and hand it in on Canvas. Grades live only in Canvas.</p>${o?`<p class="small">${n(o,"submission")} from before the move ${o===1?"is":"are"} still open. <button class="btn sm alt" data-cfclose>Close ${o===1?"it":"them"}</button></p>`:""}<details class="small"><summary>Use the Studio instead</summary><p>Students would submit here and TAs would grade here. Grades then need a file to reach Canvas.</p><button class="btn sm alt" data-cfmode="studio">Switch to the Studio</button></details>`
+      :`<p class="small">Move the class to Canvas and students hand in there. Released grades stay readable here.</p>${o?`<p class="small"><b>${n(o,"submission")} still open.</b> Release ${o===1?"it":"them"} in the grading queue, or close ${o===1?"it":"them"}. Students then hand closed work in on Canvas.</p><div class="row"><button class="btn sm alt" data-v="queue">Open the queue</button><button class="btn sm alt" data-cfclose>Close ${o===1?"it":"all "+o}</button></div>`:`<button class="btn sm" data-cfmode="canvas">Switch to Canvas</button>`}`}</section>`;}
+  function gbCard(){const g=C.gb;
+    return `<section class="card" id="cf-gb"><h3>1. Students and columns from Canvas</h3><p class="small">The Studio needs Canvas's own IDs, so credit goes to the right student. Scores in the file are not stored.</p>
+      ${steps(["In Canvas, open <b>Grades</b>, then <b>Export</b>, then <b>Export Entire Gradebook</b>.","Choose that file here and check the numbers.","Save it. Do the same for each Canvas course, and again whenever you add a column."])}
+      ${D.courses.length?`<div class="tw"><table class="t"><tr><th>Canvas course</th><th class="n">Students</th><th>Practice columns</th><th>Uploaded</th><th aria-label="Actions"></th></tr>${D.courses.map(c=>`<tr><td>${esc(c.label)}</td><td class="n">${c.students}</td><td class="small">${c.weeks.length?(c.weeks.length===1?"Week ":"Weeks ")+c.weeks.join(", "):"None yet"}</td><td class="small">${esc(when(c.importedAt))}</td><td class="n"><button class="link small" data-cfremove="${esc(c.id)}" aria-label="Remove ${esc(c.label)}">Remove</button></td></tr>`).join("")}</table></div>`:""}
+      ${pick("gb","Gradebook file (CSV)")}
+      ${g?`<div role="status">${g.r.ok?`<p class="small"><b>${esc(g.name)}</b>: ${n(g.r.students,"student")}, sections ${esc(g.r.sections.join(", ")||"none")}, ${g.r.columns.length?`practice columns for ${g.r.columns.length===1?"week":"weeks"} ${g.r.columns.map(c=>c.week).join(", ")}`:"no practice columns yet"}.${g.r.replaces?` This replaces ${esc(g.r.replaces)}.`:""}</p>`:`<p class="small"><b>${esc(g.name)}</b> can't be used.</p>`}${problems(g.r.problems)}</div>${g.r.ok?'<button class="btn sm" data-cfsave="gb">Save students and columns</button>':""}`:""}</section>`;}
+  function setupCard(){
+    return `<section class="card" id="cf-setup"><h3>2. Setup files for Canvas</h3><p class="small">Try each file in a Canvas test course first.</p>
+      <div class="cfgrid"><div><h4>Practice columns</h4><p class="small">Adds one gradebook column for each week. Import it under Grades, Import.</p>${D.courses.length?`${courseSel("cf-ccourse")}<div class="row"><label class="small">From ${weekSel("cf-from",D.firstWeek)}</label><label class="small">to ${weekSel("cf-to",14)}</label><label class="small">Points <input type="number" id="cf-points" min="0.5" max="1000" step="0.5" value="1" style="width:80px"></label></div><button class="btn sm" data-cfcols>Download columns</button>`:'<p class="small soft">Upload a gradebook first (step 1).</p>'}</div>
+      <div><h4>Outcomes</h4><p class="small">The course's 15 competencies, each met or not met. Import it under Outcomes.</p><a class="btn sm" href="/api/c/canvas-files/setup/outcomes.csv" download>Download outcomes</a></div>
+      <div><h4>Lab rubrics</h4><p class="small">One rubric for each weekly lab, met or not met on each line. Compare it with Canvas's own template before you import.</p><a class="btn sm" href="/api/c/canvas-files/setup/rubrics.csv" download>Download rubrics</a></div>
+      <div><h4>Checklist</h4><p class="small">Same weights, scale and missing-work policy in every section. Outcomes are attached to rubrics by hand.</p><a class="btn sm alt" href="/api/c/canvas-files/setup/checklist.html" target="_blank" rel="noopener">Open the checklist<span class="sr-only"> (new tab)</span></a></div></div></section>`;}
+  function creditCard(){const p=C.credit,sent=D.sent.filter(s=>s.week===C.week&&s.course===C.course)[0];
+    return `<section class="card" id="cf-credit"><h3>3. Weekly practice credit</h3><p class="small">One file for each week and Canvas course, after the week closes. Credit is for finishing the four moves, never for right answers.</p>
+      ${!D.creditReady?'<p class="small soft">Not available yet. It needs practice that is marked on the server.</p>':!D.courses.length?'<p class="small soft">Upload a gradebook first (step 1).</p>':`<div class="row"><label class="small">Week <select id="cf-week">${D.weeks.map(w=>`<option value="${w.week}" ${w.week===C.week?"selected":""} ${w.ready?"":"disabled"}>Week ${w.week}${w.ready?"":w.week<D.firstWeek?" (before the Studio)":" (still open)"}</option>`).join("")}</select></label>${courseSel("cf-course")}<button class="btn sm" data-cfpreview ${D.weeks.some(w=>w.ready)?"":"disabled"}>Preview</button></div>
+      ${sent?`<p class="small">Last file: ${esc(when(sent.at))}, ${n(sent.count,"student")}.</p>`:""}`}
+      ${p?`<div role="status"><p><b>${esc(p.column)}</b></p><div class="stats"><div class="stat"><span>In the file</span><b>${p.students}</b></div><div class="stat"><span>Credit (${p.points})</span><b>${p.credited}</b></div><div class="stat"><span>No credit (0)</span><b>${p.zero}</b></div><div class="stat"><span>Dropped, left out</span><b>${p.dropped}</b></div></div>
+        ${p.noAccount.length?`<details class="small"><summary>${n(p.noAccount.length,"student has","students have")} no Studio account and get${p.noAccount.length===1?"s":""} 0</summary><p>${p.noAccount.map(esc).join("; ")}</p></details>`:""}
+        ${p.unlinkedAccounts.length?`<details class="small"><summary>${n(p.unlinkedAccounts.length,"Studio account is","Studio accounts are")} not linked to the roster</summary><p>${p.unlinkedAccounts.map(esc).join("; ")}</p></details>`:""}
+        ${p.notes.map(x=>`<p class="small">${esc(x)}</p>`).join("")}${problems(p.problems)}
+        ${p.changes.length?`<div class="tw"><table class="t"><caption class="small">Changed since the last file (${p.changes.length})</caption><tr><th>Student</th><th>Section</th><th class="n">Sent</th><th class="n">Now</th></tr>${p.changes.slice(0,100).map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.section)}</td><td class="n">${c.from??"–"}</td><td class="n">${c.to}</td></tr>`).join("")}</table></div>`:p.sentAt?'<p class="small">Nothing changed since the last file.</p>':""}
+        ${p.problems.length?'<p class="small">Students in the list above are not in the file. Fix them, or enter their credit in Canvas by hand.</p>':""}
+        <div class="row">${p.changes.length?`<button class="btn sm" data-cffinal="changes">Download the changes</button>`:""}<button class="btn sm ${p.changes.length?"alt":""}" data-cffinal="all">Download ${p.sentAt?"the whole week again":"the file"}</button></div><p class="tiny soft">In Canvas, open Grades, then Import. Check that only this column changes before you save.</p></div>`:""}</section>`;}
+  function importCards(){const m=C.miss,o=C.out;
+    return `<section class="card" id="cf-miss"><h3>4. Missing work from Canvas</h3><p class="small">Tells TAs which labs a student has not handed in. The file needs a login or Canvas ID column, and an assignment column or one column for each assignment. Each upload replaces the list.</p>
+      ${D.missing?`<p class="small">Now: ${n(D.missing.count,"item")}, from ${esc(when(D.missing.at))}. ${D.missing.count?'<button class="link small" data-cfclear>Nobody has missing work: clear the list</button>':""}</p>`:""}
+      <div class="row"><label class="small">Week ${weekSel("cf-mweek",C.mweek,true)}</label>${pick("miss","Missing work file (CSV)")}</div>
+      ${m?`<div role="status"><p class="small"><b>${esc(m.name)}</b>: ${n(m.r.count,"missing item")} for ${n(m.r.students,"student")}.${Object.keys(m.r.byWeek).length?" "+Object.entries(m.r.byWeek).map(([w,x])=>`Week ${w}: ${x}`).join(", ")+".":""}</p>${problems(m.r.problems)}</div>${m.r.ok?'<button class="btn sm" data-cfsave="miss">Save the list</button>':""}`:""}</section>
+    <section class="card" id="cf-out"><h3>5. Outcome results from Canvas</h3><p class="small">Save a copy every week. Canvas keeps only the latest result, so a skipped week can't be recovered.</p>
+      ${steps(["In Canvas, open <b>Grades</b>, then <b>Learning Mastery</b>, then <b>Export report</b>.","Choose the week, then the file. Upload one file for each Canvas course."])}
+      ${D.outcomes.length?`<p class="small">Saved: ${D.outcomes.map(x=>`Week ${x.week} (${n(x.students,"student")})`).join(", ")}.</p>`:""}
+      <div class="row"><label class="small">Week ${weekSel("cf-oweek",C.oweek)}</label>${pick("out","Learning Mastery file (CSV)")}</div>
+      ${o?`<div role="status"><p class="small"><b>${esc(o.name)}</b>, Week ${o.r.week}: ${n(o.r.students,"student")}, ${n(o.r.outcomes.length,"outcome")}, ${n(o.r.results,"result")}.${o.r.replaces?` Replaces ${n(o.r.replaces,"student")} saved for this week.`:""}</p>${problems(o.r.problems)}</div>${o.r.ok?'<button class="btn sm" data-cfsave="out">Save this week</button>':""}`:""}</section>`;}
+  function html(){if(!D){if(!failed)load();return `<div class="page"><h2>Canvas files</h2>${failed?'<section class="card" role="alert"><p><b>This page did not load.</b> Check your connection, then try again.</p><button class="btn sm" data-cfretry>Try again</button></section>':'<p class="soft" role="status">Loading…</p>'}</div>`;}
+    return `<div class="page cfpage"><h2>Canvas files</h2><p class="soft lede">Files that go to Canvas and come back. Nothing is sent on its own.</p>${modeCard()}${gbCard()}${setupCard()}${creditCard()}${importCards()}</div>`;}
+
+  const ROUTE={gb:"/canvas-files/gradebook",miss:"/canvas-files/missing",out:"/canvas-files/outcomes"};
+  const bodyOf=(k,text)=>k==="miss"?{text,...(C.mweek?{week:+C.mweek}:{})}:k==="out"?{text,week:+C.oweek}:{text};
+  async function check(k){const f=C[k];if(!f)return;const r=await CLS.post(ROUTE[k],bodyOf(k,f.text));C[k]=r?{...f,r}:null;draw(r&&r.ok?`[data-cfsave="${k}"]`:`[data-cffile="${k}"]`);}
+  function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);}
+  const val=id=>(document.getElementById(id)||{}).value;
+  async function onChange(e){const t=e.target,k=t.dataset.cffile;
+    if(k){const f=t.files[0];if(!f)return;if(f.size>3.5e6){toast("That file is too large. Export one Canvas course at a time.");t.value="";return;}C[k]={name:f.name,text:await f.text()};await check(k);return;}
+    if(t.id==="cf-week"||t.id==="cf-course"||t.id==="cf-ccourse"){if(t.id==="cf-week")C.week=+t.value;else C.course=t.value;C.credit=null;draw("#"+t.id);}
+    if(t.id==="cf-mweek"){C.mweek=t.value;if(C.miss)check("miss");}
+    if(t.id==="cf-oweek"){C.oweek=+t.value;if(C.out)check("out");}}
+  async function onClick(e){const g=s=>e.target.closest(s);let b;
+    if(g("[data-cfretry]")){failed=false;draw();return;}
+    if(b=g("[data-cfsave]")){const k=b.dataset.cfsave;b.disabled=true;const r=await CLS.post(ROUTE[k],{...bodyOf(k,C[k].text),apply:true});if(r&&r.saved){C[k]=null;if(k==="gb")C.credit=null;toast("Saved");await load();draw(`[data-cffile="${k}"]`);}else b.disabled=false;return;}
+    if(b=g("[data-cfremove]")){if(!confirm("Remove this Canvas course from the Studio? Its record of sent credit is removed too. Nothing changes in Canvas."))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
+    if(g("[data-cfclear]")){if(await CLS.post("/canvas-files/missing/clear")){toast("List cleared");load();}return;}
+    if(g("[data-cfcols]")){const q=new URLSearchParams({course:C.course,from:val("cf-from"),to:val("cf-to"),points:val("cf-points")});
+      const r=await fetch("/api/c/canvas-files/setup/columns.csv?"+q).catch(()=>null);if(!r||!r.ok){const j=r?await r.json().catch(()=>({})):{};toast(j.message||"The file didn't download. Try again.");return;}download("canvas-practice-columns.csv",await r.text());return;}
+    if(b=g("[data-cfpreview]")){b.disabled=true;C.credit=await CLS.post("/canvas-files/credit/preview",{week:C.week,course:C.course});draw("[data-cffinal],[data-cfpreview]");return;}
+    if(b=g("[data-cffinal]")){b.disabled=true;const r=await CLS.post("/canvas-files/credit/file",{week:C.week,course:C.course,stamp:C.credit.stamp,...(b.dataset.cffinal==="changes"?{only:"changes"}:{})});if(r){download(r.name,r.text);toast(`${r.name}: ${n(r.rows,"row")}`);C.credit=null;load();}else b.disabled=false;return;}
+    if(g("[data-cfclose]")){if(!confirm(`Close ${n(D.open,"open submission")}? No grade is released for them, and this can't be undone. Students can still read their work and hand it in on Canvas.`))return;await CLS.post("/class/submissions/close",{count:D.open});load();return;}
+    if(b=g("[data-cfmode]")){const to=b.dataset.cfmode;if(!confirm(to==="canvas"?"Switch to Canvas? Students then hand in on Canvas, and the grading pages here are hidden.":"Switch to the Studio? Students then submit here, and TAs grade here."))return;if(await CLS.post("/class/features",{gradebook:to}))location.reload();else load();}}
+  addView({id:"canvasfiles",title:"Canvas files",icon:"plan",roles:["faculty"],before:"planner",html,bind:el=>{const p=el.querySelector(".page");if(p){p.onchange=onChange;p.onclick=onClick;}}});
+  const at=STAFF_ORDER.faculty.findIndex(x=>x[0]==="planner");STAFF_ORDER.faculty.splice(at+1,0,["canvasfiles","Canvas files"]);
+})();
+
+/* Faculty: Class settings. One page for every setting in platform/backend/classroom/settings.js (a test compares
+   the two lists). Saves through POST /class/features, which checks every value again. Real classes only. */
+/* k: setting. does: what changes for students, in one sentence. note: more to know. opts or range: allowed values.
+   warn(from,to): what a change hides or takes away, or "" when it hides nothing. */
+const CLASS_SETTINGS=[
+  {title:"Where work is graded",items:[
+    {k:"gradebook",name:"Submissions and grades",does:"Decides where students hand in assignments and see their grades.",note:"Release or close open submissions before you switch to Canvas. You can close them on the Canvas files page.",
+      opts:[["studio","In the Studio","Students submit here, and TAs grade in the grading queue."],["canvas","In Canvas","Students submit in Canvas, and the Studio shows no grades."]],
+      warn:(a,b)=>b==="canvas"?"Submitting, the grading queue and grades in the Studio close. Students use Canvas for both.":""},
+    {k:"serverMarking",name:"Mark practice answers on the server",does:"The server checks practice answers, and weekly credit and progress come from that record.",
+      warn:(a,b)=>b?"Copies of prompts that students chose to share are no longer collected or shown to your teaching team.":"Progress and weekly credit that come from marked answers are no longer shown."},
+    {k:"firstWeek",name:"First week in the Studio",does:"Students do earlier weeks in Canvas and start here from this week.",range:[1,14],
+      warn:(a,b)=>b>a?`Weeks before week ${b} are treated as done in Canvas, even if students started them here.`:""}]},
+  {title:"Tutor and AI",note:"No credit depends on AI.",items:[
+    {k:"aiSource",name:"Where the tutor and AI tools get their answers",does:"Decides which AI, if any, answers students.",
+      opts:[["student","Each student's own key","Students may connect a free or paid AI account of their own. It's optional. Their messages go from their browser to that company, never through this server."],
+        ["usf","The course's own AI","One model on this server answers everyone. Personal keys are hidden."],["off","No AI","The tutor finds readings and gives hints. No AI is called."]],
+      warn:(a,b)=>a==="student"?"Students who connected their own key can't use it here any more.":"The course's own AI stops answering students."},
+    {k:"aiGrading",name:"AI first pass on submissions",does:"The course's own AI may suggest scores to your TAs, and a person still decides every score.",note:"It needs the course's own AI on this server. Students' and TAs' own keys are never used on student work."}]},
+  {title:"TA groups",note:"Turn groups on only after the roster is imported and the groups are set up. Until then, TAs would see no students.",items:[
+    {k:"groups",name:"TA groups decide who a TA can see",does:"Each student has one TA who sees their work, instead of every TA in their section.",
+      warn:(a,b)=>b?"Each TA sees only the students in their own group. A student without a group is seen by faculty only.":"TAs go back to seeing every student in their sections."},
+    {k:"contactSize",name:"Students on a TA's weekly contact list",does:"Sets how many students each TA is asked to check in with every week.",range:[5,20]}]},
+  {title:"Goals and activities",items:[
+    {k:"groupGoal",name:"Show the group's progress",does:"Students see how many people in their own TA group finished the week, without names.",warn:(a,b)=>b?"":"Students no longer see their group's progress."},
+    {k:"courseGoal",name:"Show the whole class's progress",does:"Students see one figure for how much of the class finished the week, without names.",warn:(a,b)=>b?"":"Students no longer see the class's progress."},
+    {k:"goalTarget",name:"Weekly goal",unit:"percent",does:"Sets the share of active students who need to finish the week's four steps to meet the goal.",range:[50,100]},
+    {k:"minCell",name:"Smallest group a total can describe",unit:"people",does:"Students never see a total that covers fewer people than this.",range:[10,50],warn:(a,b)=>b>a?`Totals that cover fewer than ${b} people disappear.`:""},
+    {k:"commonIdea",name:"Common idea note",does:"After \"Stretch it\", students may be told that their idea was one of the most common that week.",warn:(a,b)=>b?"":"Students no longer get the common idea note."},
+    {k:"caughtItWeek",name:"\"Caught it\" marks start in week",does:"Students can earn a mark for catching an AI mistake from this week on.",range:[1,14],warn:(a,b)=>b>a?`"Caught it" marks from before week ${b} are hidden.`:""},
+    {k:"pods",name:"Study Pods",does:"Students discuss the week in small groups in the Studio.",warn:(a,b)=>b?"":"Study Pods close, and students can't see their posts. The posts are kept, and so are points already earned."}]}];
+/* What a change takes away from people who already use it, one line each. */
+function settingWarnings(cur,change){return CLASS_SETTINGS.flatMap(g=>g.items).filter(s=>s.k in change&&s.warn&&change[s.k]!==cur[s.k]).map(s=>s.warn(cur[s.k],change[s.k])).filter(Boolean);}
+
+if(window.CLS&&CLS.role==="faculty")(function(){
+  const ITEMS=CLASS_SETTINGS.flatMap(g=>g.items),NOTE="cai-settings-saved",cur=CLS.features;
+  let draft={},busy=false,saved=false,told=false;// edits not saved yet: another part of the page may redraw this view
+  try{saved=sessionStorage.getItem(NOTE)==="1";sessionStorage.removeItem(NOTE);}catch(e){}
+  const val=s=>s.k in draft?draft[s.k]:cur[s.k];
+  const say=(s,v)=>s.opts?(s.opts.find(o=>o[0]===v)||["","Not set"])[1]:typeof v==="boolean"?(v?"On":"Off"):v===undefined?"Not set":v+(s.unit?" "+s.unit:"");
+  function field(s){const v=val(s),id="cs-"+s.k,hint=`<p class="small soft" id="${id}-d">${esc(s.does)}${s.note?" "+esc(s.note):""}</p>`,now=`<span class="pill g">Now: ${esc(say(s,cur[s.k]))}</span>`;
+    if(s.opts)return `<fieldset class="pcset csrow" aria-describedby="${id}-d"><legend><b>${esc(s.name)}</b> ${now}</legend>${hint}${s.opts.map(([o,n,d])=>`<label><input type="radio" name="${id}" value="${o}" data-cs="${s.k}" ${o===v?"checked":""}> <b>${esc(n)}</b><br><span class="small soft">${esc(d)}${o==="usf"&&!CLS.boot.aiServer?" No model is set up on this server yet, so students would see the no-AI version.":""}</span></label>`).join("")}</fieldset>`;
+    if(s.range)return `<div class="csrow"><div class="cshd"><label for="${id}"><b>${esc(s.name)}</b></label> ${now}</div>${hint}<p class="small"><input type="number" id="${id}" data-cs="${s.k}" min="${s.range[0]}" max="${s.range[1]}" step="1" value="${esc(v===undefined?"":v)}" aria-describedby="${id}-d ${id}-r"> <span id="${id}-r">${s.unit?esc(s.unit)+", ":""}${s.range[0]} to ${s.range[1]}</span></p></div>`;
+    return `<div class="csrow"><div class="cshd"><label for="${id}"><input type="checkbox" id="${id}" data-cs="${s.k}" ${v?"checked":""} aria-describedby="${id}-d"> <b>${esc(s.name)}</b></label> ${now}</div>${hint}</div>`;}
+  function html(){return `<div class="page"><h2>Class settings</h2><p class="soft lede">What this class uses, and what students see. Sections, dates and invitations are in Roster &amp; invitations.</p>
+    ${saved?'<p class="note" id="csSaved" role="status" tabindex="-1">Saved. Students get the change the next time they open the page.</p>':""}
+    <form id="csForm" novalidate>${CLASS_SETTINGS.map(g=>`<section class="card"><h3>${esc(g.title)}</h3>${g.note?`<p class="small"><b>${esc(g.note)}</b></p>`:""}${g.items.map(field).join("")}</section>`).join("")}
+    <div class="note bad" id="csErr" role="alert" tabindex="-1" hidden></div>
+    <div class="row"><button class="btn" id="csSave">Save changes</button><button type="button" class="btn alt" id="csUndo">Undo my changes</button><span class="small soft" id="csCount" aria-live="polite">${count()}</span></div></form></div>`;}
+  const changed=()=>ITEMS.filter(s=>s.k in draft&&draft[s.k]!==cur[s.k]);
+  function count(){const n=changed().length;return n?`${n} change${n===1?"":"s"} not saved`:"No changes to save";}
+  function bind(v){const err=v.querySelector("#csErr"),btn=v.querySelector("#csSave");btn.disabled=busy;
+    const fail=t=>{err.textContent=t;err.hidden=false;err.focus();};
+    // after the reload the page may be drawn more than once, so the message stays until the next edit and is focused once
+    if(saved&&!told){told=true;setTimeout(()=>{const n=$("#csSaved");if(n)n.focus();},300);}
+    v.querySelectorAll("[data-cs]").forEach(i=>{i.addEventListener(i.type==="number"?"input":"change",()=>{saved=false;const s=ITEMS.find(x=>x.k===i.dataset.cs);
+      draft[s.k]=i.type==="checkbox"?i.checked:i.type==="number"?(/^\d{1,3}$/.test(i.value.trim())?+i.value:i.value):i.value;i.removeAttribute("aria-invalid");v.querySelector("#csCount").textContent=count();});});
+    v.querySelector("#csUndo").onclick=()=>{draft={};render();const h=$("#view h2");if(h){h.tabIndex=-1;h.focus();}};
+    v.querySelector("#csForm").onsubmit=async e=>{e.preventDefault();if(busy)return;err.hidden=true;
+      const list=changed();if(!list.length)return fail("There is nothing to save yet. Change a setting first.");
+      const bad=list.find(s=>s.range&&!(Number.isInteger(draft[s.k])&&draft[s.k]>=s.range[0]&&draft[s.k]<=s.range[1]));
+      if(bad){const i=v.querySelector("#cs-"+bad.k);i.setAttribute("aria-invalid","true");err.textContent=`${bad.name}: type a whole number from ${bad.range[0]} to ${bad.range[1]}.`;err.hidden=false;i.focus();return;}
+      const body=Object.fromEntries(list.map(s=>[s.k,draft[s.k]])),warns=settingWarnings(cur,body);
+      if(warns.length&&await CLS.choose({title:"Save these changes?",body:`<ul>${warns.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>${body.groups?"<p><b>Are the roster and the groups set up?</b> If not, cancel and do that first.</p>":""}`,buttons:[["go","Save changes"],["no","Cancel"]]})!=="go")return;
+      busy=true;btn.disabled=true;let r=null,j={};
+      try{r=await fetch("/api/c/class/features",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify(body)});j=await r.json().catch(()=>({}));}catch(_){}
+      busy=false;btn.disabled=false;
+      if(r&&r.status===401){location.href="/login";return;}
+      // a refusal (submissions still open, for example) is shown in the server's own words, and the choices stay on the page
+      if(!r||!r.ok)return fail(r?`Nothing was saved. ${j.message||"Something went wrong. Try again."}`:"Nothing was saved. You seem to be offline. Try again.");
+      // menus, and which addresses the page may call, are decided when it loads
+      draft={};try{sessionStorage.setItem(NOTE,"1");}catch(_){}
+      await CLS.reload();};}
+  addView({id:"classset",title:"Class settings",icon:"info",roles:["faculty"],html,bind});
 })();
 
 render();

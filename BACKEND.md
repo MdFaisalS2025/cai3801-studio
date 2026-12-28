@@ -41,7 +41,8 @@ choose next. For deploying, see `LAUNCH.md`.
 
 **Staff access**
 - A TA with assigned sections sees and acts on those sections only (queue, student progress, reset
-  links, section changes, CSV), matching the discussion pages. A TA with no sections covers the class.
+  links, section changes, CSV), matching the discussion pages. A TA has either All sections or the ones faculty
+  ticked. None ticked means no students. TAs made before this setting existed keep the whole class.
 - The staff page cache holds only what is the same for every staff member; each person's problem
   reports are added after, so a cache hit can't show one person another's reports.
 
@@ -100,9 +101,9 @@ Tested in `platform/backend/test/resilience.test.js` (fictional people, throwawa
   your password, cancels the rest and signs out every other device.
 - Turning an account off cancels links made for it and links that person made, so a TA who leaves
   can't use reset links made earlier. Changing a TA's sections cancels the reset links they made.
-- Known gap: the token is part of the URL path, so a host that logs request paths (Cloud Run does)
-  keeps it in its request log until the link expires. Moving it to the URL fragment would need a change
-  to the sign-in page. There is also no button yet to cancel an open TA invite; it expires in 7 days.
+- The token comes after `#` in the link, which browsers never send, so it stays out of request logs.
+  Links in the older path form still open.
+- Faculty can see open TA invites on Roster & invitations and cancel one before it expires.
 
 **Racing requests**
 - Two saves of the same progress from the same revision: one is kept, the other tab is told and is
@@ -166,7 +167,7 @@ moved into the database (a revision check in the write itself) and shared rate l
 | Which database for campus-wide use? | **PostgreSQL** (Cloud SQL if USF runs it; Supabase if approved). Keep Express; add tables with constraints for accounts, enrollments, links, submissions and grade revisions. Drafts and notes can stay JSON. Firestore wouldn't fix anything that matters here. |
 | How should AI work in a real class? | One course-managed, server-side provider for the tutor and the TA first pass, with per-activity rules and budgets on the server. Keep "bring your own key" for development. Browser keys can be read by scripts on the page, and the server can't limit calls that go straight from a browser to a provider. |
 | Sign-in and Canvas? | USF sign-in (SSO) or Canvas LTI 1.3 when IT supports it: no passwords to reset, real rosters, grade passback. Until then, check the SIS Login ID column against a real Canvas import preview; it is taken from the part of the email before @. |
-| TA permissions | Confirm the rule above (sections limit a TA; no sections means the whole class) with Dr. Uddin. |
+| TA permissions | Built: faculty tick a TA's sections or All sections. No sections ticked means the TA sees no students. |
 
 ## Still open
 
@@ -176,13 +177,14 @@ moved into the database (a revision check in the write itself) and shared rate l
 - Secrets in Secret Manager rather than plain environment variables on Cloud Run.
 - A browser test of Course schedule → Week 12 → reading → lab → My activity (the API path is covered by
   `scripts/rehearse.mjs`).
-- Paging the grading queue once a class has thousands of submissions.
+- The grading queue is sent a page at a time, but the server still reads the class's submissions to build
+  each page. Move the filter into the database if a class reaches many thousands.
 
 ## Running the checks yourself
 
 ```
 node build-site.js
-node --test tests/core.test.js tests/grader.test.js tests/lessons.test.js
+node --test tests/*.test.js
 cd platform/backend && npm test
 ```
 

@@ -2,8 +2,9 @@
 
 Runs the CAI 3801 Studio for a real class, without Canvas or USF sign-in. The instructor creates
 the course, shares a class code, and each student makes their own account. Progress, prompts,
-submissions and grades are saved on the server. AI runs on each person's own free Gemini key, kept
-in their browser.
+submissions and grades are saved on the server. AI runs on each person's own key, kept in their
+browser. Gemini and Groq have free tiers. OpenAI, Claude, OpenRouter, xAI and custom endpoints also work
+(`AI-MODELS.md`).
 
 Quickest local run (Windows, from the `cai` folder): `.\start-local.ps1`. Add `-Share` for a
 temporary public link for teammates. The team test plan is in `TESTING.md`.
@@ -13,7 +14,7 @@ temporary public link for teammates. The team test plan is in `TESTING.md`.
 | Role | Gets in by | Can |
 |---|---|---|
 | Faculty | First-run setup (needs the setup code from the server log) | Everything in the class: roster, class code, TA invites, settings, grading, sign-off, review requests, CSV export, turning accounts off |
-| TA | One-time invite link from faculty (7 days) | Roster, grading queue, AI first pass, reset links for students, all class insights, CSV export |
+| TA | One-time invite link from faculty (7 days) | For the sections faculty ticked (or All sections): roster, grading queue, AI first pass, reset links for students, insights, CSV export. No sections ticked means no students |
 | Student | Class code + own email and password | Their own work only. Download their data. Ask for a human review of any released grade |
 
 Forgotten passwords: a TA or faculty member makes a reset link (48 hours, works once) on
@@ -39,7 +40,7 @@ they change.
 
 | Piece | Free option | Why it fits |
 |---|---|---|
-| AI | Each person's own **Gemini API key** from Google AI Studio (the **AI key** page in the Studio) | Calls go from the student's browser straight to Google. Each key has its own free daily quota, so 600 students get 600 quotas. The server never sees a key. |
+| AI | Each person's own key, added on the **Account** page. A free **Gemini API key** from Google AI Studio is the easiest | Calls go from the student's browser straight to the provider they picked. Each key has its own free daily quota, so 600 students get 600 quotas. The server never sees a key. |
 | Web server | **Google Cloud Run** free tier (gives an HTTPS `*.run.app` address) | Handles the class easily; the server does little now that AI runs in browsers. Needs a Google Cloud billing account on file; set `--max-instances=1` and a $1 budget alert. |
 | Database | **Turso** free plan (`CLASS_STORE=libsql`) | 5 GB, about 500 million row reads and 10 million row writes a month. The server writes two rows per batch of activity and caches the staff view for 60 seconds to stay well inside that. |
 | No-card alternative | Render free web service + Turso | No credit card, but the server sleeps after 15 idle minutes, so the first visitor waits up to a minute. |
@@ -55,10 +56,10 @@ gcloud run deploy cai3801 --source . --region us-central1 --max-instances 1 \
 (`--source .` builds with the `Dockerfile` in the `cai` folder. Step-by-step: `LAUNCH.md`.)
 
 Things to tell students, also shown on the Account page:
-- Free-tier prompts may be used by Google to improve its products, so don't paste personal data.
-- Google's own age and region rules apply to AI Studio. Anyone who can't or won't make a key still
+- Free-tier prompts may be used by the provider to improve its products, so don't paste personal data.
+- Each provider's own age and region rules apply. Anyone who can't or won't make a key still
   has everything except the AI features, and the practice tools fall back to built-in examples.
-- If a key hits its daily limit, AI pauses until midnight Pacific time.
+- If a key hits its provider's limit, AI pauses until that limit resets (midnight Pacific time for Gemini).
 
 ## Settings
 
@@ -78,7 +79,7 @@ Things to tell students, also shown on the Account page:
 ## Security choices
 
 - Passwords: scrypt (N=2^15, r=8, p=3, which OWASP rates equal to N=2^17, r=8, p=1 with a quarter of the memory) with a per-user salt; at least 10 characters. At most 4 hashes run at once.
-- AI keys stay in each person's browser (this tab only, unless they tick "remember on this device") and go only to Google. TA first passes made with a TA's key arrive as results, and the server still checks every quote.
+- AI keys stay in each person's browser (this tab only, unless they tick "remember on this device") and go only to the provider that person picked. TA first passes made with a TA's key arrive as results, and the server still checks every quote.
 - Sessions: 256-bit random tokens, stored only as SHA-256 hashes; cookie is HttpOnly, SameSite=Lax, Secure on HTTPS; 14 days.
 - CSRF: every state-changing call needs the `x-cai-csrf` header and a same-host Origin.
 - Login is rate limited (8 tries per 15 minutes per email and network); sign-ups per network too.

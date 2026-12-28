@@ -40,7 +40,7 @@ node build-site.js
 cd platform/backend
 npm test
 cd ../..
-node --test tests/core.test.js tests/grader.test.js
+node --test tests/*.test.js
 ```
 
 Everything must pass. Then try your change in the browser with `start-local.ps1` (Windows) or

@@ -13,6 +13,8 @@
 import webpush from 'web-push';
 import { newId } from './security.js';
 import { dueDay as dueOffset } from './calendar.js';
+import { settingsOf } from './settings.js';
+import { withPractice } from './credit.js';
 
 const DAY = 86400000;
 export const KINDS = ['grades', 'replies', 'announce', 'reminders', 'staff'];
@@ -114,7 +116,8 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
       for (const u of users) {
         const hour = localHour(u, now);
         if (quietNow(u, now) || hour < 9) continue;
-        const stats = await store.get('stats', u.id);
+        let stats = await store.get('stats', u.id);
+        if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', u.id));
         const left = Math.max(0, 4 - Math.min(4, (stats?.weeks?.[w] || []).length));
         if (!left) continue;
         // the student's local calendar day, compared with the due day

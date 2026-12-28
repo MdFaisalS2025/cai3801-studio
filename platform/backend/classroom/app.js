@@ -29,6 +29,7 @@ import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
 import { PART_DEFAULT, cleanParticipation, participation, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
 import { LEGACY, cleanSettings, settingsOf } from './settings.js';
 import { registerModules } from './modules.js';
+import { browserEvents, withPractice } from './credit.js';
 import { stripAIText } from './ai-text.js';
 import { AI_HOST_COOKIE, connectSrc, relayOpen, firstPassOpen } from './ai-source.js';
 
@@ -162,7 +163,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const publicClass = (c, staff) => c && ({
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, ...(c.breakStart === undefined ? {} : { breakStart: c.breakStart }), now: weekOf(c),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
-    acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
+    acts: staff ? (c.acts || {}) : studentActs(c.acts, settingsOf(c).serverMarking), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
     ...(staff ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
   });
 
@@ -466,9 +467,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // student's running summary, which is all the staff pages need. Keeps us inside free database quotas.
   api.post('/me/events', auth(), async (req, res) => {
     const ts = new Date().toISOString();
-    const list = (Array.isArray(req.body?.events) ? req.body.events.slice(0, 50) : []).map((e) => ({
+    let list = (Array.isArray(req.body?.events) ? req.body.events.slice(0, 50) : []).map((e) => ({
       verb: str(e.verb, 30), object: str(e.object, 80), week: Number.isInteger(e.week) ? e.week : null, score: typeof e.score === 'number' ? e.score : null, ts,
     })).filter((e) => e.verb && e.object);
+    // With server marking, practice counts from the saved answers (credit.js), so the browser can't report it.
+    if (settingsOf(await classOf(req.user)).serverMarking) list = browserEvents(list);
     if (!list.length) return res.json({ ok: true, n: 0 });
     // bid: the browser's id for this batch. It resends the same batch, with the same id, until it gets an
     // answer, so a batch that arrived but whose answer was lost is not counted twice.
@@ -759,6 +762,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const now = weekOf(cls);
     const P = cls.participation || PART_DEFAULT;
     const byUser = new Map(stats.map((x) => [x.userId, x]));
+    if (settingsOf(cls).serverMarking) {
+      const progress = new Map((await store.find('progress', { classId: cid })).map((x) => [x.userId, x]));
+      for (const u of users) byUser.set(u.id, withPractice(byUser.get(u.id), progress.get(u.id)));
+    }
     const students = users.filter((u) => u.role === 'student').map((u) => {
       const st = byUser.get(u.id) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
       const weeks = Array.from({ length: now }, (_, i) => Math.min(4, (st.weeks[i + 1] || []).length));
@@ -1031,7 +1038,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/me/participation', auth('student'), async (req, res) => {
     const cls = await classOf(req.user);
     const P = cls.participation || PART_DEFAULT;
-    const mine = participation(await store.get('stats', req.user.id), weekOf(cls), P);
+    let stats = await store.get('stats', req.user.id);
+    if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', req.user.id));
+    const mine = participation(stats, weekOf(cls), P);
     res.json({ ...mine, rules: P, perWeek: partMax(P) });
   });
   // Checks a lab answer without sending the expected answer to the browser.

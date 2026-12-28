@@ -310,5 +310,6 @@ export function register(api, ctx) {
     }
     return out;
   });
-  ctx.eraseHooks?.push((user) => ctx.eraseContacts(user));
+  const eraseContactList = (user) => ctx.eraseContacts(user); // the name shows in the log if it fails
+  ctx.eraseHooks?.push(eraseContactList);
 }

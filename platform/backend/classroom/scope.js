@@ -15,6 +15,7 @@
 
 import { settingsOf } from './settings.js';
 import { sha256, newId } from './security.js';
+import { courseZone } from './courseTime.js';
 
 export const LOG_WINDOW = 10 * 60_000;
 const DAY = 86400000;
@@ -46,7 +47,7 @@ export const taAll = (u, cls) => u.role === 'ta' && (u.allSections === true || (
 export const trained = (u, now, tz) => isDay(u.ferpaTrainedAt) && dayStart(u.ferpaTrainedAt, tz) <= now;
 
 export function createScope({ api, store, clock, auth, HttpError, env = {}, logger = console, withLock }) {
-  const tz = env.COURSE_TZ || 'America/New_York';
+  const tz = courseZone(env);
   const make = (o) => {
     const s = { all: false, userIds: new Set(), logins: new Set(), groupIds: [], groups: [], sections: o.all ? null : [], basis: 'none', ...o };
     /** True when this person may see that student. */

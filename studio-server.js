@@ -30,7 +30,7 @@ if(SRV)(function(){
   let textFull=false;
   function keepText(app,ai){if(signedOut)return;try{if(Object.keys(ai).length)localStorage.setItem(myText+app,JSON.stringify(ai));else localStorage.removeItem(myText+app);textFull=false;}
     catch(e){if(!textFull){textFull=true;toast("This browser can't keep your AI chats and app code. Copy anything you need before you close the page.");}}}
-  function clearText(){signedOut=true;try{for(const k of Object.keys(localStorage))if(k.startsWith(myText))localStorage.removeItem(k);}catch(e){}
+  function clearText(){signedOut=true;dispatchEvent(new Event("cai-signedout"));try{for(const k of Object.keys(localStorage))if(k.startsWith(myText))localStorage.removeItem(k);}catch(e){}
     // a key you didn't ask this browser to remember goes too
     Object.keys(PROVIDERS).forEach(p=>{try{sessionStorage.removeItem(keySlot(p));}catch(e){}});}
   SRV.state.studio=AITEXT.join("studio",SRV.state.studio||{},readText("studio"));
@@ -699,7 +699,7 @@ if(SRV)(function(){
     d.addEventListener("cancel",e=>{e.preventDefault();fin(null);});d.addEventListener("close",()=>fin(null));d.showModal();d.querySelector("[data-choose]").focus();});}
   Object.assign(window.CLS,{choose,reload:async()=>{await push();location.reload();}});
   /* ---- signing out clears AI text from this browser, so a student who has some is asked first ---- */
-  function aiTextHere(){if(ROLE!=="student")return false;if(Object.keys(AITEXT.count("studio",payload())).length)return true;try{return Object.keys(localStorage).some(k=>k.startsWith(myText));}catch(e){return false;}}
+  function aiTextHere(){if(ROLE!=="student")return false;if(Object.keys(AITEXT.count("studio",payload())).length)return true;try{return Object.keys(localStorage).some(k=>k.startsWith(myText)&&!k.startsWith(myText+"move:"));}catch(e){return false;}}
   async function askSignOut(){return await choose({title:"Sign out?",body:"<p>Signing out clears what you typed to an AI, its answers and your App Builder code from this browser. The course has no copy of them.</p><p>The date, tool, week and score of each use stay with your progress, so you can still make an AI-use log later, without the words.</p>",
     buttons:[["log","Download my AI-use log"],["go","Sign out without it"],["no","Cancel"]],
     stay:async(k,d)=>{if(k!=="log")return false;const m=d.querySelector("[data-choosemsg]"),b=d.querySelector('[data-choose="go"]');

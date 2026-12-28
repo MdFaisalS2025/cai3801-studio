@@ -48,7 +48,6 @@ function lsMinutes(w){const n=lsItems(w).reduce((a,it)=>a+(LLONG.includes(it.k)?
 
 /* The course story: each week's assignment is a brief from the VP of Sales at Superstore, the fictional retailer
    in the course dataset. */
-const MISSION_FROM={name:"Dana Reyes",role:"VP of Sales, Superstore",note:"Superstore is the fictional retailer in the course dataset."};
 if(typeof ACT_DEFAULT!=="undefined")Object.entries(MISSIONS).forEach(([w,m])=>{const k=+w===12?"w12-lab":`w${w}-build`;const cur=ACT_DEFAULT[k]||(ACT_DEFAULT[k]={});if(!cur.task)cur.task=m.task;if(m.steps&&!cur.steps)cur.steps=m.steps;});
 
 /* Course prompt templates: good examples the student can open, study, copy or reuse. */
@@ -344,11 +343,6 @@ document.addEventListener("input",e=>{const pf=e.target.closest&&e.target.closes
 {const _ma=vMyActivity;vMyActivity=function(){const n=lsReviewKeys(null).length,saved=libMine().length;
   const card=`<section class="card"><h3>Practice and prompts</h3><p class="small">${n?`<b>${n} missed item${n>1?"s":""}</b> waiting for review. Getting them right later is how they stick.`:"Nothing waiting for review."} ${saved?`${saved} prompt${saved>1?"s":""} in your library.`:""}</p><div class="row">${n?`<button class="btn sm" data-v="review">Review what you missed</button>`:""}<button class="btn sm alt" data-v="library">Open the Prompt library</button></div></section>`;
   return swap(_ma(),'<section class="card"><h3>All weeks</h3>',m=>card+m);};}
-
-/* The week page opens with this week's brief: the story that ties the four steps together. */
-function missionHTML(w){const m=MISSIONS[w];if(!m)return "";
-  return `<section class="mission" aria-label="This week's brief"><div class="mhead"><span class="mfrom"><b>${esc(MISSION_FROM.name)}</b> · ${esc(MISSION_FROM.role)}</span><span class="mcase">Case file ${w} of 14</span></div>
-   <p class="mmsg">“${esc(m.msg)}”</p><p class="small"><b>Your job this week:</b> ${esc(m.task)} Read, practice, then do it in Apply.</p><p class="tiny soft">${esc(MISSION_FROM.note)}</p></section>`;}
 
 /* the demo: move saved practice answers once (the class does this in studio-server.js, after its state loads) */
 if(!window.CAI_BOOT&&lsMigrate(ST,[]))save();

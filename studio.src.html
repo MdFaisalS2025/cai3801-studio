@@ -90,8 +90,6 @@ dialog{margin:auto}#chooseB p,#chooseB ul{margin-bottom:10px}#chooseB ul{padding
 @media (max-width:480px){.bar{gap:8px;padding:0 12px}.bar h1{white-space:nowrap;font-size:18px}.bar .end{gap:6px}.bar .end .pill,.bar .end .btn{white-space:nowrap;font-size:13px}.bar .end .lvl{display:none}.bar .end .pill.g:last-child{display:none}}
 /* a long page title gives way so the bell and XP stay on screen on a phone */
 @media (max-width:480px){.bar h1{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.bar .end{flex:none}}
-.mission{border:1.5px solid var(--usf);border-left-width:6px;border-radius:12px;padding:14px 16px;background:color-mix(in srgb,var(--lime) 14%,var(--sheet));display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
-.mhead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}.mcase{font-weight:700;color:var(--link)}.mmsg{margin:0;font-size:16px;line-height:1.5;font-style:italic}
 .dotsays{display:flex;gap:10px;align-items:flex-start;border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px}.dotsays.reply{border-style:solid;border-color:var(--usf)}
 .dotav svg{width:42px;height:42px}.dotsays p{margin:0;line-height:1.9}.dotsays button{border:1.5px solid var(--field);border-radius:6px;padding:2px 6px;background:var(--sheet);cursor:pointer;font:inherit;text-align:left;line-height:1.5}
 .dotsays button:hover{border-color:var(--usf)}.dotsays .wrongline{text-decoration:line-through;text-decoration-color:var(--loss);background:color-mix(in srgb,var(--loss) 8%,transparent)}
@@ -336,8 +334,6 @@ pre.code{max-height:320px;overflow:auto;font-size:13px;background:var(--paper);b
 .vchip{cursor:pointer;background:var(--sheet)}.vchip.on{border-color:var(--usf);color:var(--link);font-weight:700}
 @media (max-width:640px){.pbar{grid-template-columns:84px minmax(0,1fr) 40px 34px}.bframe{height:300px}}
 .tour{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.tour li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.tour li:first-child{border-top:0}
-.fbk{background:var(--gold);color:var(--usf-dd);border-color:var(--gold)}
-@media (max-width:640px){.fbk{padding:5px 9px;font-size:13px}}
 .start{display:flex;flex-direction:column;gap:10px}.start ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 @media (max-width:640px){.panel.inl{padding:14px}.readback .tiny{display:none}}
 #deskSlot{min-height:70vh}
@@ -483,7 +479,6 @@ h1,h2,h3,h4{font-variation-settings:"opsz" 48;letter-spacing:-.01em}
 .btn.sm{border-radius:10px;box-shadow:0 2px 0 var(--edge)}
 .btn.sm:active:not(:disabled){transform:translateY(2px)}
 .btn:disabled{box-shadow:none}
-.btn.fbk{background:var(--lime);color:#1d2100}
 .chip{border-width:1.5px}
 .tabs button{border:1.5px solid var(--field);font-weight:600}
 .tabs button[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
@@ -1579,10 +1574,8 @@ function finishActivity({id,txt,evidence,aiuse,missing}){
 }
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-close]");if(t){t.closest("dialog").close();return;}
-  const a=e.target.closest("[data-act]");if(a){const k=a.dataset.act;if(k==="about"){$("#aboutDlg").showModal();return;}if(k==="tour"){$("#tourList").innerHTML=tourHTML();$("#tourFb").textContent=CMT?" To comment on a page, use Leave feedback at the top. After posting, click the speech-bubble icon at the top right to leave comment mode.":"";$("#tourDlg").showModal();return;}
+  const a=e.target.closest("[data-act]");if(a){const k=a.dataset.act;if(k==="about"){$("#aboutDlg").showModal();return;}if(k==="tour"){$("#tourList").innerHTML=tourHTML();$("#tourFb").textContent=CMT?" To comment on a page, close this and select the speech-bubble icon at the top right. Select it again to stop commenting.":"";$("#tourDlg").showModal();return;}
     if(k==="reset"){confirmDialog({title:"Reset the demo?",body:"Your progress in this browser goes back to the start.",ok:"Reset the demo"}).then(y=>{if(!y)return;try{localStorage.removeItem(SK);}catch(_){}location.reload();});return;}
-    if(k==="feedback"){const el=(!$("#view").classList.contains("hidden")&&$("#view h2"))||$("#bar h1");if(!CMT){toast("Feedback is available on the shared claude.ai page.");return;}
-      CMT.openComposer({element:el}).then(r=>{if(!r||!r.opened)toast("Click the page once, then try again.");else toast("Type your comment and post it. Then click the speech-bubble icon at the top right to use the page again.");}).catch(e=>{toast(e&&e.code==="forbidden"?"Your access can't comment. Ask for Commenter access.":"Comments aren't available here. Use the claude.ai comment button.");});return;}
     if(k==="hidestart"){ST.seenStart=true;save();render();return;}if(k==="switch"){ST.persona=null;save();render();return;}}
   const p=e.target.closest("[data-persona]");if(p){ST.persona=p.dataset.persona;ST.view=PERSONAS[ST.persona].nav[0][0];if(ST.view==="home")ST.view="home";save();render();window.scrollTo(0,0);return;}
   const v=e.target.closest("[data-v]");if(v){if(v.dataset.v==="tutor"){openReading(null);document.body.classList.remove("navopen");return;}if(v.dataset.v==="week"){go("week",{week:NOW});return;}go(v.dataset.v);return;}
@@ -1614,7 +1607,7 @@ Give ONE short, friendly tip (max 2 sentences) that would make it more specific 
   const sv=e.target.closest("[data-savetxt]");if(sv){const draft=readActivityDraft(sv.dataset.savetxt);if(draft)finishActivity(draft);return;}
   const ty=e.target.closest("[data-try]");if(ty){const x=JSON.parse(ty.dataset.try);if(x.ptask)(ST.prompt=ST.prompt||{}).cur=x.ptask;if(x.tr)(ST.trainer=ST.trainer||{}).cur=x.tr;if(x.bp)(ST.build=ST.build||{}).cur=x.bp;go(x.v);return;}
   const ff=e.target.closest("[data-ff]");if(ff){ST.ffilter=ff.dataset.ff;save();render();return;}
-  if(reviewClick(e)||verifyClick(e))return;
+  if(verifyClick(e))return;
   const pt=e.target.closest("[data-ptask]");if(pt){(ST.prompt=ST.prompt||{}).cur=pt.dataset.ptask;save();render();return;}
   const tr=e.target.closest("[data-tr]");if(tr){(ST.trainer=ST.trainer||{}).cur=tr.dataset.tr;save();render();return;}
   const s=e.target.closest("[data-sel]");if(s){ST.sel=s.dataset.sel;save();render();return;}

@@ -192,3 +192,23 @@ test("field, right and wrong borders stand out in light and dark", () => {
   assert.ok(!/border(-color)?:[^;}]*#b3261e/.test(css), "one fixed red can't work on both backgrounds");
   for (const s of [/\.right::after\{content:"✓ [A-Z]/, /\.wrong::after\{content:"✗ [A-Z]/]) assert.match(css, s);
 });
+
+test("the Prompt Lab accepts the real Technology margin and its example keeps the mistake to catch", async () => {
+  const p = open({ persona: "student" });
+  const [data, ok, bad] = JSON.parse(p.run(`(()=>{const t=PROMPT_TASKS.find(x=>x.id==="caption");return JSON.stringify([t.data,checkNumbers("17.4%",t.allowed)[0].ok,checkNumbers(t.example,t.allowed).filter(n=>!n.ok).map(n=>n.raw)]);})()`));
+  const [sales, profit] = /Technology[^$]*\$([\d,]+), profit \$([\d,]+)/.exec(data).slice(1).map((v) => +v.replace(/,/g, ""));
+  assert.equal((100 * profit / sales).toFixed(1), "17.4"); assert.equal(ok, true); assert.deepEqual([...bad], ["21%"]);
+});
+
+test("the reviewer tour only names buttons the page has", async () => {
+  const p = open({ persona: "student" }); await p.settle(); p.run("CMT={}");
+  p.click('[data-act="tour"]'); assert.ok(!/Leave feedback/.test(p.doc.getElementById("tourDlg").textContent));
+});
+
+test("a Canvas class keeps every text patch with released and waiting work", async () => {
+  const b = inMode("student", "canvas"); b.grades = [{ key: "w3-build", week: 3, status: "released", releasedAt: "2027-02-10T12:00:00Z", scores: { c1: 4, c2: 4, c3: 4 }, comment: "Clear.", rubric: [] }, { key: "w5-build", week: 5, status: "pending" }];
+  const p = open({ boot: b, api: queueApi([]) }); await p.settle();
+  for (const v of ["home", "grades", "help", "myactivity"]) { p.run(`go("${v}",{})`); await p.settle(); }
+  p.run('go("week",{week:6,opened:{6:"w6-build"}})'); await p.settle();
+  assert.equal(p.run('[...SWAP_MISS].join(" and ")'), "");
+});

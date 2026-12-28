@@ -2,6 +2,7 @@
 /* Inlined into studio.src.html at build time (build-studio.js). Figures come from the course dataset and the Discount Desk lab. */
 
 /* ---------- Prompt Lab ---------- */
+/* Each example answer has one mistake on purpose, for students to catch when no AI is connected: a margin of 21% (it is 17.4%), 3 of 12 months (it is 0), and 75% (the cap is 45%). */
 const PROMPT_TASKS=[
  {id:"caption",title:"Caption a chart",week:7,brief:"Write a caption a VP can act on.",
   data:"Furniture, 2014–2017: sales $741,718, profit $18,854.\nTechnology, 2014–2017: sales $836,154, profit $145,848.",
@@ -158,45 +159,6 @@ function bindRole(){const f=$("#askvp");const R=ST.role;if(!R)return;const c=$("
     R.msgs.push({who:"vp",t:a});R.found=[...new Set([...(R.found||[]),...VP_FACTS.filter(x=>x[2].test(a)&&x[2].test(q)).map(x=>x[0])])];logEvent("practiced","roleplay-vp",8);save();render();const i=$("#vpq");if(i)i.focus();};
   const b=$("#brief");if(b)b.oninput=()=>{R.brief=b.value;save();};
   const d=$("#rdone");if(d)d.onclick=()=>{if((R.brief||"").trim().length<15){toast("Write your one-line brief first");return;}R.done=true;ST.bonus=(ST.bonus||0)+30;logEvent("completed","roleplay-vp",8,{found:(R.found||[]).length});toast("+30 XP · meeting done");save();render();};}
-
-/* ---------- Quick review: spaced retrieval with confidence (Leitner boxes) ----------
-   Each earlier week's check sits in a box. A miss comes back tomorrow; a confident right answer waits longest.
-   Students rate confidence first, so they can see how well "sure" matches "right" (calibration). */
-const RV_GAP=[1,3,7,14,30],RV_CAP=3;
-function rvToday(){return Math.floor(Date.now()/86400000);}
-function rvDue(){const L=ST.leit||{},t=rvToday();
-  const past=LESSONS.filter(l=>l.w<NOW&&quizFor(l.w));
-  const miss=l=>ST.quiz["w"+l.w]&&!ST.quiz["w"+l.w].ok?0:1;
-  return past.filter(l=>!L[l.w]||L[l.w].due<=t).sort((x,y)=>miss(x)-miss(y)||((L[x.w]||{box:0}).box-(L[y.w]||{box:0}).box)||x.w-y.w);}
-function rvState(){const R=(ST.review=ST.review||{});const t=rvToday();if(!R.day||R.day.d!==t)R.day={d:t,n:0};return R;}
-function calibLine(){const C=ST.calib||[];if(C.length<2)return "";const f=c=>{const a=C.filter(x=>x.conf===c);return a.length?`${a.filter(x=>x.ok).length} of ${a.length}`:"none yet";};
-  return `<p class="tiny soft">When you felt sure, you were right ${f("sure")}. When unsure, ${f("unsure")}.</p>`;}
-function reviewCard(){if(!LESSONS.some(l=>l.w<NOW))return "";const R=rvState();const t=rvToday();let cur=R.cur&&R.cur.d===t?R.cur:null;const due=rvDue();
-  if(!cur&&(!due.length||R.day.n>=RV_CAP)){const L=ST.leit||{};const next=Object.values(L).map(x=>x.due).filter(d=>d>t).sort((a,b)=>a-b)[0];
-    return `<section class="card"><div class="hd"><h3>Quick review</h3><span class="pill g">Done for today</span></div><p class="small">${R.day.n?`You reviewed ${R.day.n} today.`:"Nothing due today."} ${next?`Next one comes back in ${next-t} day${next-t>1?"s":""}.`:""}</p>${calibLine()}</section>`;}
-  if(!cur){cur=R.cur={d:t,w:due[0].w};}
-  const l=LV(cur.w),P=quizFor(cur.w),a=cur.pick!=null;
-  const left=Math.min(RV_CAP-R.day.n,due.filter(x=>x.w!==cur.w).length+(a?0:1));
-  const head=`<div class="hd"><h3>Quick review</h3><span class="pill">Week ${cur.w}</span></div><p><b>${esc(P.q)}</b></p>`;
-  if(!cur.conf)return `<section class="card">${head}<p class="small">Before you see the options: how sure are you that you remember this?</p>
-    <div class="row"><button class="btn sm" data-rconf="sure">I'm sure</button><button class="btn sm alt" data-rconf="unsure">Not sure</button></div>
-    <p class="tiny soft">Rating first shows you which topics you only think you know. ${left>1?`${left} due today.`:""}</p></section>`;
-  const box=((ST.leit||{})[cur.w]||{box:0}).box;
-  const msg=!a?"":cur.ok?`<b class="ok">Right.</b> Back in ${RV_GAP[box]} day${RV_GAP[box]>1?"s":""}.${cur.conf==="unsure"?" It comes back sooner since you weren't sure.":""}`
-    :`<b class="bad">Not quite.</b> ${cur.conf==="sure"?"You felt sure and missed it. Confident mistakes are the ones people fix best once they see why. ":""}It comes back tomorrow.`;
-  return `<section class="card">${head}<div class="opts">${P.o.map((o,j)=>`<button data-rev="${j}" ${a?"disabled":""} class="${a?(j===P.a?"right":j===cur.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>
-   ${a?`<p class="small">${msg}</p><p class="small soft">${esc(P.w)}</p>${calibLine()}<div class="row">${left>0?`<button class="btn sm" data-rnext>Next question</button>`:`<span class="tiny soft">That's today's review.</span>`}<button class="btn sm alt" data-go='{"view":"week","week":${cur.w}}'>Open week ${cur.w}</button></div>`:`<p class="tiny soft">You said: ${cur.conf==="sure"?"sure":"not sure"}.</p>`}</section>`;}
-function reviewClick(e){const c=e.target.closest("[data-rconf]"),rv=e.target.closest("[data-rev]"),nx=e.target.closest("[data-rnext]");if(!c&&!rv&&!nx)return false;
-  const R=rvState();
-  if(c&&R.cur){R.cur.conf=c.dataset.rconf;save();render();return true;}
-  if(rv&&R.cur&&R.cur.pick==null){const w=R.cur.w,P=quizFor(w),j=+rv.dataset.rev,ok=j===P.a;
-    R.cur.pick=j;R.cur.ok=ok;R.day.n++;const L=(ST.leit=ST.leit||{});const old=(L[w]||{box:0}).box;
-    const box=!ok?0:Math.min(RV_GAP.length-1,old+(R.cur.conf==="sure"?2:1));L[w]={box,due:rvToday()+(ok?RV_GAP[box]:1)};
-    (ST.calib=ST.calib||[]).push({w,conf:R.cur.conf,ok,t:Date.now()});if(ST.calib.length>200)ST.calib.shift();
-    if(ok)ST.bonus=(ST.bonus||0)+10;logEvent("reviewed","w"+w+"-practice",w,{score:ok?1:0,conf:R.cur.conf});
-    toast(ok?"+10 XP · remembered":"Worth another look");save();render();return true;}
-  if(nx){R.cur=null;save();render();return true;}
-  return true;}
 
 /* ---------- Fact-check the AI: label each claim in an AI answer against the data ----------
    Based on "human validator" and claim-by-claim reality-check exercises (NIU 2026; Times Higher Education 2026).

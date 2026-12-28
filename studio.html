@@ -112,8 +112,6 @@ dialog{margin:auto}#chooseB p,#chooseB ul{margin-bottom:10px}#chooseB ul{padding
 @media (max-width:480px){.bar{gap:8px;padding:0 12px}.bar h1{white-space:nowrap;font-size:18px}.bar .end{gap:6px}.bar .end .pill,.bar .end .btn{white-space:nowrap;font-size:13px}.bar .end .lvl{display:none}.bar .end .pill.g:last-child{display:none}}
 /* a long page title gives way so the bell and XP stay on screen on a phone */
 @media (max-width:480px){.bar h1{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.bar .end{flex:none}}
-.mission{border:1.5px solid var(--usf);border-left-width:6px;border-radius:12px;padding:14px 16px;background:color-mix(in srgb,var(--lime) 14%,var(--sheet));display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
-.mhead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}.mcase{font-weight:700;color:var(--link)}.mmsg{margin:0;font-size:16px;line-height:1.5;font-style:italic}
 .dotsays{display:flex;gap:10px;align-items:flex-start;border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px}.dotsays.reply{border-style:solid;border-color:var(--usf)}
 .dotav svg{width:42px;height:42px}.dotsays p{margin:0;line-height:1.9}.dotsays button{border:1.5px solid var(--field);border-radius:6px;padding:2px 6px;background:var(--sheet);cursor:pointer;font:inherit;text-align:left;line-height:1.5}
 .dotsays button:hover{border-color:var(--usf)}.dotsays .wrongline{text-decoration:line-through;text-decoration-color:var(--loss);background:color-mix(in srgb,var(--loss) 8%,transparent)}
@@ -358,8 +356,6 @@ pre.code{max-height:320px;overflow:auto;font-size:13px;background:var(--paper);b
 .vchip{cursor:pointer;background:var(--sheet)}.vchip.on{border-color:var(--usf);color:var(--link);font-weight:700}
 @media (max-width:640px){.pbar{grid-template-columns:84px minmax(0,1fr) 40px 34px}.bframe{height:300px}}
 .tour{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.tour li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.tour li:first-child{border-top:0}
-.fbk{background:var(--gold);color:var(--usf-dd);border-color:var(--gold)}
-@media (max-width:640px){.fbk{padding:5px 9px;font-size:13px}}
 .start{display:flex;flex-direction:column;gap:10px}.start ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 @media (max-width:640px){.panel.inl{padding:14px}.readback .tiny{display:none}}
 #deskSlot{min-height:70vh}
@@ -505,7 +501,6 @@ h1,h2,h3,h4{font-variation-settings:"opsz" 48;letter-spacing:-.01em}
 .btn.sm{border-radius:10px;box-shadow:0 2px 0 var(--edge)}
 .btn.sm:active:not(:disabled){transform:translateY(2px)}
 .btn:disabled{box-shadow:none}
-.btn.fbk{background:var(--lime);color:#1d2100}
 .chip{border-width:1.5px}
 .tabs button{border:1.5px solid var(--field);font-weight:600}
 .tabs button[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
@@ -3139,6 +3134,7 @@ const aiReady=detectAI().then(()=>{
 /* Inlined into studio.src.html at build time (build-studio.js). Figures come from the course dataset and the Discount Desk lab. */
 
 /* ---------- Prompt Lab ---------- */
+/* Each example answer has one mistake on purpose, for students to catch when no AI is connected: a margin of 21% (it is 17.4%), 3 of 12 months (it is 0), and 75% (the cap is 45%). */
 const PROMPT_TASKS=[
  {id:"caption",title:"Caption a chart",week:7,brief:"Write a caption a VP can act on.",
   data:"Furniture, 2014–2017: sales $741,718, profit $18,854.\nTechnology, 2014–2017: sales $836,154, profit $145,848.",
@@ -3295,45 +3291,6 @@ function bindRole(){const f=$("#askvp");const R=ST.role;if(!R)return;const c=$("
     R.msgs.push({who:"vp",t:a});R.found=[...new Set([...(R.found||[]),...VP_FACTS.filter(x=>x[2].test(a)&&x[2].test(q)).map(x=>x[0])])];logEvent("practiced","roleplay-vp",8);save();render();const i=$("#vpq");if(i)i.focus();};
   const b=$("#brief");if(b)b.oninput=()=>{R.brief=b.value;save();};
   const d=$("#rdone");if(d)d.onclick=()=>{if((R.brief||"").trim().length<15){toast("Write your one-line brief first");return;}R.done=true;ST.bonus=(ST.bonus||0)+30;logEvent("completed","roleplay-vp",8,{found:(R.found||[]).length});toast("+30 XP · meeting done");save();render();};}
-
-/* ---------- Quick review: spaced retrieval with confidence (Leitner boxes) ----------
-   Each earlier week's check sits in a box. A miss comes back tomorrow; a confident right answer waits longest.
-   Students rate confidence first, so they can see how well "sure" matches "right" (calibration). */
-const RV_GAP=[1,3,7,14,30],RV_CAP=3;
-function rvToday(){return Math.floor(Date.now()/86400000);}
-function rvDue(){const L=ST.leit||{},t=rvToday();
-  const past=LESSONS.filter(l=>l.w<NOW&&quizFor(l.w));
-  const miss=l=>ST.quiz["w"+l.w]&&!ST.quiz["w"+l.w].ok?0:1;
-  return past.filter(l=>!L[l.w]||L[l.w].due<=t).sort((x,y)=>miss(x)-miss(y)||((L[x.w]||{box:0}).box-(L[y.w]||{box:0}).box)||x.w-y.w);}
-function rvState(){const R=(ST.review=ST.review||{});const t=rvToday();if(!R.day||R.day.d!==t)R.day={d:t,n:0};return R;}
-function calibLine(){const C=ST.calib||[];if(C.length<2)return "";const f=c=>{const a=C.filter(x=>x.conf===c);return a.length?`${a.filter(x=>x.ok).length} of ${a.length}`:"none yet";};
-  return `<p class="tiny soft">When you felt sure, you were right ${f("sure")}. When unsure, ${f("unsure")}.</p>`;}
-function reviewCard(){if(!LESSONS.some(l=>l.w<NOW))return "";const R=rvState();const t=rvToday();let cur=R.cur&&R.cur.d===t?R.cur:null;const due=rvDue();
-  if(!cur&&(!due.length||R.day.n>=RV_CAP)){const L=ST.leit||{};const next=Object.values(L).map(x=>x.due).filter(d=>d>t).sort((a,b)=>a-b)[0];
-    return `<section class="card"><div class="hd"><h3>Quick review</h3><span class="pill g">Done for today</span></div><p class="small">${R.day.n?`You reviewed ${R.day.n} today.`:"Nothing due today."} ${next?`Next one comes back in ${next-t} day${next-t>1?"s":""}.`:""}</p>${calibLine()}</section>`;}
-  if(!cur){cur=R.cur={d:t,w:due[0].w};}
-  const l=LV(cur.w),P=quizFor(cur.w),a=cur.pick!=null;
-  const left=Math.min(RV_CAP-R.day.n,due.filter(x=>x.w!==cur.w).length+(a?0:1));
-  const head=`<div class="hd"><h3>Quick review</h3><span class="pill">Week ${cur.w}</span></div><p><b>${esc(P.q)}</b></p>`;
-  if(!cur.conf)return `<section class="card">${head}<p class="small">Before you see the options: how sure are you that you remember this?</p>
-    <div class="row"><button class="btn sm" data-rconf="sure">I'm sure</button><button class="btn sm alt" data-rconf="unsure">Not sure</button></div>
-    <p class="tiny soft">Rating first shows you which topics you only think you know. ${left>1?`${left} due today.`:""}</p></section>`;
-  const box=((ST.leit||{})[cur.w]||{box:0}).box;
-  const msg=!a?"":cur.ok?`<b class="ok">Right.</b> Back in ${RV_GAP[box]} day${RV_GAP[box]>1?"s":""}.${cur.conf==="unsure"?" It comes back sooner since you weren't sure.":""}`
-    :`<b class="bad">Not quite.</b> ${cur.conf==="sure"?"You felt sure and missed it. Confident mistakes are the ones people fix best once they see why. ":""}It comes back tomorrow.`;
-  return `<section class="card">${head}<div class="opts">${P.o.map((o,j)=>`<button data-rev="${j}" ${a?"disabled":""} class="${a?(j===P.a?"right":j===cur.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>
-   ${a?`<p class="small">${msg}</p><p class="small soft">${esc(P.w)}</p>${calibLine()}<div class="row">${left>0?`<button class="btn sm" data-rnext>Next question</button>`:`<span class="tiny soft">That's today's review.</span>`}<button class="btn sm alt" data-go='{"view":"week","week":${cur.w}}'>Open week ${cur.w}</button></div>`:`<p class="tiny soft">You said: ${cur.conf==="sure"?"sure":"not sure"}.</p>`}</section>`;}
-function reviewClick(e){const c=e.target.closest("[data-rconf]"),rv=e.target.closest("[data-rev]"),nx=e.target.closest("[data-rnext]");if(!c&&!rv&&!nx)return false;
-  const R=rvState();
-  if(c&&R.cur){R.cur.conf=c.dataset.rconf;save();render();return true;}
-  if(rv&&R.cur&&R.cur.pick==null){const w=R.cur.w,P=quizFor(w),j=+rv.dataset.rev,ok=j===P.a;
-    R.cur.pick=j;R.cur.ok=ok;R.day.n++;const L=(ST.leit=ST.leit||{});const old=(L[w]||{box:0}).box;
-    const box=!ok?0:Math.min(RV_GAP.length-1,old+(R.cur.conf==="sure"?2:1));L[w]={box,due:rvToday()+(ok?RV_GAP[box]:1)};
-    (ST.calib=ST.calib||[]).push({w,conf:R.cur.conf,ok,t:Date.now()});if(ST.calib.length>200)ST.calib.shift();
-    if(ok)ST.bonus=(ST.bonus||0)+10;logEvent("reviewed","w"+w+"-practice",w,{score:ok?1:0,conf:R.cur.conf});
-    toast(ok?"+10 XP · remembered":"Worth another look");save();render();return true;}
-  if(nx){R.cur=null;save();render();return true;}
-  return true;}
 
 /* ---------- Fact-check the AI: label each claim in an AI answer against the data ----------
    Based on "human validator" and claim-by-claim reality-check exercises (NIU 2026; Times Higher Education 2026).
@@ -3856,7 +3813,6 @@ function lsMinutes(w){const n=lsItems(w).reduce((a,it)=>a+(LLONG.includes(it.k)?
 
 /* The course story: each week's assignment is a brief from the VP of Sales at Superstore, the fictional retailer
    in the course dataset. */
-const MISSION_FROM={name:"Dana Reyes",role:"VP of Sales, Superstore",note:"Superstore is the fictional retailer in the course dataset."};
 if(typeof ACT_DEFAULT!=="undefined")Object.entries(MISSIONS).forEach(([w,m])=>{const k=+w===12?"w12-lab":`w${w}-build`;const cur=ACT_DEFAULT[k]||(ACT_DEFAULT[k]={});if(!cur.task)cur.task=m.task;if(m.steps&&!cur.steps)cur.steps=m.steps;});
 
 /* Course prompt templates: good examples the student can open, study, copy or reuse. */
@@ -4152,11 +4108,6 @@ document.addEventListener("input",e=>{const pf=e.target.closest&&e.target.closes
 {const _ma=vMyActivity;vMyActivity=function(){const n=lsReviewKeys(null).length,saved=libMine().length;
   const card=`<section class="card"><h3>Practice and prompts</h3><p class="small">${n?`<b>${n} missed item${n>1?"s":""}</b> waiting for review. Getting them right later is how they stick.`:"Nothing waiting for review."} ${saved?`${saved} prompt${saved>1?"s":""} in your library.`:""}</p><div class="row">${n?`<button class="btn sm" data-v="review">Review what you missed</button>`:""}<button class="btn sm alt" data-v="library">Open the Prompt library</button></div></section>`;
   return swap(_ma(),'<section class="card"><h3>All weeks</h3>',m=>card+m);};}
-
-/* The week page opens with this week's brief: the story that ties the four steps together. */
-function missionHTML(w){const m=MISSIONS[w];if(!m)return "";
-  return `<section class="mission" aria-label="This week's brief"><div class="mhead"><span class="mfrom"><b>${esc(MISSION_FROM.name)}</b> · ${esc(MISSION_FROM.role)}</span><span class="mcase">Case file ${w} of 14</span></div>
-   <p class="mmsg">“${esc(m.msg)}”</p><p class="small"><b>Your job this week:</b> ${esc(m.task)} Read, practice, then do it in Apply.</p><p class="tiny soft">${esc(MISSION_FROM.note)}</p></section>`;}
 
 /* the demo: move saved practice answers once (the class does this in studio-server.js, after its state loads) */
 if(!window.CAI_BOOT&&lsMigrate(ST,[]))save();
@@ -5089,10 +5040,8 @@ function finishActivity({id,txt,evidence,aiuse,missing}){
 }
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-close]");if(t){t.closest("dialog").close();return;}
-  const a=e.target.closest("[data-act]");if(a){const k=a.dataset.act;if(k==="about"){$("#aboutDlg").showModal();return;}if(k==="tour"){$("#tourList").innerHTML=tourHTML();$("#tourFb").textContent=CMT?" To comment on a page, use Leave feedback at the top. After posting, click the speech-bubble icon at the top right to leave comment mode.":"";$("#tourDlg").showModal();return;}
+  const a=e.target.closest("[data-act]");if(a){const k=a.dataset.act;if(k==="about"){$("#aboutDlg").showModal();return;}if(k==="tour"){$("#tourList").innerHTML=tourHTML();$("#tourFb").textContent=CMT?" To comment on a page, close this and select the speech-bubble icon at the top right. Select it again to stop commenting.":"";$("#tourDlg").showModal();return;}
     if(k==="reset"){confirmDialog({title:"Reset the demo?",body:"Your progress in this browser goes back to the start.",ok:"Reset the demo"}).then(y=>{if(!y)return;try{localStorage.removeItem(SK);}catch(_){}location.reload();});return;}
-    if(k==="feedback"){const el=(!$("#view").classList.contains("hidden")&&$("#view h2"))||$("#bar h1");if(!CMT){toast("Feedback is available on the shared claude.ai page.");return;}
-      CMT.openComposer({element:el}).then(r=>{if(!r||!r.opened)toast("Click the page once, then try again.");else toast("Type your comment and post it. Then click the speech-bubble icon at the top right to use the page again.");}).catch(e=>{toast(e&&e.code==="forbidden"?"Your access can't comment. Ask for Commenter access.":"Comments aren't available here. Use the claude.ai comment button.");});return;}
     if(k==="hidestart"){ST.seenStart=true;save();render();return;}if(k==="switch"){ST.persona=null;save();render();return;}}
   const p=e.target.closest("[data-persona]");if(p){ST.persona=p.dataset.persona;ST.view=PERSONAS[ST.persona].nav[0][0];if(ST.view==="home")ST.view="home";save();render();window.scrollTo(0,0);return;}
   const v=e.target.closest("[data-v]");if(v){if(v.dataset.v==="tutor"){openReading(null);document.body.classList.remove("navopen");return;}if(v.dataset.v==="week"){go("week",{week:NOW});return;}go(v.dataset.v);return;}
@@ -5124,7 +5073,7 @@ Give ONE short, friendly tip (max 2 sentences) that would make it more specific 
   const sv=e.target.closest("[data-savetxt]");if(sv){const draft=readActivityDraft(sv.dataset.savetxt);if(draft)finishActivity(draft);return;}
   const ty=e.target.closest("[data-try]");if(ty){const x=JSON.parse(ty.dataset.try);if(x.ptask)(ST.prompt=ST.prompt||{}).cur=x.ptask;if(x.tr)(ST.trainer=ST.trainer||{}).cur=x.tr;if(x.bp)(ST.build=ST.build||{}).cur=x.bp;go(x.v);return;}
   const ff=e.target.closest("[data-ff]");if(ff){ST.ffilter=ff.dataset.ff;save();render();return;}
-  if(reviewClick(e)||verifyClick(e))return;
+  if(verifyClick(e))return;
   const pt=e.target.closest("[data-ptask]");if(pt){(ST.prompt=ST.prompt||{}).cur=pt.dataset.ptask;save();render();return;}
   const tr=e.target.closest("[data-tr]");if(tr){(ST.trainer=ST.trainer||{}).cur=tr.dataset.tr;save();render();return;}
   const s=e.target.closest("[data-sel]");if(s){ST.sel=s.dataset.sel;save();render();return;}
@@ -6075,37 +6024,40 @@ if(window.CLS&&CLS.features.gradebook==="canvas")(function(){
   PERSONAS[CLS.role].nav=PERSONAS[CLS.role].nav.filter(n=>!["queue","calib"].includes(n[0])&&(n[0]!=="grades"||oldGrades)).map(n=>n[0]==="grades"?["grades","Earlier grades",n[2]]:n);
   for(const r of Object.keys(STAFF_ORDER))STAFF_ORDER[r]=STAFF_ORDER[r].filter(([v])=>!["queue","signoff","calib"].includes(v));
   TITLES.grades="Earlier grades";
-  const _side=sideNav;sideNav=function(){return _side().replace(/<button class="nv[^"]*" data-v="grades"[\s\S]*?<\/button>/,m=>oldGrades?m.replace(/Grades &(amp;)? feedback/,"Earlier grades"):"");};
+  const _side=sideNav;sideNav=function(){return (student?swap:(h=>h))(_side(),/<button class="nv[^"]*" data-v="grades"[\s\S]*?<\/button>/,m=>oldGrades?m.replace(/Grades &(amp;)? feedback/,"Earlier grades"):"");};
   const elsewhere=(h,p)=>()=>`<div class="page"><h2>${h}</h2><section class="card"><p>${p}</p>${CLS.role==="faculty"?'<button class="btn sm" data-v="canvasfiles">Canvas files</button>':""}</section></div>`;
   if(!student){vQueue=elsewhere("Grading is in Canvas","This class hands in and grades work in Canvas. Open SpeedGrader there to grade.");vCalib=elsewhere("Grading is in Canvas","This class grades in Canvas. Compare how you mark there, with the same two sample labs.");}
   const _grades=vGrades;vGrades=function(){const all=SRV.grades||[],rel=released(),left=all.filter(g=>g.status!=="released");
     const note=`<div class="note">Your grades are in Canvas now.${rel.length?" These are from before the class moved. For a second look, ask your instructor in Canvas.":""}</div>`;
     if(!rel.length)return `<div class="page"><h2>Grades are in Canvas</h2>${note}</div>`;
     SRV.grades=rel;let h;try{h=_grades();}finally{SRV.grades=all;}
-    return h.replace(/<h2>[^<]*<\/h2>/,"<h2>Earlier grades</h2>").replace(/<p class="lede">[\s\S]*?<\/p>/,"").replace(/<div class="note">[\s\S]*?<\/div>/,()=>note+(left.length?`<p class="small">Not graded here, so hand it in on Canvas: ${left.map(g=>"Week "+g.week).join(", ")}.</p>`:""))
+    h=swap(h,/<h2>[^<]*<\/h2>/,"<h2>Earlier grades</h2>");h=swap(h,/<div class="note">[\s\S]*?<\/div>/,()=>note+(left.length?`<p class="small">Not graded here, so hand it in on Canvas: ${left.map(g=>"Week "+g.week).join(", ")}.</p>`:""));
+    return h.replace(/<p class="lede">[\s\S]*?<\/p>/,"")
       .replace(/<button class="link small" data-appeal2="[^"]*">[\s\S]*?<\/button>/g,"").replace(/<section class="card"><h3>Drafts<\/h3>[\s\S]*?<\/section>/,"");};
   const kinds=NOTE_KINDS.filter(k=>k[0]!=="grades"&&k[0]!=="staff");NOTE_KINDS.length=0;NOTE_KINDS.push(...kinds);
   const _cheer=NUDGES.cheer.act;NUDGES.cheer.act=c=>c.w<14?_cheer(c):{v:"skills",label:"See my skills"};
 
   /* ---- words that name the Studio's own grading ---- */
-  const card=(h,t,text)=>h.replace(new RegExp(`(<section class="card"><h3>)${t}(</h3><p class="small">)[\\s\\S]*?(</p></section>)`),(m,a,b,c)=>text?a+t+b+text+c:"");
+  const card=(h,t,text)=>swap(h,new RegExp(`(<section class="card"><h3>)${t}(</h3><p class="small">)[\\s\\S]*?(</p></section>)`),(m,a,b,c)=>text?a+t+b+text+c:"");
   CLS.wrapHelp(h=>{
-    if(student){h=card(h,"Submitting","Write your weekly work here, then choose Copy for Canvas or Download for Canvas and hand it in on Canvas. In the Discount Desk lab, check your case, download the case file and upload it to Canvas. The Studio can't see what you hand in.");h=card(h,"Grades","Your grades and feedback are in Canvas.");return h.replace("reflections, submissions, grades and the Discount Desk lab","reflections and the Discount Desk lab").replace("Schedule (all 14 weeks) and Grades &amp; feedback","and Schedule (all 14 weeks)").replace(". The Menu has This week, and Schedule",". The Menu has This week and Schedule");}
-    if(CLS.role==="ta"){h=card(h,"Your queue","");h=card(h,"Routing","");return h.replace(/(<section class="card"><h3>Students<\/h3>)/,'<section class="card"><h3>Grading</h3><p class="small">Grade in Canvas with SpeedGrader and the lab rubric. For the Week 12 lab, the case checker reads the files students upload.</p></section>$1');}
+    if(student){h=card(h,"Submitting","Write your weekly work here, then choose Copy for Canvas or Download for Canvas and hand it in on Canvas. In the Discount Desk lab, check your case, download the case file and upload it to Canvas. The Studio can't see what you hand in.");h=card(h,"Grades","Your grades and feedback are in Canvas.");h=swap(h,"reflections, submissions, grades and the Discount Desk lab","reflections and the Discount Desk lab");return swap(h,"This week, Schedule (all 14 weeks) and Grades &amp; feedback","This week and Schedule (all 14 weeks)");}
+    if(CLS.role==="ta"){h=card(h,"Your queue","");h=card(h,"Routing","");return swap(h,/(<section class="card"><h3>Students<\/h3>)/,'<section class="card"><h3>Grading</h3><p class="small">Grade in Canvas with SpeedGrader and the lab rubric. For the Week 12 lab, the case checker reads the files students upload.</p></section>$1');}
     return card(h,"Grading","Work is handed in and graded in Canvas. Canvas files has the setup files, the weekly practice credit and the imports. Set AI rules, points, tries, tutor prompt limits and the Canvas link for each activity in Course plan.");});
   const _home=vHome;vHome=function(){const late=LESSONS.filter(l=>l.w<=NOW&&l.w>=(CLS.features.firstWeek||1)).map(l=>l.acts[2]).filter(a=>!ST.done[a[0]]).slice(-4);
-    return _home().replace(/<section class="card" aria-labelledby="uxFb">[\s\S]*?<\/section>/,()=>`<section class="card" aria-labelledby="uxFb"><h3 id="uxFb">Hand in on Canvas</h3><p>Your work is handed in and graded in Canvas.</p>${late.length?`<p class="small">Not marked as handed in: ${late.map(a=>`<button class="link" data-go='{"view":"week","week":${weekOfId(a[0])}}'>Week ${weekOfId(a[0])}</button>`).join(", ")}</p>`:'<p class="small">You marked everything up to this week as handed in.</p>'}${oldGrades?'<button class="btn sm alt" data-v="grades">Earlier grades</button>':""}</section>`)
-      .replace("<b>grades</b> come from your TA","<b>grades</b> are in Canvas");};
-  const _act=vMyActivity;vMyActivity=function(){return _act().replace(/Official grades and TA feedback are in <button class="link" data-v="grades">[\s\S]*?<\/button>\./,"Your grades and feedback are in Canvas.").replace(/Draft saved, not submitted/g,"Draft saved");};
+    const h=swap(_home(),/<section class="card" aria-labelledby="uxFb">[\s\S]*?<\/section>/,()=>`<section class="card" aria-labelledby="uxFb"><h3 id="uxFb">Hand in on Canvas</h3><p>Your work is handed in and graded in Canvas.</p>${late.length?`<p class="small">Not marked as handed in: ${late.map(a=>`<button class="link" data-go='{"view":"week","week":${weekOfId(a[0])}}'>Week ${weekOfId(a[0])}</button>`).join(", ")}</p>`:'<p class="small">You marked everything up to this week as handed in.</p>'}${oldGrades?'<button class="btn sm alt" data-v="grades">Earlier grades</button>':""}</section>`);
+    return swap(h,"<b>grades</b> come from your TA","<b>grades</b> are in Canvas");};
+  const _act=vMyActivity;vMyActivity=function(){return swap(_act(),/Official grades and TA feedback are in <button class="link" data-v="grades">[\s\S]*?<\/button>\./,"Your grades and feedback are in Canvas.").replace(/Draft saved, not submitted/g,"Draft saved");};
   const _row=actRow;actRow=function(l,a,i,next){return _row(l,a,i,next).replace(/Submit your work/g,"Hand in on Canvas");};
   const _state=stepState;stepState=function(a){const id=a[0];if(!isWork(id)||isRel(id))return _state(a);if(ST.done[id])return ["sub",HANDED];
     if(a[1]==="lab"){const s=LS.labStatus();return s?["draft","Draft saved"]:["todo","Not started"];}return String((ST.reflect||{})[id]||"").trim()?["draft","Draft saved"]:["todo","Not started"];};
   const _lab=LS.labStatus;LS.labStatus=function(){if(ST.done["w12-lab"])return {txt:isRel("w12-lab")?"Graded":HANDED,ok:true};const s=_lab(),L=SRV.state.lab,n=L&&L.done?Object.keys(L.done).length:0;return s?{txt:n+" of 7 steps, draft saved",ok:false}:null;};
   /* staff home pages: no queue to open */
   if(CLS.role==="ta")taBoard=()=>`<header class="board"><div><h2>Hi Alex</h2><p style="margin-top:8px">Week ${NOW} of 14. You grade in Canvas; the Studio shows who may need help.</p><div class="row"><button class="btn" data-v="risk">Students to check on</button></div></div></header><!--/board-->`;
-  const _ta=vTaHome;vTaHome=function(){return _ta().replace(/<div class="stat"><span>Sent to faculty<\/span>[\s\S]*?<\/div>/,"");};
-  const _fac=vFacHome;vFacHome=function(){return _fac().replace(/<li><button class="btn[^"]*" data-qfocus="[^"]*">[\s\S]*?<\/button><\/li>\s*/g,"").replace("Needs you","Go to").replace('<li><button class="btn alt" data-v="roster">','<li><button class="btn alt" data-v="canvasfiles">Canvas files</button></li><li><button class="btn alt" data-v="roster">')
-    .replace(/<div class="stat"><span>Lowest AI–TA agreement[\s\S]*?<\/div>/,"").replace(/<div class="stat"><span>Waiting for you<\/span>[\s\S]*?<\/div>/,"").replace(/<button class="btn sm alt" data-v="calib">[\s\S]*?<\/button>/,"");};
+  const _ta=vTaHome;vTaHome=function(){return swap(_ta(),/<div class="stat"><span>Sent to faculty<\/span>[\s\S]*?<\/div>/,"");};
+  const _fac=vFacHome;vFacHome=function(){let h=swap(_fac(),/<li><button class="btn[^"]*" data-qfocus="[^"]*">[\s\S]*?<\/button><\/li>\s*/g,"");
+    for(const [a,b] of [["Needs you","Go to"],['<li><button class="btn alt" data-v="roster">','<li><button class="btn alt" data-v="canvasfiles">Canvas files</button></li><li><button class="btn alt" data-v="roster">'],
+      [/<div class="stat"><span>Lowest AI–TA agreement[\s\S]*?<\/div>/,""],[/<div class="stat"><span>Waiting for you<\/span>[\s\S]*?<\/div>/,""],[/<button class="btn sm alt" data-v="calib">[\s\S]*?<\/button>/,""]])h=swap(h,a,b);
+    return h;};
 
   if(!student)return;
   /* ---- the student's hand-in panel ---- */
@@ -6113,10 +6065,10 @@ if(window.CLS&&CLS.features.gradebook==="canvas")(function(){
   const openBtn=id=>linkFor(id)?`<a class="btn alt" href="${esc(linkFor(id))}" target="_blank" rel="noopener noreferrer">Open in Canvas<span class="sr-only"> (new tab)</span></a>`:"";
   function handBox(id){return `<div class="cvbox"><label><input type="checkbox" data-cvhand="${id}" ${ST.done[id]?"checked":""}> <b>I handed this in on Canvas</b></label><p class="tiny soft">This tick is for your own to-do list. The Studio can't see Canvas, and Canvas is the record of what you handed in and when.</p></div>`;}
   const _lines=skillLinesHTML;skillLinesHTML=w=>_lines(w,false); // the four rows of the rubric faculty import into Canvas
-  const _panel=actPanel;actPanel=function(l,a){const id=a[0],h=_panel(l,a);if(a[1]!=="build"||isRel(id))return h;
-    return h.replace(/<button class="btn" data-savetxt="[^"]*">Submit<\/button>/,()=>`<button class="btn" data-cvcopy="${id}">Copy for Canvas</button><button class="btn alt" data-cvdown="${id}">Download for Canvas</button>${openBtn(id)}<button class="btn alt" data-cvsave="${id}">Save draft</button>`)
-      .replace(/<p class="small" id="wfb"/,m=>`<p class="small" id="cvmsg" role="status"></p><textarea id="cvcopy" class="small" rows="6" readonly hidden aria-label="Text to copy into Canvas"></textarea>${handBox(id)}${m}`)
-      .replace("· graded on these three, 5 points each","· each one is marked met or not met in Canvas").replace("Your TA will see your answer; explain","Your answer goes in your file; explain");};
+  const _panel=actPanel;actPanel=function(l,a){const id=a[0];let h=_panel(l,a);if(a[1]!=="build"||isRel(id))return h;
+    h=swap(h,/<button class="btn" data-savetxt="[^"]*">Submit<\/button>/,()=>`<button class="btn" data-cvcopy="${id}">Copy for Canvas</button><button class="btn alt" data-cvdown="${id}">Download for Canvas</button>${openBtn(id)}<button class="btn alt" data-cvsave="${id}">Save draft</button>`);
+    h=swap(h,/<p class="small" id="wfb"/,m=>`<p class="small" id="cvmsg" role="status"></p><textarea id="cvcopy" class="small" rows="6" readonly hidden aria-label="Text to copy into Canvas"></textarea>${handBox(id)}${m}`);
+    return swap(h,"· graded on these three, 5 points each","· each one is marked met or not met in Canvas").replace("Your TA will see your answer; explain","Your answer goes in your file; explain");};
   function keep(id){const t=$("#txt"),ev=$("#gev"),ai=document.querySelector('input[name="aiuse"]:checked');if(t)ST.reflect[id]=t.value;if(ev)(ST.gev=ST.gev||{})[id]=ev.value.trim();if(ai)(ST.aiuse=ST.aiuse||{})[id]=ai.value;save();}
   function workFor(id){const d=readActivityDraft(id);if(!d)return null;keep(id);const w=weekOfId(id),a=LV(w).acts[2];
     return {week:w,title:actSet(id).title||a[2],name:me.name,section:me.section||"",date:today(),aiuse:d.aiuse,text:composeSubmission(id),lab:labRecord(w)};}

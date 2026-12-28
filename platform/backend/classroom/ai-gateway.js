@@ -46,7 +46,7 @@ export function limit(env, name, fallback, logger) {
 const size = (s) => Math.ceil(Buffer.byteLength(String(s || '')) / 3);// tokens, guessed on the high side
 
 export function register(api, ctx) {
-  const { store, env, llm, logger, clock, auth, HttpError, bad, rateLimiter, withLock, classOf, siteDir, caseCore } = ctx;
+  const { store, env, llm, logger, clock, auth, HttpError, bad, rateLimiter, withLock, classOf, staffRoute, siteDir, caseCore } = ctx;
   const L = {
     day: limit(env, 'AI_CLASS_DAILY_TOKENS', 2_000_000, logger), total: limit(env, 'AI_CLASS_TOTAL_TOKENS', null, logger),
     burst: limit(env, 'AI_BURST_PER_MINUTE', 8, logger), staffDay: limit(env, 'AI_STAFF_DAILY', 200, logger),
@@ -154,7 +154,8 @@ export function register(api, ctx) {
   /** Names in the class, for scrub(). Kept in memory for ten minutes. */
   async function classNames(cid) {
     const hit = names.get(cid); if (hit && clock() - hit.at < 600_000) return hit.list;
-    const list = (await store.find('users', { classId: cid })).map((u) => ({ name: u.name }));
+    // the roster too, for students who haven't joined yet
+    const list = [...new Set([...await store.find('users', { classId: cid }), ...await store.find('roster', { classId: cid })].map((u) => u.name))].map((name) => ({ name }));
     names.set(cid, { at: clock(), list }); return list;
   }
   let courseFile = null;
@@ -198,8 +199,8 @@ export function register(api, ctx) {
   });
 
   // Faculty: today's use, in counts. Nothing here says who asked, or what.
-  api.get('/class/ai-use', auth('faculty'), async (req, res) => {
-    const cls = await classOf(req.user), day = today(), d = await store.get('aibudget', `${cls.id}:${day}`), all = await store.get('aibudget', `${cls.id}:total`);
+  staffRoute('get', '/class/ai-use', { action: 'AI use counts', roles: ['faculty'], kind: 'class' }, async (req, res) => {
+    const cls = req.cls, day = today(), d = await store.get('aibudget', `${cls.id}:${day}`), all = await store.get('aibudget', `${cls.id}:total`);
     const label = { relay: 'Other AI requests', firstpass: 'First passes on submissions' };
     const tasks = Object.entries(d?.tasks || {}).map(([t, x]) => ({ task: TASKS[t]?.label || label[t] || 'Other', n: x.n, ok: x.ok, failed: x.failed })).sort((a, b) => b.n - a.n);
     const sum = (k) => tasks.reduce((a, x) => a + x[k], 0);

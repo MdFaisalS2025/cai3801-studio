@@ -1394,7 +1394,7 @@ Reply with only JSON: {"q":"question","options":["A","B","C","D"],"answer":0,"wh
     const order=[0,1,2,3].sort(()=>Math.random()-.5),id="q"+Date.now();QZ[id]={c,why:String(j.why||""),ans:order.indexOf(a)};
     bub.innerHTML=`<span class="tlv">Quick check · ${esc(srcName(c))}</span>${esc(clean(j.q))}<div class="qopts">${order.map((k,i)=>`<button data-qz="${id}|${i}">${esc(clean(opts[k]))}</button>`).join("")}</div>`;$("#msgs").scrollTop=1e9;
     if(c.id){ST.practice[unitOf(c.id).n]=true;save();}}
-  catch(e){if(my===runId)bub.textContent=COURSE_AI.test(e&&e.code)?e.message:"I couldn't write a good question just now. Try again.";}}
+  catch(e){if(my===runId&&COURSE_AI.test(e&&e.code)){bub.innerHTML=`<p>${esc(e.message)}</p>`+searchHTML(hits.filter(c=>!c.week).slice(0,3));}else if(my===runId)bub.textContent="I couldn't write a good question just now. Try again.";}}
 async function checkMe(q,hits,bub,my){bub.innerHTML='<span class="status">Reading your explanation</span>';
   try{const j=await askJSON(`A student explained a course idea in their own words. Compare it with the SOURCES only. Be specific and kind.
 SOURCES:\n${srcBlock(hits.slice(0,3))}
@@ -1402,7 +1402,7 @@ STUDENT EXPLANATION: """${q}"""
 Reply with only JSON: {"right":["up to 2 things they got right"],"missing":["up to 2 key ideas from the sources they left out"],"wrong":["anything that contradicts the sources, or empty"],"next":"one question to push their thinking"}`,"check",{text:q.slice(0,3000),sources:keysF(hits.slice(0,3))});
     if(my!==runId)return;const L=(k,ic,cls)=>(Array.isArray(j[k])?j[k]:[]).filter(Boolean).slice(0,3).map(x=>`<li class="${cls}">${ic} ${esc(clean(x))}</li>`).join("");
     bub.innerHTML=`<span class="tlv">Feedback on your explanation</span><ul class="cfb">${L("right","✓","ok")}${L("missing","+","add")}${L("wrong","✗","no")}</ul>${j.next?`<b>Next:</b> ${esc(clean(j.next))}`:""}<div class="srcs"><span>Compared with</span>${hits.slice(0,3).map(c=>c.id?`<button data-jump="${jump(c)}">${esc(srcName(c))}</button>`:"").join("")}</div>`;$("#msgs").scrollTop=1e9;}
-  catch(e){if(my===runId)bub.textContent=COURSE_AI.test(e&&e.code)?e.message:"I couldn't check that just now. Try again.";}}
+  catch(e){if(my===runId&&COURSE_AI.test(e&&e.code)){bub.innerHTML=`<p>${esc(e.message)}</p>`+searchHTML(hits.filter(c=>!c.week).slice(0,3));}else if(my===runId)bub.textContent="I couldn't check that just now. Try again.";}}
 function tlog(x){if(CLASSROOM)return;/* in a class, questions are not written to a shared browser */try{const k="tutorLog",a=JSON.parse(localStorage.getItem(k)||"[]");a.push(Object.assign({t:Date.now()},x));localStorage.setItem(k,JSON.stringify(a.slice(-100)));}catch(e){}}
 
 /* ui */

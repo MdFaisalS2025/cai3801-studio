@@ -221,7 +221,7 @@ export function scrub(value, who = {}, others = []) {
   const word = (w, flags) => new RegExp(`(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, flags);
   const login = String(who.email || '').split('@')[0];
   if (login.length >= 4) s = s.replace(word(esc(login), 'giu'), '[id]');
-  const full = (n) => String(n || '').trim().split(/\s+/).filter(Boolean);
+  const full = (n) => String(n || '').trim().split(/[\s,]+/).filter(Boolean);
   const mine = full(who.name);
   const whole = (p) => p.map(esc).join('[\\s,]+(?:\\p{L}\\.?\\s+)?');
   for (const p of [mine, ...others.map((o) => full(o.name))]) if (p.length > 1) for (const order of [p, [...p].reverse()]) s = s.replace(word(whole(order), 'giu'), '[name]');

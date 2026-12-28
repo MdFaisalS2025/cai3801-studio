@@ -19,7 +19,7 @@ How the Spring 2027 features fit together. Read this before you change a feature
 |---|---|
 | Class settings | `platform/backend/classroom/settings.js`. Read them with `settingsOf(cls)` |
 | Server features | One module each in `platform/backend/classroom/`, registered in `modules.js` with `register(api, ctx)` |
-| Pages for features | `studio-moves.js`, `studio-progress.js`, `studio-caseload.js`, `studio-moments.js`, `studio-evidence.js`, `studio-settings.js` (the faculty Class settings page) |
+| Pages for features | `studio-moves.js`, `studio-progress.js`, `studio-caseload.js`, `studio-moments.js`, `studio-evidence.js`, `studio-settings.js` (the faculty Class settings page). `studio-canvas.js` changes the student and staff screens when `gradebook` is `canvas` |
 | Week content | `content/weeks/NN/week.js`, `items.js`, `moves.js` (NN is 01 to 14) |
 | Competencies | `core/competencies.js` |
 | Private questions, keys and staff examples | Uploaded by faculty to the `bank` collection. Local copies go in `platform/backend/data/bank/`, which git ignores |
@@ -42,6 +42,7 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `tagroups` | id | name, ownerTaId, cover `{taId, from, until, by}` or null, rev |
 | `tamembers` | `{classId}:{sisLoginId}` | groupId, comfort 1 to 3 or null, active, userId or null, assignedAt |
 | `groupevents`, `accesslog` | id | add only |
+| `accessrepeats` | `accesslog` row id | classId, staffId, n, lastAt: repeats of the same list view within 10 minutes |
 | `answers` | `{userId}:{itemId}:{stage}:{attempt}` | v, week, comp, move, response, correct true/false/null, at, sendId. stage is `before`, `after` or `only` |
 | `progress` | `{userId}` | running summary rebuilt from `answers`: `{ items: {itemId: {...}}, weeks: {w: {judge, design, say, stretch, credited, at, startedAt}} }` |
 | `bank` | `{classId}:{itemId}` | v, kind, week, data |
@@ -54,10 +55,17 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 
 ## Shared functions other modules may rely on
 
-- `ctx.scopeFor(user)` returns `{ all, userIds: Set, logins: Set, groupIds, basis }`. `ctx.staffRoute(method, path, { action, roles }, handler)` adds a staff route that checks role, training date and scope and writes the access log. The handler gets `req.scope`. Added by `scope.js`, called from `groups.js` or earlier.
+- `ctx.scopeFor(user)` returns `{ all, userIds: Set, logins: Set, groupIds, basis, has(userId) }`. The sets are empty when `all` is true, so check with `has()`. `ctx.staffRoute(method, path, { action, roles, student, kind }, handler)` adds a staff route that checks role, training date and scope and writes the access log. The handler gets `req.scope`, and `req.needStudent(userId)` refuses a student outside it. A `:uid` or `:userId` in the path is checked by itself. A test fails on any staff route added another way. `features.groups` changes only through `POST /class/features`, which answers 409 until the groups are fixed, each has a TA and every enrolled student is in one. Added by `scope.js`, called from `groups.js` or earlier.
+- `ctx.editClass(id, fn)` is the only way to change a class record. `fn` changes the fresh record under a lock; if it throws, nothing is saved. Returns the saved record.
+- `ctx.eraseRoster(user)` is the part of deleting an account that covers `roster`, `tamembers`, `groupevents` and account links.
+- `ctx.aiRun({ user, cls, task, system, messages, json, maxTokens, allowed, read })` is the only way to call the course's model. It applies every limit and counts the call. Added by `ai-gateway.js`. New student-facing AI is a named task in `ai-tasks.js`, called on the page with `task` and `fields`.
 - `ctx.dueAt(cls, week)` returns a time in milliseconds: 11:59:59 pm in the course time zone.
 - `ctx.bankItem(classId, id)` returns a private item or null. `ctx.bankList(classId, { week, kind })` returns a list.
-- `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited.
+- `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited: `{ credited }` at least.
+- `ctx.missingWork(classId)` returns `{ at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }` from the latest missing-work file. `userId` is null for a student who has not joined. Added by `canvas-files.js`.
+- `ctx.outcomeSnapshots(classId)` returns `[{ week, at, rows }]`, one saved copy of Learning Mastery for each week. Added by `canvas-files.js`.
+- `ctx.eraseHooks` is a list. Push `async (user) => ({ collection: count })` to take one person out of records that hold many people. Every account deletion runs it.
+- `CLS.wrapHelp(fn)` on the page changes the Help text: `fn` gets the HTML and returns it.
 
 ## Week files
 

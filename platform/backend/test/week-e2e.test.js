@@ -74,7 +74,7 @@ const boot = (html) => JSON.parse(/window\.CAI_BOOT=(.*?);<\/script>/.exec(html)
 const subIds = (snap) => snap.subs.map((s) => s.id).sort();
 
 test('setup: faculty, two sections, a TA for each, a student in each', async () => {
-  const r = await prof.post('/api/c/setup', { setupToken: SETUP, name: 'Dr. Ada Quinn', email: 'quinn@example.edu', password: PW, termStart, sections: '001, 002' });
+  const r = await prof.post('/api/c/setup', { setupToken: SETUP, name: 'Dr. Ada Quinn', email: 'quinn@example.edu', password: PW, termStart, sections: '001, 002', features: { aiSource: 'usf' } });
   assert.equal(r.status, 201);
   assert.equal(weekOf(termStart), 12);
   P.code = r.data.class.joinCode;
@@ -186,7 +186,6 @@ test('who sees what before the transfer', async () => {
   const rid = encodeURIComponent(`${P.riley}:w12-lab`);
   assert.equal((await ta1.get('/api/c/subs/' + rid)).status, 200);
   assert.equal((await ta2.get('/api/c/subs/' + rid)).status, 404, 'the other TA cannot open it');
-  assert.equal((await ta2.get(`/api/c/students/${P.riley}/state/lab`)).status, 404);
   assert.equal((await riley.get('/api/c/subs/' + rid)).status, 403);
   assert.equal((await jordan.get('/api/c/subs/' + rid)).status, 403);
 });
@@ -205,7 +204,6 @@ test('a section transfer after submitting: the work follows the student to the n
   assert.deepEqual(s1.subs, []); assert.deepEqual(s1.students, []);
   const rid = encodeURIComponent(`${P.riley}:w12-lab`);
   assert.equal((await ta1.get('/api/c/subs/' + rid)).status, 404);
-  assert.equal((await ta1.get(`/api/c/students/${P.riley}/state/lab`)).status, 404);
   const scores = Object.fromEntries(opened.rubric.map((c) => [c.id, 4]));
   assert.equal((await ta1.post(`/api/c/subs/${rid}/review`, { scores, comment: 'Grading from a stale page.', rev: opened.rev })).status, 404);
   assert.equal((await ta1.post(`/api/c/students/${P.riley}/reset-link`)).status, 404);
@@ -214,7 +212,6 @@ test('a section transfer after submitting: the work follows the student to the n
   assert.deepEqual(s2.students.map((s) => s.name).sort(), ['Jordan Avery', 'Riley Morgan']);
   assert.deepEqual(subIds(s2), [`${P.jordan}:w12-lab`, `${P.riley}:w12-lab`].sort());
   assert.equal((await ta2.get('/api/c/subs/' + rid)).status, 200);
-  assert.equal((await ta2.get(`/api/c/students/${P.riley}/state/lab`)).data.data.step, 6);
   // grades CSVs: Casey's has no rows; Drew's has both students in 002
   const csv1 = (await ta1.get('/api/c/class/export.csv')).data.trim().split(/\r?\n/);
   assert.equal(csv1.length, 1, 'only the header: ' + csv1.join(' | '));

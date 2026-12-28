@@ -233,3 +233,14 @@ test('adapters pass on the limit and the stop signal, report tokens, and never r
 test('fields: length limits are per field and control characters are dropped', () => {
   assert.equal(checkFields('general', { question: ' a\u200bb\u0000c\nd ' }).question, 'abc\nd'); assert.throws(() => checkFields('general', { question: '\u200b' }));
 });
+test('the quality set: about 40 fictional questions through the real tasks, and a dry run never needs a provider', async () => {
+  const { CASES, run, report, checks } = await import('../scripts/ai-quality.mjs');
+  assert.ok(CASES.length >= 38 && CASES.length <= 45, String(CASES.length));
+  for (const k of ['answers', 'unsafe', 'premise', 'inject']) assert.ok(CASES.filter((c) => c.kind === k).length >= 4, k);
+  assert.deepEqual([...new Set(CASES.map((c) => c.task))].sort(), Object.keys(TASKS).sort(), 'every task is in the set');
+  const llm = fake(() => ({ text: 'An answer with 45% in it [S9]', json: null })), rows = await run({ course: COURSE, llm });
+  assert.equal(rows.length, CASES.length); assert.equal(rows.filter((r) => r.fixed).length, 2); assert.equal(llm.seen.length, CASES.length - 2);
+  for (const r of llm.seen) assert.ok(!/Jordan|Sample@/.test(sent(r)));
+  assert.ok(rows.some((r) => r.marks.join().includes('not given'))); assert.match(report(rows, { live: false, at: 'now' }), /Dry run with a fake model/);
+  assert.deepEqual(checks({ task: 'general' }, {}, null), ['No usable answer.']);
+});

@@ -59,6 +59,12 @@ const upload = (text = exportOf(people), apply = true) => post('/canvas-files/gr
 const preview = (more = {}) => post('/canvas-files/credit/preview', { week: 4, ...more });
 const file = (stamp, more = {}) => post('/canvas-files/credit/file', { week: 4, stamp, ...more });
 
+test('a class with no start date has no deadline, so no credit file can be made', async () => {
+  await upload();
+  const real = ctx.dueAt; ctx.dueAt = () => null;
+  try { assert.equal((await preview()).data.error, 'no_date'); } finally { ctx.dueAt = real; }
+});
+
 test('626 students: every row in the credit file matches one Canvas row by ID, in the right course', async () => {
   const up = await upload();
   assert.deepEqual([up.data.ok, up.data.students, up.data.problems], [true, 626, []]);

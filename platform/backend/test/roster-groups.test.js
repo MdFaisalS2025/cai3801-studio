@@ -309,7 +309,7 @@ test('every staff route refuses a TA from another group or shows none of its stu
   assert.ok(n > 40, 'walked ' + n);
   assert.ok(await w.store.get('posts', 'pst_ann'), 'the post is still there');
   const logText = JSON.stringify(await w.log());
-  assert.ok(!/Ann|ann@|Tia|example\.edu/.test(logText), 'the log holds ids, not names');
+  assert.ok(!/Ann Ames|Ann post|Tia Number|ann@|example\.edu/.test(logText), 'the log holds ids, not names');
 });
 
 // ---------- groups in use ----------

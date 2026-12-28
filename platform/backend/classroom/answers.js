@@ -11,7 +11,7 @@
 import { MARK, BY_ID, WEEKS, WEEK_MOVES, isCompetency } from './core-files.js';
 import { newToken } from './security.js';
 import {
-  MOVES, GRACE_MS, MAX_TRIES, MAX_SAVES, AFTER_END_MS, RULES, opensAt, dueTime, textProblem, emptyProgress, fold, foldAnswer,
+  MOVES, GRACE_MS, MAX_TRIES, MAX_SAVES, AFTER_END_MS, RULES, opensAt, textProblem, emptyProgress, fold, foldAnswer,
   weekCredit, updateWeek, progressLines, aiRecord, aiOutcome,
 } from './credit.js';
 
@@ -25,9 +25,8 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
 export function register(api, ctx) {
   const { store, env, clock, auth, HttpError, bad, str, withLock, classOf, sameClass, settingsOf, logger } = ctx;
-  const zone = ctx.courseTz || env.COURSE_TZ || 'America/New_York';
-  ctx.dueAt ||= (cls, w) => dueTime(cls, w, zone);
-  const dueAt = (cls, w) => ctx.dueAt(cls, w);
+  const { zone, dueAt, whileActive } = ctx;
+  // A class with no real start date has no deadlines (null), so nothing is late and the class never ends by itself.
   const lastCall = (cls, w) => { const d = dueAt(cls, w); return d == null ? Infinity : d + GRACE_MS; };
   const answerLimit = ctx.rateLimiter({ max: Number(env.ANSWER_LIMIT) || 150, windowMs: 10 * 60_000 });
   const readLimit = ctx.rateLimiter({ max: 400, windowMs: 10 * 60_000 });
@@ -92,17 +91,20 @@ export function register(api, ctx) {
     for (const w of Object.keys(p.weeks)) updateWeek(p, (await weekOfClass(cls, +w)).def, dueAt(cls, +w));
     return save(userId, cls.id, p);
   }
-  /** All writes together where the store can do that. Otherwise the new answer goes first, and a summary that was missed is rebuilt. */
-  async function writeAll(list) {
-    if (store.writeAll) return store.writeAll(list);
-    for (const { coll, id, doc, create } of list) if (create) { if (!await store.create(coll, id, doc)) return false; } else await store.put(coll, id, doc);
+  /** Saves a new answer, the summary and a decided first answer: together where the store can do that. Otherwise the new
+   *  answer goes first, and a summary that was missed is rebuilt. False when that attempt was already saved. */
+  async function saveAnswer(id, rec, p, before) {
+    if (store.writeAll) return store.writeAll([{ coll: 'answers', id, doc: rec, create: true }, { coll: 'progress', id: p.userId, doc: p }, ...(before ? [{ coll: 'answers', id: before.id, doc: before }] : [])]);
+    if (!await store.create('answers', id, rec)) return false;
+    await store.put('progress', p.userId, p);
+    if (before) await store.put('answers', before.id, before);
     return true;
   }
   async function save(userId, classId, p) { return store.put('progress', userId, { ...p, userId, classId }); }
   /** Makes a student's progress record again from their saved answers and credit corrections. */
   ctx.rebuildProgress = async (userId) => {
     const u = await store.get('users', userId), cls = u && await classOf(u);
-    return cls ? withLock(lockOf(userId), () => rebuildLocked(userId, cls)) : null;
+    return cls ? whileActive(userId, () => withLock(lockOf(userId), () => rebuildLocked(userId, cls))) : null;
   };
   ctx.progressOf = async (userId) => (await store.get('progress', userId)) || { ...emptyProgress(), userId };
   const publicMoves = (c) => Object.fromEntries(MOVES.map((m) => [m, { done: c.moves[m].done, need: c.moves[m].need, have: c.moves[m].have }]));
@@ -151,6 +153,8 @@ export function register(api, ctx) {
       done, locked: !!before, hint, ai: aiPart(it, before), reveal, late: !!recs.length && Date.parse(recs[0].at) > limit, ...(it.rule ? { rule: it.rule } : {}),
     };
   }
+  // Without a start date the course is in week 1, the same as ctx.weekOf says.
+  const isOpen = (cls, week, t, now) => (t.opens === null ? week <= ctx.weekOf(cls) : now >= t.opens);
   const when = (cls, week) => ({ opens: opensAt(cls, week, zone), due: dueAt(cls, week), limit: lastCall(cls, week), end: lastCall(cls, 14) + AFTER_END_MS });
   const itemsFrom = (list) => { const m = new Map(); for (const r of list) { if (!m.has(r.itemId)) m.set(r.itemId, []); m.get(r.itemId).push(r); } return m; };
 
@@ -159,8 +163,8 @@ export function register(api, ctx) {
     const cls = await classOf(user), now = clock(), t = when(cls, week), W = await weekOfClass(cls, week);
     const [seed, answers, stored] = await Promise.all([seedOf(user.id), store.find('answers', { userId: user.id }), store.get('progress', user.id)]);
     let p = stored || emptyProgress();
-    if (answers.some((r) => r.seq > p.seq)) p = await withLock(lockOf(user.id), () => rebuildLocked(user.id, cls)) || p;
-    const c = weekCredit(p, W.def, t.due), open = now >= t.opens || user.role === 'faculty', mine = itemsFrom(answers);
+    if (answers.length !== (p.n || 0)) p = await whileActive(user.id, () => withLock(lockOf(user.id), () => rebuildLocked(user.id, cls))) || p;
+    const c = weekCredit(p, W.def, t.due), open = isOpen(cls, week, t, now) || user.role === 'faculty', mine = itemsFrom(answers);
     const view = (it) => viewOf(it, mine.get(it.id) || [], seed, t.limit);
     return {
       week, now, opensAt: t.opens, dueAt: t.due, open, late: now > t.limit, ended: now > t.end, required: W.def.required,
@@ -224,7 +228,7 @@ export function register(api, ctx) {
     const gone = () => refuse(404, 'not_found', 'This question is not in the course right now. Reload the page.');
     if (!week) throw gone();
     const seed = await seedOf(user.id);
-    return withLock(lockOf(user.id), async () => {
+    return whileActive(user.id, () => withLock(lockOf(user.id), async () => {
       const cls = await classOf(user), W = await weekOfClass(cls, week), it = itemIn(W, itemId), t = when(cls, week);
       if (!it) throw gone();
       const reply = (recs, r, p) => { const c = weekCredit(p, W.def, t.due); return { answer: attemptView(it, r, isDone(it, recs)), view: viewOf(it, recs, seed, t.limit), moves: publicMoves(c), credited: c.credited }; };
@@ -245,7 +249,7 @@ export function register(api, ctx) {
           p = await rebuildLocked(user.id, cls) || p; continue;
         }
         const stop = (code, message) => Object.assign(refuse(409, code, message), { view: viewOf(it, recs, seed, t.limit) });
-        if (arrived < t.opens) throw refuse(403, 'not_open', `Week ${week} is not open yet.`);
+        if (!isOpen(cls, week, t, arrived)) throw refuse(403, 'not_open', `Week ${week} is not open yet.`);
         if (arrived > t.end) throw refuse(403, 'ended', 'The class has ended. You can still read your work.');
         if (!answerLimit.hit(user.id)) throw refuse(429, 'slow_down', 'That is a lot of answers in a short time. Wait a few minutes, then send this again.');
         const before = recs.filter((r) => r.stage === 'before').pop() || null;
@@ -278,24 +282,17 @@ export function register(api, ctx) {
           if (staged && it.kind !== 'call' && before.v === it.v) own = markOf(it, before).correct;
         }
         const next = foldAnswer(p, rec), c = weekCredit(next, W.def, t.due);
-        const doneNow = W.def.required.length > 0 && W.def.required.every((m) => c[m]) && !c.late;
+        const doneNow = t.due !== null && W.def.required.length > 0 && W.def.required.every((m) => c[m]) && !c.late;
         if (doneNow && !next.weeks[week].earned) { rec.completes = true; next.weeks[week].earned = at; }
         updateWeek(next, W.def, t.due);
-        const writes = [{ coll: 'answers', id: id(stage, attempt), doc: rec, create: true }, { coll: 'progress', id: user.id, doc: { ...next, userId: user.id, classId: cls.id } }];
-        if (typeof own === 'boolean') { before.correct = own; writes.push({ coll: 'answers', id: before.id, doc: before }); }
+        if (typeof own === 'boolean') before.correct = own;
         // Insert only: if another server saved this attempt first, start again from what is there.
-        if (!await writeAll(writes)) { if (round) throw refuse(409, 'busy', 'Another tab is saving the same question. Try again.'); p = await rebuildLocked(user.id, cls) || p; continue; }
+        if (!await saveAnswer(id(stage, attempt), rec, { ...next, userId: user.id, classId: cls.id }, typeof own === 'boolean' ? before : null)) { if (round) throw refuse(409, 'busy', 'Another tab is saving the same question. Try again.'); p = await rebuildLocked(user.id, cls) || p; continue; }
+        ctx.dropSnap(cls.id);
         return reply([...recs, rec], rec, next);
       }
-    });
+    }));
   };
-
-  // Deleting an account waits for an answer that is being saved, then takes everything this module keeps about the person.
-  ctx.eraseHooks?.push((user) => withLock(lockOf(user.id), async () => {
-    const n = {};
-    for (const coll of ['answers', 'progress', 'creditfixes']) for (const d of await store.find(coll, { userId: user.id })) { await store.del(coll, d.id); n[coll] = (n[coll] || 0) + 1; }
-    return n;
-  }));
 
   /* ---------- routes ---------- */
   const weekParam = (v) => { const w = Number(v); if (!Number.isInteger(w) || w < 1 || w > 14) throw bad('Choose a week from 1 to 14.'); return w; };
@@ -328,6 +325,7 @@ export function register(api, ctx) {
     const reason = str(req.body.reason, 500); if (reason.length < 5) throw bad('Write a short reason.');
     if (week < settingsOf(cls).firstWeek) throw bad(`The Studio starts in week ${settingsOf(cls).firstWeek}. Earlier weeks have no credit here.`);
     await withLock(lockOf(student.id), async () => {
+      if (!await store.get('users', student.id)) throw refuse(404, 'not_found', 'No such student in your class.');
       const n = (await store.find('creditfixes', { userId: student.id })).length + 1;
       if (!await store.create('creditfixes', `${student.id}:${n}`, { userId: student.id, classId: cls.id, week, credited: req.body.credited, reason, by: req.user.id, at: new Date(clock()).toISOString(), n })) throw refuse(409, 'busy', 'Someone else just changed this. Try again.');
       await rebuildLocked(student.id, cls);

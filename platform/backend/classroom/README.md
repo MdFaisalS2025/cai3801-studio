@@ -82,6 +82,8 @@ Things to tell students, also shown on the Account page:
 |---|---|---|
 | `CLASS_STORE` | `sqlite` | `libsql` (Turso; use with Cloud Run), `sqlite` (one file, one server), `firestore` (small classes only), `memory` (tests) |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | | For `libsql`. Without a URL it uses a local file. |
+| `TURSO_CONCURRENCY` | 20 | Most database calls at once, for `libsql` |
+| `COURSE_TZ` | `America/New_York` | Time zone for weeks, due dates and reminders |
 | `CLASS_DB` | `./data/classroom.db` | SQLite or local libSQL file. Back it up. |
 | `SITE_DIR` | `../../site` | Built site (`node build-site.js`) |
 | `LLM_PROVIDER` | none | Leave unset for the free setup (everyone uses their own key). Set `vertex-gemini` only if the course pays for a shared model; `openai-compatible` for Ollama on a laptop. |
@@ -94,11 +96,11 @@ Things to tell students, also shown on the Account page:
 
 ## Security choices
 
-- Passwords: scrypt (N=2^15, r=8, p=3, which OWASP rates equal to N=2^17, r=8, p=1 with a quarter of the memory) with a per-user salt; at least 10 characters. At most 4 hashes run at once.
+- Passwords: scrypt (N=2^15, r=8, p=3, which OWASP rates equal to N=2^17, r=8, p=1 with a quarter of the memory) with a per-user salt; at least 10 characters. At most 4 hashes run at once. When 200 more are waiting, sign-in answers 503 and asks people to try again in a few seconds.
 - AI keys stay in each person's browser (this tab only, unless they tick "remember on this device") and go only to the AI company they chose. A TA's key is never used on student work: the AI first pass runs only on the server's own model.
 - Sessions: 256-bit random tokens, stored only as SHA-256 hashes; cookie is HttpOnly, SameSite=Lax, Secure on HTTPS; 14 days.
 - CSRF: every state-changing call needs the `x-cai-csrf` header and a same-host Origin.
-- Login is rate limited (8 tries per 15 minutes per email and network); sign-ups per network too.
+- Login is rate limited (8 tries per 15 minutes per email and network, and 3,000 per network); sign-ups per network too.
 - Students can only read and write their own data; every staff route checks the class.
 - AI requests are capped per student per day (faculty sets the number). Messages are size-limited.
 - The AI first pass never releases a grade. Quotes not found in the submission lower its confidence.

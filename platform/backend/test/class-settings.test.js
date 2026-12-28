@@ -45,7 +45,7 @@ async function klass({ newClass = NEW_CLASS, llm = null, store = createMemoryDoc
   K.stu = await K.join('Maya Ortiz', '001'); K.stu2 = await K.join('Riley Morgan', '002');
   return K;
 }
-const llm = { id: 'fake', calls: 0, async complete({ json }) { this.calls += 1; return json ? { json: { criteria: [], flag: '' }, text: '{}' } : { text: 'hello' }; } };
+const llm = { id: 'fake', calls: 0, async complete({ json }) { this.calls += 1; return json ? { json: { criteria: [{ id: 'c1', score: 3, evidence: '', confidence: 0.5 }], flag: '' }, text: '{}' } : { text: 'hello' }; } };
 const AI_STATE = () => ({ done: { 'w1-read': true }, library: [{ id: 'p1', text: 'WORK final prompt' }], plog: [{ tool: 'tutor', text: 'AITEXT q' }], wfb: { 'w1-reflect': 'AITEXT tip' }, coachDraft: { a: 'AITEXT' },
   prompt: { caption: { text: 'AITEXT', out: 'AITEXT', done: true } }, role: { msgs: [{ who: 'me', t: 'AITEXT' }], brief: 'WORK brief' }, build: { discount: { versions: [{ prompt: 'AITEXT', code: 'AITEXT' }], explain: ['WORK', 'WORK'], done: true } }, verify: { margin: { score: 3, reply: 'AITEXT' } }, trainer: { make: { tries: 1, reply: 'AITEXT' } } });
 

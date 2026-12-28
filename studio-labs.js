@@ -352,6 +352,10 @@ const LB_TRIES=3;
 function lbCtx(st){st=st||lbState();const D=LABCORE.D[st],rows=LABCORE.rowsFor(st),p1=LABCORE.worstTwo(st)[0];return {st,rows,p1,tot:D.tot[0],pro:D.tot[1],cats:lbCats(st),subs:rows.map(r=>r.sub).sort(),fc:LABCORE.forecast(st)};}
 function lbInit(S){const v={};for(const [k,x] of Object.entries(S.init||{}))v[k]=Array.isArray(x)?x.slice():x;return v;}
 function lbLab(w){const r=ST.labs||(ST.labs={}),L=r[w]||(r[w]={i:0,s:{},done:{}});return L;}
+/* each state keeps its own work in the labs that use one. The text already added to a submission goes along, so it is replaced and not repeated. */
+function lbSwapState(from,to){if(from===to)return;const all=ST.labsBy||(ST.labsBy={}),keep=all[from]={},next=all[to]||{};ST.labs=ST.labs||{};
+  for(const k of Object.keys(LABS)){if(!LABS[k].state)continue;const L=ST.labs[k];if(L)keep[k]=L;const last=(L||{}).last;if(next[k])ST.labs[k]=next[k];else delete ST.labs[k];if(last)lbLab(k).last=last;}
+  delete all[to];}
 function lbSt(w,i){const L=lbLab(w);return L.s[i]||(L.s[i]={v:lbInit(LABS[w].s[i]),n:0});}
 function lbDoneN(w){const L=(ST.labs||{})[w];return L?Object.keys(L.done||{}).length:0;}
 const lbT=(x,v,C)=>typeof x==="function"?x.length===1?x(C):x(v,C):x;
@@ -361,7 +365,7 @@ function labLine(w){const D=LABS[w];return D?`Lab stations done: ${lbDoneN(w)} o
 function labHTML(w,inWeek){const D=LABS[w];if(!D)return "";const L=lbLab(w),i=Math.min(L.i||0,D.s.length-1),S=D.s[i],st=lbSt(w,i),C=lbCtx(),dn=L.done[i],n=lbDoneN(w),all=n===D.s.length;
   LB={w,i,v:st.v};const last=i===D.s.length-1;
   return `<section class="lab" id="lab" data-labw="${w}" data-inweek="${inWeek?1:""}" aria-labelledby="labH"><div class="labtop"><h3 id="labH">Lab: ${lbE(D.t)}</h3><span class="tiny soft">${n} of ${D.s.length} done · about ${D.min} min</span></div>
-   ${D.intro?`<p class="small">${lbE(D.intro)}</p>`:""}${D.state?`<div class="labstate">${`<label class="lbs"><span>State</span><select id="labstate">${LB_STATES.map(s=>`<option ${s===C.st?"selected":""}>${s}</option>`).join("")}</select></label>`}<span class="tiny soft">Set from your last name. Changing it restarts the labs for Weeks 5, 7, 8 and 9.</span></div>`:""}
+   ${D.intro?`<p class="small">${lbE(D.intro)}</p>`:""}${D.state?`<div class="labstate">${`<label class="lbs"><span>State</span><select id="labstate">${LB_STATES.map(s=>`<option ${s===C.st?"selected":""}>${s}</option>`).join("")}</select></label>`}<span class="tiny soft">Set from your last name. Weeks 5, 7, 8 and 9 use it. Each state keeps its own work, so you can switch back.</span></div>`:""}
    <ol class="labnav">${D.s.map((s,j)=>`<li><button type="button" id="labn-${j}" data-labgo="${w}|${j}" ${j===i?'aria-current="step"':""} class="${L.done[j]?"dn":""}" aria-label="Station ${j+1}: ${lbE(s.t)}${L.done[j]?", done":""}">${L.done[j]?"✓":j+1}</button></li>`).join("")}</ol>
    <div class="labst"><h4 id="labS" tabindex="-1">${i+1}. ${lbE(S.t)}</h4><p>${lbE(lbT(S.do,st.v,C))}</p>${S.ui(st.v,C)}
    <div class="row">${`<button type="button" class="btn" id="labcheck" data-labcheck="${w}|${i}">${dn?"Check again":"Check"}</button>`}${!dn&&S.show&&st.n>=LB_TRIES?`<button type="button" class="btn alt" id="labshow" data-labshow="${w}|${i}">Show me</button>`:""}</div>
@@ -378,8 +382,8 @@ function lbCheckSt(w,i){const S=LABS[w].s[i],st=lbSt(w,i),C=lbCtx(),L=lbLab(w),r
   else st.msg=r;save();lbDraw("labcheck");}
 function lbShowSt(w,i){const S=LABS[w].s[i],st=lbSt(w,i),C=lbCtx(),L=lbLab(w);Object.assign(st.v,S.show(st.v,C));const r=S.check(st.v,C);
   if(r===true){st.msg="";L.done[i]={note:S.note(st.v,C),help:true};}else st.msg="The choices are filled in. "+r;save();lbDraw("labcheck");}
-function labAdd(w){const id=`w${w}-build`,box=document.getElementById("txt"),t=labRecord(w),L=lbLab(w);if(!t)return;ST.reflect=ST.reflect||{};const cur=box?box.value:(ST.reflect[id]||"");
-  ST.reflect[id]=L.last&&cur.includes(L.last)?cur.replace(L.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;L.last=t;save();render();const el=document.getElementById("txt");if(el){el.focus();el.scrollIntoView({block:"nearest"});}toast("Added to your submission. Read it through, then submit.");}
+function labAdd(w){const id=`w${w}-build`,box=document.getElementById("txt"),t=labRecord(w),L=lbLab(w);if(!t)return;const cur=box?box.value:draftOf(id).txt;
+  UX.flush();const txt=L.last&&cur.includes(L.last)?cur.replace(L.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;L.last=t;keepDraft(id,{txt});render();const el=document.getElementById("txt");if(el){el.focus();el.scrollIntoView({block:"nearest"});}toast("Added to your submission. Read it through, then submit.");}
 
 /* ---------- the Labs page ---------- */
 function vLabs(){const w=ST.labw;if(w&&LABS[w])return `<div class="page"><h2>Labs</h2><div class="row"><button class="btn sm alt" data-labopen="0">All labs</button><button class="btn sm alt" data-go='{"view":"week","week":${w}}'>Open Week ${w}</button></div>${labHTML(w,false)}</div>`;
@@ -405,6 +409,6 @@ document.addEventListener("input",e=>{const t=e.target;if(!t.dataset)return;
 document.addEventListener("change",e=>{const t=e.target;if(!t.dataset)return;
   if(t.dataset.lbs){lbSet(t.dataset.lbs,t.value===""?null:+t.value);save();lbDraw();}
   else if(t.dataset.lbc){lbSet(t.dataset.lbc,t.checked);save();lbDraw();}
-  else if(t.id==="labstate"){const w=+document.getElementById("lab").dataset.labw;ST.labstate=t.value;Object.keys(LABS).forEach(k=>{if(LABS[k].state&&ST.labs&&ST.labs[k]){const last=ST.labs[k].last;ST.labs[k]={i:0,s:{},done:{}};if(last)ST.labs[k].last=last;}});save();lbDraw();}});
+  else if(t.id==="labstate"){const was=lbState();ST.labstate=t.value;lbSwapState(was,t.value);save();lbDraw();}});
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={LABS,lbInit,lbCtx,LB_STATES};

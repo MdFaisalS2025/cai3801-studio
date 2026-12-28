@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createMemoryDocStore, createSqliteDocStore } from '../classroom/store.js';
 import { createClassroomApp } from '../classroom/app.js';
 import { NEW_CLASS, LEGACY, settingsOf } from '../classroom/settings.js';
-import { weekOf } from '../classroom/calendar.js';
+import { weekOf, dueAt } from '../classroom/calendar.js';
 import { rateLimiter, newId } from '../classroom/security.js';
 import { register } from '../classroom/answers.js';
 import { MARK, BY_ID, WEEK_MOVES } from '../classroom/core-files.js';
@@ -26,7 +26,7 @@ async function engine({ store = createMemoryDocStore(), bank = {}, features = NE
   E.user = async (id, role = 'student') => { const u = { id, role, classId: 'c1', name: 'Name ' + id }; await store.put('users', id, u); return u; };
   const api = Object.fromEntries(['get', 'post'].map((m) => [m, (p, ...h) => { E.routes[`${m} ${p}`] = h; }]));
   E.ctx = { store, env: {}, clock: () => E.now, auth: () => () => {}, HttpError, bad: (m) => new HttpError(400, 'bad_request', m), str: (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : ''), withLock, rateLimiter, newId,
-    classOf: (u) => store.get('classes', u.classId), sameClass: async () => null, settingsOf, weekOf, logger: { error() {} }, dropSnap() {}, bootParts: [], bankItem: async (_c, id) => (E.bank[id] ? { id, v: 1, week: +id.slice(1, 3), ...E.bank[id] } : null) };
+    classOf: (u) => store.get('classes', u.classId), sameClass: async () => null, settingsOf, weekOf, logger: { error() {} }, dropSnap() {}, zone: 'America/New_York', dueAt: (c, w) => dueAt(c, w, 'America/New_York'), whileActive: async (id, fn) => fn(await store.get('users', id)), bootParts: [], bankItem: async (_c, id) => (E.bank[id] ? { id, v: 1, week: +id.slice(1, 3), ...E.bank[id] } : null) };
   register(api, E.ctx);
   E.send = (u, itemId, stage, r, sendId = sid()) => E.ctx.recordAnswer(u, { itemId, stage, response: r, sendId });
   E.view = (u, w) => E.ctx.weekView(u, w);
@@ -396,6 +396,36 @@ test('end to end: a student answers, the deadline passes, and the Canvas credit 
   assert.deepEqual(await scores(), [['Ortiz, Maya', '1'], ['Morgan, Riley', '0']]);
   await K.fac.post(`/students/${other.id}/credit`, { week: 1, credited: true, reason: 'Campus network was down' });
   assert.deepEqual(await scores(), [['Ortiz, Maya', '1'], ['Morgan, Riley', '1']]);
+});
+
+test('a class with no start date has no deadlines: work is saved, nothing is late or ended, and credit is not decided', async () => {
+  const E = await engine({ cls: { termStart: null }, now: '2027-09-01T12:00:00-04:00' }), u = await E.user('u1');
+  const v = await E.view(u, 1); assert.deepEqual([v.open, v.opensAt, v.dueAt, v.late, v.ended, v.credited], [true, null, null, false, false, null]);
+  assert.equal((await E.view(u, 2)).open, false, 'without a date the course is in week 1');
+  await assert.rejects(E.send(u, 'w02-say', 'only', written.say), fails('not_open'));
+  assert.equal((await E.doWeek(u, 1)).credited, null);
+  const c = await E.ctx.creditFor('u1', 1); assert.deepEqual([c.credited, c.late, c.moves.judge.done], [null, false, true]);
+  const set = async (termStart) => { await E.store.put('classes', 'c1', { ...await E.store.get('classes', 'c1'), termStart }); return (await E.ctx.creditFor('u1', 1)).credited; };
+  assert.equal(await set('2027-08-30'), true, 'decided from the saved times once there is a date');
+  assert.equal(await set('2027-08-02'), false);
+});
+
+test('a summary that missed an answer is made again, even when another server gave two answers the same number', async () => {
+  const E = await engine(), u = await E.user('u1'); await E.send(u, 'w01-say', 'only', written.say);
+  const a = (await E.store.find('answers', { userId: 'u1' }))[0]; await E.store.put('answers', 'u1:w01-design:only:1', { ...a, itemId: 'w01-design', move: 'design', comp: 'design', response: written.design, sendId: sid() });
+  assert.equal((await E.view(u, 1)).moves.design.done, true); assert.equal((await E.ctx.progressOf('u1')).n, 2);
+});
+
+test('the student\'s own download has their answers in full, and an account that is off can\'t save any', async () => {
+  const K = await klass();
+  const call = PUBLIC.find((x) => x.week === 1 && x.item.k === 'call').item;
+  assert.equal((await K.stu.post('/me/answers', { itemId: call.id, stage: 'before', response: response(call, 'before', true), sendId: sid() })).status, 200);
+  await K.stu.post('/me/answers', { itemId: 'w01-stretch', stage: 'before', response: written.own, sendId: sid() });
+  const x = (await K.stu.get('/me/export')).data, own = x.answers.find((r) => r.itemId === 'w01-stretch');
+  assert.equal(own.response.own, written.own.own); assert.equal(x.answers.find((r) => r.itemId === call.id).correct, null, 'nothing about a first call before the second'); assert.equal(x.progress.length, 1);
+  await K.store.put('users', K.stu.id, { ...await K.store.get('users', K.stu.id), disabled: true });
+  assert.equal((await K.stu.post('/me/answers', { itemId: 'w01-say', stage: 'only', response: written.say, sendId: sid() })).status, 401);
+  assert.equal((await K.store.find('answers', {})).length, 2);
 });
 
 test('deleting an account takes its answers, progress and corrections with it', async () => {

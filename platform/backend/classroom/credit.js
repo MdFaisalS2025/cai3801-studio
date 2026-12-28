@@ -13,6 +13,7 @@
 //   completes  true when it was the last thing needed for that week's credit, in time. Credit earned this way is kept,
 //              even if a private question is opened later and would have been needed too.
 import { dueDay } from './calendar.js';
+import { realDate } from './courseTime.js';
 import { COMPETENCIES, SKILL_LINES, lineOf } from './core-files.js';
 
 export const MOVES = ['judge', 'design', 'say', 'stretch'];
@@ -44,10 +45,8 @@ function midnight(date, zone) {
   return utc - (wall(guess, zone) - guess);
 }
 const addDays = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
-/** When a week opens: midnight on its first day. */
-export const opensAt = (cls, week, zone) => dayStart(addDays(cls.termStart, dueDay(cls, week) - 6), zone);
-/** 11:59:59 pm on the due date. Used only where ctx.dueAt does not exist. */
-export const dueTime = (cls, week, zone) => dayStart(addDays(cls.dues?.[week] || addDays(cls.termStart, dueDay(cls, week)), 1), zone) - 1000;
+/** When a week opens: midnight on its first day. Null when the class has no real start date. */
+export const opensAt = (cls, week, zone) => (!realDate(cls.termStart) ? null : dayStart(addDays(cls.termStart, dueDay(cls, week) - 6), zone));
 
 /* ---------- written answers ---------- */
 /** How many different words with a letter in them. "ok ok ok ok" is one, "12 34" is none. */
@@ -75,7 +74,7 @@ export function textProblem(kind, value) {
 }
 
 /* ---------- the summary ---------- */
-export const emptyProgress = () => ({ seq: 0, items: {}, weeks: {} });
+export const emptyProgress = () => ({ seq: 0, n: 0, items: {}, weeks: {} });
 const min = (a, b) => (a && a < b ? a : b);
 /** Adds one answer to a summary, in place. */
 export function foldAnswer(p, a) {
@@ -89,7 +88,7 @@ export function foldAnswer(p, a) {
   const w = (p.weeks[a.week] ??= {});
   w.startedAt = min(w.startedAt, a.at);
   if (a.completes) w.earned = min(w.earned, a.at);
-  p.seq = Math.max(p.seq, a.seq || 0);
+  p.seq = Math.max(p.seq, a.seq || 0); p.n = (p.n || 0) + 1;
   return p;
 }
 export const fold = (answers) => [...answers].sort((a, b) => (a.seq || 0) - (b.seq || 0)).reduce(foldAnswer, emptyProgress());
@@ -112,17 +111,18 @@ export function weekMoves(answers, weekDef) {
 }
 /**
  * One week's credit. Right or wrong is never looked at. dueAt is in milliseconds; 15 minutes of grace are added here.
+ * With no due date (null) there is no decision: credited is null unless faculty set it.
  * late: everything is done, but not in time. corrected: faculty set or removed the credit by hand.
  */
 export function weekCredit(answers, weekDef, dueAt) {
   const p = summary(answers), m = weekMoves(p, weekDef), w = p.weeks[weekDef.week] || {}, need = weekDef.required;
   const all = need.length > 0 && need.every((k) => m[k].done);
   const at = all ? need.map((k) => m[k].at).reduce((a, b) => (a > b ? a : b)) : null;
-  const inTime = all && (dueAt == null || Date.parse(at) <= dueAt + GRACE_MS);
-  const earned = need.length > 0 && (inTime || !!w.earned), fixed = typeof w.fix === 'boolean';
+  const inTime = all && dueAt != null && Date.parse(at) <= dueAt + GRACE_MS;
+  const earned = need.length > 0 && (inTime || !!w.earned), open = need.length > 0 && !earned && dueAt == null, fixed = typeof w.fix === 'boolean';
   return {
     judge: m.judge.done, design: m.design.done, say: m.say.done, stretch: m.stretch.done,
-    credited: fixed ? w.fix : earned, at: w.earned || at, late: all && !earned, corrected: fixed, moves: m,
+    credited: fixed ? w.fix : open ? null : earned, at: w.earned || at, late: all && !earned && !open, corrected: fixed, moves: m,
   };
 }
 /** Refreshes one week of a summary: the four moves, the credit, and first tries for the staff pages. */

@@ -37,7 +37,7 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 | LLM_PROVIDER | none |
 | PUBLIC_URL | The service's public HTTPS origin. Once the URL is assigned, update the revision before copying invitation links. |
 | STUDENT_EMAIL_DOMAIN | usf.edu. Students must join with that email, so the Canvas export matches the roster. |
-| COURSE_TZ | Optional. The course time zone used to date export file names. Defaults to America/New_York. |
+| COURSE_TZ | Optional. The course time zone for weeks, due dates, reminders, daily AI limits and export file names. Defaults to America/New_York. |
 
 Google documents deployment permissions, Dockerfile detection and secret binding. [Source deployments](https://cloud.google.com/run/docs/deploying-source-code) · [Cloud Run secrets](https://cloud.google.com/run/docs/configuring/services/secrets)
 

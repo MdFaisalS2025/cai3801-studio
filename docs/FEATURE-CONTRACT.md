@@ -24,7 +24,7 @@ How the Spring 2027 features fit together. Read this before you change a feature
 | Competencies | `core/competencies.js` |
 | Private questions, keys and staff examples | Uploaded by faculty to the `bank` collection. Local copies go in `platform/backend/data/bank/`, which git ignores |
 
-`ctx` holds: `store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts`. A module may add to `ctx` for later modules. `ctx.bootParts.push(async (user, cls) => ({ key: value }))` adds data to the page a person is served.
+`ctx` holds: `store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail`. A module may add to `ctx` for later modules. `ctx.bootParts.push(async (user, cls) => ({ key: value }))` adds data to the page a person is served.
 
 In the page: `addView(...)` adds a page, `addSlot(...)` puts a card on an existing page, and `window.CLS` (`user, role, cls, features, boot, call, post, get, allowView, choose, reload`) exists only in a real class. In the open demo `window.CLS` is undefined and features use the sample data in the week files.
 
@@ -45,7 +45,7 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `accessrepeats` | `accesslog` row id | classId, staffId, n, lastAt: repeats of the same list view within 10 minutes |
 | `answers` | `{userId}:{itemId}:{stage}:{attempt}` | v, week, comp, move, response, correct true/false/null, at, sendId, seq, wk (course week it was answered in), and marks for the summary: first, counts, done, late, ai, completes. stage is `before`, `after` or `only` |
 | `creditfixes` | `{userId}:{n}` | week, credited true/false/null, reason, by, at. Add only |
-| `progress` | `{userId}` | running summary rebuilt from `answers`: `{ seq, items: {itemId: {week, move, comp, before, tries, at, done, first, wk, ai, own}}, weeks: {w: {judge, design, say, stretch, credited, at, late, startedAt, answered, right, earned, fix}} }`. The four moves are true or false, `answered` and `right` count first tries. A week with no answers has no entry. `credited` here is from the last save, so ask `ctx.creditFor` when it must be exact |
+| `progress` | `{userId}` | running summary rebuilt from `answers`: `{ seq, n (answers counted), items: {itemId: {week, move, comp, before, tries, at, done, first, wk, ai, own}}, weeks: {w: {judge, design, say, stretch, credited, at, late, startedAt, answered, right, earned, fix}} }`. The four moves are true or false, `answered` and `right` count first tries. A week with no answers has no entry. `credited` here is from the last save, so ask `ctx.creditFor` when it must be exact |
 | `bank` | `{classId}:{itemId}` | v, kind, week, data |
 | `contactlists` | `{groupId}:w{n}` | list `[{userId, reasons, order, removed, note}]` |
 | `contacts` | id | userId, taId, week, contactedAt, repliedAt, action, outcome |
@@ -59,12 +59,17 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 - `ctx.scopeFor(user)` returns `{ all, userIds: Set, logins: Set, groupIds, basis, has(userId) }`. The sets are empty when `all` is true, so check with `has()`. `ctx.staffRoute(method, path, { action, roles, student, kind }, handler)` adds a staff route that checks role, training date and scope and writes the access log. The handler gets `req.scope`, and `req.needStudent(userId)` refuses a student outside it. A `:uid` or `:userId` in the path is checked by itself. A test fails on any staff route added another way. `features.groups` changes only through `POST /class/features`, which answers 409 until the groups are fixed, each has a TA and every enrolled student is in one. Added by `scope.js`, called from `groups.js` or earlier.
 - `ctx.editClass(id, fn)` is the only way to change a class record. `fn` changes the fresh record under a lock; if it throws, nothing is saved. Returns the saved record.
 - `ctx.eraseRoster(user)` is the part of deleting an account that covers `roster`, `tamembers`, `groupevents` and account links.
-- `ctx.dueAt(cls, week)` returns a time in milliseconds: 11:59:59 pm in the course time zone.
+- `ctx.dueAt(cls, week)` returns a time in milliseconds: 11:59:59.999 pm in the course time zone, on the date faculty set for that week or else the week's last day. It is null if the class has no real start date. Call `ctx.dropSnap(classId)` after a write, not before it. `ctx.weekOf(cls, date?)` and `ctx.today()` (YYYY-MM-DD) use the same zone, `ctx.zone`.
+- `ctx.whileActive(userId, fn)` wraps every write to a student's records. `fn` gets a fresh copy of the account. It answers 401 if the account is off, and a deletion waits for it.
+- `ctx.onErase.push(async function name(user) {})` (also `ctx.eraseHooks`, the same list) takes one person out of records the general loop can't handle. It may return `{ collection: count }`. It runs when an account is deleted, after it is turned off and before its records go. If it throws, the deletion is reported as unfinished, names the part, and can be run again.
+- `ctx.bootParts` functions should have a name. If one fails, the page still loads and its name is in `CAI_BOOT.bootErrors`.
+- `store.putIf(coll, id, doc, rev)` saves only over the revision you read (0 for none) and stores `rev + 1`. `store.putMany(coll, docs)` saves many docs at once.
+- A new collection goes in `collections.js`; a test fails until it does. A row with `by` is erased by that ctx function, not by the general loop. Downloads, exports and deletion follow that list. A student's file never holds a field named `staffNote`, `taNote` or `answerKey`; use those names for such things.
+- A new `logEvent` object or verb in the page goes in `classroom/events.js`, or the server drops it.
 - `ctx.bankItem(classId, id)` returns a private item or null. `ctx.bankList(classId, { week, kind })` returns a list.
 - `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited: `{ credited }` at least.
 - `ctx.missingWork(classId)` returns `{ at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }` from the latest missing-work file. `userId` is null for a student who has not joined. Added by `canvas-files.js`.
 - `ctx.outcomeSnapshots(classId)` returns `[{ week, at, rows }]`, one saved copy of Learning Mastery for each week. Added by `canvas-files.js`.
-- `ctx.eraseHooks` is a list. Push `async (user) => ({ collection: count })` to take one person out of records that hold many people. Every account deletion runs it.
 - `CLS.wrapHelp(fn)` on the page changes the Help text: `fn` gets the HTML and returns it.
 
 ## Week files
@@ -120,7 +125,7 @@ Item ids are those in `core/item-index.js`, plus up to six per week: `wNN-creati
 | `GET /students/:uid/credit?week=n` (faculty) | | `{ week, required, moves, credited, late, corrected, at, changes: [{ credited, reason, by, at }] }` |
 | `POST /students/:uid/credit` (faculty) | `{ week, credited: true, false or null, reason }` | the same. `null` goes back to the rule |
 
-**Week.** `now`, `opensAt` and `dueAt` are milliseconds. `required` lists the moves, and is empty before `firstWeek`. A week that is not open has no items and `written: null`; faculty can look early. `notOpened` lists private items that are missing. They are not needed for credit. `ended` is true two weeks after the week 14 deadline. After that nothing is accepted.
+**Week.** `now`, `opensAt` and `dueAt` are milliseconds. `required` lists the moves, and is empty before `firstWeek`. A week that is not open has no items and `written: null`; faculty can look early. `notOpened` lists private items that are missing. They are not needed for credit. `ended` is true two weeks after the week 14 deadline. After that nothing is accepted. A class with no real start date has `opensAt`, `dueAt` and `credited` null: week 1 is open, nothing is late, the class doesn't end, and credit is decided once there is a date.
 
 **View.** `{ id, v, week, comp, move, item, attempts, left, done, locked, hint, ai, reveal, late }`, plus `rule` on written items.
 - `item` never has a key. Written items are `{ k: "design", task, fields, checks }`, `{ k: "say", reader, prompt, checks }` (with `boss: true` and `title` in boss weeks) and `{ k: "stretch", problem, limit }`.
@@ -146,4 +151,5 @@ Item ids are those in `core/item-index.js`, plus up to six per week: `wNN-creati
 
 - In the open demo the same calls are answered in the page from `MARK` and `MOVES`, through `answersApi()` in `studio-moves.js`.
 - Server functions: `ctx.recordAnswer(user, body)`, `ctx.weekView(user, week)`, `ctx.progressOf(userId)`, `ctx.creditFor(userId, week)`, which returns `{ week, required, moves, credited, late, corrected, at }`, and `ctx.rebuildProgress(userId)`.
+- With `serverMarking` a student's page comes from `studentPage()` in `classroom/student-page.js`: `LSETS[w]` is `[]`, `PRACTICE` is `{}`, `MOVES[w]` is only `{ story: { act, title, text }, boss: { title, client } or null }`, and reading checks that repeat a marked question are gone. A screen that needs more of a week file must get it from the server.
 - The student's page gets `practice: { [week]: { done, score } }` in its boot data. The server drops browser events that claim practice.

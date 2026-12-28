@@ -31,9 +31,8 @@ fs.writeFileSync(path.join(out, "lab.html"), page(fs.readFileSync(path.join(dir,
 fs.writeFileSync(path.join(out, "studio.html"), page(fs.readFileSync(path.join(dir, "studio.html"), "utf8")));
 fs.writeFileSync(path.join(out, "companion.html"), page(fs.readFileSync(path.join(dir, "companion.html"), "utf8")));
 
-const cfgPath = path.join(out, "config.js");
-if (!fs.existsSync(cfgPath)) {
-  fs.writeFileSync(cfgPath, `// Class resources shown inside the Discount Desk lab.
+// This template is the source of site/config.js. Change links here, not in site/, which is rebuilt every time.
+fs.writeFileSync(path.join(out, "config.js"), `// Class resources shown inside the Discount Desk lab.
 // Every entry is optional. Leave a link empty ("") and the lab uses its own built-in fallback.
 window.LAB_CONFIG = {
   // Forecast step (step 2). Any Tableau Public view URL works.
@@ -59,5 +58,4 @@ window.LAB_CONFIG = {
   makeScenario: "https://www.make.com/en/login"
 };
 `);
-}
 console.log("site ready:", fs.readdirSync(out).join(", "));

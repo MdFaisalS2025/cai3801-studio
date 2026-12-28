@@ -99,3 +99,20 @@ A small fictional bank for tests is in `platform/backend/test/fixtures/bank/`.
 1. Write tests first for rules that protect students, credit or privacy.
 2. Run `node build-site.js`, then the site tests and the server tests. They can run at the same time.
 3. Open the changed screens in a browser as each role.
+
+## Answers API
+
+Item ids are those in `core/item-index.js`, plus five per week that are not practice items: `wNN-creative` and `wNN-matched` (private bank, marked), and `wNN-design`, `wNN-say` and `wNN-stretch` (written, never marked). Response shapes are listed at the top of `core/item-mark.js`. Written responses are `{ fields: { name: text } }` for design, `{ text, checks: [bool] }` for say and `{ own, ai: "kept"|"changed"|"rejected", why }` for stretch.
+
+| Call | Body | Answer |
+|---|---|---|
+| `GET /me/weeks/:n` | | `{ week, now, dueAt, open, late, required, items: [view], written: { design, say, stretch }, moves: { judge, design, say, stretch }, credited }` |
+| `POST /me/answers` | `{ itemId, stage, response, sendId }` | `{ answer, view, moves, credited }` |
+| `GET /me/progress` | | `{ lines: [{ id, name, answered, right, shown }], weeks: [{ week, moves, credited }], ai: { caught, missed, trusted, doubted } }` |
+
+- A `view` is `{ id, v, week, comp, move, item, attempts, done, locked, hint, ai, reveal }`. `item` never carries a key. `hint` appears after the first wrong try, `ai` after the `before` answer is saved, and `reveal` once the item is finished.
+- Each entry in `moves` is `{ done, need, have }`. `credited` is true when every required move is done by `dueAt` plus 15 minutes.
+- The server sets the attempt number, version, time and result. The same `sendId` always returns the first result.
+- `stretch` gives the AI's idea only after the student's own idea is saved.
+- In the open demo the same calls are answered in the page from `MARK` and `MOVES`, through `answersApi()` in `studio-moves.js`.
+- `ctx.recordAnswer`, `ctx.progressOf(userId)`, `ctx.creditFor(userId, week)` and `ctx.weekView(user, week)` are the server functions behind these calls.

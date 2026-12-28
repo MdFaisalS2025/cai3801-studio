@@ -457,7 +457,7 @@ test('reading time cannot grow faster than the clock', async () => {
 });
 
 test('saying no to saved prompts removes the ones already saved', async () => {
-  const { c, user } = await newStudent('Wes Park', 'wes@example.edu', { promptConsent: true });
+  const { c } = await newStudent('Wes Park', 'wes@example.edu', { promptConsent: true });
   await c.post('/api/c/me/prompts', { prompts: [{ tool: 'tutor', text: 'an old question' }] });
   await c.put('/api/c/me/state/studio', { data: { plog: [{ text: 'an old question' }], xp: 5 } });
   await c.post('/api/c/me/consent', { prompts: false });

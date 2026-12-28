@@ -15,7 +15,12 @@ const noticeSlot=()=>"cai-ai-notice:"+uidPart();
 function keyNoticeOK(){try{return localStorage.getItem(noticeSlot())==="1";}catch(e){return false;}}
 function setKeyNotice(on){try{if(on)localStorage.setItem(noticeSlot(),"1");else localStorage.removeItem(noticeSlot());}catch(e){}}
 function aiGoes(){return AI.provider==="byok"?"Each prompt goes from this browser to "+aiDestination()+", to get an answer.":AI.provider==="server"?"Each prompt goes to the course's own AI, to get an answer. It isn't saved.":"";}
-async function detectAI(){
+/* Looking for a local model that isn't there logs an error, so the page looks only after someone asks for one. */
+const onThisComputer=()=>/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const wantsLocalAI=()=>{try{return localStorage.getItem("cai-local-ai")==="on";}catch(e){return false;}};
+async function useLocalAI(){if(window.CAI_BOOT||!onThisComputer())return false;await detectAI(true);const ok=AI.provider==="ollama";if(ok){try{localStorage.setItem("cai-local-ai","on");}catch(e){}await reconnectAI();}
+  toast(ok?"Connected to "+AI.model:"Ollama isn't running on this computer. Start it, then try again.");return ok;}
+async function detectAI(ask){
   if(window.CAI_BOOT&&aiSource()!=="student"){const on=aiSource()==="usf"&&!!window.CAI_BOOT.ai&&!courseDown;AI.vendor=null;AI.model=null;AI.provider=on?"server":null;AI.label=on?"Course AI":"";window.CAI_AI_LABEL=on?"the course AI":"";return;}
   if(window.CAI_BOOT){const p=getProvider(),k=getKey(p),base=providerBase(p);
     const model=getModelPref(p)||(p==="gemini"?GEMINI_FALLBACK:"");
@@ -24,7 +29,7 @@ async function detectAI(){
     }
     AI.vendor=null;AI.model=null;window.CAI_AI_LABEL="";
     if(window.CAI_BOOT.ai){AI.provider="server";AI.label="Course AI";}else{AI.provider=null;AI.label="";}return;}
-  if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),1800);
+  if(onThisComputer()&&(ask||wantsLocalAI()))try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),1800);
     const r=await fetch(OLLAMA+"/api/tags",{signal:ctl.signal});clearTimeout(t);
     if(r.ok){const j=await r.json();AI.models=(j.models||[]).map(m=>m.name).filter(n=>!/embed|bge|minilm|e5-/i.test(n));const m=pickLocalModel(AI.models);
       if(m){AI.provider="ollama";AI.model=m;AI.label=m.replace(/:.*/,"").replace(/^llama3\.1$/,"Llama 3.1")+" on this laptop";return;}}}catch(e){}
@@ -139,7 +144,7 @@ function pickModel(p,names){const P=PROVIDERS[p];
   const ver=n=>{const m=/(\d+(?:\.\d+)?)/.exec(n);return m?parseFloat(m[1]):0;};const byNew=[...names].sort((a,b)=>ver(b)-ver(a));
   for(const re of P.prefer||[]){const m=byNew.find(n=>re.test(n)&&!/(preview|exp|beta)/.test(n))||byNew.find(n=>re.test(n));if(m)return m;}return names[0]||null;}
 /* Older code paths call these Gemini names. */
-const geminiModels=key=>listModels("gemini",key);const pickGemini=names=>pickModel("gemini",names);
+const geminiModels=key=>listModels("gemini",key);
 function splitSystem(msgs){const sys=msgs.filter(m=>m.role==="system").map(m=>m.content).join("\n\n");const rest=[];
   msgs.filter(m=>m.role!=="system").forEach(m=>{const role=m.role==="assistant"?"assistant":"user";const last=rest[rest.length-1];if(last&&last.role===role)last.content+="\n\n"+m.content;else rest.push({role,content:m.content});});
   if(!rest.length||rest[0].role!=="user")rest.unshift({role:"user",content:"(start)"});return {sys,rest};}

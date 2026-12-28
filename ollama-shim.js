@@ -11,7 +11,10 @@
   if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
   var BASE = "http://localhost:11434";
   var state = { model: null, models: [] };
+  // Looking for Ollama when it isn't running logs an error, so wait until someone has picked local AI here.
+  var picked = false; try { picked = localStorage.getItem("cai-local-ai") === "on"; } catch (e) {}
   var ready = (async function () {
+    if (!picked) return null;
     try {
       var ctl = new AbortController(); var t = setTimeout(function () { ctl.abort(); }, 1800);
       var r = await fetch(BASE + "/api/tags", { signal: ctl.signal }); clearTimeout(t);

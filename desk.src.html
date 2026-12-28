@@ -917,5 +917,6 @@ if(TOUR){S=demoState();S.stage=TOUR_STOPS[0].s;}
 else if(!EMB){const m=/^#step-([0-6])$/.exec(location.hash||"");if(m){if(+m[1]<=S.unlocked)S.stage=+m[1];else LOCKED=+m[1];}}
 if(!TOUR&&typeof CTX!=="undefined"&&CTX&&CTX.step!=null){if(CTX.step<=S.unlocked)S.stage=CTX.step;else LOCKED=CTX.step;}
 render();
+if(EMB&&CTX.ready)CTX.ready({at:()=>S.stage,go});
 (async()=>{const [sm,db,us,dl,tt]=await Promise.all(["sample","db","user","downloads","tts"].map(use));cap={sample:sm,db,user:us,downloads:dl,tts:tt};render();})();
 </script>

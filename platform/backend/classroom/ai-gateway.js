@@ -46,15 +46,13 @@ export function limit(env, name, fallback, logger) {
 const size = (s) => Math.ceil(Buffer.byteLength(String(s || '')) / 3);// tokens, guessed on the high side
 
 export function register(api, ctx) {
-  const { store, env, llm, logger, clock, auth, HttpError, bad, rateLimiter, withLock, classOf, staffRoute, siteDir, caseCore } = ctx;
+  const { store, env, llm, logger, clock, auth, HttpError, bad, rateLimiter, withLock, whileActive, today, classOf, staffRoute, siteDir, caseCore } = ctx;
   const L = {
     day: limit(env, 'AI_CLASS_DAILY_TOKENS', 2_000_000, logger), total: limit(env, 'AI_CLASS_TOTAL_TOKENS', null, logger),
     burst: limit(env, 'AI_BURST_PER_MINUTE', 8, logger), staffDay: limit(env, 'AI_STAFF_DAILY', 200, logger),
     running: Math.max(1, limit(env, 'AI_CONCURRENCY', 8, logger)), waiting: limit(env, 'AI_QUEUE', 60, logger),
     ms: Math.max(50, limit(env, 'AI_TIMEOUT_MS', 20_000, logger)),
   };
-  const tz = env.COURSE_TZ || 'America/New_York';
-  const today = () => new Date(clock()).toLocaleDateString('en-CA', { timeZone: tz });
   const burst = rateLimiter({ max: L.burst, windowMs: 60_000 });
   const queue = fairQueue({ running: L.running, waiting: L.waiting });
   const E = {
@@ -68,11 +66,11 @@ export function register(api, ctx) {
 
   // ---------- counts and limits, kept in the database so a restart doesn't reset them ----------
   /** Counts one request toward a person's day, or takes one back. */
-  const countPerson = (user, max, n = 1) => withLock('aiuse:' + user.id, async () => {
+  const countPerson = (user, max, n = 1) => whileActive(user.id, () => withLock('aiuse:' + user.id, async () => {
     const day = today(), was = await store.get('aiuse', user.id), used = was?.day === day ? was.n : 0;
     if (n > 0 && used >= max) throw new HttpError(429, 'ai_limit', `You have used today's ${max} AI requests. It resets tomorrow.`);
     await store.put('aiuse', user.id, { classId: user.classId, userId: user.id, day, n: Math.max(0, used + n) });
-  });
+  }));
   const changeDay = (cid, day, fn) => withLock('aibudget:' + cid, async () => {
     const id = `${cid}:${day}`, sum = `${cid}:total`;
     const [d, t] = [await store.get('aibudget', id) || { classId: cid, day, tokens: 0, tasks: {} }, await store.get('aibudget', sum) || { classId: cid, day: 'total', tokens: 0 }];

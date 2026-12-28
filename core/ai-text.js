@@ -56,6 +56,21 @@
     }
   }
 
+  /* The list of AI uses behind a student's AI-use log. It is saved with their progress, so it may hold only these
+     four values per use: day, tool, week, checklist score. Each is checked by type and against a fixed list or
+     range, and copied into a new record, so no prompt, reply or other text can be stored with it. */
+  var USE_TOOLS = ["promptlab", "builder", "tutor", "meeting"], MAX_USES = 600;
+  function realDay(d) { if (typeof d !== "string" || !/^20\d\d-\d\d-\d\d$/.test(d)) return false; var t = Date.parse(d + "T00:00:00Z"); return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === d; }
+  function whole(n, lo, hi) { return typeof n === "number" && isFinite(n) && Math.floor(n) === n && n >= lo && n <= hi; }
+  function cleanUses(list) {
+    var out = [];
+    (Array.isArray(list) ? list.slice(-MAX_USES) : []).forEach(function (u) {
+      if (!isObj(u) || !realDay(u.d) || typeof u.t !== "string" || USE_TOOLS.indexOf(u.t) < 0 || !whole(u.w, 1, 14) || !(u.s == null || whole(u.s, 0, 100))) return;
+      out.push({ d: u.d, t: u.t, w: u.w, s: u.s == null ? null : u.s });
+    });
+    return out;
+  }
+
   /** Splits saved progress into what may be stored on the server and the AI text that may not. The input is not changed. */
   function split(app, input) {
     if (!isObj(input)) return { data: input, ai: {} };
@@ -66,6 +81,7 @@
       if (p[0] === undefined) delete data[k]; else data[k] = p[0];
       if (p[1] !== undefined && some(Object(p[1]))) ai[k] = p[1];
     });
+    if (app === "studio" && "aiuselog" in data) data.aiuselog = cleanUses(data.aiuselog);
     if (app === "lab") lab(data, ai);
     return { data: data, ai: ai };
   }
@@ -103,5 +119,5 @@
   /** How many places hold AI text, by kind. For counting old records. */
   function count(app, input) { var ai = split(app, input).ai, out = {}; Object.keys(ai).forEach(function (k) { out[k] = Array.isArray(ai[k]) ? ai[k].length : 1; }); return out; }
 
-  return { split: split, strip: strip, join: join, count: count };
+  return { split: split, strip: strip, join: join, count: count, cleanUses: cleanUses, USE_TOOLS: USE_TOOLS, MAX_USES: MAX_USES };
 });

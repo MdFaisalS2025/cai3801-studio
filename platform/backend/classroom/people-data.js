@@ -46,7 +46,7 @@ export async function eraseRecords(store, user) {
   const count = (coll) => { removed[coll] = (removed[coll] || 0) + 1; };
   const logins = await loginsOf(store, user);
   for (const c of COLLECTIONS) {
-    if (c.erase === 'keep' || c.owner === 'account') continue;
+    if (c.erase === 'keep' || c.owner === 'account' || c.by) continue; // by: another function does it (ctx.eraseRoster)
     if (c.erase === 'delete') {
       const gone = new Set();
       const drop = async (d) => { if (gone.has(d.id)) return; gone.add(d.id); await store.del(c.name, d.id); count(c.name); };

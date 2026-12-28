@@ -51,6 +51,7 @@ test('deleting an account covers every collection the list names, and all that w
   await eraseRecords(store, { id: ME, classId: CLS });
   for (const c of COLLECTIONS) {
     if (c.owner === 'account') continue;
+    if (c.by) { assert.equal((await store.find(c.name)).length, 2, `${c.name} is left to ctx.${c.by}`); continue; } // roster-groups.test.js covers it
     const all = await store.find(c.name), text = JSON.stringify(all);
     if (c.erase === 'keep') { if (c.owner === 'list') assert.ok(text.includes(ME)); continue; }
     for (const mark of [ME, LOGIN, 'Ann Example']) assert.ok(!text.includes(mark), `${c.name} still has ${mark}`);

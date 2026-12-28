@@ -29,11 +29,17 @@ export const COLLECTIONS = Object.freeze([
   { name: 'nudgelog', owner: 'user', student: false, klass: false, erase: 'delete' },
   { name: 'audit', owner: 'none', student: false, klass: true, erase: 'keep' }, // says a deletion happened, not whose
   // Spring 2027 features
-  { name: 'roster', owner: 'login', student: false, klass: true, erase: 'delete' },
-  { name: 'tamembers', owner: 'login', student: false, klass: true, erase: 'delete' },
+  // by: ctx.eraseRoster(user) in roster.js erases these three and the student's account links (tokens with kind 'claim'
+  // are keyed by login, not userId). A general loop must skip rows with `by`: someone still enrolled keeps their roster
+  // row and group place, with userId, claimedAt and comfort cleared, and the login leaves groupevents.
+  { name: 'roster', owner: 'login', student: true, klass: true, erase: 'delete', by: 'eraseRoster' },
+  { name: 'tamembers', owner: 'login', student: true, klass: true, erase: 'delete', by: 'eraseRoster' },
   { name: 'tagroups', owner: 'none', student: false, klass: true, erase: 'keep' },
-  { name: 'groupevents', owner: 'list', student: false, klass: true, erase: 'unlink' },
-  { name: 'accesslog', owner: 'list', student: false, klass: false, erase: 'keep' },
+  // One row per event. A row about one student has sisLoginId; unlink sets it to null and keeps the row.
+  { name: 'groupevents', owner: 'login', student: false, klass: true, erase: 'unlink', by: 'eraseRoster' },
+  // Random ids only (staffId, studentId), so a deleted account leaves no name behind. accessrepeats counts repeats of a view.
+  { name: 'accesslog', owner: 'none', student: false, klass: false, erase: 'keep' },
+  { name: 'accessrepeats', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'answers', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'progress', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'marks', owner: 'user', student: true, klass: true, erase: 'delete' },

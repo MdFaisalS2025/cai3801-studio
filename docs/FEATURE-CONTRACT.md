@@ -19,18 +19,18 @@ How the Spring 2027 features fit together. Read this before you change a feature
 |---|---|
 | Class settings | `platform/backend/classroom/settings.js`. Read them with `settingsOf(cls)` |
 | Server features | One module each in `platform/backend/classroom/`, registered in `modules.js` with `register(api, ctx)` |
-| Pages for features | `studio-moves.js`, `studio-progress.js`, `studio-caseload.js`, `studio-moments.js`, `studio-evidence.js` |
+| Pages for features | `studio-moves.js`, `studio-progress.js`, `studio-caseload.js`, `studio-moments.js`, `studio-evidence.js`, `studio-settings.js` (the faculty Class settings page) |
 | Week content | `content/weeks/NN/week.js`, `items.js`, `moves.js` (NN is 01 to 14) |
 | Competencies | `core/competencies.js` |
 | Private questions, keys and staff examples | Uploaded by faculty to the `bank` collection. Local copies go in `platform/backend/data/bank/`, which git ignores |
 
 `ctx` holds: `store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase`. A module may add to `ctx` for later modules. `ctx.bootParts.push(async (user, cls) => ({ key: value }))` adds data to the page a person is served.
 
-In the page: `addView(...)` adds a page, `addSlot(...)` puts a card on an existing page, and `window.CLS` (`user, role, cls, features, boot, call, post, get, allowView`) exists only in a real class. In the open demo `window.CLS` is undefined and features use the sample data in the week files.
+In the page: `addView(...)` adds a page, `addSlot(...)` puts a card on an existing page, and `window.CLS` (`user, role, cls, features, boot, call, post, get, allowView, choose, reload`) exists only in a real class. In the open demo `window.CLS` is undefined and features use the sample data in the week files.
 
 ## Settings
 
-See the comments in `settings.js`. A class without a setting behaves as it did before the setting existed.
+See the comments in `settings.js`. A new setting also needs an entry in `studio-settings.js` (a test compares the two). A class without a setting behaves as it did before the setting existed.
 
 ## Records
 
@@ -42,6 +42,7 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `tagroups` | id | name, ownerTaId, cover `{taId, from, until, by}` or null, rev |
 | `tamembers` | `{classId}:{sisLoginId}` | groupId, comfort 1 to 3 or null, active, userId or null, assignedAt |
 | `groupevents`, `accesslog` | id | add only |
+| `accessrepeats` | `accesslog` row id | classId, staffId, n, lastAt: repeats of the same list view within 10 minutes |
 | `answers` | `{userId}:{itemId}:{stage}:{attempt}` | v, week, comp, move, response, correct true/false/null, at, sendId. stage is `before`, `after` or `only` |
 | `progress` | `{userId}` | running summary rebuilt from `answers`: `{ items: {itemId: {...}}, weeks: {w: {judge, design, say, stretch, credited, at, startedAt}} }` |
 | `bank` | `{classId}:{itemId}` | v, kind, week, data |
@@ -54,14 +55,15 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 
 ## Shared functions other modules may rely on
 
-- `ctx.scopeFor(user)` returns `{ all, userIds: Set, logins: Set, groupIds, basis }`. `ctx.staffRoute(method, path, { action, roles }, handler)` adds a staff route that checks role, training date and scope and writes the access log. The handler gets `req.scope`. Added by `scope.js`, called from `groups.js` or earlier.
-- `ctx.dueAt(cls, week)` returns a time in milliseconds: 11:59:59.999 pm in the course time zone, on the date faculty set for that week or else the week's last day. It is null if the class has no real start date. `ctx.weekOf(cls, date?)` and `ctx.today()` (YYYY-MM-DD) use the same zone, `ctx.zone`.
-- `ctx.editClass(id, fn)` changes the class record under a lock, like `editUser`. Never save a class any other way. Call `ctx.dropSnap(classId)` after a write, not before it.
+- `ctx.scopeFor(user)` returns `{ all, userIds: Set, logins: Set, groupIds, basis, has(userId) }`. The sets are empty when `all` is true, so check with `has()`. `ctx.staffRoute(method, path, { action, roles, student, kind }, handler)` adds a staff route that checks role, training date and scope and writes the access log. The handler gets `req.scope`, and `req.needStudent(userId)` refuses a student outside it. A `:uid` or `:userId` in the path is checked by itself. A test fails on any staff route added another way. `features.groups` changes only through `POST /class/features`, which answers 409 until the groups are fixed, each has a TA and every enrolled student is in one. Added by `scope.js`, called from `groups.js` or earlier.
+- `ctx.editClass(id, fn)` is the only way to change a class record. `fn` changes the fresh record under a lock; if it throws, nothing is saved. Returns the saved record.
+- `ctx.eraseRoster(user)` is the part of deleting an account that covers `roster`, `tamembers`, `groupevents` and account links.
+- `ctx.dueAt(cls, week)` returns a time in milliseconds: 11:59:59.999 pm in the course time zone, on the date faculty set for that week or else the week's last day. It is null if the class has no real start date. Call `ctx.dropSnap(classId)` after a write, not before it. `ctx.weekOf(cls, date?)` and `ctx.today()` (YYYY-MM-DD) use the same zone, `ctx.zone`.
 - `ctx.whileActive(userId, fn)` wraps every write to a student's records. `fn` gets a fresh copy of the account. It answers 401 if the account is off, and a deletion waits for it.
 - `ctx.onErase.push(async function name(user) {})` runs when an account is deleted, after it is turned off and before its records go. If it throws, the deletion is reported as unfinished, names the part, and can be run again.
 - `ctx.bootParts` functions should have a name. If one fails, the page still loads and its name is in `CAI_BOOT.bootErrors`.
 - `store.putIf(coll, id, doc, rev)` saves only over the revision you read (0 for none) and stores `rev + 1`. `store.putMany(coll, docs)` saves many docs at once.
-- A new collection goes in `collections.js`; a test fails until it does. Downloads, exports and deletion follow that list. A student's file never holds a field named `staffNote`, `taNote` or `answerKey`; use those names for such things.
+- A new collection goes in `collections.js`; a test fails until it does. A row with `by` is erased by that ctx function, not by the general loop. Downloads, exports and deletion follow that list. A student's file never holds a field named `staffNote`, `taNote` or `answerKey`; use those names for such things.
 - A new `logEvent` object or verb in the page goes in `classroom/events.js`, or the server drops it.
 - `ctx.bankItem(classId, id)` returns a private item or null. `ctx.bankList(classId, { week, kind })` returns a list.
 - `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited.

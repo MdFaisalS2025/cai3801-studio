@@ -3,7 +3,7 @@
 // Who can do what
 //   faculty  creates the class at first run, shares the join code, invites TAs, sees and manages
 //            everything in the class, exports grades as CSV.
-//   ta       sees the roster, grades submissions, makes password-reset links for students.
+//   ta       sees and grades the students in their sections, or in their group once TA groups are on (scope.js).
 //   student  joins with the class code and their own email and password; sees only their own data.
 //
 // Pages
@@ -32,6 +32,7 @@ import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
 import { PART_DEFAULT, cleanParticipation, participation, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
 import { LEGACY, cleanSettings, settingsOf } from './settings.js';
 import { registerModules } from './modules.js';
+import { createScope, taAll } from './scope.js';
 import { stripAIText } from './ai-text.js';
 import { AI_HOST_COOKIE, connectSrc, relayOpen, firstPassOpen } from './ai-source.js';
 
@@ -175,9 +176,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // promptConsent: true or false once the student has chosen; null for accounts made before the choice existed
   // (their sign-up consent already covered prompts, so their prompts are kept until they turn it off).
   const notePrefs = (u) => ({ push: !!u.notify?.push, quiet: u.notify?.quiet !== false, tone: u.notify?.tone === 'plain' ? 'plain' : 'playful', mute: u.notify?.mute || [] });
-  // Class-wide reach for a TA: set explicitly, or a TA from before the setting existed with no sections.
-  const taAll = (u) => u.role === 'ta' && (u.allSections === true || (u.allSections === undefined && !(u.sections || []).length));
-  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, classId: u.classId, section: u.section || null, sections: u.sections || [], allSections: taAll(u), promptConsent: typeof u.promptConsent === 'boolean' ? u.promptConsent : null, notify: notePrefs(u) });
+  const publicUser = (u, cls) => ({ id: u.id, name: u.name, email: u.email, role: u.role, classId: u.classId, section: u.section || null, sections: u.sections || [], allSections: taAll(u, cls), promptConsent: typeof u.promptConsent === 'boolean' ? u.promptConsent : null, notify: notePrefs(u) });
+  /** Every change to a class record goes through here: fn changes the fresh record, one change at a time. If fn throws,
+   *  nothing is saved. Returns the saved record. */
+  const editClass = (id, fn) => withLock('class:' + id, async () => {
+    const c = await store.get('classes', id);
+    if (!c) throw new HttpError(404, 'not_found', 'No such class.');
+    await fn(c); await store.put('classes', id, c);
+    return c;
+  });
   async function classOf(u) { return u.classId ? store.get('classes', u.classId) : null; }
   // { "1": "2026-08-30", ... }: week numbers 1 to 14, real calendar dates; anything else is dropped.
   const cleanDues = (d) => {
@@ -196,7 +203,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, ...(c.breakStart === undefined ? {} : { breakStart: c.breakStart }), now: weekOf(c),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
     acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
-    ...(staff ? { joinCode: c.joinCode, joinOpen: c.joinOpen, warnings: calendarWarnings(c) } : {}),
+    ...(staff ? { joinCode: c.joinCode, joinOpen: c.joinOpen, rosterOnly: !!c.rosterOnly, warnings: calendarWarnings(c) } : {}),
   });
 
   // Expired sessions and one-time links are removed once an hour.
@@ -246,14 +253,18 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.set('Cache-Control', 'no-store');
     next();
   });
-  const auth = (...roles) => async (req, res, next) => {
+  const authFor = (roles) => async (req, res, next) => {
     const u = await whoIs(req);
     if (!u) return next(new HttpError(401, 'unauthenticated', 'Please sign in.'));
     if (roles.length && !roles.includes(u.role)) return next(new HttpError(403, 'forbidden', 'You do not have access to that.'));
     req.user = u;
     next();
   };
+  // The staff routes test reads this: a route open only to staff has to go through staffRoute.
+  const auth = (...roles) => Object.assign(authFor(roles), { roles });
   const staff = auth('faculty', 'ta');
+  // Who may see which student, and the access log (scope.js). Every staff route below is added with staffRoute.
+  const { scopeFor, staffRoute, staffPage, dropSizes, courseTz } = createScope({ api, store, clock, auth, HttpError, env, logger, withLock });
   const sameClass = async (req, uid) => {
     const s = await store.get('users', uid);
     if (!s || s.classId !== req.user.classId) throw new HttpError(404, 'not_found', 'No such student in your class.');
@@ -288,6 +299,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       instructor: name, joinCode: newJoinCode(), joinOpen: true, aiDailyLimit: 150, createdAt: new Date().toISOString(),
       sections: cleanSections(req.body.sections) || ['001'],
       features: { ...newClass, ...cleanSettings(req.body.features) },
+      // A class made with today's defaults: no TA is class-wide unless that was chosen, and importing a roster turns class codes off.
+      ...(newClass === LEGACY ? {} : { newRules: true }),
     };
     const u = { id: newId('usr'), email, name, role: 'faculty', classId: cls.id, pw: await hashPassword(req.body.password), createdAt: new Date().toISOString() };
     cls.ownerId = u.id; cls.classId = cls.id;
@@ -338,19 +351,22 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/whoami', async (req, res) => { const u = await whoIs(req); res.json({ user: u ? publicUser(u) : null }); });
   api.get('/session', auth(), async (req, res) => {
     const c = await classOf(req.user);
-    res.json({ user: publicUser(req.user), class: publicClass(c, req.user.role !== 'student') });
+    res.json({ user: publicUser(req.user, c), class: publicClass(c, req.user.role !== 'student') });
   });
 
-  // join with a class code
+  // join with a class code (off once the class signs people up from its Canvas roster, see roster.js)
+  const ROSTER_ONLY = () => new HttpError(403, 'roster_only', 'This class adds students from its Canvas roster. Use the personal link your instructor sent you, or ask them for a new one.');
   api.get('/join/:code', async (req, res) => {
     const [c] = await store.find('classes', { joinCode: normCode(req.params.code) });
     if (!c || !c.joinOpen) throw new HttpError(404, 'bad_code', 'That class code is not open. Check it with your instructor.');
+    if (c.rosterOnly) throw ROSTER_ONLY();
     res.json({ className: c.name, term: c.term, instructor: c.instructor, sections: c.sections && c.sections.length ? c.sections : ['001'], savePrompts: !settingsOf(c).serverMarking });
   });
   api.post('/join', async (req, res) => {
     if (!joinLimit.hit(req.ip)) throw new HttpError(429, 'slow_down', 'Too many sign-ups from this network. Try again later.');
     const [c] = await store.find('classes', { joinCode: normCode(req.body.code) });
     if (!c || !c.joinOpen) throw new HttpError(404, 'bad_code', 'That class code is not open. Check it with your instructor.');
+    if (c.rosterOnly) throw ROSTER_ONLY();
     const email = normEmail(req.body.email), name = oneLine(req.body.name, 80);
     if (!validEmail(email)) throw bad('Enter a valid email.');
     if (name.length < 2) throw bad('Enter your name as your instructor knows it.');
@@ -482,15 +498,6 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     });
   }
   /** Changes one class record the same way. If fn throws, nothing is saved. */
-  function editClass(id, fn) {
-    return withLock('class:' + id, async () => {
-      const c = await store.get('classes', id);
-      if (!c) return null;
-      await fn(c);
-      await store.put('classes', id, c);
-      return c;
-    });
-  }
   /** Saves something for a person who may be in the middle of being deleted. fn gets a fresh copy of the account.
    *  Deletion turns the account off first and then waits for these, so no record is written after it looked. */
   const writing = new Map();
@@ -752,11 +759,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   // Staff send a short announcement to the class or one section; it lands in each student's bell.
   const announceLimit = rateLimiter({ max: 10, windowMs: 60 * 60_000 });
-  api.post('/class/announce', staff, async (req, res) => {
+  staffRoute('post', '/class/announce', { action: 'announce' }, async (req, res) => {
     const text = str(req.body?.text, 280); if (text.length < 5) throw bad('Write a little more.');
     const section = req.body?.section ? String(req.body.section) : null;
-    const mine = taSections(req.user);
-    if (mine && (!section || !mine.includes(section))) throw bad('Pick one of your sections.');
+    const mine = taSections(req.user), byGroup = req.scope.basis === 'groups';
+    if (byGroup ? !req.scope.userIds.size : mine && (!section || !mine.includes(section))) throw bad(byGroup ? 'You have no students yet.' : 'Pick one of your sections.');
     // sendId: the page's id for this message. If the answer was lost and the page sends it again, nobody hears twice.
     const sendId = str(req.body?.sendId, 60), key = sendId ? sha256(`${req.user.id}:${sendId}`).slice(0, 24) : null;
     const out = await withLock('announce:' + req.user.id, async () => {
@@ -765,7 +772,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (!announceLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Ten announcements an hour is the limit.');
       const entry = { userId: req.user.id, classId: req.user.classId, at: new Date().toISOString(), exp: Date.now() + 2 * DAY };
       if (key && !log) await store.put('nudgelog', 'send:' + key, { ...entry, done: false });
-      const users = (await store.find('users', { classId: req.user.classId })).filter((u) => u.role === 'student' && !u.disabled && (!section || u.section === section));
+      const users = (await store.find('users', { classId: req.user.classId })).filter((u) => u.role === 'student' && !u.disabled && req.scope.has(u.id) && (!section || u.section === section));
       const { pushing } = await notes.broadcast(users, 'announce', 'announce', { from: req.user.name, text, about: req.user.id }, { view: 'home' }, { key, retry: !!log });
       if (key) await store.put('nudgelog', 'send:' + key, { ...entry, done: true, sent: users.length });
       later(pushing());
@@ -788,14 +795,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     dropSnap(req.user.classId);
     res.status(201).json({ ok: true });
   });
-  api.post('/reports/:id/done', auth('faculty', 'ta'), async (req, res) => {
+  // A TA can close their own report or one from a student they can see.
+  staffRoute('post', '/reports/:id/done', { action: 'close report', own: true, missing: 'No such report.', student: async (req) => { const r = await store.get('reports', req.params.id); return r && r.classId === req.user.classId ? r.userId : null; } }, async (req, res) => {
     const r = await store.get('reports', req.params.id);
     if (!r || r.classId !== req.user.classId) throw new HttpError(404, 'not_found', 'No such report.');
-    // Faculty close any report. A TA closes their own, and those from students in their sections now.
-    if (req.user.role !== 'faculty' && r.userId !== req.user.id) {
-      const by = await store.get('users', r.userId);
-      if (by?.role !== 'student' || !inMySections(req.user, by.section)) throw new HttpError(404, 'not_found', 'No such report.');
-    }
     r.done = true; r.doneBy = req.user.name;
     await store.put('reports', r.id, r);
     dropSnap(r.classId);
@@ -857,11 +860,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     };
   }
   const snaps = perClass(buildSnapshot);
-  const dropSnap = (cid) => { generation.set(cid, (generation.get(cid) || 0) + 1); snaps.drop(cid); };
+  const dropSnap = (cid) => { generation.set(cid, (generation.get(cid) || 0) + 1); snaps.drop(cid); dropSizes(cid); };
   // ?view=lite leaves out the submission list (the staff pages page through it with /class/queue).
-  api.get('/class/snapshot', staff, async (req, res) => { const snap = await snapshot(req.user); await sendJson(req, res, req.query.view === 'lite' ? liteSnapshot(snap) : snap); });
+  staffRoute('get', '/class/snapshot', { action: 'class list' }, async (req, res) => { const snap = await snapshot(req.user); await sendJson(req, res, req.query.view === 'lite' ? liteSnapshot(snap) : snap); });
   // The grading queue, a page at a time: ?section=&week=&status=all|todo|faculty|released|appeal&q=&ta=&sort=conf|date|name&limit=&cursor=
-  api.get('/class/queue', staff, async (req, res) => await sendJson(req, res, queuePage(await snapshot(req.user), queueFilters(req.query))));
+  staffRoute('get', '/class/queue', { action: 'grading queue' }, async (req, res) => await sendJson(req, res, queuePage(await snapshot(req.user), queueFilters(req.query))));
   // Large JSON goes out gzipped when the browser accepts it (staff lists at the end of term are megabytes raw).
   async function sendJson(req, res, obj) {
     const body = Buffer.from(JSON.stringify(obj));
@@ -871,19 +874,21 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   }
   // A TA's reach is explicit: all sections, or the sections the professor ticked (none ticked = no students).
   // TAs made before this setting existed keep the class-wide reach they had (no allSections field, no sections).
-  const taSections = (user) => (user.role !== 'ta' || taAll(user) ? null : (user.sections || []));
+  // With TA groups on, sections decide nothing, so these answer "none" for a TA. New code asks req.scope.has(userId).
+  const taSections = (user) => (user.role !== 'ta' ? null : user.scope ? user.scope.sections : taAll(user) ? null : (user.sections || []));
   const inMySections = (user, section) => { const secs = taSections(user); return !secs || secs.includes(section || null); };
+  /** The class as one staff member may see it, by who is in their scope now. */
   async function snapshot(user) {
     const base = await snaps.get(user.classId);
-    const secs = taSections(user);
+    const scope = user.scope || await scopeFor(user);
     if (user.role === 'faculty') return base;
-    const reports = base.reports.filter((r) => r.userId === user.id);
-    // Password help for staff is faculty business, so a TA sees requests from their own students only.
-    const inScope = new Set(base.students.filter((st) => !secs || secs.includes(st.section)).map((st) => st.id));
-    const resets = base.resets.filter((r) => inScope.has(r.userId));
-    if (!secs) return { ...base, reports, resets };
-    return { ...base, reports, resets, students: base.students.filter((st) => secs.includes(st.section)), subs: base.subs.filter((x) => secs.includes(x.section)),
-      prompts: base.prompts.filter((p) => inScope.has(p.userId)) };
+    // The reports a TA sees are the ones they may close (/reports/:id/done): their own and their students'. Password help
+    // for staff is faculty business. With groups on, faculty send the
+    // reset links, because a TA holding one could sign in as the student.
+    const reports = base.reports.filter((r) => r.userId === user.id || (r.role === 'student' && scope.has(r.userId)));
+    const resets = scope.basis === 'groups' ? [] : base.resets.filter((r) => r.role === 'student' && scope.has(r.userId));
+    const mine = (list, id) => (scope.all ? list : list.filter((x) => scope.has(x[id])));
+    return { ...base, reports, resets, students: mine(base.students, 'id'), subs: mine(base.subs, 'userId'), prompts: mine(base.prompts, 'userId'), ...(scope.basis === 'groups' ? { groups: scope.groups } : {}) };
   }
   async function buildSnapshot(cid) {
     const [users, stats, prompts, subs, cls, resets, reports] = await Promise.all([
@@ -893,17 +898,20 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const now = weekOf(cls);
     const P = cls.participation || PART_DEFAULT;
     const byUser = new Map(stats.map((x) => [x.userId, x]));
+    // With TA groups on, each student and submission carries its group, so faculty can filter by TA.
+    const owned = settingsOf(cls).groups ? await store.find('tagroups', { classId: cid }) : null;
+    const groupOf = new Map(owned ? (await store.find('tamembers', { classId: cid })).filter((m) => m.active && m.userId).map((m) => [m.userId, m.groupId]) : []);
     const students = users.filter((u) => u.role === 'student').map((u) => {
       const st = byUser.get(u.id) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
       const weeks = Array.from({ length: now }, (_, i) => Math.min(4, (st.weeks[i + 1] || []).length));
       const last = [st.lastTs, u.lastSeen, u.createdAt].filter(Boolean).sort().pop();
       return {
-        id: u.id, name: u.name, email: u.email, section: u.section || null, disabled: !!u.disabled, createdAt: u.createdAt, lastSeen: u.lastSeen || null,
+        id: u.id, name: u.name, email: u.email, section: u.section || null, ...(owned ? { groupId: groupOf.get(u.id) || null } : {}), disabled: !!u.disabled, createdAt: u.createdAt, lastSeen: u.lastSeen || null,
         weeks, lastActive: Math.floor((Date.now() - Date.parse(last)) / DAY), tutorQ: st.tutorQ || 0, quiz: st.quiz || {},
         part: (() => { const p = participation(st, now, P); return { weeks: p.weeks.map((x) => x.pts), readMin: p.weeks.map((x) => x.readMin), total: p.total, max: p.max }; })(),
       };
     });
-    const staffList = users.filter((u) => u.role !== 'student').map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, sections: u.sections || [], allSections: taAll(u), disabled: !!u.disabled }));
+    const staffList = users.filter((u) => u.role !== 'student').map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, sections: u.sections || [], allSections: taAll(u, cls), ...(owned ? { groupIds: owned.filter((g) => g.ownerTaId === u.id).map((g) => g.id) } : {}), disabled: !!u.disabled }));
     const sectionOf = new Map(users.map((u) => [u.id, u.section || null]));
     const data = {
       class: publicClass(cls, true), oldOrder: subs.some((s) => oldTitle(s)), students, staff: staffList,
@@ -915,31 +923,24 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
         const slim = s.status === 'released' && !(s.appeal && !s.appeal.done);
         // The full lab case is fetched with the submission; the snapshot carries only its check totals.
         const { case: _case, history: _h, ...rest } = s;
-        return { ...rest, text: slim ? null : s.text, textLen: (s.text || '').length, section: s.section || sectionOf.get(s.userId) || null, rubric: rubricFor(s), checks: s.checks ? { objective: s.checks.objective, flags: s.checks.flags, error: s.checks.error } : null };
+        return { ...rest, text: slim ? null : s.text, textLen: (s.text || '').length, section: sectionOf.get(s.userId) || s.section || null, ...(owned ? { groupId: groupOf.get(s.userId) || null } : {}), rubric: rubricFor(s), checks: s.checks ? { objective: s.checks.objective, flags: s.checks.flags, error: s.checks.error } : null };
       }),
       resets: resets.map(({ userId, name, email, section, role, at }) => ({ userId, name, email, section, role, at })),
       reports: reports.filter((r) => !r.done).reverse(),
     };
     return data;
   }
-  api.get('/students/:uid/state/:app', staff, async (req, res) => {
-    if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
-    const who = await sameClass(req, req.params.uid);
-    if (who.role !== 'student' || !inMySections(req.user, who.section)) throw new HttpError(404, 'not_found', 'No such student in your sections.');
-    const s = await store.get('state', `${req.params.uid}:${req.params.app}`);
-    res.json({ data: stripAIText(req.params.app, s?.data ?? null), updatedAt: s?.updatedAt ?? null });
-  });
-  api.post('/students/:uid/reset-link', staff, async (req, res) => {
-    const s = await sameClass(req, req.params.uid);
-    if (s.role !== 'student' && req.user.role !== 'faculty') throw new HttpError(403, 'forbidden', 'Only faculty can reset staff passwords.');
-    if (s.role === 'student' && !inMySections(req.user, s.section)) throw new HttpError(404, 'not_found', 'No such student in your sections.');
+  // With TA groups on, a TA holding a student's reset link could sign in as that student, so only faculty get one.
+  const groupsRule = (msg) => (req) => (req.scope.basis === 'groups' ? new HttpError(403, 'faculty_only', msg) : null);
+  staffRoute('post', '/students/:uid/reset-link', { action: 'reset link', deny: groupsRule('Your instructor sends reset links in this class. Ask them to send one to this student.') }, async (req, res) => {
+    const s = req.student;
     const link = await makeLink(req, 'reset', { userId: s.id }, 48);
     await store.del('resetreq', s.id);
     dropSnap(s.classId);
     res.json({ link, expiresInHours: 48 });
   });
-  api.post('/students/:uid/active', auth('faculty'), async (req, res) => {
-    const s = await sameClass(req, req.params.uid);
+  staffRoute('post', '/students/:uid/active', { action: 'account on or off', roles: ['faculty'] }, async (req, res) => {
+    const s = req.student;
     if (s.id === req.user.id) throw bad("You can't turn off your own account.");
     const u = await editUser(s.id, (v) => { v.disabled = !req.body.active; });
     if (u.disabled) {
@@ -950,12 +951,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     dropSnap(s.classId);
     res.json({ ok: true });
   });
-  api.post('/students/:uid/section', staff, async (req, res) => {
-    const s = await sameClass(req, req.params.uid);
-    const c = await classOf(req.user);
+  staffRoute('post', '/students/:uid/section', { action: 'change section', own: true, deny: groupsRule('Your instructor changes sections in this class.') }, async (req, res) => {
+    const s = req.student, c = req.cls;
     const secs = c.sections && c.sections.length ? c.sections : ['001'];
     if (s.role === 'student') {
-      if (!inMySections(req.user, s.section)) throw new HttpError(404, 'not_found', 'No such student in your sections.');
       if (!secs.includes(String(req.body.section))) throw bad('Unknown section.');
       if (!inMySections(req.user, String(req.body.section))) throw new HttpError(403, 'forbidden', 'Only faculty can move students outside your sections.');
       Object.assign(s, await editUser(s.id, (v) => { if (v.section !== String(req.body.section)) delete v.dgroup; v.section = String(req.body.section); }));
@@ -980,8 +979,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     dropSnap(s.classId);
     res.json({ ok: true });
   });
-  api.post('/students/:uid/delete', auth('faculty'), async (req, res) => {
-    const s = await sameClass(req, req.params.uid);
+  staffRoute('post', '/students/:uid/delete', { action: 'delete account', roles: ['faculty'] }, async (req, res) => {
+    const s = req.student;
     if (s.id === req.user.id) throw bad("You can't delete your own account here.");
     if (String(req.body.confirm || '') !== s.email) throw bad('Type the email address to confirm.');
     const { removed, failed } = await eraseUser(s);
@@ -1000,7 +999,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     for (const [i, hook] of onErase.entries()) {
       try { await hook(s); } catch (e) { const name = hook.part || hook.name || `part ${i + 1}`; logger.error('erase hook', name, e?.message || e); failed.push(name); }
     }
-    const removed = await eraseRecords(store, s);
+    const removed = await eraseRecords(store, s); // skips what eraseRoster covers
+    try { await ctx.eraseRoster(s); } catch (e) { logger.error('erase roster', e?.message || e); failed.push('roster'); } // roster row, group place, account links and group history (roster.js)
     // If a feature could not let go of this person, the account stays (turned off) so the deletion can be run again.
     if (!failed.length) {
       await releaseEmail(s.email, s.id);
@@ -1009,7 +1009,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     return { removed, failed };
   }
   const onErase = [];
-  api.get('/class/export.json', auth('faculty'), async (req, res) => {
+  staffRoute('get', '/class/export.json', { action: 'export class records', roles: ['faculty'] }, async (req, res) => {
     const cid = req.user.classId;
     // A copy of the class's records for keeping or research. It is not a backup: it can't be restored and has
     // no passwords. Back up the database itself (see BACKEND.md).
@@ -1018,7 +1018,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     try { await streamClassExport(res, store, cid, head, visibleIn(head.class)); }
     catch (e) { logger.error('class export', e?.message || e); res.destroy(); } // a cut-off download shows as failed, not as a short file
   });
-  api.post('/class/ta-invite', auth('faculty'), async (req, res) => {
+  staffRoute('post', '/class/ta-invite', { action: 'invite TA', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const c = await classOf(req.user), secs = c.sections && c.sections.length ? c.sections : ['001'];
     const all = req.body?.all === true;
     const chosen = all ? [] : (Array.isArray(req.body?.sections) ? req.body.sections : []).map(String).filter((x) => secs.includes(x));
@@ -1026,19 +1026,19 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ link: await makeLink(req, 'ta-invite', { sections: chosen, all }, 7 * 24), expiresInHours: 168 });
   });
   // Pending TA invites (unused, not expired), so the professor can see and cancel them.
-  api.get('/class/ta-invites', auth('faculty'), async (req, res) => {
+  staffRoute('get', '/class/ta-invites', { action: 'TA invites', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const now = Date.now();
     const list = (await store.find('tokens', { classId: req.user.classId })).filter((t) => t.kind === 'ta-invite' && !t.used && t.exp > now)
       .map((t) => ({ id: t.id.slice(0, 12), at: t.at || null, expires: new Date(t.exp).toISOString(), all: t.all === true, sections: t.sections || [] }));
     res.json({ invites: list });
   });
-  api.post('/class/ta-invites/revoke', auth('faculty'), async (req, res) => {
+  staffRoute('post', '/class/ta-invites/revoke', { action: 'cancel TA invite', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const id = str(req.body?.id, 12);
     if (id.length < 12) throw bad('Unknown invite.');
     await revokeLinks(req.user.classId, (t) => t.kind === 'ta-invite' && t.id.startsWith(id));
     res.json({ ok: true });
   });
-  api.post('/class/settings', auth('faculty'), async (req, res) => {
+  staffRoute('post', '/class/settings', { action: 'class settings', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const termStart = dateField(req.body.termStart, 'The first day of week 1'), breakStart = dateField(req.body.breakStart, 'The week with no classes');
     const c = await editClass(req.user.classId, (c) => {
       if (req.body.newCode) c.joinCode = newJoinCode();
@@ -1058,19 +1058,21 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
 
   // Class features: what the class uses and where AI comes from (settings.js has the list). Only the settings
   // sent here change. Each route checks its own setting, so turning one off closes the route as well.
-  api.post('/class/features', auth('faculty'), async (req, res) => {
+  staffRoute('post', '/class/features', { action: 'class features', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const next = cleanSettings(req.body);
     if (!Object.keys(next).length) throw bad('Nothing to change. Check the setting and its value.');
-    const c = await editClass(req.user.classId, (v) => { v.features = { ...(v.features || {}), ...next }; });
+    // Changing who TAs can see has checks of its own (groups.js). They pass first, or none of these settings is saved.
+    const { groups, ...rest } = next, turn = groups !== undefined && groups !== settingsOf(req.cls).groups;
+    const c = turn ? await ctx.switchGroups(req, next) : await editClass(req.user.classId, (x) => { x.features = { ...(x.features || {}), ...rest }; });
     dropSnap(c.id);
     res.json({ settings: settingsOf(c), class: publicClass(c, true) });
   });
 
   // What each activity allows (AI use, attempts, points, prompt limit, steps and an answer check).
-  api.post('/class/activities', auth('faculty'), async (req, res) => {
+  staffRoute('post', '/class/activities', { action: 'activity settings', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const acts = cleanActivities(req.body?.acts);
     if (JSON.stringify(acts).length > 60_000) throw new HttpError(413, 'too_big', 'Too many settings.');
-    const c = await editClass(req.user.classId, (v) => { v.acts = acts; });
+    const c = await editClass(req.user.classId, (x) => { x.acts = acts; });
     dropSnap(c.id);
     res.json({ class: publicClass(c, true) });
   });
@@ -1078,9 +1080,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // grading
   async function subInClass(req) {
     const s = await store.get('subs', req.params.id);
-    if (!s || s.classId !== req.user.classId || !inMySections(req.user, s.section)) throw new HttpError(404, 'not_found', 'No such submission.');
+    if (!s || s.classId !== req.user.classId || !req.scope.has(s.userId)) throw new HttpError(404, 'not_found', 'No such submission.');
     return s;
   }
+  // Whose submission it is, for the access rule and the log.
+  const subOf = { missing: 'No such submission.', student: async (req) => { const s = await store.get('subs', req.params.id); return s && s.classId === req.user.classId ? s.userId : null; } };
   // rev: the submission's revision when the grader opened it. If it changed since (the student resubmitted,
   // or another grader acted), the action is refused so it can't replace the newer state.
   const fresh = (req, s) => {
@@ -1089,7 +1093,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   };
   const record = (req, s, action) => { s.rev = (s.rev || 0) + 1; s.history = [...(s.history || []), { at: new Date().toISOString(), by: req.user.id, name: req.user.name, role: req.user.role, action, status: s.status }].slice(-40); };
   const onSub = (fn) => async (req, res) => { const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); const r = await fn(req, s); dropSnap(s.classId); return r; }); res.json(out); };
-  api.get('/subs/:id', staff, async (req, res) => {
+  staffRoute('get', '/subs/:id', { action: 'open submission', ...subOf }, async (req, res) => {
     const s = await subInClass(req);
     res.json({ sub: { ...s, rubric: rubricFor(s) } });
   });
@@ -1102,7 +1106,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // The model can take a minute, so it is asked before the submission is locked. If the work changed meanwhile, the
   // answer is about the older version and is not saved.
   const AI_WAIT_MS = Number(env.AI_TIMEOUT_MS) || 60_000;
-  api.post('/subs/:id/ai', staff, async (req, res) => {
+  staffRoute('post', '/subs/:id/ai', { action: 'AI first pass', ...subOf }, async (req, res) => {
     const opened = await subInClass(req);
     if (!firstPassOpen(await classOf(req.user))) throw new HttpError(403, 'ai_grading_off', 'This class does not use AI on student work.');
     // Student work never goes through someone's personal AI account, so a result made in the browser is not taken.
@@ -1133,7 +1137,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     dropSnap(opened.classId);
     res.json(out);
   });
-  api.post('/subs/:id/review', staff, onSub(async (req, s) => {
+  staffRoute('post', '/subs/:id/review', { action: 'grade', ...subOf }, onSub(async (req, s) => {
     taMayGrade(req, s); fresh(req, s);
     const rubric = rubricFor(s);
     const scores = {};
@@ -1158,7 +1162,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (!why) await notes.event(await store.get('users', s.userId), 'grades', 'grades', { week: s.week }, { view: 'grades' });
     return { sub: { ...s, rubric } };
   }));
-  api.post('/subs/:id/signoff', auth('faculty'), onSub(async (req, s) => {
+  staffRoute('post', '/subs/:id/signoff', { action: 'sign off', roles: ['faculty'], ...subOf }, onSub(async (req, s) => {
     fresh(req, s);
     if (!s.ta) throw bad('Score it first, then sign off.');
     // Already released (a second click, or two sign-offs sent together): nothing changes, no second notice.
@@ -1168,7 +1172,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     await notes.event(await store.get('users', s.userId), 'grades', 'grades', { week: s.week }, { view: 'grades' });
     return { ok: true, rev: s.rev };
   }));
-  api.post('/subs/:id/appeal-done', auth('faculty'), onSub(async (req, s) => {
+  staffRoute('post', '/subs/:id/appeal-done', { action: 'answer review request', roles: ['faculty'], ...subOf }, onSub(async (req, s) => {
     if (!s.appeal) throw bad('This work has no open review request.');
     s.appeal.done = true;
     if (req.body?.note) s.appeal.reply = str(req.body.note, 2000);
@@ -1208,6 +1212,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // other, earn +25 Pod XP when >= 3 members check in, or post a "Ping Pod" help request.
   // Every pod route is closed when the class doesn't use pods. Posts and earned Pod XP are kept.
   const podsOn = async (req, res, next) => { if (!settingsOf(await classOf(req.user)).pods) throw new HttpError(404, 'not_found', 'No such page.'); next(); };
+  const podsOff = (req) => (settingsOf(req.cls).pods ? null : new HttpError(404, 'not_found', 'No such page.')); // the same rule for staff routes
   const DGROUP = 4, POD_MIN = 3, dLimit = rateLimiter({ max: 40, windowMs: 10 * 60_000 });
   const MAX_SCREENSHOT_CHARS = 240_000; // ~180 KB compressed JPEG/PNG/WebP data URL
   // Pod XP, the same amounts as shared/gamify.js POD_XP. Each event id is unique per reward, so a sum
@@ -1452,16 +1457,18 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ ok: true, post: postView(ping, req.user.id, true) });
   });
 
-  api.get('/class/discuss/:week', staff, podsOn, async (req, res) => {
+  const postOf = (find) => ({ student: async (req) => { const p = await store.get('posts', str(find(req), 40)); return p && p.classId === req.user.classId ? p.userId : null; } });
+  staffRoute('get', '/class/discuss/:week', { action: 'discussion', deny: podsOff }, async (req, res) => {
     const w = dWeek(req.params.week), cls = await classOf(req.user);
     let posts = await store.find('posts', { classId: cls.id, week: w });
-    // A post belongs to its author's section now, not the one they posted from, so it follows them to a new TA.
+    if (!req.scope.all) posts = posts.filter((p) => req.scope.has(p.userId));
+    // A post shows its author's section now, not the one they posted from.
     const now = new Map((await store.find('users', { classId: cls.id })).map((u) => [u.id, u.section || null]));
     posts = posts.map((p) => ({ ...p, section: now.has(p.userId) ? now.get(p.userId) : p.section }));
-    const mine = taSections(req.user); if (mine) posts = posts.filter((p) => mine.includes(p.section));
     const groups = {};
     // Screenshots are fetched one at a time when opened (a week of a full class is several MB of images).
-    const slim = (p) => ({ ...postView(p, '', true), screenshot: null, hasScreenshot: !!p.screenshot });
+    // Tags carry the names of podmates, who can be in another TA's group: those are only counted.
+    const slim = (p) => { const tags = (p.tags || []).filter((t) => req.scope.has(t.userId)); return { ...postView(p, '', true), tags, hiddenTags: (p.tags || []).length - tags.length, screenshot: null, hasScreenshot: !!p.screenshot }; };
     for (const p of posts.sort((a, b) => a.ts.localeCompare(b.ts))) (groups[p.group] = groups[p.group] || []).push({ ...slim(p), userId: p.userId });
     const people = {};
     for (const p of posts) {
@@ -1473,26 +1480,23 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     await sendJson(req, res, { week: w, prompt: dPrompt(cls, w), groups, people: Object.values(people), escalated });
   });
 
-  const postSection = async (p) => { const u = await store.get('users', p.userId); return u ? u.section || null : p.section; };
-  api.get('/class/discuss/shot/:id', staff, podsOn, async (req, res) => {
+  staffRoute('get', '/class/discuss/shot/:id', { action: 'open screenshot', deny: podsOff, missing: 'No such screenshot.', ...postOf((req) => req.params.id) }, async (req, res) => {
     const p = await store.get('posts', str(req.params.id, 40));
-    if (!p || p.classId !== req.user.classId || !p.screenshot || !inMySections(req.user, await postSection(p))) throw new HttpError(404, 'not_found', 'No such screenshot.');
+    if (!p || p.classId !== req.user.classId || !p.screenshot) throw new HttpError(404, 'not_found', 'No such screenshot.');
     res.set('Cache-Control', 'private, max-age=600');
     res.json({ id: p.id, screenshot: p.screenshot });
   });
 
-  api.post('/class/discuss', auth('faculty'), podsOn, async (req, res) => {
+  staffRoute('post', '/class/discuss', { action: 'discussion question', deny: podsOff, roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const w = dWeek(req.body?.week), prompt = str(req.body?.prompt, 600);
     const cls = await editClass(req.user.classId, (c) => { c.discuss = c.discuss || {}; if (prompt) c.discuss[w] = prompt; else delete c.discuss[w]; });
     dropSnap(cls.id);
     res.json({ week: w, prompt: dPrompt(cls, w) });
   });
 
-  api.post('/class/discuss/remove', staff, podsOn, async (req, res) => {
+  staffRoute('post', '/class/discuss/remove', { action: 'remove post', deny: podsOff, missing: 'Post not found.', ...postOf((req) => req.body?.id) }, async (req, res) => {
     const p = await store.get('posts', str(req.body?.id, 40));
     if (!p || p.classId !== req.user.classId) throw bad('Post not found.');
-    // TAs with assigned sections can only remove posts in those sections, same as what they can see.
-    if (!inMySections(req.user, await postSection(p))) throw bad('Post not found.');
     await store.del('posts', p.id);
     res.json({ ok: true });
   });
@@ -1526,7 +1530,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     }
     return grades;
   }
-  api.get('/class/export.csv', staff, async (req, res) => {
+  staffRoute('get', '/class/export.csv', { action: 'export grades' }, async (req, res) => {
     const snap = await snapshot(req.user);
     const keys = gradedKeys(snap);
     const grades = releasedGrades(snap.subs);
@@ -1538,7 +1542,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   // Canvas gradebook import. Canvas matches rows on SIS Login ID; at USF that is usually the NetID,
   // the part of the USF email before the @. Check a few rows in Canvas's preview before you import.
-  api.get('/class/export-canvas.csv', auth('faculty'), async (req, res) => {
+  staffRoute('get', '/class/export-canvas.csv', { action: 'export for Canvas', roles: ['faculty'] }, async (req, res) => {
     const snap = await snapshot(req.user);
     const keys = gradedKeys(snap);
     const grades = releasedGrades(snap.subs);
@@ -1552,8 +1556,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
 
   // Feature modules (one file each) add their routes here. bootParts lets a module add data to the page it is served with.
   const bootParts = []; app.locals.bootParts = bootParts; app.locals.onErase = onErase;
-  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase };
+  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail };
   registerModules(api, ctx);
+  app.locals.api = api; // for the test that walks every route
   app.use('/api/c', api);
 
   // ---------- pages ----------
@@ -1579,15 +1584,16 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.send(body);
   }
   const loginPage = (req, res) => { res.set('Cache-Control', 'no-store'); const e = cached('login.html'); sendBody(req, res, 'html', e.raw, e.gz); };
-  for (const p of ['/login', '/setup', '/join', '/join/:code', '/reset', '/invite', '/reset/:t', '/invite/:t', '/forgot', '/privacy']) app.get(p, loginPage);
+  for (const p of ['/login', '/setup', '/join', '/join/:code', '/reset', '/invite', '/reset/:t', '/invite/:t', '/claim', '/forgot', '/privacy']) app.get(p, loginPage);
   async function studio(req, res) {
     const u = await whoIs(req);
     if (!u) return res.redirect(302, '/login');
     const c = await classOf(u);
     const isStaff = u.role !== 'student';
+    if (isStaff) await staffPage(u, c);
     const [st, comp, lab] = await Promise.all([store.get('state', `${u.id}:studio`), store.get('state', `${u.id}:companion`), store.get('state', `${u.id}:lab`)]);
     const boot = {
-      user: publicUser(u), class: publicClass(c, isStaff), state: { studio: stripAIText('studio', st?.data ?? null), companion: stripAIText('companion', comp?.data ?? null), lab: stripAIText('lab', lab?.data ?? null) },
+      user: publicUser(u, c), class: publicClass(c, isStaff), state: { studio: stripAIText('studio', st?.data ?? null), companion: stripAIText('companion', comp?.data ?? null), lab: stripAIText('lab', lab?.data ?? null) },
       revs: { studio: st?.rev ?? 0, companion: comp?.rev ?? 0, lab: lab?.rev ?? 0 },
       snapshot: isStaff ? liteSnapshot(await snapshot(u)) : null,
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
@@ -1608,6 +1614,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   }
   // The static site's demo pages (the Canvas mock-up and the design blueprint) are not part of the live classroom.
   for (const p of ['/index.html', '/blueprint.html']) app.get(p, (req, res) => res.redirect(302, '/'));
+  studio.staffAction = 'open page'; // staffPage above checks the scope and writes the log
   app.get('/', studio);
   app.get('/studio.html', studio);
   app.get(/\.(html|js|css|json)$/, (req, res, next) => {

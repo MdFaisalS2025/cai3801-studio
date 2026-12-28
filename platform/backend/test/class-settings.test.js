@@ -1,6 +1,6 @@
 // What the server refuses or leaves out, by class setting: AI text, saved prompts, Study Pods, the AI first
 // pass, the AI source and its page rule, and who may close reports. Fictional people, @example.edu emails.
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

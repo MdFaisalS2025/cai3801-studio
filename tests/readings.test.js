@@ -8,7 +8,7 @@ const C = require("../core/case-core.js");
 const { readingWords, WPM } = require("../sync-tutor.js");
 
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\r\n/g, "\n");
-const comp = read("companion.html"), desk = read("desk.src.html"), practice = read("studio-practice.js"), lessons = read("studio-lessons.js");
+const comp = read("companion.html"), desk = read("desk.src.html"), practice = read("studio-practice.js"), lessons = fs.readdirSync(path.join(__dirname, "..", "content", "weeks")).map((w) => read("content/weeks/" + w + "/items.js")).join("\n");
 const window = {};
 new Function("window", read("reviewed-reading-content.js"))(window);
 const REV = window.CAI_REVIEWED.readings;

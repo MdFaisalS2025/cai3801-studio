@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createMemoryDocStore, createSqliteDocStore } from '../classroom/store.js';
@@ -394,7 +395,9 @@ function startChild(dbFile, port) {
 
 test('SQLite: acknowledged writes survive a hard kill; sessions and saves work after restart; WAL is on', { timeout: 90000 }, async () => {
   const dbFile = path.join(scratch, 'crash.db');
-  const port = 8836, base = `http://127.0.0.1:${port}`;
+  // A free port each time, so two runs on one computer don't meet.
+  const port = await new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => ok(p)); }); });
+  const base = `http://127.0.0.1:${port}`;
   let srv = startChild(dbFile, port);
   await srv.ready;
   const prof = client(base);

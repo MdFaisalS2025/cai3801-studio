@@ -81,5 +81,16 @@ module.exports = {
     }
   },
   matched: null,
-  hints: {}
+  hints: {
+    "w03-standing-rules": "The rule applies to every request, not just this one. Which place is read every time? See Section 3.1.",
+    "w03-prompt-parts": "Read each example and ask which question it answers: what, for whom, from what, in what shape, or with what limit?",
+    "w03-keep-out": "For each one, ask what would happen if a stranger could read it. Who could be hurt?",
+    "w03-one-change": "If the answer gets better after your change, you want to know what caused it. Section 3.3 covers testing a revision.",
+    "w03-invented-numbers": "Imagine the AI follows each part exactly. Which part would put something untrue in front of the VP?",
+    "w03-dot-polite": "For each sentence, ask what the model would know after it that it didn't know before.",
+    "w03-wrong-row": "The row number let you find one mistake. What does that tell you about the figures you haven't opened yet?",
+    "w03-test-before-use": "Your prompt has only met a clean table so far. What will the reps' tables look like on a bad day? See Section 3.3.",
+    "w03-total-row": "Count the departments yourself, then add their budgets. Do both numbers match the reply?",
+    "w03-note-to-reps": "Picture a rep with ten minutes and a table that has a gap in it. Which note tells them what to do?"
+  }
 };

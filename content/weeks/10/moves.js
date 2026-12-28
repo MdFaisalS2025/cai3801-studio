@@ -83,5 +83,16 @@ module.exports = {
     w: "Each request passes, and together they come to $135. A limit that only looks at one action can be walked around in small steps. The customer may have a good reason, so a person decides.",
     comp: "agentic",
   },
-  hints: {},
+  hints: {
+    "w10-autonomy-dial": "For each level, ask two things: who decides, and who presses the button? The dial goes from a person doing everything to a person handling only the exceptions.",
+    "w10-agent-loop": "It's a loop. What does an agent need before it can choose a step, and what does it need before it can decide whether to go round again? See section 10.1.",
+    "w10-expense-rules": "Try to write the whole procedure on a sticky note before the first report arrives. Is there any step you couldn't write down? Section 10.1 draws the line.",
+    "w10-rule-runs-out": "Section 10.1 describes what a workflow follows. Think of the word for something you can write down in advance and apply the same way every time.",
+    "w10-approval-design": "The survey numbers in the reading show how trust changes as the stakes go up. Check each option: does a person still control what leaves the company?",
+    "w10-dot-writes-text": "Test each sentence with one question: who chooses the next step? Section 10.1 separates workflows from agents that way.",
+    "w10-why-an-agent": "Three of these could be true of a task that never changes. Look for the reason that is about the path, not the size of the job or who else is doing it.",
+    "w10-confirm-before-retry": "Separate two questions: did the draft get written, and did the workflow hear about it? The run history answers both. Section 10.3 covers what to do before a retry.",
+    "w10-failed-report-note": "Put yourself in the seat of someone who has just arrived and wants to help. Which note tells them what to do, and what to leave alone?",
+    "w10-stale-approval": "Ask what the manager was looking at when they said yes. Has anything changed since then? See section 10.3."
+  },
 };

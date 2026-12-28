@@ -529,7 +529,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   api.post('/me/prompts', auth('student'), async (req, res) => {
     // Only classes from before server marking still collect prompts, and only with the student's yes.
-    if (req.user.promptConsent === false || settingsOf(await classOf(req.user)).serverMarking) return res.json({ ok: true, stored: 0 });
+    if (req.user.promptConsent !== true || settingsOf(await classOf(req.user)).serverMarking) return res.json({ ok: true, stored: 0 });
     const list = Array.isArray(req.body?.prompts) ? req.body.prompts.slice(0, 20) : [];
     for (const p of list) {
       const text = str(p.text, 4000); if (!text) continue;

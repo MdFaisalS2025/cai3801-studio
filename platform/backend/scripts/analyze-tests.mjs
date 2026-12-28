@@ -107,30 +107,36 @@ function correlation(x, y) {
   return x.reduce((s, v, i) => s + (v - mx) * (y[i] - my), 0) / (x.length - 1) / Math.sqrt(vx * vy);
 }
 
-/** Everything the report may say. weeks = { 1: people, 14: people }. Groups under MIN come back as null. */
+/** Everything the report may say. weeks = { 1: people, 14: people }. Groups under MIN come back as null.
+ * Counts are rounded to the nearest 10 and groups under MIN are left out of every average, so nobody can work out
+ * a small group by subtracting one number from another. */
 export function analyze(weeks, setOf, { enrolled = null, isTask = () => false } = {}) {
   const share = (answers, keep) => { const v = [...answers].filter(([id]) => !isTask(id) && keep(setOf(id))).map(([, c]) => c); return v.length ? mean(v) : null; };
   const unique = (s) => s !== 'shared', shared = (s) => s === 'shared';
   const formOf = (answers) => { const f = new Set([...answers.keys()].map(setOf).filter(unique)); return f.size === 1 ? [...f][0] : null; };
   const [first, last] = [weeks[1], weeks[14]];
-  const big = (n) => (n >= MIN ? n : null);
+  const big = (n) => (n >= MIN ? Math.round(n / 10) * 10 : null);
 
-  const swapped = [];
+  const pairs = [];
   let bothCount = 0;
   for (const [id, a] of first) {
     const b = last.get(id);
     if (!b) continue;
     bothCount++;
     const from = formOf(a), to = formOf(b);
-    const p = { from, u1: share(a, unique), u14: share(b, unique), s1: share(a, shared), s14: share(b, shared) };
-    if (from && to && from !== to && [p.u1, p.u14, p.s1, p.s14].every((v) => v !== null)) swapped.push(p);
+    const p = { id, from, u1: share(a, unique), u14: share(b, unique), s1: share(a, shared), s14: share(b, shared) };
+    if (from && to && from !== to && [p.u1, p.u14, p.s1, p.s14].every((v) => v !== null)) pairs.push(p);
   }
-  // The average of the two orders, or everyone together when one order is too small to use alone.
-  const orders = ['A', 'B'].map((f) => swapped.filter((p) => p.from === f));
-  const balanced = orders.every((o) => o.length >= MIN);
+  // The average of the two orders. An order that is too small is left out.
+  const orders = ['A', 'B'].map((f) => pairs.filter((p) => p.from === f)).filter((o) => o.length >= MIN);
+  const balanced = orders.length === 2;
+  const swapped = orders.flat();
+  // If only a few people are missing from the averages above, the question table leaves them out as well.
+  const used = new Set(swapped.map((p) => p.id));
+  const basis = (people) => { const left = people.size - used.size; return used.size && left > 0 && left < MIN ? new Map([...people].filter(([id]) => used.has(id))) : people; };
   const estimate = (fn) => {
-    if (swapped.length < MIN) return null;
-    const groups = (balanced ? orders : [swapped]).map((g) => g.map(fn));
+    if (!orders.length) return null;
+    const groups = orders.map((g) => g.map(fn));
     const value = mean(groups.map(mean));
     const error = Math.sqrt(groups.reduce((s, g) => s + variance(g) / g.length, 0)) / groups.length;
     return { value, low: value - 1.96 * error, high: value + 1.96 * error };
@@ -143,19 +149,19 @@ export function analyze(weeks, setOf, { enrolled = null, isTask = () => false } 
       if (saw.length < MIN) { stats.set(id, null); continue; }
       const x = saw.map((m) => m.get(id));
       const rest = saw.map((m) => { const o = [...m].filter(([k]) => k !== id && !isTask(k)).map(([, c]) => c); return o.length ? mean(o) : 0; });
-      stats.set(id, { n: saw.length, right: mean(x), discrimination: correlation(x, rest) });
+      stats.set(id, { n: big(saw.length), right: mean(x), discrimination: correlation(x, rest) });
     }
     return stats;
   };
-  const s1 = itemStats(first), s14 = itemStats(last);
+  const s1 = itemStats(basis(first)), s14 = itemStats(basis(last));
   const items = [...new Set([...s1.keys(), ...s14.keys()])].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
     .map((id) => ({ id, set: setOf(id), task: isTask(id), week1: s1.get(id) || null, week14: s14.get(id) || null }));
 
   return {
-    completion: { week1: big(first.size), week14: big(last.size), both: big(bothCount), used: big(swapped.length), enrolled: enrolled >= MIN ? enrolled : null },
+    completion: { week1: big(first.size), week14: big(last.size), both: big(bothCount), used: big(swapped.length), enrolled: big(enrolled) },
     balanced,
     uniqueWeek1: estimate((p) => p.u1), uniqueWeek14: estimate((p) => p.u14), change: estimate((p) => p.u14 - p.u1),
-    spread: swapped.length >= MIN ? Math.sqrt(variance(swapped.map((p) => p.u14 - p.u1))) : null,
+    spread: orders.length ? Math.sqrt(variance(swapped.map((p) => p.u14 - p.u1))) : null,
     sharedWeek1: estimate((p) => p.s1), sharedWeek14: estimate((p) => p.s14), sharedChange: estimate((p) => p.s14 - p.s1),
     exposure: estimate((p) => (p.s14 - p.s1) - (p.u14 - p.u1)),
     items,
@@ -166,7 +172,7 @@ export function report(r) {
   const few = `fewer than ${MIN} people, not shown`;
   const pct = (v) => `${Math.round(v * 100)}%`;
   const pts = (v) => { const n = Math.round(v * 1000) / 10; return `${n > 0 ? '+' : ''}${n === 0 ? 0 : n}`; };
-  const count = (n) => (n === null ? few : r.completion.enrolled && n <= r.completion.enrolled ? `${n} of ${r.completion.enrolled} (${pct(n / r.completion.enrolled)})` : String(n));
+  const count = (n) => (n === null ? few : r.completion.enrolled && n <= r.completion.enrolled ? `about ${n} of ${r.completion.enrolled} (${pct(n / r.completion.enrolled)})` : `about ${n}`);
   const change = (e) => (e ? `${pts(e.value)} points (95% range ${pts(e.low)} to ${pts(e.high)})` : few);
   const level = (a, b) => (a && b ? `${pct(a.value)} to ${pct(b.value)}` : few);
   const cell = (s) => (s ? [String(s.n), pct(s.right), s.discrimination === null ? 'n/a' : s.discrimination.toFixed(2)] : ['<' + MIN, '-', '-']);
@@ -180,17 +186,18 @@ export function report(r) {
     `  Week 1:   ${count(r.completion.week1)}`,
     `  Week 14:  ${count(r.completion.week14)}`,
     `  Both:     ${count(r.completion.both)}`,
-    `  Both, with the versions swapped (used below): ${r.completion.used ?? few}`, '',
+    `  Both, with the versions swapped (used below): ${r.completion.used ? `about ${r.completion.used}` : few}`,
+    '  Counts are rounded to the nearest 10 to protect small groups.', '',
     'Change on questions students had not seen before',
     `  Average score: ${level(r.uniqueWeek1, r.uniqueWeek14)}`,
     `  Change: ${change(r.change)}`,
     `  Spread of change between students (standard deviation): ${r.spread === null ? few : `${(r.spread * 100).toFixed(1)} points`}`,
-    ...(r.change && !r.balanced ? ['  Caution: one order has too few people, so part of this may be a difference between the versions.'] : []), '',
+    ...(r.change && !r.balanced ? ['  Caution: one order has too few people, so it was left out. Part of this may be a difference between the versions.'] : []), '',
     'Shared questions, seen both times',
     `  Average score: ${level(r.sharedWeek1, r.sharedWeek14)}`,
     `  Change: ${change(r.sharedChange)}`,
     `  Extra change that may come from having seen them: ${change(r.exposure)}`, '',
-    'Questions (n, share correct, discrimination)',
+    'Questions (rounded n, share correct, discrimination)',
     table(['item', 'set', 'wk1 n', 'right', 'disc', 'wk14 n', 'right', 'disc', 'look at']),
     ...r.items.map((it) => table([it.id, it.task ? 'task ' + it.set : it.set, ...cell(it.week1), ...cell(it.week14), flag(it)])), '',
     'Read this with care: nobody supervised the tests, and there is no comparison group. A gain shows change',

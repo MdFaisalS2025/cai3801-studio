@@ -159,11 +159,12 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     }
     return out;
   };
-  const publicClass = (c, staff) => c && ({
+  // code: include the class code. Only faculty need it: with it, anyone can make a student account.
+  const publicClass = (c, staff, code = false) => c && ({
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, ...(c.breakStart === undefined ? {} : { breakStart: c.breakStart }), now: weekOf(c),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
     acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
-    ...(staff ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
+    ...(code ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
   });
 
   // Expired sessions and one-time links are removed once an hour.
@@ -259,7 +260,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       throw e;
     }
     await startSession(res, req, u);
-    res.status(201).json({ user: publicUser(u), class: publicClass(cls, true) });
+    res.status(201).json({ user: publicUser(u), class: publicClass(cls, true, true) });
   });
 
   api.post('/login', async (req, res) => {
@@ -284,7 +285,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/whoami', async (req, res) => { const u = await whoIs(req); res.json({ user: u ? publicUser(u) : null }); });
   api.get('/session', auth(), async (req, res) => {
     const c = await classOf(req.user);
-    res.json({ user: publicUser(req.user), class: publicClass(c, req.user.role !== 'student') });
+    res.json({ user: publicUser(req.user), class: publicClass(c, req.user.role !== 'student', req.user.role === 'faculty') });
   });
 
   // join with a class code
@@ -738,13 +739,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const taSections = (user) => (user.role !== 'ta' || taAll(user) ? null : (user.sections || []));
   const inMySections = (user, section) => { const secs = taSections(user); return !secs || secs.includes(section || null); };
   async function snapshot(user) {
-    const base = await classSnapshot(user.classId);
+    const all = await classSnapshot(user.classId);
     const secs = taSections(user);
-    if (user.role === 'faculty') return base;
-    const reports = base.reports.filter((r) => r.userId === user.id);
+    if (user.role === 'faculty') return all;
+    const { joinCode, joinOpen, ...cls } = all.class, base = { ...all, class: cls }; // the class code is for faculty
     // Password help for staff is faculty business, so a TA sees requests from their own students only.
     const inScope = new Set(base.students.filter((st) => !secs || secs.includes(st.section)).map((st) => st.id));
     const resets = base.resets.filter((r) => inScope.has(r.userId));
+    // the reports this TA may close (see /reports/:id/done): their own, and their students'
+    const reports = base.reports.filter((r) => r.userId === user.id || inScope.has(r.userId));
     if (!secs) return { ...base, reports, resets };
     return { ...base, reports, resets, students: base.students.filter((st) => secs.includes(st.section)), subs: base.subs.filter((x) => secs.includes(x.section)),
       prompts: base.prompts.filter((p) => inScope.has(p.userId)) };
@@ -772,7 +775,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const staffList = users.filter((u) => u.role !== 'student').map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, sections: u.sections || [], allSections: taAll(u), disabled: !!u.disabled }));
     const sectionOf = new Map(users.map((u) => [u.id, u.section || null]));
     const data = {
-      class: publicClass(cls, true), oldOrder: subs.some((s) => oldTitle(s)), students, staff: staffList,
+      class: publicClass(cls, true, true), oldOrder: subs.some((s) => oldTitle(s)), students, staff: staffList,
       // Prompt text is trimmed and graded work leaves out its text (fetched on demand), so the staff
       // page stays small at the end of term: 600 students x 14 weeks of work would otherwise be 20+ MB.
       // A class with server marking has no named prompts at all, including any saved before it changed.
@@ -913,7 +916,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (req.body.participation !== undefined) { c.participation = cleanParticipation(req.body.participation, c.participation || PART_DEFAULT); }
     await store.put('classes', c.id, c);
     dropSnap(c.id);
-    res.json({ class: publicClass(c, true) });
+    res.json({ class: publicClass(c, true, req.user.role === 'faculty') });
   });
 
   // Class features: what the class uses and where AI comes from (settings.js has the list). Only the settings
@@ -925,7 +928,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     c.features = { ...(c.features || {}), ...next };
     await store.put('classes', c.id, c);
     dropSnap(c.id);
-    res.json({ settings: settingsOf(c), class: publicClass(c, true) });
+    res.json({ settings: settingsOf(c), class: publicClass(c, true, true) });
   });
 
   // What each activity allows (AI use, attempts, points, prompt limit, steps and an answer check).
@@ -935,7 +938,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (JSON.stringify(c.acts).length > 60_000) throw new HttpError(413, 'too_big', 'Too many settings.');
     await store.put('classes', c.id, c);
     dropSnap(c.id);
-    res.json({ class: publicClass(c, true) });
+    res.json({ class: publicClass(c, true, req.user.role === 'faculty') });
   });
 
   // grading
@@ -1439,7 +1442,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const isStaff = u.role !== 'student';
     const [st, comp, lab] = await Promise.all([store.get('state', `${u.id}:studio`), store.get('state', `${u.id}:companion`), store.get('state', `${u.id}:lab`)]);
     const boot = {
-      user: publicUser(u), class: publicClass(c, isStaff), state: { studio: stripAIText('studio', st?.data ?? null), companion: stripAIText('companion', comp?.data ?? null), lab: stripAIText('lab', lab?.data ?? null) },
+      user: publicUser(u), class: publicClass(c, isStaff, u.role === 'faculty'), state: { studio: stripAIText('studio', st?.data ?? null), companion: stripAIText('companion', comp?.data ?? null), lab: stripAIText('lab', lab?.data ?? null) },
       revs: { studio: st?.rev ?? 0, companion: comp?.rev ?? 0, lab: lab?.rev ?? 0 },
       snapshot: isStaff ? liteSnapshot(await snapshot(u)) : null,
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),

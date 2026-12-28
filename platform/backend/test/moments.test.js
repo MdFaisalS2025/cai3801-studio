@@ -16,6 +16,7 @@ const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtur
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-moments-'));
 fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head><title>S</title></head><body>studio</body></html>');
 fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
+const ERASES = /onErase/.test(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'classroom', 'app.js'), 'utf8'));
 const PW = 'correct horse battery', SETUP = 'moments-setup', N = 14;
 let server, base, skew = 0, store, heard = []; // heard: every response a student got
 const taHeard = []; // and a TA, before any answer may be shown
@@ -87,6 +88,42 @@ test('an ordinary TA can not change a week, and faculty can name TAs for one wee
   assert.equal((await prof.post(m(12, '/tas'), { ids: [] })).status, 200); assert.equal((await state(12, 'close', ta)).status, 403, 'and only while named');
   assert.equal((await state(12, 'lock')).status, 200);
   taClean();
+});
+
+/** Every place an answer, reveal, debrief, twist or class result could show, whatever its value. */
+const LEAK = /CANARY-(?!pending-(?:title|prompt|text))|722(11|33|55)|7010[123]|"(?:flaw|reveal|debrief|twist|answers|hits|missed|falseAlarms|rows|tagged|dealRate|staff)"/;
+test('a TA closing early releases nothing, to any role, in any week; then faculty release it', async () => {
+  const s2 = await boot({ CLASS_BANK_DIR: fixtures }, createMemoryDocStore()), at = `http://127.0.0.1:${s2.address().port}`, f = client(), t = client(), c = client(), idle = client();
+  try {
+    const s = await f.post('/api/c/setup', { setupToken: SETUP, email: 'p4@example.edu', name: 'Prof Four', password: PW }, at), join = (who, i) => who.post('/api/c/join', { code: s.data.class.joinCode, email: `j${i}@example.edu`, name: `Joiner ${i}`, password: PW, consent: true }, at);
+    await join(c, 1); await join(idle, 2);
+    const inv = await f.post('/api/c/class/ta-invite', { all: true }, at), made = await t.post('/api/c/link/use', { token: inv.data.link.split('#')[1], email: 't4@example.edu', name: 'Tee Four', password: PW }, at);
+    const looks = async (w) => { const out = []; for (const [who, ps] of [[t, [m(w, '/staff'), '/api/c/moments', '/api/c/moments/closing', '/']], [c, [m(w), '/api/c/moments', '/api/c/moments/closing', '/api/c/me/moments', '/']], [idle, [m(w), '/']]]) for (const p of ps) out.push([p, JSON.stringify((await who.get(p, at)).data)]); return out; };
+    const words = 'Totals hide the store count here. Sales per store is a fairer number to use. Check one full year before anyone acts on it.', act = {
+      3: ['/vote', { id: 'w03-vote', option: 'a' }], 7: ['/flaws', { id: 'w07-flaws-1', tags: [{ id: 'f2', why: 'the math is off', fix: 'use ten percent' }] }], 8: ['/contest', { id: 'w08-contest', values: [1, 2, 3], why: 'I carried on the trend of two more mugs every month.' }], 10: ['/agent', { settings: {}, plan: 'I stay calm and leave when the price passes what the whole lot is worth to me.' }] };
+    for (let w = 1; w <= 14; w++) {
+      await f.post(m(w, '/tas'), { ids: [made.data.user.id] }, at); assert.equal((await t.post(m(w, '/state'), { action: 'open' }, at)).status, 200);
+      const [p, b] = act[w] || ['/text', { part: 'teach', text: words }]; assert.equal((await c.post(m(w, p), b, at)).status, 200, `week ${w}`);
+      const shut = await t.post(m(w, '/state'), { action: 'close' }, at); assert.equal(shut.data.state.status, 'closed'); assert.equal(shut.data.state.released, false);
+      for (const [q, text] of [['close', JSON.stringify(shut.data)], ...await looks(w)]) assert.ok(!LEAK.test(text), `week ${w} ${q}: ${LEAK.exec(text)?.[0]}`);
+      assert.equal((await t.get(m(w, '/staff'), at)).data.note, 'Closed. Faculty can release the answers.');
+      assert.equal((await t.post(m(w, '/state'), { action: 'release' }, at)).status, 403, 'only faculty release');
+      assert.equal((await c.post(m(w, '/state'), { action: 'release' }, at)).status, 403);
+    }
+    // Late online entries after an unreleased close don't open it up either.
+    await t.post(m(3, '/state'), { action: 'online' }, at); await idle.post(m(3, '/vote'), { id: 'w03-vote', option: 'b' }, at); for (const [q, text] of await looks(3)) assert.ok(!LEAK.test(text), q);
+    assert.equal((await f.post(m(3, '/state'), { action: 'release' }, at)).status, 409, 'close it first');
+    skew += 5 * 86400000 + 1000; for (const [q, text] of await looks(3)) assert.ok(!LEAK.test(text), `ran out by itself: ${q}`);
+    for (const w of [3, 7, 8]) assert.equal((await f.post(m(w, '/state'), { action: 'release' }, at)).data.state.released, true);
+    assert.equal((await c.get(m(3), at)).data.votes[0].debrief, 'CANARY-vote-debrief'); assert.deepEqual((await c.get(m(7), at)).data.flaws[0].mine.hits, ['f2']); assert.equal((await c.get(m(8), at)).data.contest.debrief.length, 2);
+    assert.match(JSON.stringify((await t.get(m(7, '/staff'), at)).data), /CANARY-f2-why/);
+    assert.equal((await f.post(m(8, '/state'), { action: 'open' }, at)).status, 409, 'the contest answers are out');
+  } finally { s2.close(); }
+});
+test('only faculty are sent the class code', async () => {
+  const code = (await prof.get('/api/c/class/snapshot')).data.class.joinCode; assert.ok(code);
+  for (const who of [ta, stu[0]]) for (const p of ['/', '/api/c/me', '/api/c/class/snapshot']) assert.ok(!JSON.stringify((await who.get(p)).data).includes(code), p);
+  assert.ok(JSON.stringify((await prof.get('/')).data).includes(code));
 });
 
 test('a TA named for a week gets no answers by opening and closing it at once', async () => {
@@ -226,7 +263,8 @@ test('tournament: staff start it, each student gets only their own result, and a
 
 test('the closing total needs enough people and is rounded down', async () => {
   assert.equal((await stu[0].get('/api/c/moments/closing')).data.ready, false);
-  await state(14, 'open'); const r = (await stu[0].get('/api/c/moments/closing')).data;
+  await state(14, 'open'); assert.equal((await stu[0].get('/api/c/moments/closing')).data.ready, false, 'not before it closes');
+  await state(14, 'close'); const r = (await stu[0].get('/api/c/moments/closing')).data;
   assert.equal(r.ready, true); assert.equal(r.total % 10, 0); assert.deepEqual(Object.keys(r).sort(), ['ready', 'total']);
 });
 
@@ -261,6 +299,13 @@ test('deleting an account takes the student out of a running tournament and remo
   await ctx.onErase[0]({ id: 'gone', classId: 'c' });
   const left = await st.get('momentjobs', 'c:w10:g'); assert.ok(!JSON.stringify(left).includes('gone')); assert.equal(left.job.agents.length, job.agents.length, 'the draw stays the same'); assert.ok(JSON.stringify(left).includes('stays'));
   assert.equal(await st.get('momententries', 'w10:gone'), null); assert.ok(await st.get('momententries', 'w10:stays'));
+});
+test('deleting an account through the real route clears entries and unfinished tournaments', { todo: ERASES ? false : 'eraseUser does not call ctx.onErase in this branch yet' }, async () => {
+  const u = (await store.find('users', { email: 'm5@example.edu' }))[0], job = M.stepTournament(M.newTournament([{ userId: u.id, s: {} }], 1), 3);
+  await store.put('momentjobs', 'x:w10:real', { classId: u.classId, week: 10, group: 'real', status: 'running', job });
+  assert.ok((await store.find('momententries', { userId: u.id })).length);
+  assert.equal((await prof.post(`/api/c/students/${u.id}/delete`, { confirm: u.email })).status, 200);
+  assert.equal((await store.find('momententries', { userId: u.id })).length, 0); assert.ok(!JSON.stringify(await store.find('momentjobs')).includes(u.id));
 });
 test('the collections are registered for download, export and deletion', () => {
   const by = Object.fromEntries(COLLECTIONS.map((c) => [c.name, c]));

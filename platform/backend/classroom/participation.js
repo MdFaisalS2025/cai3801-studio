@@ -52,6 +52,14 @@ export const AI_RULES = ['ok', 'tutor', 'disclose', 'no'];
 const ACT_ID = /^w\d{1,2}-(read|practice|build|lab|reflect)$/;
 const s = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
+/** A link to an assignment in Canvas: https, on a Canvas or USF address, with no sign-in details or port in it. */
+export function canvasUrlOk(v) {
+  if (typeof v !== 'string' || !v.trim() || v.length > 500) return false;
+  let u; try { u = new URL(v.trim()); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+  return /^([a-z0-9-]+\.)+instructure\.com$|^canvas\.([a-z0-9-]+\.)+edu$|^([a-z0-9-]+\.)*usf\.edu$/.test(u.hostname);
+}
+
 export function cleanActivity(v) {
   const o = v && typeof v === 'object' ? v : {};
   const out = {};
@@ -79,6 +87,7 @@ export function cleanActivity(v) {
     if (steps.length) out.steps = steps;
   }
   if (typeof o.evidence === 'boolean') out.evidence = o.evidence;
+  if (canvasUrlOk(o.canvasUrl)) out.canvasUrl = new URL(o.canvasUrl.trim()).href;
   return out;
 }
 

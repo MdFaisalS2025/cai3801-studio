@@ -10,7 +10,7 @@ choose next. For deploying, see `LAUNCH.md`.
 | Server | Node.js 24 and Express 5 (`platform/backend/classroom/`) | Serves the Studio and the API under `/api/c`: sign-in, roles, saved progress, submissions, grading, discussion, exports. |
 | Database | SQLite on one machine (Node's built-in `node:sqlite`); Turso (hosted libSQL) for Cloud Run; Firestore optional; in-memory for tests | One `docs` table holding JSON records, indexed by type, class, user and write order (`store.js`). |
 | Accounts | Email and password (scrypt), cookie sessions, a class code to join, one-time TA invites and reset links | No USF sign-in or Canvas link yet. Grades go to Canvas as a CSV import. |
-| AI | Off on the server by default. Each person uses their own key from their browser. | The server can also run one shared provider (`LLM_PROVIDER`) or local Ollama. |
+| AI | Optional. The class setting `aiSource` decides: `student` (each person may use their own key, from their browser), `usf` (the course's model on this server, `LLM_PROVIDER`) or `off`. | `POST /ai` refuses unless the class uses `usf`. The page may only call AI companies when the class uses `student` (`ai-source.js`). |
 | Lab scoring | `core/case-core.js`, the same file the lab page and the bulk grader use | The server now recomputes every automatic lab check from the submitted case. |
 | Hosting | Docker image; Cloud Run or Render (`LAUNCH.md`) | `platform/backend/api` and `mcp` are a separate prototype, not what students use. |
 | Checks | GitHub Actions (`.github/workflows/ci.yml`) | Builds the site, runs all tests, builds the container and runs the Week 12 rehearsal against it. |
@@ -114,8 +114,13 @@ Tested in `platform/backend/test/resilience.test.js` (fictional people, throwawa
   "last seen" can't put back an account faculty just turned off.
 
 **Personal data**
-- A student who says no to saving prompts has none kept in any app's saved progress, the prompt log,
-  the staff pages or the class data export. Saying no removes the ones kept before.
+- What a student types to an AI, and its answers, stay in their browser and are cleared at sign-out.
+  `core/ai-text.js` lists where that text sits in saved progress. The page leaves it out of each save and
+  the server drops it again on every save, read and export, for every class. `scripts/clear-ai-text.mjs`
+  counts what older records still hold; with `--apply` it clears it (back up and stop the server first).
+- Classes with server marking never collect named prompts. In older classes a student who says no has
+  none kept in the prompt log, the staff pages or the class data export, and saying no removes the ones
+  kept before.
 - "Download my data" holds the student's own account, progress, activity, prompts, submissions and
   every version, discussion posts (podmates' tags keep only their name), bell notes and answer checks.
 - **Deleting an account** (faculty, Roster and access, type the email to confirm) removes the person

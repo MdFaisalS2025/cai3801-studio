@@ -162,10 +162,10 @@ function runApp(fr,p,v){let got=false;const onMsg=e=>{if(e.source!==fr.contentWi
 async function buildApp(prompt){const b=B(),p=PJ[b.cur],S=b[p.id];if(buildBusy)return;if(prompt.length<12){toast("Write a fuller prompt first");return;}
   if(!sampleOK){toast("No AI model connected. Load the example instead.");return;}
   const v=S.versions[S.versions.length-1];buildBusy=true;logPrompt("builder",prompt,{key:p.id});render();const st=()=>$("#bstat");
-  try{const sm=await getSample();let lines=0;const r=await sm(agentMessages(p,v,prompt),{modelTier:"default",cache:false,onText:({text})=>{const n=text.split("\n").length;if(n!==lines){lines=n;const s=st();if(s)s.textContent=`Writing code… ${n} lines`;}}});
+  try{const sm=await getSample();let lines=0;const r=await sm(agentMessages(p,v,prompt),{modelTier:"default",cache:false,task:"builder",fields:{project:p.id,text:prompt.slice(0,3000),code:v?v.code:""},onText:({text})=>{const n=text.split("\n").length;if(n!==lines){lines=n;const s=st();if(s)s.textContent=`Writing code… ${n} lines`;}}});
     const code=extractHTML(String(r.text||""));if(!code)throw {code:"no_html"};
     S.versions.push({prompt,code,at:Date.now(),pass:null});S.sel=S.versions.length-1;(b.draft||{})[p.id]="";logEvent("practiced","builder-"+p.id,p.week,{version:S.versions.length});}
-  catch(e){toast(e&&e.code==="no_html"?"The AI didn't return a full app. Try again, or say 'one HTML file'.":"The AI didn't answer. Try again.");}
+  catch(e){toast(e&&e.code==="no_html"?"The AI didn't return a full app. Try again, or say 'one HTML file'.":e&&/^(ai_|no_ai|slow_down)/.test(e.code||"")?e.message:"The AI didn't answer. Try again.");}
   buildBusy=false;save();render();}
 document.addEventListener("click",e=>{
   const bp=e.target.closest("[data-bproj]");if(bp){B().cur=bp.dataset.bproj;B().lamp=null;save();render();return;}

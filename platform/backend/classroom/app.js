@@ -30,7 +30,8 @@ import { PART_DEFAULT, cleanParticipation, participation, cleanActivities, partM
 import { LEGACY, cleanSettings, settingsOf } from './settings.js';
 import { registerModules } from './modules.js';
 import { stripAIText } from './ai-text.js';
-import { AI_HOST_COOKIE, connectSrc, relayOpen, firstPassOpen } from './ai-source.js';
+import { AI_HOST_COOKIE, connectSrc, aiOpen, firstPassOpen } from './ai-source.js';
+import { scrub } from './ai-tasks.js';
 
 // The Discount Desk's scoring code (core/case-core.js) is the same file the lab page and the bulk grader
 // use. The server recomputes every objective check from the submitted case, so a student can't send scores.
@@ -692,31 +693,6 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ ok: true });
   });
 
-  // ---------- AI (the key stays on the server) ----------
-  const usage = new Map();
-  api.post('/ai', auth(), async (req, res) => {
-    const c = await classOf(req.user);
-    if (!relayOpen(c)) throw new HttpError(403, 'ai_off', 'This class does not use the course AI.');
-    if (!llm) throw new HttpError(503, 'no_ai', 'AI is not set up on this server.');
-    const limit = req.user.role === 'student' ? (c?.aiDailyLimit ?? 150) : 2000;
-    const key = `${req.user.id}:${today()}`;
-    const n = (usage.get(key) || 0) + 1;
-    if (n > limit) throw new HttpError(429, 'ai_limit', `You have used today's ${limit} AI requests. It resets tomorrow.`);
-    usage.set(key, n);
-    const raw = Array.isArray(req.body?.messages) ? req.body.messages : [];
-    const messages = raw.slice(-24).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content ?? '').slice(0, 30000) })).filter((m) => m.content);
-    if (!messages.length) throw bad('No message.');
-    const total = messages.reduce((a, m) => a + m.content.length, 0);
-    if (total > 120000) throw new HttpError(413, 'too_big', 'That request is too long.');
-    try {
-      const out = await llm.complete({ messages, json: !!req.body.json });
-      res.json(req.body.json ? { json: out.json ?? null, text: out.text } : { text: out.text });
-    } catch (err) {
-      logger.error('ai error', err?.message || err);
-      throw new HttpError(502, 'ai_error', 'The AI did not answer. Try again in a moment.');
-    }
-  });
-
   // ---------- staff ----------
   // Staff pages share one snapshot per class for up to 60 seconds, so ten TAs refreshing don't
   // multiply database reads. Any grading action clears it.
@@ -856,7 +832,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const removed = {};
     const drop = async (coll, id) => { await store.del(coll, id); removed[coll] = (removed[coll] || 0) + 1; };
     for (const t of await store.find('tokens', { classId: s.classId })) if (t.userId === s.id || t.by === s.id) await drop('tokens', t.id);
-    for (const coll of ['state', 'evlog', 'prompts', 'subs', 'subver', 'sessions', 'checks', 'posts', 'reports', 'tokens', 'notes', 'pushsubs', 'nudgelog', 'podevents']) for (const d of await store.find(coll, { userId: s.id })) await drop(coll, d.id);
+    for (const coll of ['state', 'evlog', 'prompts', 'subs', 'subver', 'sessions', 'checks', 'posts', 'reports', 'tokens', 'notes', 'pushsubs', 'nudgelog', 'podevents', 'aiuse']) for (const d of await store.find(coll, { userId: s.id })) await drop(coll, d.id);
     for (const n of await store.find('notes', { classId: s.classId })) if (n.about === s.id) await drop('notes', n.id);
     for (const p of await store.find('posts', { classId: s.classId })) {
       if (!(p.tags || []).some((t) => t.userId === s.id)) continue;
@@ -971,8 +947,14 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const rubric = rubricFor(s);
     let json;
     if (!llm) throw new HttpError(503, 'no_ai', 'This server has no AI. Score this one yourself.');
-    try { json = (await llm.complete({ messages: [{ role: 'user', content: firstPassPrompt(rubric, s.text) }], json: true })).json; }
-    catch (err) { logger.error('first pass', err?.message || err); throw new HttpError(502, 'ai_error', 'The AI did not answer. Try again.'); }
+    // Inside the same limits as every other AI request, and without the student's name (ai-gateway.js).
+    try {
+      const by = await store.get('users', s.userId);
+      json = (await ctx.aiRun({ user: req.user, cls: await classOf(req.user), task: 'firstpass', messages: [{ role: 'user', content: firstPassPrompt(rubric, scrub(s.text, by || {})) }], json: true, maxTokens: 4000, slow: true, allowed: async () => firstPassOpen(await classOf(req.user)) })).json;
+    } catch (err) {
+      if (['ai_limit', 'slow_down', 'ai_budget'].includes(err?.code)) throw err;
+      throw new HttpError(502, 'ai_error', 'The AI did not answer. Score this one yourself, or try again.');
+    }
     dropSnap(s.classId);
     const before = s.ai?.flags || [];
     s.ai = cleanFirstPass(rubric, json, s.text);
@@ -1405,7 +1387,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
 
   // Feature modules (one file each) add their routes here. bootParts lets a module add data to the page it is served with.
   const bootParts = [];
-  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts };
+  const ctx = { store, env, llm, caseCore: CASE, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts };
   registerModules(api, ctx);
   app.use('/api/c', api);
 
@@ -1446,7 +1428,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
       podXp: isStaff ? 0 : await podXpOf(u.id),
       // ai: the course AI answers in the page. aiGrade: it may also write a first pass on submitted work.
-      ai: !!llm && relayOpen(c), aiGrade: isStaff && !!llm && firstPassOpen(c), aiServer: isStaff && !!llm,
+      ai: !!llm && aiOpen(c), aiGrade: isStaff && !!llm && firstPassOpen(c), aiServer: isStaff && !!llm,
     };
     for (const part of bootParts) Object.assign(boot, await part(u, c));
     const LSEP = String.fromCharCode(0x2028), PSEP = String.fromCharCode(0x2029);

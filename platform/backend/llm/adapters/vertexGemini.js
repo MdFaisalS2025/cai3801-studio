@@ -19,7 +19,7 @@ export async function create(env = process.env) {
   return {
     id: 'vertex-gemini',
     model,
-    async complete({ system, messages = [], json = false } = {}) {
+    async complete({ system, messages = [], json = false, maxTokens, signal } = {}) {
       const res = await ai.models.generateContent({
         model,
         contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
@@ -27,10 +27,13 @@ export async function create(env = process.env) {
           ...(system ? { systemInstruction: system } : {}),
           ...(json ? { responseMimeType: 'application/json' } : {}),
           temperature,
+          // thinking counts toward this limit, so the tasks ask for more than their longest answer
+          ...(maxTokens ? { maxOutputTokens: maxTokens } : {}),
+          ...(signal ? { abortSignal: signal } : {}),
         },
       });
       const text = res.text || '';
-      return { text, json: json ? parseJson(text) : null, model, provider: 'vertex-gemini' };
+      return { text, json: json ? parseJson(text) : null, model, provider: 'vertex-gemini', tokens: res.usageMetadata?.totalTokenCount };
     },
   };
 }

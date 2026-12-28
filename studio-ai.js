@@ -7,10 +7,19 @@ const OLLAMA="http://localhost:11434";
 const GEMINI_FALLBACK="gemini-3.5-flash-lite";
 const AI={provider:null,model:null,label:"",models:[],sample:null};
 function pickLocalModel(names){const want=(ST.settings&&ST.settings.localModel)||"";if(want&&names.includes(want))return want;return names.find(n=>/llama3\.1|llama3|llama/i.test(n))||names[0]||null;}
+/* Where this class gets its AI (class setting): "student" = each person's own key, "usf" = the course's model on the
+   server, "off" = none. The server enforces it too: other AI addresses are blocked and its AI routes refuse. */
+function aiSource(){const f=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.features)||{};return ["usf","off"].includes(f.aiSource)?f.aiSource:"student";}
+/* A person's own key is used only after they accept the short notice on the Account page. */
+const noticeSlot=()=>"cai-ai-notice:"+uidPart();
+function keyNoticeOK(){try{return localStorage.getItem(noticeSlot())==="1";}catch(e){return false;}}
+function setKeyNotice(on){try{if(on)localStorage.setItem(noticeSlot(),"1");else localStorage.removeItem(noticeSlot());}catch(e){}}
+function aiGoes(){return AI.provider==="byok"?"Each prompt goes from this browser to "+aiDestination()+", to get an answer.":AI.provider==="server"?"Each prompt goes to the course's own AI, to get an answer. It isn't saved.":"";}
 async function detectAI(){
+  if(window.CAI_BOOT&&aiSource()!=="student"){const on=aiSource()==="usf"&&!!window.CAI_BOOT.ai&&!courseDown;AI.vendor=null;AI.model=null;AI.provider=on?"server":null;AI.label=on?"Course AI":"";window.CAI_AI_LABEL=on?"the course AI":"";return;}
   if(window.CAI_BOOT){const p=getProvider(),k=getKey(p),base=providerBase(p);
     const model=getModelPref(p)||(p==="gemini"?GEMINI_FALLBACK:"");
-    if(model&&(k||p==="custom"&&base)){
+    if(keyNoticeOK()&&model&&(k||p==="custom"&&base)){
       AI.provider="byok";AI.vendor=p;AI.model=model;AI.label=PROVIDERS[p].short+" ("+model+")";window.CAI_AI_LABEL=PROVIDERS[p].short;return;
     }
     AI.vendor=null;AI.model=null;window.CAI_AI_LABEL="";
@@ -54,8 +63,10 @@ const PROVIDERS={
   xai:{name:"xAI (Grok)",short:"Grok",kind:"openai",base:"https://api.x.ai/v1",keyUrl:"https://console.x.ai",site:"the xAI Console",cost:"Pay as you go, with occasional free credits.",
     keep:/^grok/,drop:/(image|imagine|vision)/,prefer:[/mini.*fast|fast.*mini/,/mini/,/fast/,/^grok/]},
   custom:{name:"Custom (OpenAI-compatible)",short:"Custom AI",kind:"openai",cost:"Use an endpoint you trust. It must accept browser requests."}};
+/* Google AI Studio keys start with AIza; the newer "auth" keys (the default there since 28 May 2026) start with AQ.
+   Both go in the x-goog-api-key header. */
 /* A pasted key usually says where it came from. Order matters: sk-ant and sk-or before plain sk-. */
-function guessProvider(k){k=String(k||"").trim();if(/^AIza/.test(k))return "gemini";if(/^sk-ant-/.test(k))return "anthropic";if(/^sk-or-/.test(k))return "openrouter";
+function guessProvider(k){k=String(k||"").trim();if(/^(AIza|AQ\.)/.test(k))return "gemini";if(/^sk-ant-/.test(k))return "anthropic";if(/^sk-or-/.test(k))return "openrouter";
   if(/^gsk_/.test(k))return "groq";if(/^xai-/.test(k))return "xai";if(/^sk-/.test(k))return "openai";return "";}
 /* Where requests go, in words a person can check. */
 function aiDestination(){const p=AI.vendor||getProvider();let host="";try{host=new URL(p==="gemini"?GEM:providerBase(p)).host;}catch(e){}return PROVIDERS[p].short+(host?" ("+host+")":"");}
@@ -92,6 +103,7 @@ function getModelPref(p){try{return localStorage.getItem(modelSlot(p))||"";}catc
 function setModelPref(m,p){try{if(m)localStorage.setItem(modelSlot(p),m);else localStorage.removeItem(modelSlot(p));}catch(e){}}
 function aiError(p,status,j){const P=PROVIDERS[p]||{short:"The AI"};const e=j&&j.error;const msg=(typeof e==="string"?e:(e&&e.message))||(j&&j.message)||"";
   if(status===429)return {code:"rate_limited",message:p==="gemini"?"Your free Gemini limit is used up for now. It resets daily at midnight Pacific time.":"You've hit "+P.short+"'s rate limit. Wait a minute and try again."};
+  if(/ACCESS_TOKEN_TYPE_UNSUPPORTED/.test(JSON.stringify(j||"")))return {code:"bad_key",message:"Google didn't accept this key. This can happen with its newer keys, which start with AQ. Copy the whole key again, or make a new one in Google AI Studio. If it still fails, try another provider. You don't need a key to finish the course."};
   if(status===401||status===403||(status===400&&/api[ _-]?key/i.test(msg)))return {code:"bad_key",message:P.short+" didn't accept that key. Check it on the Account page."};
   if(status===402||/credit|balance|billing|quota/i.test(msg))return {code:"no_credit",message:P.short+" says this account has no credit left. Add credit there, or pick a free option such as Gemini, Groq or an OpenRouter :free model."};
   if(status===404||/model/i.test(msg)&&status===400)return {code:"bad_model",message:P.short+" couldn't use that model. Pick another one on the Account page."};
@@ -170,6 +182,22 @@ async function reconnectAI(){await detectAI();sampleOK=!!AI.provider;
   document.querySelectorAll("iframe").forEach(f=>{try{const w=f.contentWindow;if(w&&typeof w.initAI==="function")w.initAI();}catch(e){}});
   if(ST.persona)render();return AI;}
 
+/* The course's own AI, by named task: the server holds the rules for each task and this page sends only its fields.
+   If the server has no named tasks (404) the older open route answers. If the course AI is down (503) the tools
+   switch to what they show without AI. */
+let courseDown=false,noTasks=false;
+async function aiTask(task,fields,opts){opts=opts||{};let r;
+  try{r=await fetch("/api/c/ai/task",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({task,fields}),signal:opts.signal});}
+  catch(e){if(e&&e.name==="AbortError")throw e;throw {code:"upstream_error",message:"AI unreachable"};}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:r.status===404?"no_task":r.status===503?"no_ai":j.error||"upstream_error",message:j.message||"The course AI didn't answer."};return j;}
+async function courseChat(input,opts){opts=opts||{};
+  try{
+    if(!noTasks)try{const j=await aiTask(opts.task||"chat",{messages:toMessages(input),json:!!opts.json},opts);const text=String(j.text||"");
+      if(opts.json)return j.json!=null?j.json:parseLooseJSON(text);if(!text.trim())throw {code:"empty_completion",message:"No text"};
+      if(typeof opts.onText==="function")try{opts.onText({text,delta:text});}catch(e){}return {text,truncated:false};}
+    catch(e){if(!e||e.code!=="no_task")throw e;noTasks=true;}
+    return await serverChat(input,opts);
+  }catch(e){if(e&&e.code==="no_ai"){courseDown=true;setTimeout(reconnectAI,0);}throw e;}}
 /* Classroom server: the model and its key stay on the server; this page only sends the messages. */
 async function serverChat(input,opts){opts=opts||{};let r;
   try{r=await fetch("/api/c/ai",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({messages:toMessages(input),json:!!opts.json}),signal:opts.signal});}
@@ -186,7 +214,7 @@ function makeAI(){const f=makeAIRaw();if(!f)return f;
   g.json=f.json;return g;}
 function makeAIRaw(){if(AI.provider==="claude")return AI.sample;
   if(AI.provider==="byok"){const f=(input,opts)=>byokChat(input,Object.assign({},opts||{},{json:false}));f.json=async(input,opts)=>parseLooseJSON((await byokChat(input,Object.assign({},opts||{},{json:true,onText:null}))).text);return f;}
-  if(AI.provider==="server"){const f=(input,opts)=>serverChat(input,Object.assign({},opts||{},{json:false}));f.json=(input,opts)=>serverChat(input,Object.assign({},opts||{},{json:true,onText:null}));return f;}if(AI.provider!=="ollama")return null;
+  if(AI.provider==="server"){const ask=aiSource()==="usf"?courseChat:serverChat;const f=(input,opts)=>ask(input,Object.assign({},opts||{},{json:false}));f.json=(input,opts)=>ask(input,Object.assign({},opts||{},{json:true,onText:null}));return f;}if(AI.provider!=="ollama")return null;
   const f=(input,opts)=>ollamaChat(input,opts||{});f.json=async(input,opts)=>{const r=await ollamaChat(input,Object.assign({},opts||{},{json:true,onText:null}));return parseLooseJSON(r.text);};return f;}
 const aiReady=detectAI().then(()=>{
   /* Let the embedded lab and companion use the same model: give them a window.claude-shaped hook when only the local model is present. */

@@ -1,6 +1,6 @@
 # CAI 3801 Studio feature and course review
 
-Baseline: main at 895225f. PR #7 proposes scoped TA invitations, safer link handling, and a staging checklist. PR #8 proposes manual model IDs and compatible endpoints. Both were open at review time. Verify those changes together before a pilot.
+Baseline: main at 895225f. PR #7 (scoped TA invitations, safer links, staging checklist) and PR #8 (manual model IDs, compatible endpoints) were open at review time. Both are in the code now. Verify them together before a pilot.
 
 The inventory covers shipped classroom entry points, role views, course tools, and the supporting platform. The lesson map covers all fourteen weeks and every reading currently listed in the companion unit index. Findings come from source and existing test evidence. The proposed changes are acceptance criteria, not claims of browser or hosted verification.
 
@@ -11,7 +11,7 @@ The inventory covers shipped classroom entry points, role views, course tools, a
 | Login, sign-out, session | Sign in with classroom credentials and resume saved work | Announce validation errors, preserve the email field, support password managers, and confirm shared devices cannot see the previous user's saved work. |
 | Setup | Professor creates the course and sets the term | Turn the post-setup checklist into live status for dates, resources, TA scope, enrollment and Canvas export. Test with an empty database. |
 | Join and Canvas announcement | Students enter through a class code and select a section | Reconcile a fictional roster with Canvas identities. Explain wrong course, closed enrollment and section mistakes in place. |
-| TA invite, forgot password and reset | Staff issue one-time links | Review PR #7. Require explicit section scope, support cancellation and rehearse expiration, reissue and revoked staff access. |
+| TA invite, forgot password and reset | Staff issue one-time links | Built: explicit section scope and cancelling an invite. Rehearse expiration, reissue and revoked staff access. |
 | Privacy and account | Consent, password change, key settings and personal data download | Explain what is sent to providers, what the course records, and what peers see. Test consent changes across state, exports, retention and deletion. |
 | Student Home | Current week, next action, catch-up and fresh feedback | Keep next action first. Add instructor announcements and distinguish overdue, optional and review-needed work. Verify with a learner who missed two weeks. |
 | Schedule and week detail | Browse the course map and Read, Check, Apply, Reflect | Show objective, evidence to submit, due date when configured and AI rule together. Test deep links, browser Back and a phone layout with long titles. |
@@ -19,7 +19,7 @@ The inventory covers shipped classroom entry points, role views, course tools, a
 | Grades, feedback and appeals | Read released scores and request review | Put latest rubric feedback first and show an accessible appeal status and result. Verify with a resubmitted assignment and an appeal. |
 | My activity, My skills, practice XP | Track work, engagement and competencies | Label recorded activity, demonstrated mastery and XP separately. Add a review-needed indicator after a wrong answer. Test that a retry cannot earn duplicate XP. |
 | My prompting and Review what you missed | View prompt practice and revisit checks | Link each review item to one concept and a fresh example. Verify that declining prompt storage works without hiding the student's learning progress. |
-| Readings and tutor | Read nine units, search, ask for hints and follow citations | Keep a citation visible next to the claim it supports. Add a usable no-model route and test screen-reader focus when moving between reading and Studio. |
+| Readings and tutor | Read fourteen chapters, search, ask for hints and follow citations | Keep a citation visible next to the claim it supports. Add a usable no-model route and test screen-reader focus when moving between reading and Studio. |
 | Practice hub and Prompt Library | Pick a sandbox or reusable prompt | Surface the relevant tool inside its teaching week. Tag templates by work product, allowed inputs and evidence check. |
 | Prompt Lab and Fact-check the AI | Compare a draft, a model answer and source evidence | Use the same fictional evidence for both answers. Grade the verification decision and explanation. Demonstrate with a wrong total and an unsupported claim. |
 | Workflow Trainer and App Builder | Reorder steps, prompt a builder and inspect its tests | Add recoverable failure and version-comparison tasks. Require one student-written test and an explanation of what it catches. |
@@ -58,14 +58,14 @@ USF's catalog emphasizes business data summarization, predictive methods, visual
 | 13. Capstone prep | 9a. Trace one number and reconcile the pieces. | Reuse one evaluation pack in Week 14. |
 | 14. Executive demonstration | 8a. Final project, rehearsal and evidence portfolio. | Name the owner, the rollback rule and the expected impact. |
 
-Companion entries 1d, 2d, 2e, 2f, 6d, 6e and 9a are still marked draft in source. Have the topic owner check numbers, readability, external links, dates, and the fit between every Check and submission rubric.
+No reading is marked draft now. Have each topic owner check numbers, readability, external links, dates, and the fit between every Check and submission rubric.
 
 ## Research to apply to the Studio
 
 | Reference | What to adopt | How to tell it helped |
 |---|---|---|
-| [MIT Sloan's The Analytics Edge](https://ocw.mit.edu/courses/15-071-the-analytics-edge-spring-2017/pages/syllabus/) | Connect each analytic method to a decision with operational consequences. In Weeks 4–7, move from control totals to baseline forecast to scenario choice using a common dataset. | A student can explain both the error metric and why the selected decision changes. |
-| [Harvard CS50 AI Shopping](https://cs50.harvard.edu/ai/projects/4/shopping/) | Use a confusion matrix and examine both kinds of mistakes. Apply the idea to missed approvals and unnecessary buyer review in Week 13. | Students can justify who pays for each type of error even when accuracy looks high. |
+| [MIT Sloan's The Analytics Edge](https://ocw.mit.edu/courses/15-071-the-analytics-edge-spring-2017/pages/syllabus/) | Connect each analytic method to a decision with operational consequences. In Weeks 5–9, move from control totals to baseline forecast to scenario choice using a common dataset. | A student can explain both the error metric and why the selected decision changes. |
+| [Harvard CS50 AI Shopping](https://cs50.harvard.edu/ai/projects/4/shopping/) | Use a confusion matrix and examine both kinds of mistakes. Apply the idea to missed approvals and unnecessary buyer review in Week 11. | Students can justify who pays for each type of error even when accuracy looks high. |
 | [Teaching CS50 with AI](https://cs.harvard.edu/malan/publications/V1fp0567-liu.pdf) | Let Desk Tutor respond with a cited hint or ask for the student's reasoning. Test if it gives away graded work, invents a citation, or answers beyond the source. | A TA reviews the same fictional questions across shortlisted models and records citation accuracy, hint quality and appropriate abstention. |
 | [Stanford CS 329S](https://stanford-cs329s.github.io/) | Give the capstone a post-launch check covering monitoring, human ownership and changing data. Use the idea with the business course's existing technical level. | Each team can say when to pause the workflow and who makes that decision. |
 | [NIST AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework) | Give Weeks 10–14 a one-page record of purpose, risks, evidence, responsible person and action on failure. | Students connect each failure mode to a test, a policy boundary or a named reviewer. |
@@ -84,7 +84,7 @@ For the Week 10 retry exercise, ask pairs to mark the last step with independent
 | Google Colab or JupyterLite | Possible ways to deliver the notebook | Pilot one. Colab is easy to share and its managed resources have limits. JupyterLite runs in the browser and needs testing with the specific package set and devices. [Colab FAQ](https://research.google.com/colaboratory/faq.html) · [Project Jupyter](https://blog.jupyter.org/posts/2026/jupyterlite-officially-joins-project-jupyter/) |
 | OpenRefine and DuckDB-Wasm | Possible short extensions for data quality or SQL | Keep optional. OpenRefine shows how clustering helps clean inconsistent labels. DuckDB-Wasm could support a later browser SQL lab. Pick one only after students can complete the base control-total task. [OpenRefine](https://openrefine.org/docs/manual/cellediting) · [DuckDB-Wasm](https://duckdb.org/docs/clients/wasm/overview) |
 | Canvas and SharePoint or Drive links | Enrollment announcements, course resources, student artifact sharing and CSV grade transfer | During the pilot, confirm permissions with a student test account and preview the CSV. Evaluate LTI 1.3 grade services after the institutional integration owner and scopes are agreed. [Canvas grading services](https://developerdocs.instructure.com/services/canvas/external-tools/lti/file.assignment_tools) |
-| Browser AI providers, Ollama and Claude-hosted previews | Student BYOK, local demo and scripted fallback | Review PR #8. Keep equivalent no-key activities and verify actual provider accessibility and JSON responses. Put the provider and model in activity results when relevant. |
+| Browser AI providers, Ollama and Claude-hosted previews | Student BYOK, local demo and scripted fallback | Keep equivalent no-key activities and verify actual provider accessibility and JSON responses. Put the provider and model in activity results when relevant. |
 | Server model adapters, mock provider, retrieval and grader | Course-managed AI, tutor and AI suggestions | Evaluate with fictional items before sending student work. Use structured evidence with source identifiers. Enforce course policy and budgets for shared AI, and keep staff review. |
 | PWA and web push | Optional install and reminders | Test service-worker updates and revoke-device flows. Keep an in-classroom inbox for the same notice. |
 | Node and Express, SQLite and libSQL | Live classroom and durable records. Memory store supports rehearsals. | Keep the classroom stack for a pilot. Run staged restore and compare realistic database reads and save behavior. Validate locks across a deployment. |
@@ -103,7 +103,7 @@ For the Week 10 retry exercise, ask pairs to mark the last step with independent
 
 ## Suggested sequence
 
-- **Before pilot:** review #7 and #8, complete the course setup rehearsal, agree on grading and data rules, approve the 14-week map, and run a keyboard and phone walkthrough from a Canvas link to released feedback.
+- **Before pilot:** complete the course setup rehearsal, agree on grading and data rules, approve the 14-week map, and run a keyboard and phone walkthrough from a Canvas link to released feedback.
 - **During a one-section pilot:** measure successful joins and submissions, staff review time, bad tutor citations and repeated support requests. Review a sample of artifacts rather than using XP or reading time as learning outcomes.
 - **After the pilot:** ship one improvement each to tutor evaluation, staff payloads and curriculum. Expand the tool set when a measured course gap warrants it.
 

@@ -96,19 +96,20 @@ const SHAPE = {
 };
 const FILE_NAMES = { evlog: 'events', subs: 'submissions', subver: 'versions' };
 
-/** Everything the list marks for the student's own download. */
-export async function studentRecords(store, userId) {
+const EVERYTHING = { skip: new Set(), view: (coll, d) => d };
+/** Everything the list marks for the student's own download. filter: see visibleIn in app.js. */
+export async function studentRecords(store, userId, filter = EVERYTHING) {
   const out = {};
-  for (const c of COLLECTIONS.filter((x) => x.student)) out[FILE_NAMES[c.name] || c.name] = (await store.find(c.name, { userId })).map(SHAPE[c.name] || scrub);
+  for (const c of COLLECTIONS.filter((x) => x.student && !filter.skip.has(x.name))) out[FILE_NAMES[c.name] || c.name] = (await store.find(c.name, { userId })).map((d) => filter.view(c.name, d)).filter(Boolean).map(SHAPE[c.name] || scrub);
   return out;
 }
 
 /** Writes the class export one collection at a time, so the whole term is never in memory at once. */
-export async function streamClassExport(res, store, classId, head) {
+export async function streamClassExport(res, store, classId, head, filter = EVERYTHING) {
   const write = async (text) => { if (res.destroyed) throw new Error('the download was closed'); if (!res.write(text)) await new Promise((ok) => { const go = () => { res.off('drain', go); res.off('close', go); ok(); }; res.on('drain', go); res.on('close', go); }); };
   await write(JSON.stringify(head).slice(0, -1));
-  for (const c of COLLECTIONS.filter((x) => x.klass)) {
-    const list = await store.find(c.name, { classId });
+  for (const c of COLLECTIONS.filter((x) => x.klass && !filter.skip.has(x.name))) {
+    const list = (await store.find(c.name, { classId })).map((d) => filter.view(c.name, d)).filter(Boolean);
     await write(`,${JSON.stringify(c.name)}:[`);
     for (let i = 0; i < list.length; i += 100) await write((i ? ',' : '') + list.slice(i, i + 100).map(({ pw, ...d }) => JSON.stringify(d)).join(','));
     await write(']');

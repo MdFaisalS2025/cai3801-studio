@@ -1,0 +1,26 @@
+// Week 12: AI Governance. The fields are explained in content/index.js.
+module.exports = {
+  week: 12,
+  topic: "AI Governance",
+  lesson: {
+    comps: ["critical", "design", "communication", "creativity", "agentic", "ailit", "prompt"],
+    ag: ["ag-guardrails", "ag-hitl", "ag-mcp"],
+    read: { id: "2e", n: "12.1", t: "LLMs Inside the Enterprise", more: ["7b", "7d", "7c"] },
+    build: "Guardrail agent in Make, then the Discount Desk lab",
+    reflect: "Where did your judgment change the outcome?",
+    due: "Apr 11",
+  },
+  mission: {
+msg: "Discount requests are piling up and the agent is making calls. Supervise it. You sign every decision, so check its work against the policy.",
+    task: "Work the Discount Desk lab and file a signed recommendation. Use the state the lab shows, even if an older handout lists another.",
+  },
+  skills: {
+    critical: "Check the agent's recommendations against the policy and overrule it where it is wrong.",
+    design: "Say what the forecast can't tell you, and plan a fair test of the cap.",
+    communication: "File a signed memo: headline first, numbers that trace to the case, one risk.",
+    creativity: "Offer a rep an option beyond the agent's first answer, and say why you kept or rejected it.",
+  },
+  rubric: ["critical", "design", "communication", "creativity"],
+  requiredMoves: ["judge", "design", "say", "stretch"],
+  creative: "w12-creative",
+};

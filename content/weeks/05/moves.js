@@ -82,5 +82,16 @@ module.exports = {
     w: "The export is $60,593 too high, which is exactly the Furniture total. An extra Grand Total row would add $170,188. The size of the gap often tells you where to look.",
     comp: "critical"
   },
-  hints: {}
+  hints: {
+    "w05-exactly-double": "Think about which rows in an export already contain the sum of other rows. What happens when you add them all? See Section 5.1.",
+    "w05-ten-second-check": "You can't compare anything until you have the export, and you shouldn't draw anything until the numbers agree.",
+    "w05-furniture-margin": "Margin is the part of each sales dollar that is left as profit. Which number goes on the bottom?",
+    "w05-unsupported-line": "Check the sign of the profit figure behind each sentence. Section 5.2 is about captions that hold up.",
+    "w05-caption-standard": "Look for three things in one caption: a number, a comparison and what to do about it. See Section 5.2.",
+    "w05-dot-double": "Test each sentence on an export where a Grand Total row has slipped in. Is it still good advice?",
+    "w05-missing-category": "The summary and the source disagree. Where would you look to find out which one is right?",
+    "w05-z-pattern": "Trace the letter Z with your finger. Where does your eye land before it moves?",
+    "w05-color-meaning": "For each option, ask what the color tells the reader. If you can't name one meaning, it breaks the rule.",
+    "w05-line-for-dana": "She has one sentence and no calculator. Which one compares the two and says where to look?"
+  }
 };

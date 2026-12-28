@@ -24,7 +24,7 @@ How the Spring 2027 features fit together. Read this before you change a feature
 | Competencies | `core/competencies.js` |
 | Private questions, keys and staff examples | Uploaded by faculty to the `bank` collection. Local copies go in `platform/backend/data/bank/`, which git ignores |
 
-`ctx` holds: `store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts`. A module may add to `ctx` for later modules. `ctx.bootParts.push(async (user, cls) => ({ key: value }))` adds data to the page a person is served.
+`ctx` holds: `store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase`. A module may add to `ctx` for later modules. `ctx.bootParts.push(async (user, cls) => ({ key: value }))` adds data to the page a person is served.
 
 In the page: `addView(...)` adds a page, `addSlot(...)` puts a card on an existing page, and `window.CLS` (`user, role, cls, features, boot, call, post, get, allowView`) exists only in a real class. In the open demo `window.CLS` is undefined and features use the sample data in the week files.
 
@@ -55,7 +55,14 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 ## Shared functions other modules may rely on
 
 - `ctx.scopeFor(user)` returns `{ all, userIds: Set, logins: Set, groupIds, basis }`. `ctx.staffRoute(method, path, { action, roles }, handler)` adds a staff route that checks role, training date and scope and writes the access log. The handler gets `req.scope`. Added by `scope.js`, called from `groups.js` or earlier.
-- `ctx.dueAt(cls, week)` returns a time in milliseconds: 11:59:59 pm in the course time zone.
+- `ctx.dueAt(cls, week)` returns a time in milliseconds: 11:59:59.999 pm in the course time zone, on the date faculty set for that week or else the week's last day. It is null if the class has no real start date. `ctx.weekOf(cls, date?)` and `ctx.today()` (YYYY-MM-DD) use the same zone, `ctx.zone`.
+- `ctx.editClass(id, fn)` changes the class record under a lock, like `editUser`. Never save a class any other way. Call `ctx.dropSnap(classId)` after a write, not before it.
+- `ctx.whileActive(userId, fn)` wraps every write to a student's records. `fn` gets a fresh copy of the account. It answers 401 if the account is off, and a deletion waits for it.
+- `ctx.onErase.push(async function name(user) {})` runs when an account is deleted, after it is turned off and before its records go. If it throws, the deletion is reported as unfinished, names the part, and can be run again.
+- `ctx.bootParts` functions should have a name. If one fails, the page still loads and its name is in `CAI_BOOT.bootErrors`.
+- `store.putIf(coll, id, doc, rev)` saves only over the revision you read (0 for none) and stores `rev + 1`. `store.putMany(coll, docs)` saves many docs at once.
+- A new collection goes in `collections.js`; a test fails until it does. Downloads, exports and deletion follow that list. A student's file never holds a field named `staffNote`, `taNote` or `answerKey`; use those names for such things.
+- A new `logEvent` object or verb in the page goes in `classroom/events.js`, or the server drops it.
 - `ctx.bankItem(classId, id)` returns a private item or null. `ctx.bankList(classId, { week, kind })` returns a list.
 - `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited.
 
@@ -99,3 +106,20 @@ A small fictional bank for tests is in `platform/backend/test/fixtures/bank/`.
 1. Write tests first for rules that protect students, credit or privacy.
 2. Run `node build-site.js`, then the site tests and the server tests. They can run at the same time.
 3. Open the changed screens in a browser as each role.
+
+## Answers API
+
+Item ids are those in `core/item-index.js`, plus five per week that are not practice items: `wNN-creative` and `wNN-matched` (private bank, marked), and `wNN-design`, `wNN-say` and `wNN-stretch` (written, never marked). Response shapes are listed at the top of `core/item-mark.js`. Written responses are `{ fields: { name: text } }` for design, `{ text, checks: [bool] }` for say and `{ own, ai: "kept"|"changed"|"rejected", why }` for stretch.
+
+| Call | Body | Answer |
+|---|---|---|
+| `GET /me/weeks/:n` | | `{ week, now, dueAt, open, late, required, items: [view], written: { design, say, stretch }, moves: { judge, design, say, stretch }, credited }` |
+| `POST /me/answers` | `{ itemId, stage, response, sendId }` | `{ answer, view, moves, credited }` |
+| `GET /me/progress` | | `{ lines: [{ id, name, answered, right, shown }], weeks: [{ week, moves, credited }], ai: { caught, missed, trusted, doubted } }` |
+
+- A `view` is `{ id, v, week, comp, move, item, attempts, done, locked, hint, ai, reveal }`. `item` never carries a key. `hint` appears after the first wrong try, `ai` after the `before` answer is saved, and `reveal` once the item is finished.
+- Each entry in `moves` is `{ done, need, have }`. `credited` is true when every required move is done by `dueAt` plus 15 minutes.
+- The server sets the attempt number, version, time and result. The same `sendId` always returns the first result.
+- `stretch` gives the AI's idea only after the student's own idea is saved.
+- In the open demo the same calls are answered in the page from `MARK` and `MOVES`, through `answersApi()` in `studio-moves.js`.
+- `ctx.recordAnswer`, `ctx.progressOf(userId)`, `ctx.creditFor(userId, week)` and `ctx.weekView(user, week)` are the server functions behind these calls.

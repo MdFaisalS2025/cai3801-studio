@@ -12,9 +12,11 @@ const VERBS = new Set(['completed', 'submitted', 'practiced', 'answered', 'compa
 export const READING = /^r-[1-9][a-h]$/;
 export const MAX_READ_SEC = 7200;
 
+/* A practice item is reported by its permanent id (lesson-w03-keep-out). Pages open since before those ids send
+   its old position (lesson-3:10); both are accepted. */
 /** Is this something the course has, and does it belong to this week? */
 export function knownObject(object, week) {
-  let m = /^w(\d{1,2})-(read|practice|build|lab|reflect)$/.exec(object) || /^lesson-(?:r:)?(\d{1,2}):\d{1,2}$/.exec(object) || /^Lab (\d{1,2})\.[1-9]\b/.exec(object);
+  let m = /^w(\d{1,2})-(read|practice|build|lab|reflect)$/.exec(object) || /^lesson-(?:r:)?(\d{1,2}):\d{1,2}$/.exec(object) || /^lesson-(?:r:)?w(\d\d)-[a-z0-9-]{1,50}$/.exec(object) || /^Lab (\d{1,2})\.[1-9]\b/.exec(object);
   if (m) return Number(m[1]) === week;
   if (READING.test(object) || ONE_OFF.has(object)) return true;
   m = /^([a-z]+)-([a-z]+)$/.exec(object);

@@ -123,5 +123,14 @@ module.exports = {
     w: "North earned $400 and South earned $500. That is $900 on $10,000 of sales, or 9 cents per dollar. The simple average, 15%, counts the small store as much as the big one.",
     comp: "critical"
   },
-  hints: {}
+  hints: {
+    "w06-context-pack": "Ask two things of every source. Who has the right to set this rule, and is it in force today? Then plan for sources that clash. See Section 6.1.",
+    "w06-which-policy": "Two documents are in force. Read what each one covers, then look at the purchase date.",
+    "w06-policy-gap-reply": "The rep needs what you know, where it comes from, what's still open and what happens next. Which reply has all four?",
+    "w06-join-check": "You won't always be there to notice. Which rule compares two things that should match every time? See Section 6.3.",
+    "w06-zip-join": "Write the sales next to each code, once for every matching row. Then ask what a fix has to change so next month is right too. See Section 6.3.",
+    "w06-two-margins": "Add the two profits, then add the two sales figures. Divide only after you've added. See Section 6.2.",
+    "w06-metric-contract": "For each item, ask: if this were missing, could two people get different numbers? See Section 6.2.",
+    "w06-dot-margin": "Think back to the 30% and the 13.6%. Would each sentence have helped to settle that argument? See Section 6.2."
+  }
 };

@@ -5,7 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanEvent, knownObject } from '../classroom/events.js';
+import { createRequire } from 'node:module';
 import { boot } from './helpers.mjs';
+
+const require = createRequire(import.meta.url);
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const sources = ['studio.src.html', ...fs.readdirSync(root).filter((f) => /^studio-.*\.js$/.test(f))].map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8')]);
@@ -14,7 +17,7 @@ test('every activity the page reports is one the server knows', () => {
   // Calls whose object is a variable: what the variable holds, checked by hand.
   const VARIABLE = { id: 'w3-read', k: 'w3-practice', object: 'tutor' };
   const TOOL_LISTS = { 'prompt-': ['studio-practice.js', 'PROMPT_TASKS'], 'trainer-': ['studio-practice.js', 'TRAINERS'], 'verify-': ['studio-practice.js', 'VERIFY'], 'builder-': ['studio-build.js', 'PROJECTS'] };
-  let calls = 0;
+  let calls = 0, lessons = false;
   for (const [file, text] of sources) {
     for (const m of text.matchAll(/(?<!function )(?<!_)logEvent\(([^,]+),([^,]+),/g)) {
       calls += 1;
@@ -24,7 +27,7 @@ test('every activity the page reports is one the server knows', () => {
       const lit = /^"([^"]*)"(\+.*)?$/.exec(obj);
       if (lit && !lit[2]) assert.ok(knownObject(lit[1], 12), `unknown object in ${where}`);
       else if (lit && lit[1] === 'w') assert.match(obj, /"-(build|practice)"$/, where);
-      else if (lit && lit[1] === 'lesson-') assert.ok(knownObject('lesson-3:10', 3) && knownObject('lesson-r:3:0', 3));
+      else if (lit && lit[1] === 'lesson-') lessons = true;
       else if (lit) {
         assert.ok(TOOL_LISTS[lit[1]], `add ${lit[1]} to classroom/events.js (${where})`);
         const [f, name] = TOOL_LISTS[lit[1]], src = sources.find(([n]) => n === f)[1];
@@ -37,9 +40,15 @@ test('every activity the page reports is one the server knows', () => {
     }
   }
   assert.ok(calls >= 15, `found ${calls} calls`);
+  // every practice item, by its permanent id, in practice and in review
+  assert.ok(lessons);
+  for (let w = 1; w <= 14; w += 1) {
+    const items = require(path.join(root, 'content', 'weeks', String(w).padStart(2, '0'), 'items.js'));
+    for (const it of items) for (const k of [it.id, 'r:' + it.id]) assert.ok(knownObject('lesson-' + k, w), k);
+  }
   // the readings, which the companion reports as r-<id>
-  const ids = [...sources[0][1].matchAll(/\{id:"(\d+[a-z])"/g)].map((m) => m[1]);
-  for (const m of sources[0][1].matchAll(/more:\[([^\]]*)\]/g)) ids.push(...m[1].replace(/"/g, '').split(','));
+  const ids = [];
+  for (let w = 1; w <= 14; w += 1) { const { read } = require(path.join(root, 'content', 'weeks', String(w).padStart(2, '0'), 'week.js')).lesson; ids.push(read.id, ...(read.more || [])); }
   assert.ok(ids.length > 14);
   for (const id of ids) assert.ok(cleanEvent({ verb: 'read', object: 'r-' + id, week: 1, score: 30 }), id);
 });

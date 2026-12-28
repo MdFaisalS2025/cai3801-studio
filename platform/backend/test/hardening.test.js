@@ -317,6 +317,7 @@ test('AI counts restart on the course calendar day, and old days are dropped', a
   let now = Date.parse('2027-02-02T04:00:00Z'); // Feb 1, 11 pm in Florida
   const x = await boot({ llm: { id: 'f', complete: async () => ({ text: 'hi' }) }, clock: () => now });
   await x.fac('POST', '/api/c/class/settings', { aiDailyLimit: 1 });
+  await x.fac('POST', '/api/c/class/features', { aiSource: 'usf' });
   const s = await x.join();
   const ask = async () => (await s('POST', '/api/c/ai', { messages: [{ role: 'user', content: 'hi' }] })).s;
   assert.deepEqual([await ask(), await ask()], [200, 429]);

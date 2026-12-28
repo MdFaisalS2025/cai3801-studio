@@ -404,7 +404,7 @@ test('SQLite: acknowledged writes survive a hard kill; sessions and saves work a
   let srv = startChild(dbFile, port);
   await srv.ready;
   const prof = client(base);
-  const setup = await prof.post('/setup', { setupToken: SETUP, name: 'Dr. Crash', email: 'crash@example.edu', password: PW });
+  const setup = await prof.post('/setup', { setupToken: SETUP, name: 'Dr. Crash', email: 'crash@example.edu', password: PW, features: { gradebook: 'studio' } });
   assert.equal(setup.status, 201);
   const st = client(base);
   assert.equal((await st.post('/join', { code: setup.data.class.joinCode, name: 'Sam Survivor', email: 'sam@example.edu', password: PW, consent: true })).status, 201);

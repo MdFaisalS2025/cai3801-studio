@@ -29,12 +29,13 @@ import { eraseRecords, studentRecords, streamClassExport } from './people-data.j
 import { rubricFor, oldTitle, RUBRIC_VERSION, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
 import { createNotifier, pushEndpointOk, KINDS as NOTE_KINDS } from './notify.js';
 import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
-import { PART_DEFAULT, cleanParticipation, participation, cleanActivities, partMax, answerOK, studentActs } from './participation.js';
+import { PART_DEFAULT, cleanParticipation, participation, cleanActivities, partMax, answerOK, studentActs, canvasUrlOk } from './participation.js';
 import { LEGACY, cleanSettings, settingsOf } from './settings.js';
 import { registerModules } from './modules.js';
 import { createScope, taAll } from './scope.js';
 import { stripAIText } from './ai-text.js';
 import { AI_HOST_COOKIE, connectSrc, relayOpen, firstPassOpen } from './ai-source.js';
+import { isOpen } from './canvas-files.js';
 
 // The Discount Desk's scoring code (core/case-core.js) is the same file the lab page and the bulk grader
 // use. The server recomputes every objective check from the submitted case, so a student can't send scores.
@@ -139,6 +140,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (r['violated-directive'] && cspLimit.hit('all')) logger.error('csp report', str(r['violated-directive'], 60).replace(/[^a-z0-9 -]/gi, ''), from);
     res.status(204).end();
   });
+  // A gradebook export of a full course is larger than anything else the Studio is sent.
+  app.use('/api/c/canvas-files', express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '1mb' }));
   // A request without a JSON object as its body reads as an empty one, so a route can say what is missing.
   app.use((req, res, next) => { if (!req.body || typeof req.body !== 'object') req.body = {}; next(); });
@@ -265,6 +268,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const staff = auth('faculty', 'ta');
   // Who may see which student, and the access log (scope.js). Every staff route below is added with staffRoute.
   const { scopeFor, staffRoute, staffPage, dropSizes, courseTz } = createScope({ api, store, clock, auth, HttpError, env, logger, withLock });
+  /** Canvas mode: submissions and grades live only in Canvas, so the Studio refuses to take or change them. */
+  const refuseInCanvasMode = async (user) => {
+    if (settingsOf(await classOf(user)).gradebook === 'canvas') throw new HttpError(409, 'canvas_mode', 'This class uses Canvas for submissions and grades. Do this in Canvas.');
+  };
   const sameClass = async (req, uid) => {
     const s = await store.get('users', uid);
     if (!s || s.classId !== req.user.classId) throw new HttpError(404, 'not_found', 'No such student in your class.');
@@ -637,6 +644,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const sameWork = (prev, text, aiuse, kase) => prev.text === text && prev.aiuse === aiuse && caseKey(prev.case) === caseKey(kase);
   api.post('/me/submissions', auth('student'), async (req, res) => {
     if (!submitLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many submissions. Wait a few minutes.');
+    await refuseInCanvasMode(req.user);
     const key = str(req.body.key, 40);
     if (!/^w\d{1,2}-(build|reflect|lab)$/.test(key)) throw bad('Unknown activity.');
     const text = str(req.body.text, 20000); if (text.length < 15) throw bad('Write a little more first.');
@@ -651,6 +659,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (checks.error) throw bad('The lab case could not be read: ' + checks.error);
     }
     const sub = await whileActive(req.user.id, (me) => withLock('sub:' + id, async () => {
+      await refuseInCanvasMode(req.user); // again here, in case faculty switched while this request waited
       const prev = await store.get('subs', id);
       if (prev && prev.status === 'released') throw new HttpError(409, 'released', 'This was already graded. Ask for a human review instead.');
       // The same work again (a double click, or a retry after the answer was lost) is not a new version.
@@ -674,7 +683,27 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.status(201).json({ ok: true, submittedAt: sub.submittedAt, status: sub.status, version: sub.version, checks: sub.checks ? { objective: sub.checks.objective } : null });
   });
   const MAX_APPEALS = 2;
+  // Week 12 in Canvas mode: tells a student what is missing from their case before they hand it in on Canvas.
+  // It is not graded, nothing is stored, and no points or answers go back.
+  api.post('/me/case-check', auth('student'), async (req, res) => {
+    if (!checkLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many checks. Wait a few minutes.');
+    const x = req.body?.case;
+    if (!x || typeof x !== 'object' || JSON.stringify(x).length > MAX_CASE_BYTES) throw bad('The lab case could not be read. Open the Discount Desk and try again.');
+    const r = caseChecks(x, req.user);
+    if (r.error) throw bad('The lab case could not be read: ' + r.error);
+    const S = CASE.stateFromExport(x), empty = (v) => !String(v || '').trim(), asks = CASE.requests(S.state, S.caseId || CASE.caseIdFor(S.name, S.state));
+    const left = asks.filter((q) => !S.gd.final[q.id]).length;
+    const problems = [
+      ...r.identity.map((t) => (/^case is for/.test(t) ? `The name in the case is "${String(x.student?.name || '').slice(0, 80)}", but your account is "${req.user.name}".`
+        : /^practice case/.test(t) ? 'This is a practice case on Texas. Do the lab on your assigned state.' : /^state /.test(t) ? "The state doesn't match your last name. Check the state on the first step." : "The case ID doesn't belong to your account.")),
+      ...(empty(S.fc.q4) ? ['Question 4 is empty.'] : []), ...(empty(S.wi.q7) ? ['Question 7 is empty.'] : []),
+      ...(left ? [`${left} agent ${left === 1 ? 'request has' : 'requests have'} no decision.`] : []),
+      ...(empty(S.memo.text) ? ['The memo is empty.'] : []), ...(empty(S.reflect) ? ['The reflection is empty.'] : []),
+    ];
+    res.json({ ok: !problems.length, problems });
+  });
   api.post('/me/submissions/:key/appeal', auth('student'), async (req, res) => {
+    await refuseInCanvasMode(req.user);
     const id = `${req.user.id}:${str(req.params.key, 40)}`;
     const sub = await whileActive(req.user.id, () => withLock('sub:' + id, async () => {
       const s = await store.get('subs', id);
@@ -995,12 +1024,14 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     // Off first: signed-in devices stop here, and saves already under way finish before the records are read.
     await editUser(s.id, (v) => { v.disabled = true; });
     await Promise.allSettled([...(writing.get(s.id) || [])]);
-    const failed = [];
+    const failed = [], counts = {};
     for (const [i, hook] of onErase.entries()) {
-      try { await hook(s); } catch (e) { const name = hook.part || hook.name || `part ${i + 1}`; logger.error('erase hook', name, e?.message || e); failed.push(name); }
+      try { for (const [coll, n] of Object.entries((await hook(s)) || {})) counts[coll] = (counts[coll] || 0) + n; } catch (e) { const name = hook.part || hook.name || `part ${i + 1}`; logger.error('erase hook', name, e?.message || e); failed.push(name); }
     }
     const removed = await eraseRecords(store, s); // skips what eraseRoster covers
-    try { await ctx.eraseRoster(s); } catch (e) { logger.error('erase roster', e?.message || e); failed.push('roster'); } // roster row, group place, account links and group history (roster.js)
+    for (const [coll, n] of Object.entries(counts)) removed[coll] = (removed[coll] || 0) + n;
+    // The roster row links the person to other lists, so it stays until every hook above has finished.
+    if (!failed.length) try { await ctx.eraseRoster(s); } catch (e) { logger.error('erase roster', e?.message || e); failed.push('roster'); } // roster row, group place, account links and group history (roster.js)
     // If a feature could not let go of this person, the account stays (turned off) so the deletion can be run again.
     if (!failed.length) {
       await releaseEmail(s.email, s.id);
@@ -1008,7 +1039,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     }
     return { removed, failed };
   }
-  const onErase = [];
+  const onErase = []; // feature modules add async (user) => ({ collection: count }), or nothing to count. Also ctx.eraseHooks.
   staffRoute('get', '/class/export.json', { action: 'export class records', roles: ['faculty'] }, async (req, res) => {
     const cid = req.user.classId;
     // A copy of the class's records for keeping or research. It is not a backup: it can't be restored and has
@@ -1056,6 +1087,23 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ class: publicClass(c, true) });
   });
 
+  // Ends all open work before a class moves to Canvas. Faculty send the number they were shown, so work that arrived since is not closed unseen.
+  staffRoute('post', '/class/submissions/close', { action: 'close open submissions', roles: ['faculty'] }, async (req, res) => {
+    const cid = req.user.classId, open = (await store.find('subs', { classId: cid })).filter(isOpen);
+    if (req.body?.count !== open.length) throw new HttpError(409, 'changed', `${open.length} ${open.length === 1 ? 'submission is' : 'submissions are'} open now. Check the number and try again.`);
+    let closed = 0;
+    for (const { id } of open) await withLock('sub:' + id, async () => {
+      const s = await store.get('subs', id);
+      if (!s || !isOpen(s)) return;
+      if (s.appeal && !s.appeal.done) s.appeal = { ...s.appeal, done: true, reply: s.appeal.reply || 'Closed because the class moved to Canvas. Ask your instructor there.' };
+      if (s.status !== 'released') s.status = 'closed';
+      record(req, s, 'closed: the class moved to Canvas');
+      await store.put('subs', s.id, s); closed += 1;
+    });
+    dropSnap(cid);
+    res.json({ ok: true, closed });
+  });
+
   // Class features: what the class uses and where AI comes from (settings.js has the list). Only the settings
   // sent here change. Each route checks its own setting, so turning one off closes the route as well.
   staffRoute('post', '/class/features', { action: 'class features', roles: ['faculty'], kind: 'class' }, async (req, res) => {
@@ -1063,13 +1111,21 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (!Object.keys(next).length) throw bad('Nothing to change. Check the setting and its value.');
     // Changing who TAs can see has checks of its own (groups.js). They pass first, or none of these settings is saved.
     const { groups, ...rest } = next, turn = groups !== undefined && groups !== settingsOf(req.cls).groups;
-    const c = turn ? await ctx.switchGroups(req, next) : await editClass(req.user.classId, (x) => { x.features = { ...(x.features || {}), ...rest }; });
+    // A class with open work can't move to Canvas: nobody could finish that work.
+    const openWork = async (x) => {
+      if (next.gradebook !== 'canvas' || settingsOf(x).gradebook === 'canvas') return;
+      const n = (await store.find('subs', { classId: x.id })).filter(isOpen).length;
+      if (n) throw new HttpError(409, 'open_work', `${n} ${n === 1 ? 'submission is' : 'submissions are'} still open here. Release or close ${n === 1 ? 'it' : 'them'} first, then switch to Canvas.`);
+    };
+    await openWork(req.cls);
+    const c = turn ? await ctx.switchGroups(req, next) : await editClass(req.user.classId, async (x) => { await openWork(x); x.features = { ...(x.features || {}), ...rest }; });
     dropSnap(c.id);
     res.json({ settings: settingsOf(c), class: publicClass(c, true) });
   });
 
   // What each activity allows (AI use, attempts, points, prompt limit, steps and an answer check).
   staffRoute('post', '/class/activities', { action: 'activity settings', roles: ['faculty'], kind: 'class' }, async (req, res) => {
+    for (const [k, a] of Object.entries(req.body?.acts && typeof req.body.acts === 'object' ? req.body.acts : {})) if (a?.canvasUrl && !canvasUrlOk(a.canvasUrl)) throw bad(`The Canvas link for week ${parseInt(k.slice(1), 10) || '?'} must start with https:// and be a Canvas address.`);
     const acts = cleanActivities(req.body?.acts);
     if (JSON.stringify(acts).length > 60_000) throw new HttpError(413, 'too_big', 'Too many settings.');
     const c = await editClass(req.user.classId, (x) => { x.acts = acts; });
@@ -1092,7 +1148,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (Number.isInteger(r) && r !== (s.rev || 0)) throw new HttpError(409, 'changed', 'This submission changed since you opened it. Reload it and check again.');
   };
   const record = (req, s, action) => { s.rev = (s.rev || 0) + 1; s.history = [...(s.history || []), { at: new Date().toISOString(), by: req.user.id, name: req.user.name, role: req.user.role, action, status: s.status }].slice(-40); };
-  const onSub = (fn) => async (req, res) => { const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); const r = await fn(req, s); dropSnap(s.classId); return r; }); res.json(out); };
+  const onSub = (fn) => async (req, res) => { await refuseInCanvasMode(req.user); const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); const r = await fn(req, s); dropSnap(s.classId); return r; }); res.json(out); };
   staffRoute('get', '/subs/:id', { action: 'open submission', ...subOf }, async (req, res) => {
     const s = await subInClass(req);
     res.json({ sub: { ...s, rubric: rubricFor(s) } });
@@ -1107,6 +1163,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // answer is about the older version and is not saved.
   const AI_WAIT_MS = Number(env.AI_TIMEOUT_MS) || 60_000;
   staffRoute('post', '/subs/:id/ai', { action: 'AI first pass', ...subOf }, async (req, res) => {
+    await refuseInCanvasMode(req.user);
     const opened = await subInClass(req);
     if (!firstPassOpen(await classOf(req.user))) throw new HttpError(403, 'ai_grading_off', 'This class does not use AI on student work.');
     // Student work never goes through someone's personal AI account, so a result made in the browser is not taken.
@@ -1124,6 +1181,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const scored = (Array.isArray(json?.criteria) ? json.criteria : []).some((x) => x && x.score != null && x.score !== '' && Number.isFinite(+x.score) && rubric.some((c) => c.id === x.id));
     if (!scored && !str(json?.flag, 160)) throw new HttpError(502, 'ai_error', 'The AI answer had no scores for this rubric. Try again.');
     const out = await withLock('sub:' + opened.id, async () => {
+      await refuseInCanvasMode(req.user); // again here, in case faculty switched while the model answered
       const s = await subInClass(req);
       if ((s.rev || 0) !== (opened.rev || 0)) throw new HttpError(409, 'changed', 'This submission changed since you opened it. Reload it and check again.');
       const before = s.ai?.flags || [];
@@ -1506,8 +1564,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   const gradeView = (s) => ({
     key: s.key, week: s.week, title: oldTitle(s) || undefined, submittedAt: s.submittedAt, status: s.status === 'released' ? 'released' : 'pending', text: s.text,
-    // what the student sees: received (nobody has looked yet), review (a person or the AI first pass has it), released
-    stage: s.status === 'released' ? 'released' : s.status === 'submitted' ? 'received' : 'review',
+    // what the student sees: received (nobody has looked yet), review (a person or the AI first pass has it), released, closed (the class moved to Canvas)
+    stage: s.status === 'released' || s.status === 'closed' ? s.status : s.status === 'submitted' ? 'received' : 'review',
     ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null,
       auto: /-lab$/.test(s.key) ? { pts: s.checks?.objective?.pts || 0, max: LAB_AUTO_MAX, items: (s.checks?.items || []).filter((i) => i.auto).map(({ label, pts, max, note }) => ({ label, pts, max, note })) } : null } : {}), appeal: s.appeal || null, pastAppeals: s.appeals || [],
   });
@@ -1543,6 +1601,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // Canvas gradebook import. Canvas matches rows on SIS Login ID; at USF that is usually the NetID,
   // the part of the USF email before the @. Check a few rows in Canvas's preview before you import.
   staffRoute('get', '/class/export-canvas.csv', { action: 'export for Canvas', roles: ['faculty'] }, async (req, res) => {
+    await refuseInCanvasMode(req.user);
     const snap = await snapshot(req.user);
     const keys = gradedKeys(snap);
     const grades = releasedGrades(snap.subs);
@@ -1556,7 +1615,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
 
   // Feature modules (one file each) add their routes here. bootParts lets a module add data to the page it is served with.
   const bootParts = []; app.locals.bootParts = bootParts; app.locals.onErase = onErase;
-  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail };
+  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks: onErase };
   registerModules(api, ctx);
   app.locals.api = api; // for the test that walks every route
   app.use('/api/c', api);

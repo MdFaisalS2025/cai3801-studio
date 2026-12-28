@@ -247,7 +247,7 @@ test('feature hooks run during a deletion; one that fails leaves it visibly unfi
   x.app.locals.onErase.push(
     async (u) => { seen.push([u.id, (await x.db.get('users', u.id)).disabled]); },
     async function tournament() { if (broken) throw new Error('job is locked'); },
-    async () => { seen.push('last'); });
+    async () => { seen.push('last'); return { canvasdata: 2 }; });
   const del = () => x.fac('POST', `/api/c/students/${s.id}/delete`, { confirm: 'ann@example.test' });
   const r = await del();
   assert.equal(r.s, 500); assert.equal(r.d.error, 'incomplete'); assert.deepEqual(r.d.failed, ['tournament']);
@@ -255,7 +255,8 @@ test('feature hooks run during a deletion; one that fails leaves it visibly unfi
   assert.ok(x.logs.some((l) => l.includes('job is locked')));
   assert.equal((await x.db.get('users', s.id)).disabled, true); assert.equal(await x.db.get('state', `${s.id}:studio`), null);
   broken = false;
-  assert.equal((await del()).s, 200);
+  const again = await del();
+  assert.equal(again.s, 200); assert.equal(again.d.removed.canvasdata, 2, 'what a hook counted is in the report');
   assert.equal(await x.db.get('users', s.id), null); assert.equal(await x.db.get('emails', 'ann@example.test'), null);
   assert.deepEqual((await x.db.find('audit')).map((a) => a.action), ['account deletion incomplete', 'account deleted']);
   await x.close();

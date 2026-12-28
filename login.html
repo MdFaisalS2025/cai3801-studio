@@ -57,15 +57,16 @@ function bind(fn){$("#f").onsubmit=async e=>{e.preventDefault();const b=$("#go")
 const val=id=>($("#"+id)||{}).value||"";
 async function main(){
   const p=location.pathname.split("/").filter(Boolean);
-  const T={join:"Join your class",forgot:"Forgot your password",privacy:"Privacy",reset:"Set a new password",invite:"Join the teaching team",setup:"Set up the class"};if(T[p[0]])document.title=T[p[0]]+" · CAI 3801 Studio";
+  const T={join:"Join your class",forgot:"Forgot your password",privacy:"Privacy",reset:"Set a new password",invite:"Join the teaching team",claim:"Set up your account",setup:"Set up the class"};if(T[p[0]])document.title=T[p[0]]+" · CAI 3801 Studio";
   try{const s=await fetch("/api/c/whoami");const me=s.ok?await s.json():{user:null};
     if(me.user&&p[0]==="join"&&p[1]){return signedInAs(me.user);}
-    if(me.user&&p[0]!=="reset"&&p[0]!=="invite"&&p[0]!=="privacy"){location.href="/";return;}}catch(e){}
+    if(me.user&&p[0]!=="reset"&&p[0]!=="invite"&&p[0]!=="claim"&&p[0]!=="privacy"){location.href="/";return;}}catch(e){}
   if(p[0]==="setup"||p[0]==="login"||!p[0]){const st=await api("/setup").catch(()=>({}));if(st.needsSetup){return setup();}}
   if(p[0]==="join")return join(p[1]||"");
   if(p[0]==="forgot")return forgot();
   if(p[0]==="privacy")return privacy();
   if(p[0]==="reset"||p[0]==="invite"){/* new links carry the token after #, which is never sent to the server or its logs */const tk=decodeURIComponent(location.hash.slice(1))||p[1]||"";try{history.replaceState(null,"","/"+p[0]);}catch(_){}return token(tk);}
+  if(p[0]==="claim"){const tk=decodeURIComponent(location.hash.slice(1));try{history.replaceState(null,"","/claim");}catch(_){}return claim(tk);}
   return login();
 }
 function login(){form("Sign in","Use the email and password you joined with.",F.email()+F.pw(false),"Sign in",`<div class="links"><a href="/join">I have a class code</a><a href="/forgot">Forgot your password?</a></div>`);
@@ -99,6 +100,18 @@ async function token(t){
   let info;try{info=await api("/link/info",{token:t});}catch(e){$("#card").innerHTML=`<h1>This link no longer works</h1><p class="sub">${esc(e.message)}</p>${location.pathname.startsWith("/reset")?`<a class="btn" href="/forgot">Ask for a new reset link</a>`:`<p class="sub">Ask your instructor for a new invitation.</p>`}<div class="links"><a href="/login">Sign in</a></div>`;return;}
   if(info.kind==="reset"){form("Set a new password",`For ${esc(info.email)}.`,F.pw(true),"Save and sign in");bind(()=>api("/link/use",{token:t,password:val("pw")}));}
   else{form("Join as a TA",`You've been invited to help with ${esc(info.className)}.`,F.name()+F.email()+F.pw(true),"Create TA account");bind(()=>api("/link/use",{token:t,name:val("name"),email:val("email"),password:val("pw")}));}}
+/* A student's personal link. The page never shows a name or an email, in case the link reached the wrong person. */
+async function claim(t){
+  const dead=m=>{$("#card").innerHTML=`<h1>This link no longer works</h1><p class="sub">${esc(m)}</p><div class="links"><a href="/login">Sign in</a></div>`;};
+  let info;try{info=await api("/claim/info",{token:t});}catch(e){return dead(e.message);}
+  form("Set up your account",`For ${esc(info.className)}.`,`<label for="netid">Your NetID</label><input type="text" id="netid" autocomplete="username" autocapitalize="none" spellcheck="false" required><div class="hint">The part of your USF email before the @.</div>`+F.pw(true)+`<label class="chk"><input type="checkbox" id="consent"> <span>I understand my instructor and TAs can see my work, my progress and my reading time.</span></label>`+PRIVACY,"Create account");
+  $("#f").noValidate=true;$("#netid").focus();
+  $("#f").onsubmit=async e=>{e.preventDefault();const b=$("#go"),fail=(m,id)=>{$("#err").textContent=m;if(id)$("#"+id).focus();};
+    if(!val("netid").trim())return fail("Enter your NetID.","netid");if(val("pw").length<10)return fail("Choose a password of at least 10 characters.","pw");if(!$("#consent").checked)return fail("Tick the box to confirm you understand who can see your work.","consent");
+    b.disabled=true;$("#err").textContent="";
+    try{const r=await api("/claim/use",{token:t,netid:val("netid"),password:val("pw"),consent:true});
+      $("#card").innerHTML=`<h1 tabindex="-1">You're in</h1><p>Next time, sign in with <b>${esc(r.user.email)}</b> and your new password.</p><button class="btn" id="open">Open the Studio</button>`;$("#open").onclick=()=>{location.href="/";};$("#open").focus();
+    }catch(err){b.disabled=false;if(/no longer works/.test(err.message))return dead(err.message);fail(err.message,"netid");}};}
 function setup(){form("Set up your course","First run. This creates the faculty account and the class. Use the configured setup code or the code printed at local startup.",
   `<label for="tok">Setup code</label><input type="text" id="tok" autocomplete="off" required>`+F.name()+F.email()+F.pw(true)+
   `<label for="cn">Class name</label><input type="text" id="cn" value="CAI 3801: AI &amp; Analytics for Organizations"><label for="term">Term</label><input type="text" id="term" value="Spring 2027" required><label for="ts">First day of week 1</label><input type="date" id="ts" value="2027-01-11" required><div class="hint">Sets which week the Studio shows as "this week".</div><label for="bs">First day of the week with no classes (optional)</label><input type="date" id="bs" value="2027-03-15"><div class="hint">Spring break or Thanksgiving. Later weeks move back by one.</div>`,"Create course");

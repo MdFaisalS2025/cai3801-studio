@@ -2,3 +2,181 @@
    Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
 (function(){
 })();
+
+/* Faculty: "Roster and groups". A real class only; the open demo has no roster. */
+(function(){
+  if(!window.CLS||CLS.role!=="faculty")return;
+  const R={tab:"roster",roster:null,groups:null,file:null,draw:null,log:null,open:null,find:"",staff:"",refused:false};
+  const day=d=>d?new Date(d+"T12:00:00").toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"}):"";
+  const when=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  const many=(n,one,more)=>`${n} ${n===1?one:more||one+"s"}`;
+  const box=(label,inner)=>`<div class="tw" tabindex="0" role="region" aria-label="${esc(label)}">${inner}</div>`;
+  const PAGE=()=>document.getElementById("rg");
+  const LINK={live:"Link sent",none:"No link yet",locked:"Locked",expired:"Expired"};
+  const WHY={role:"faculty only",training:"no training date",scope:"not their student",missing:"no such record",rule:"faculty do this"};
+
+  /* Reads the export here and keeps only the name, the IDs and the section, so no score leaves this computer. */
+  function csvRows(s){s=s.replace(/^\uFEFF/,"");const semi=!s.split(/\r?\n/,1)[0].replace(/"[^"]*"/g,"").includes(",");const sep=semi&&s.split(/\r?\n/,1)[0].includes(";")?";":",";
+    const rows=[];let row=[],c="",q=false;const end=()=>{row.push(c);c="";if(row.some(x=>x.trim()))rows.push(row);row=[];};
+    for(let i=0;i<s.length;i++){const h=s[i];if(q){if(h!=='"')c+=h;else if(s[i+1]==='"'){c+='"';i++;}else q=false;}else if(h==='"'&&!c.trim()){c="";q=true;}else if(h===sep){row.push(c);c="";}else if(h==="\n"||h==="\r"){if(h==="\r"&&s[i+1]==="\n")i++;end();}else c+=h;}
+    if(c||row.length)end();return rows;}
+  function keepColumns(text,want){const rows=csvRows(text),low=x=>String(x||"").trim().toLowerCase();const at=rows.findIndex(r=>r.some(x=>want(low(x))));if(at<0)return "";
+    const cols=rows[at].map((x,i)=>want(low(x))?i:-1).filter(i=>i>=0);const cell=v=>/[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+    return rows.slice(at).map(r=>cols.map(i=>cell(String(r[i]??"").trim())).join(",")).join("\n");}
+  const rosterCols=h=>["student","id","sis user id","sis login id","section"].includes(h);
+  const comfortCols=h=>["sis login id","login id","sis_login_id","login","netid","username","sis user id","sis_id","sis id","id","canvas id"].includes(h)||h.includes("comfort");
+
+  /* ---- loading ---- */
+  async function load(force){
+    if(force){R.roster=R.groups=null;}
+    if(R.tab==="roster"&&!R.roster)R.roster=await CLS.get("/class/roster")||{failed:true};
+    if(R.tab!=="roster"&&!R.groups)R.groups=await CLS.get("/class/groups")||{failed:true};
+    if(R.tab==="log"&&!R.log)await loadLog();
+    paint();}
+  async function loadLog(more){const q=new URLSearchParams({limit:"50"});if(R.staff)q.set("staff",R.staff);if(R.refused)q.set("refused","1");if(more)q.set("cursor",R.log.next);
+    const r=await CLS.get("/class/accesslog?"+q);if(!r){if(!more)R.log={failed:true};return;}R.log=more?{rows:R.log.rows.concat(r.rows),next:r.next}:r;}
+  /* Redraws this page only, and puts the keyboard focus back where it was. */
+  function paint(focus){const el=PAGE();if(!el)return;const a=document.activeElement,key=focus||(a&&el.contains(a)&&a.dataset.k?a.dataset.k:null);const open=[...el.querySelectorAll("details[open][data-d]")].map(d=>d.dataset.d);
+    el.innerHTML=body();el.querySelectorAll("details[data-d]").forEach(d=>{if(open.includes(d.dataset.d))d.open=true;});if(key){const b=el.querySelector(`[data-k="${CSS.escape(key)}"]`);if(b){b.focus();if(b.type==="search")b.setSelectionRange(b.value.length,b.value.length);}}}
+  const TABS=[["roster","Roster"],["groups","TA groups"],["team","TA training"],["log","Access log"]];
+  function body(){const D=R.tab==="roster"?R.roster:R.tab==="log"?R.log:R.groups;
+    return `<div class="rtabs" role="group" aria-label="Roster and groups sections">${TABS.map(([k,l])=>`<button class="btn sm ${R.tab===k?"":"alt"}" data-tab="${k}" data-k="tab-${k}" aria-pressed="${R.tab===k}">${l}</button>`).join("")}</div>
+    <div class="rpane">${!D?'<p class="soft" role="status">Loading…</p>':D.failed?'<section class="card"><p>This did not load.</p><div class="row"><button class="btn sm" data-retry>Try again</button></div></section>':{roster:vRosterTab,groups:vGroupsTab,team:vTeam,log:vLog}[R.tab](D)}</div>`;}
+
+  /* ---- roster ---- */
+  const lines=(list,f)=>`<ul class="small" style="padding-left:18px;margin:8px 0;max-height:260px;overflow:auto" tabindex="0">${list.slice(0,300).map(x=>`<li>${f(x)}</li>`).join("")}${list.length>300?`<li>and ${list.length-300} more</li>`:""}</ul>`;
+  const fold=(id,title,list,f,note)=>list.length?`<details data-d="${id}"><summary>${esc(title)} (${list.length})</summary>${note?`<p class="tiny soft" style="margin:6px 0 0">${note}</p>`:""}${lines(list,f)}</details>`:"";
+  const person=x=>`${esc(x.name)} <span class="soft">${esc(x.login)} · ${esc(x.section)}</span>`;
+  function vPreview(){const P=R.file&&R.file.preview;if(!P)return "";const sk=P.skipped;
+    return `<div class="panel" id="rgpre"><h3 tabindex="-1" data-k="pre">Check before you import</h3>
+      <p><b>${many(P.total,"student")}</b> in ${esc(R.file.name)}: ${P.added.length} new, ${P.changed.length} changed, ${P.dropped.length} no longer listed, ${P.same} the same.</p>
+      ${P.dropped.length>P.total/5?`<p class="warn small"><b>Many students are missing from this file.</b> Check that it is the full, current export.</p>`:""}
+      ${box("Canvas sections",`<table class="t"><tr><th>Section in Canvas</th><th class="n">Students</th><th>Section here</th></tr>${P.sections.map((s,i)=>`<tr><td class="small">${esc(s.name)}</td><td class="n">${s.n}</td><td><input type="text" maxlength="12" data-secmap="${i}" data-k="sec-${i}" value="${esc(s.section)}" aria-label="Section here for ${esc(s.name)}" style="width:110px"></td></tr>`).join("")}</table>`)}
+      <p class="tiny soft">Clear a box to leave that section out. <button class="link small" data-remap>Update the preview</button></p>
+      ${fold("add","New",P.added,x=>person(x)+(x.back?" · back on the roster":""))}
+      ${fold("chg","Changed",P.changed,x=>`${esc(x.name)}: ${x.what.map(w=>`${w.field} ${esc(w.from)} to ${esc(w.to)}`).join(", ")}`)}
+      ${fold("drop","No longer listed",P.dropped,person,"Their TA stops seeing them. Their account and work stay. To stop them signing in, turn the account off on Roster &amp; invitations.")}
+      ${fold("two","In two sections",P.twoSections,x=>`${esc(x.name)}: ${x.sections.map(esc).join(" and ")}, saved as ${esc(x.section)}`,"To use the other one, clear the first section above.")}
+      ${fold("lnk","Accounts matched to the roster",P.links,x=>`${esc(x.name)} <span class="soft">${esc(x.email)}</span>`)}
+      ${fold("skip","Left out",[...sk.noLogin.map(n=>[n,"no SIS Login ID"]),...P.noSection.map(n=>[n,"no section"]),...sk.twice.map(n=>[n,"listed twice, counted once"])],x=>`${esc(x[0])}: ${x[1]}`)}
+      <div class="row"><button class="btn" data-import ${P.total?"":"disabled"}>Import ${many(P.total,"student")}</button><button class="btn alt" data-noimport>Cancel</button></div></div>`;}
+  function vRosterTab(D){const L=D.links,wait=D.waiting.length,need=wait-L.live,q=R.find.trim().toLowerCase(),list=D.waiting.filter(w=>!q||w.name.toLowerCase().includes(q)||w.login.includes(q)),has=D.active+D.dropped.length>0;
+    return `<section class="card"><h3>${has?"Update the roster":"Import the roster from Canvas"}</h3>
+      <p>In Canvas, open Grades and choose Export, then Export Entire Gradebook. Pick that file here.</p><p class="small soft">Scores are removed on this computer. Only names, IDs and sections are sent.${D.importedAt?` Last import: ${esc(when(D.importedAt))}.`:""}</p>
+      <label class="small"><b>Gradebook file (CSV)</b><br><input type="file" accept=".csv,text/csv" data-file="roster" data-k="file" style="max-width:100%;margin-top:6px"></label>${vPreview()}</section>
+    ${has?`<section class="card"><h3>Student accounts</h3><p><b>${D.claimed} of ${D.active}</b> students have an account.${wait?` ${many(L.live,"link")} open${L.none?`, ${L.none} not made yet`:""}${L.locked?`, ${L.locked} locked`:""}${L.expired?`, ${L.expired} expired`:""}.`:""}</p>
+      ${wait?`<p class="small">Each student gets a personal link that works once, for 7 days. Download the file, send it as a mail merge from your USF email, then delete it. The links can't be shown again.</p>
+      <div class="row">${need?`<button class="btn sm" data-links="new" data-k="lnew">Make links for ${many(need,"student")}</button>`:""}${L.live?`<button class="btn sm alt" data-links="all" data-k="lall">Replace all links</button><button class="btn sm alt" data-revoke>Cancel all links</button>`:""}</div>
+      <details data-d="wait"><summary>Students without an account (${wait})</summary><label class="small" style="display:block;margin:10px 0">Find a student <input type="search" data-find data-k="find" value="${esc(R.find)}" placeholder="Name or NetID" style="max-width:100%"></label>
+        ${list.length?box("Students without an account",`<table class="t"><tr><th>Name</th><th>NetID</th><th>Section</th><th>Link</th><th aria-label="Actions"></th></tr>${list.slice(0,50).map(w=>`<tr><td>${esc(w.name)}</td><td class="small">${esc(w.login)}</td><td>${esc(w.section)}</td><td class="small">${LINK[w.link]}</td><td class="n"><button class="link small" data-links="${esc(w.login)}" aria-label="New link for ${esc(w.name)}">New link</button></td></tr>`).join("")}</table>`)+(list.length>50?`<p class="tiny soft">Showing 50 of ${list.length}. Search to find someone.</p>`:""):'<p class="soft small">No matching students.</p>'}</details>`:""}
+      <label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-require data-k="req" ${D.rosterOnly?"checked":""} style="margin-top:4px"> <span>Only students on this roster can sign up. The class code stops working.</span></label></section>`:""}
+    ${D.unmatched.length?`<section class="card"><h3>Accounts not on the roster (${D.unmatched.length})</h3><p class="small">Their email or name did not match by itself. Match each one, or turn it off on Roster &amp; invitations.</p>${box("Accounts not on the roster",`<table class="t"><tr><th>Account</th><th>Student on the roster</th><th aria-label="Actions"></th></tr>${D.unmatched.slice(0,50).map(u=>`<tr><td>${esc(u.name)}<div class="tiny soft">${esc(u.email)}</div></td><td><select data-matchto="${esc(u.id)}" aria-label="Roster student for ${esc(u.name)}" style="max-width:240px"><option value="">Choose…</option>${D.waiting.map(w=>`<option value="${esc(w.login)}">${esc(w.name)} (${esc(w.login)})</option>`).join("")}</select></td><td class="n"><button class="btn sm alt" data-match="${esc(u.id)}">Match</button></td></tr>`).join("")}</table>`)}</section>`:""}
+    ${D.dropped.length?`<section class="card"><details data-d="gone"><summary>No longer on the roster (${D.dropped.length})</summary><ul class="small" style="padding-left:18px">${D.dropped.map(x=>`<li>${person(x)} ${x.account?"· account kept":`<button class="link small" data-remove="${esc(x.login)}" aria-label="Remove ${esc(x.name)}">Remove</button>`}</li>`).join("")}</ul></details></section>`:""}`;}
+
+  /* ---- groups ---- */
+  const levels=c=>`${c[1]} / ${c[2]} / ${c[3]}${c.none?` · ${c.none} not set`:""}`;
+  const secs=D=>Object.keys(D.sizes).sort();
+  const rowSum=s=>Object.values(R.draw.quotas[s]||{}).reduce((a,b)=>a+(+b||0),0);
+  function vDraw(D){const W=R.draw,tas=D.tas.filter(t=>!t.disabled);
+    if(!tas.length)return '<p>Invite your TAs on Roster &amp; invitations first.</p>';
+    if(!W)return `<p>Choose how many students from each section each TA gets. The Studio then mixes the comfort levels evenly, at random.</p><div class="row"><button class="btn" data-draw data-k="draw">${D.groups.length?"Draw the groups again":"Start"}</button></div>`;
+    const S=secs(D),P=W.preview;
+    return `${box("Students for each TA",`<table class="t"><tr><th>Section</th>${tas.map(t=>`<th>${esc(t.name)}</th>`).join("")}<th class="n">Placed</th></tr>${S.map(s=>`<tr><th scope="row">${esc(s)}</th>${tas.map(t=>`<td><input type="number" min="0" max="${D.sizes[s]}" data-q="${esc(s)}|${esc(t.id)}" data-k="q-${esc(s)}-${esc(t.id)}" value="${esc((W.quotas[s]||{})[t.id]??0)}" aria-label="Section ${esc(s)}, ${esc(t.name)}" style="width:76px"></td>`).join("")}<td class="n" data-sum="${esc(s)}">${sumText(D,s)}</td></tr>`).join("")}</table>`)}
+      <div class="row"><button class="btn sm" data-preview data-k="pv">Preview groups</button><button class="btn sm alt" data-even>Even split</button><button class="btn sm alt" data-nodraw>Cancel</button></div>
+      ${P?`<div class="panel"><h3 tabindex="-1" data-k="gpre">Preview</h3>${box("Group preview",`<table class="t"><tr><th>TA</th><th class="n">Students</th>${S.map(s=>`<th class="n">${esc(s)}</th>`).join("")}<th>Comfort 1 / 2 / 3</th></tr>${P.groups.map(g=>`<tr><td>${esc(g.name)}</td><td class="n"><b>${g.n}</b></td>${S.map(s=>`<td class="n">${g.bySection[s]||0}</td>`).join("")}<td class="small">${levels(g.byComfort)}</td></tr>`).join("")}</table>`)}
+      <p class="tiny soft">Draw ${esc(P.seed)}. The Studio keeps this code, so the draw can be repeated.</p><div class="row"><button class="btn" data-savegroups>Save these groups</button><button class="btn alt" data-again>Shuffle again</button></div></div>`:""}`;}
+  const sumText=(D,s)=>{const n=rowSum(s),w=D.sizes[s];return n===w?`<span class="ok">${n} of ${w}</span>`:`<span class="bad"><b>${n} of ${w}</b></span>`;};
+  function vGroup(D,g){const tas=D.tas.filter(t=>!t.disabled),cov=g.cover&&D.tas.find(t=>t.id===g.cover.taId),ended=g.cover&&g.cover.until<D.today,M=R.open&&R.open.id===g.id?R.open:null;
+    return `<section class="panel"><div class="hd"><h3>${esc(g.name)}</h3><span class="chip">${many(g.n,"student")}</span></div>
+      <p class="small">${secsText(g)} · comfort ${levels(g.byComfort)} · ${g.joined} with an account</p>
+      <label class="small">TA <select data-owner="${esc(g.id)}" data-k="own-${esc(g.id)}" style="max-width:100%">${g.ownerTaId?"":'<option value="">No TA</option>'}${tas.map(t=>`<option value="${esc(t.id)}" ${t.id===g.ownerTaId?"selected":""}>${esc(t.name)}</option>`).join("")}${g.ownerTaId&&!tas.some(t=>t.id===g.ownerTaId)?`<option value="" selected>${esc((D.tas.find(t=>t.id===g.ownerTaId)||{}).name||"")} (off)</option>`:""}</select></label>
+      ${cov&&!ended?`<p class="small"><b>${esc(cov.name)}</b> ${g.coverNow?"covers":"will cover"} this group, ${esc(day(g.cover.from))} to ${esc(day(g.cover.until))}. <button class="link small" data-endcover="${esc(g.id)}">End cover</button></p>`:""}
+      <details data-d="cov-${esc(g.id)}"><summary>${cov&&!ended?"Change cover":"Set cover for an absence"}</summary><div class="row" style="margin-top:8px"><label class="small">TA <select data-covta style="max-width:100%"><option value="">Choose…</option>${tas.filter(t=>t.id!==g.ownerTaId).map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label><label class="small">First day <input type="date" data-covfrom value="${esc(D.today)}"></label><label class="small">Last day <input type="date" data-covuntil min="${esc(D.today)}"></label><button class="btn sm" data-cover="${esc(g.id)}">Save cover</button></div><p class="tiny soft">Access ends by itself after the last day.</p></details>
+      <div class="row"><button class="btn sm alt" data-members="${esc(g.id)}" data-k="mem-${esc(g.id)}" aria-expanded="${!!M}">${M?"Hide students":"Show students"}</button></div>
+      ${M?box("Students in "+g.name,`<table class="t"><tr><th>Name</th><th>NetID</th><th>Section</th><th>Comfort</th><th>Move to</th></tr>${M.members.map(m=>`<tr class="${m.active?"":"soft"}"><td>${esc(m.name)}${m.active?"":' <span class="chip">Dropped</span>'}</td><td class="small">${esc(m.login)}</td><td>${esc(m.section)}</td><td>${m.comfort||"–"}</td><td>${m.active?`<select data-move="${esc(m.login)}" aria-label="Move ${esc(m.name)}"><option value="">Stay</option>${D.groups.filter(x=>x.id!==g.id).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select>`:""}</td></tr>`).join("")}</table>`):""}</section>`;}
+  const secsText=g=>Object.entries(g.bySection).sort().map(([s,n])=>`${esc(s)}: ${n}`).join(", ")||"No students";
+  function vGroupsTab(D){const total=Object.values(D.sizes).reduce((a,b)=>a+b,0),noTrain=D.tas.filter(t=>!t.disabled&&!t.trained);
+    if(!total)return `<section class="card"><h3>Start with the roster</h3><p>Groups are made from the Canvas roster.</p><div class="row"><button class="btn" data-tab="roster">Import the roster</button></div></section>`;
+    return `<section class="card"><h3>What TAs see</h3><p>${D.on?"<b>Each TA sees only their group.</b> Cover ends by itself on its last day.":"<b>TAs see their sections.</b> Turn groups on when the draw looks right."}</p>
+      ${noTrain.length?`<p class="small warn">${noTrain.map(t=>esc(t.name)).join(", ")} ${noTrain.length===1?"has":"have"} no FERPA training date${D.on?" and can't see any students":", so they would see no students"}. <button class="link small" data-tab="team">Add dates</button></p>`:""}
+      <div class="row">${D.on?'<button class="btn sm alt" data-switch="0" data-k="sw">Go back to sections</button>':`<button class="btn sm" data-switch="1" data-k="sw" ${D.groups.length?"":"disabled"}>Turn on TA groups</button>`}</div></section>
+    <section class="card"><h3>Comfort levels</h3><p>${D.comfort.none===total?"None yet. The draw still works, but it can't balance them.":`Level 1: ${D.comfort[1]}, level 2: ${D.comfort[2]}, level 3: ${D.comfort[3]}, not set: ${D.comfort.none}.`}</p>
+      <label class="small"><b>File with a NetID column and a "comfort" column (1 to 3)</b><br><input type="file" accept=".csv,text/csv" data-file="comfort" data-k="cfile" style="max-width:100%;margin-top:6px"></label></section>
+    <section class="card"><div class="hd"><h3>Groups</h3>${D.state==="none"?"":`<span class="chip">${D.state==="fixed"?"Fixed":"Draft"}</span>`}</div>
+      ${D.unplaced?`<p class="small warn">${many(D.unplaced,"student")} without a group. Import the roster again to place them.</p>`:""}
+      ${D.state==="fixed"?`<p class="small">Late students join the smallest matching group, and dropped students become inactive. <button class="link small" data-fix="0">Unlock to draw again</button></p>`:vDraw(D)}
+      ${D.state==="draft"&&!R.draw?`<div class="row"><button class="btn sm alt" data-fix="1">Fix these groups</button><span class="tiny soft">Do this after add/drop.</span></div>`:""}
+      ${R.draw?"":D.groups.map(g=>vGroup(D,g)).join("")}</section>`;}
+  function vTeam(D){return `<section class="card"><h3>FERPA training</h3><p>With TA groups on, a TA sees no students until you record the day they finished USF's FERPA training. It is checked every time they open something.</p>
+    ${D.tas.length?box("FERPA training dates",`<table class="t"><tr><th>TA</th><th>Training date</th><th>Status</th><th aria-label="Actions"></th></tr>${D.tas.map(t=>`<tr><td>${esc(t.name)}${t.disabled?" (off)":""}</td><td><input type="date" data-train="${esc(t.id)}" max="${esc(D.today)}" value="${esc(t.trainedAt||"")}" aria-label="Training date for ${esc(t.name)}"></td><td class="small">${t.trained?'<span class="ok">Recorded</span>':'<span class="warn">Missing</span>'}</td><td class="n"><button class="btn sm alt" data-trainsave="${esc(t.id)}" data-k="tr-${esc(t.id)}">Save</button></td></tr>`).join("")}</table>`):"<p>No TAs yet. Invite them on Roster &amp; invitations.</p>"}</section>`;}
+
+  /* ---- access log ---- */
+  const seen=r=>r.kind==="student"?esc(r.student||"A record that is not there"):r.kind==="class"?"Class settings":`${r.basis==="groups"?r.groups.map(g=>esc(g.name)+(g.via==="cover"?" (cover)":"")).join(", ")||"No group":r.basis==="sections"?"Section "+r.sections.map(esc).join(", "):"Whole class"}${r.count==null?"":` · ${many(r.count,"student")}`}`;
+  function vLog(D){const tas=(R.groups&&R.groups.tas)||[];
+    return `<section class="card"><h3>Who opened student records</h3><p class="small soft">Every look, change and refused try by the teaching team, newest first. A list that is opened again within 10 minutes is counted on one line.</p>
+      <div class="row"><label class="small">Show <select data-logstaff data-k="ls"><option value="">Everyone</option><option value="${esc(CLS.user.id)}" ${R.staff===CLS.user.id?"selected":""}>Me</option>${tas.map(t=>`<option value="${esc(t.id)}" ${R.staff===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label><label class="small"><input type="checkbox" data-logref data-k="lr" ${R.refused?"checked":""}> Refused only</label><button class="btn sm alt" data-logload data-k="ll">Refresh</button></div>
+      ${D.rows.length?box("Access log",`<table class="t"><tr><th>Time</th><th>Who</th><th>What</th><th>Whose records</th><th>Result</th></tr>${D.rows.map(r=>`<tr><td class="small">${esc(when(r.at))}${r.times>1?`<div class="tiny soft">${r.times} times, last ${esc(when(r.lastAt))}</div>`:""}</td><td>${esc(r.staff)}</td><td>${esc(r.action[0].toUpperCase()+r.action.slice(1))}</td><td class="small">${seen(r)}</td><td class="small">${r.allowed?"Allowed":`<b class="bad">Refused</b><div class="tiny soft">${esc(WHY[r.why]||"")}</div>`}</td></tr>`).join("")}</table>`):'<p class="soft">Nothing here yet.</p>'}
+      ${D.next?'<div class="row"><button class="btn sm alt" data-logmore data-k="lm">Show older</button></div>':""}</section>`;}
+
+  /* ---- actions ---- */
+  const keep=c=>{SRV.class=c;CLS.cls=c;CLS.features=c.features;if(SRV.snapshot)SRV.snapshot.class=c;};
+  async function preview(map,focus){const r=await CLS.post("/class/roster/preview",{text:R.file.text,map});if(r){R.file.preview=r;R.file.map=Object.fromEntries(r.sections.map(s=>[s.name,s.section]));}else if(!R.file.preview)R.file=null;paint(focus||"pre");}
+  async function drawPreview(seed){const r=await CLS.post("/class/groups/preview",{quotas:R.draw.quotas,seed});if(!r)return;R.draw.preview=null;
+    if(r.problems.length){const p=r.problems[0];toast(p.have==null?`Section ${p.section}: use whole numbers.`:`Section ${p.section} places ${p.have} of ${p.want} students.`);paint();return;}
+    R.draw.preview=r;paint("gpre");}
+  async function even(){const r=await CLS.post("/class/groups/preview",{});if(r){R.draw={quotas:r.quotas,preview:null};paint("pv");}}
+  /* The file holds the only copy of the links, so it is made here from the answer and never kept. */
+  async function getLinks(who){let r;try{r=await fetch("/api/c/class/roster/links",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({who})});}catch(e){toast("You seem to be offline. Try again.");return;}
+    const text=await r.text();if(!r.ok){let m="";try{m=JSON.parse(text).message;}catch(e){}toast(m||"Something went wrong. Try again.");return;}
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+text],{type:"text/csv"}));a.download=(/filename="([^"]+)"/.exec(r.headers.get("content-disposition")||"")||[])[1]||"account-links.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    toast("Links downloaded. Delete the file after you send them.");R.roster=null;load();}
+  async function onClick(e){const b=e.target.closest("button");if(!b)return;const d=b.dataset,has=k=>k in d;const act=async(p,ok)=>{b.disabled=true;const r=await p;b.disabled=false;if(r){if(ok)toast(ok);R.roster=R.groups=null;R.open=null;await load();}return r;};
+    if(has("tab")){R.tab=d.tab;R.open=null;if(d.tab==="log")R.log=null;paint("tab-"+d.tab);await load();return;}
+    if(has("retry")){R.roster=R.groups=R.log=null;paint();load();return;}
+    if(has("remap")){const m={};PAGE().querySelectorAll("[data-secmap]").forEach(i=>{m[R.file.preview.sections[+i.dataset.secmap].name]=i.value.trim();});preview(m);return;}
+    if(has("noimport")){R.file=null;paint("file");return;}
+    if(has("import")){const typed=[...PAGE().querySelectorAll("[data-secmap]")].some(i=>i.value.trim()!==R.file.preview.sections[+i.dataset.secmap].section);if(typed){toast("Update the preview first. You changed a section.");return;}
+      b.disabled=true;b.textContent="Importing…";const r=await CLS.post("/class/roster/import",{text:R.file.text,map:R.file.map,stamp:R.file.preview.stamp});if(!r){await preview(R.file.map);return;}
+      keep(r.class);R.file=null;const g=r.groups;toast(`Roster saved: ${many(r.total,"student")}.${g.placed?` ${g.placed} placed in a group.`:""}`);await load(true);paint("file");return;}
+    if(has("links")){if(d.links==="all"&&!confirm("Replace every open link? Links you already sent stop working."))return;b.disabled=true;await getLinks(d.links);b.disabled=false;return;}
+    if(has("revoke")){if(confirm("Cancel every open link? Students who have not signed up will need a new one."))act(CLS.post("/class/roster/links/revoke"),"Links canceled");return;}
+    if(has("match")){const s=PAGE().querySelector(`[data-matchto="${CSS.escape(d.match)}"]`).value;if(!s){toast("Choose the student first.");return;}act(CLS.post("/class/roster/match",{userId:d.match,login:s}),"Account matched");return;}
+    if(has("remove")){if(confirm("Remove this student from the Studio's roster? They have no account or work here."))act(CLS.post("/class/roster/remove",{login:d.remove}),"Removed");return;}
+    if(has("draw")||has("even")){if(!R.draw)R.draw=null;await even();return;}
+    if(has("nodraw")){R.draw=null;paint("draw");return;}
+    if(has("preview")){drawPreview();return;}if(has("again")){drawPreview();return;}
+    if(has("savegroups")){const P=R.draw.preview,r=await act(CLS.post("/class/groups/save",{quotas:P.quotas,seed:P.seed,stamp:P.stamp}),"Groups saved as a draft");if(r){R.draw=null;paint("draw");}return;}
+    if(has("fix")){act(CLS.post("/class/groups/fix",{fixed:d.fix==="1"}),d.fix==="1"?"Groups fixed":"Groups unlocked");return;}
+    if(has("switch")){const on=d.switch==="1";if(!confirm(on?"Turn on TA groups? Each TA then sees only their group, and only you can send reset links.":"Go back to sections? Each TA then sees the sections on Roster & invitations."))return;
+      const r=await act(CLS.post("/class/groups/switch",{on}),on?"TA groups are on":"TAs see their sections again");if(r)keep(r.class);return;}
+    if(has("endcover")){act(CLS.post(`/class/groups/${d.endcover}/cover`,{end:true}),"Cover ended");return;}
+    if(has("cover")){const f=b.closest("details"),v=k=>f.querySelector(`[data-cov${k}]`).value;act(CLS.post(`/class/groups/${d.cover}/cover`,{taId:v("ta"),from:v("from"),until:v("until")}),"Cover saved");return;}
+    if(has("members")){if(R.open&&R.open.id===d.members)R.open=null;else R.open=await CLS.get("/class/groups/"+d.members);paint("mem-"+d.members);return;}
+    if(has("trainsave")){const date=PAGE().querySelector(`[data-train="${CSS.escape(d.trainsave)}"]`).value;act(CLS.post(`/class/staff/${d.trainsave}/training`,{date:date||null}),date?"Training date saved":"Training date removed");return;}
+    if(has("logload")){await loadLog();paint("ll");return;}
+    if(has("logmore")){await loadLog(true);paint("lm");}}
+  async function onChange(e){const t=e.target,d=t.dataset;
+    if("file" in d){const f=t.files[0];if(!f)return;const text=await f.text();
+      if(d.file==="roster"){const slim=keepColumns(text,rosterCols);if(!slim||!/section/i.test(slim.split("\n",1)[0])){toast("This does not look like a Canvas gradebook export.");t.value="";return;}R.file={name:f.name,text:slim};preview();}
+      else{const slim=keepColumns(text,comfortCols);if(!/comfort/i.test(slim.split("\n",1)[0])){toast('No column has "comfort" in its heading.');t.value="";return;}const r=await CLS.post("/class/roster/comfort",{text:slim});if(r){toast(`${many(r.set,"comfort level")} saved.${r.unknown?` ${r.unknown} not on the roster.`:""}${r.missing?` ${r.missing} still missing.`:""}`);R.groups=null;if(R.draw)R.draw.preview=null;load();}}
+      return;}
+    if("require" in d){const r=await CLS.post("/class/roster/require",{on:t.checked});if(r){keep(r.class);R.roster.rosterOnly=t.checked;toast(t.checked?"Only students on the roster can sign up":"The class code works again");}else t.checked=!t.checked;return;}
+    if("owner" in d){const g=R.groups.groups.find(x=>x.id===d.owner),name=t.selectedOptions[0].textContent;if(t.value&&confirm(`Give ${g.name} to ${name}? ${many(g.n,"student")} move in one step.`)){const r=await CLS.post(`/class/groups/${d.owner}/owner`,{taId:t.value});if(r)toast(`${name} has ${g.name} now`);}R.groups=null;load();return;}
+    if("move" in d){if(!t.value)return;const r=await CLS.post("/class/groups/move",{login:d.move,groupId:t.value});if(r){toast("Student moved");const id=R.open.id;R.groups=await CLS.get("/class/groups")||{failed:true};R.open=await CLS.get("/class/groups/"+id);paint("mem-"+id);}return;}
+    if("logstaff" in d){R.staff=t.value;await loadLog();paint("ls");return;}
+    if("logref" in d){R.refused=t.checked;await loadLog();paint("lr");}}
+  function onInput(e){const t=e.target;
+    if("find" in t.dataset){R.find=t.value;paint("find");return;}
+    if("q" in t.dataset){const [s,ta]=t.dataset.q.split("|");(R.draw.quotas[s]=R.draw.quotas[s]||{})[ta]=t.value===""?0:Number(t.value);R.draw.preview=null;const el=PAGE().querySelector(`[data-sum="${CSS.escape(s)}"]`);if(el)el.innerHTML=sumText(R.groups,s);const p=PAGE().querySelector("[data-savegroups]");if(p)p.closest(".panel").remove();}}
+  addView({id:"groups",title:"Roster and groups",icon:"cohort",roles:["faculty"],before:"cohort",
+    html:()=>`<div class="page"><h2>Roster and groups</h2><p class="soft lede">Who is in the class, who their TA is, and who opened what.</p><div id="rg">${body()}</div></div>`,
+    bind:()=>{const el=PAGE();el.addEventListener("click",onClick);el.addEventListener("change",onChange);el.addEventListener("input",onInput);load();}});
+})();
+
+/* TA: which group is theirs, on the pages they already use. */
+(function(){
+  if(!window.CLS||CLS.role!=="ta")return;
+  const html=()=>{const S=SRV.snapshot||{};if(!CLS.features.groups)return "";const G=S.groups||[];
+    return `<section class="card" aria-label="Your group"><h3>Your group</h3>${G.length?G.map(g=>`<p><b>${esc(g.name)}</b>: ${g.n} student${g.n===1?"":"s"}${g.joined<g.n?`, ${g.n-g.joined} without an account yet`:""}.${g.via==="cover"?` You cover this group until ${esc(new Date(g.until+"T12:00:00").toLocaleDateString([],{month:"short",day:"numeric"}))}.`:""}</p>`).join(""):"<p>You see no students yet. Your instructor assigns a group and records your FERPA training date.</p>"}</section>`;};
+  for(const view of ["roster","tahome"])addSlot({view,role:"ta",where:"top",html});
+})();

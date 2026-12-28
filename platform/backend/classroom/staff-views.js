@@ -21,7 +21,7 @@ const isHigh = (s) => isTodo(s) && !!s.ai && !(s.ai.flags || []).length && minCo
 /** One queue row: enough for the list, the filters and the routing hints; the text comes with GET /subs/:id. */
 export function queueRow(s) {
   return {
-    id: s.id, userId: s.userId, name: s.name, section: s.section || null, key: s.key, week: s.week, status: s.status,
+    id: s.id, userId: s.userId, name: s.name, section: s.section || null, ...(s.groupId === undefined ? {} : { groupId: s.groupId }), key: s.key, week: s.week, status: s.status,
     submittedAt: s.submittedAt, aiuse: s.aiuse, rev: s.rev || 0, version: s.version || 1, why: s.why || null,
     reviewedBy: s.reviewedBy || null, textLen: s.textLen ?? (s.text || '').length, text: null, rubricRef: rubricRef(s), title: oldTitle(s) || undefined,
     // AI scores and confidence without the quoted evidence (that comes with the full record)
@@ -64,9 +64,10 @@ export function queuePage(snap, f) {
   const taRow = f.ta ? snap.staff.find((x) => x.role === 'ta' && x.name === f.ta) : null;
   // A TA who covers all sections filters to everything; an unknown TA name filters to nothing.
   const taSecs = !f.ta ? null : !taRow ? [] : taRow.allSections ? null : (taRow.sections || []);
+  const taGroups = taRow?.groupIds; // with TA groups on, a TA's students are their group's, whatever the section
   const tests = {
     section: (s) => !f.section || s.section === f.section,
-    ta: (s) => !taSecs || taSecs.includes(s.section),
+    ta: (s) => (taGroups ? taGroups.includes(s.groupId) : !taSecs || taSecs.includes(s.section)),
     week: (s) => !f.week || s.week === f.week,
     status: byStatus(f.status),
     q: (s) => !f.q || String(s.name || '').toLowerCase().includes(f.q),

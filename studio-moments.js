@@ -299,7 +299,7 @@
     for(const f of files){try{out.push(JSON.parse((await f.text()).replace(/^\uFEFF/,"")));}catch(e){s.fileMsg=`${f.name} is not a valid JSON file. Nothing was saved.`;return paint();}}
     // Not CLS.post: a problem with a file is worth more than a short pop-up message.
     let r=null,j={};try{r=await fetch("/api/c/bank",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({files:out})});j=await r.json();}catch(e){}
-    if(r&&r.ok){bank=j;s.fileMsg=`Saved ${j.count} entries.`;}else s.fileMsg=j.message||"The files could not be sent. Try again.";
+    if(r&&r.ok){bank=j;s.fileMsg=`Saved ${j.count} ${j.count===1?"entry":"entries"}.`;}else s.fileMsg=j.message||"The files could not be sent. Try again.";
     paint();
   }
 

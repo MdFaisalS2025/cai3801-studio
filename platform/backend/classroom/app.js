@@ -245,7 +245,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // Work that goes on after the answer was sent. A clean stop waits for it (shutdown.js).
   const background = new Set(); app.locals.background = background;
   const later = (p) => { const q = p.catch((e) => logger.error('background', e?.message || e)).finally(() => background.delete(q)); background.add(q); };
-  if (env.NODE_ENV !== 'test' && env.NUDGES !== 'off') setInterval(() => notes.nudges(weekOf).catch((e) => logger.error('nudges', e?.message || e)), 3600_000).unref();
+  // Students' reminders, then the TAs' contact list reminders (caseload.js).
+  const remind = async () => (await notes.nudges(weekOf)) + (await ctx.contactReminders());
+  if (env.NODE_ENV !== 'test' && env.NUDGES !== 'off') setInterval(() => remind().catch((e) => logger.error('nudges', e?.message || e)), 3600_000).unref();
 
   // ---------- API ----------
   const api = express.Router();
@@ -814,7 +816,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // For Cloud Scheduler (or any cron): runs the reminder job once. Off unless CRON_TOKEN is set.
   app.post('/api/c/cron/nudges', async (req, res) => {
     if (!env.CRON_TOKEN || req.get('x-cron-token') !== env.CRON_TOKEN) return res.status(404).json({ error: 'not_found', message: 'No such API route.' });
-    res.json({ sent: await notes.nudges(weekOf) });
+    res.json({ sent: await remind() });
   });
 
   // ---------- problem reports during testing ----------

@@ -30,7 +30,7 @@ export function readBankDir(dir, logger = console) {
 }
 
 export function register(api, ctx) {
-  const { store, env, logger, clock, auth, bad, HttpError, withLock } = ctx;
+  const { store, env, logger, clock, bad, HttpError, withLock } = ctx;
   const local = env.CLASS_BANK_DIR ? readBankDir(env.CLASS_BANK_DIR, logger) : new Map();
   const cache = new Map(); // classId -> Promise of a Map of its entries; uploads and removals clear it
   const uploaded = (classId) => {
@@ -47,7 +47,7 @@ export function register(api, ctx) {
     return [...all].filter(([, e]) => (week === undefined || e.week === week) && (kind === undefined || e.kind === kind)).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([id, e]) => shape(e, id));
   };
 
-  const add = (method, p, action, h) => (ctx.staffRoute ? ctx.staffRoute(method, p, { action, roles: ['faculty'], kind: 'class' }, h) : api[method](p, auth('faculty'), h));
+  const add = (method, p, action, h) => ctx.staffRoute(method, p, { action, roles: ['faculty'], kind: 'class' }, h);
   async function listing(classId) {
     const mine = await uploaded(classId), items = await ctx.bankList(classId);
     return {

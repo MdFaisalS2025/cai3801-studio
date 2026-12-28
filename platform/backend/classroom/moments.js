@@ -25,7 +25,7 @@ const pad = (w) => 'w' + String(w).padStart(2, '0');
 export function register(api, ctx) {
   const { store, clock, auth, HttpError, bad, classOf, settingsOf, withLock, bootParts, rateLimiter } = ctx;
   const student = auth('student');
-  const onStaff = (method, p, action, roles, h) => (ctx.staffRoute ? ctx.staffRoute(method, p, { action, roles, kind: 'class' }, h) : api[method](p, auth(...roles), h));
+  const onStaff = (method, p, action, roles, h) => ctx.staffRoute(method, p, { action, roles, kind: 'class' }, h);
   const now = () => clock(), iso = () => new Date(now()).toISOString();
   const weekIn = (req) => { const w = Number(req.params.week); if (!Number.isInteger(w) || w < 1 || w > 14) throw new HttpError(404, 'not_found', 'No such week.'); return w; };
   const LOCKED = 'Your instructor hasn\'t opened this yet.';
@@ -111,14 +111,14 @@ export function register(api, ctx) {
   }
 
   // ---------- student routes ----------
-  api.get('/moments', auth(), async (req, res) => {
+  api.get('/me/moments', auth(), async (req, res) => {
     const states = await statesOf(req.user.classId);
     const mine = req.user.role === 'student' ? (await store.find('momententries', { userId: req.user.id })).map((e) => e.week) : [];
     res.json({ weeks: states, done: mine });
   });
   // The closing screen: one class total, only when enough people are in it, rounded so one more entry can't be spotted.
   const totals = new Map();
-  api.get('/moments/closing', auth(), async (req, res) => {
+  api.get('/me/moments/closing', auth(), async (req, res) => {
     const classId = req.user.classId, s = await stateOf(classId, 14);
     if (!shown(s)) return res.json({ ready: false, note: LOCKED });
     let hit = totals.get(classId);
@@ -134,7 +134,7 @@ export function register(api, ctx) {
     }
     return res.json(hit.out);
   });
-  api.get('/moments/:week', student, async (req, res) => { res.json(await studentWeek(req.user, weekIn(req))); });
+  api.get('/me/moments/:week', student, async (req, res) => { res.json(await studentWeek(req.user, weekIn(req))); });
 
   /** Changes one student's entry while the week takes entries, then answers with their own view of the week. */
   function entry(p, fn) {
@@ -159,21 +159,21 @@ export function register(api, ctx) {
     if (!it || it.week !== week || it.kind !== kind || !ready(it)) throw new HttpError(404, 'not_open', LOCKED);
     return it;
   }
-  entry('/moments/:week/vote', async (req, e, s, week) => {
+  entry('/me/moments/:week/vote', async (req, e, s, week) => {
     const it = await item(req, week, 'vote'), option = String(req.body?.option || '');
     if (!it.data.options.some((o) => o.id === option)) throw bad('Pick one of the options.');
     e.votes ??= {};
     if (e.votes[it.id]) throw new HttpError(409, 'voted', 'You have already voted.');
     e.votes[it.id] = { option, at: iso(), round: s.status };
   });
-  entry('/moments/:week/flaws', async (req, e, s, week) => {
+  entry('/me/moments/:week/flaws', async (req, e, s, week) => {
     const it = await item(req, week, 'flaws'), r = M.cleanTags(it.data.segments, req.body);
     if (r.error) throw bad(r.error);
     e.flaws ??= {};
     if (e.flaws[it.id]) throw new HttpError(409, 'done', 'You have already sent this one in.');
     e.flaws[it.id] = { tags: r.tags, why: r.why, at: iso() };
   });
-  entry('/moments/:week/contest', async (req, e, s, week) => {
+  entry('/me/moments/:week/contest', async (req, e, s, week) => {
     const it = await item(req, week, 'contest'), d = it.data, r = M.cleanForecast(req.body?.values, d.answers.length), why = String(req.body?.why || '').trim().slice(0, 1000);
     if (r.error) throw bad(r.error);
     if (M.wordsIn(why) < 10) throw bad('Say how you made your forecast, in at least 10 words.');
@@ -185,19 +185,19 @@ export function register(api, ctx) {
     if (!c.best || score.error < c.best.error) c.best = score;
     e.contest[it.id] = c;
   });
-  entry('/moments/:week/text', async (req, e) => {
+  entry('/me/moments/:week/text', async (req, e) => {
     const part = String(req.body?.part || ''), r = M.cleanText(part, req.body?.text);
     if (r.error) throw bad(r.error);
     const picks = Array.isArray(req.body?.picks) ? req.body.picks.slice(0, 2).filter((x) => Number.isInteger(x) && x >= 0 && x < 12) : null;
     (e.texts ??= {})[part] = { text: r.text, at: iso(), ...(picks?.length ? { picks } : {}) };
   });
-  entry('/moments/:week/agent', async (req, e, s, week) => {
+  entry('/me/moments/:week/agent', async (req, e, s, week) => {
     if (week !== 10) throw new HttpError(404, 'not_found', 'There is no tournament this week.');
     const r = M.cleanPlan(req.body?.plan);
     if (r.error) throw bad(r.error);
     e.agent = { ...(e.agent?.result ? { result: e.agent.result } : {}), s: M.cleanAgent(req.body?.settings), plan: r.plan, at: iso() };
   });
-  entry('/moments/:week/leave', async (req, e, s, week) => { if (week === 10) delete e.agent; });
+  entry('/me/moments/:week/leave', async (req, e, s, week) => { if (week === 10) delete e.agent; });
 
   // ---------- the tournament ----------
   const active = new Set();
@@ -244,12 +244,8 @@ export function register(api, ctx) {
     } catch (e) { ctx.logger.error('tournament', e?.message || e); } finally { active.delete(id); }
   }
   /** Staff reach: everyone, or the groups and sections in the person's scope. */
-  function reach(req) {
-    const s = req.scope;
-    if (req.user.role === 'faculty' || s?.all) return () => true;
-    if (s) return (g) => (s.groupIds || []).includes(g.key) || (s.sections || []).some((x) => g.key === `sec-${x}`);
-    const secs = ctx.taSections(req.user);
-    return (g) => !secs || secs.some((x) => g.key === `sec-${x}`);
+  function reach({ scope }) {
+    return (g) => scope.all || (scope.groupIds || []).includes(g.key) || (scope.sections || []).some((x) => g.key === `sec-${x}`);
   }
   async function tournamentGroups(req, fresh) {
     const classId = req.user.classId, inReach = reach(req), groupOf = await groupsOf(classId), out = new Map();
@@ -381,15 +377,18 @@ export function register(api, ctx) {
   // Deleting an account: out of any unfinished tournament (the seat stays, with no name, so the other results don't
   // change), and all entries gone. Jobs come first, so none can write a result back.
   (ctx.onErase ||= []).push(async (user) => {
+    const n = { momentjobs: 0, momententries: 0 };
     for (const j of await store.find('momentjobs', { classId: user.classId })) {
       await withLock('job:' + j.id, async () => {
         const doc = await store.get('momentjobs', j.id);
         if (!doc?.job?.agents.some((a) => a.userId === user.id)) return;
         await store.put('momentjobs', j.id, { ...doc, job: { ...doc.job, agents: doc.job.agents.map((a) => (a.userId === user.id ? { ...a, userId: null } : a)) } });
+        n.momentjobs += 1;
       });
     }
-    for (const e of await store.find('momententries', { userId: user.id })) await withLock('moment:' + e.id, () => store.del('momententries', e.id));
+    for (const e of await store.find('momententries', { userId: user.id })) { await withLock('moment:' + e.id, () => store.del('momententries', e.id)); n.momententries += 1; }
     seen.delete(user.classId);
+    return n;
   });
 
   // ---------- for other modules ----------
@@ -404,6 +403,6 @@ export function register(api, ctx) {
     }
     return out.sort((a, b) => a.week - b.week);
   };
-  api.get('/me/moments', student, async (req, res) => { res.json({ pieces: await ctx.momentPieces(req.user.id) }); });
+  api.get('/me/moment-pieces', student, async (req, res) => { res.json({ pieces: await ctx.momentPieces(req.user.id) }); });
   bootParts.push(async (user, cls) => ({ moments: cls ? await statesOf(cls.id) : {} }));
 }

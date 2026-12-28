@@ -16,7 +16,6 @@ const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtur
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-moments-'));
 fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head><title>S</title></head><body>studio</body></html>');
 fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
-const ERASES = /onErase/.test(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'classroom', 'app.js'), 'utf8'));
 const PW = 'correct horse battery', SETUP = 'moments-setup', N = 14;
 let server, base, skew = 0, store, heard = []; // heard: every response a student got
 const taHeard = []; // and a TA, before any answer may be shown
@@ -40,7 +39,8 @@ function client(listen) { // true: a student. An array: keep the responses there
   return { get: (p, at) => call('GET', p, null, at), post: (p, b, at) => call('POST', p, b || {}, at) };
 }
 const prof = client(), ta = client(taHeard), stu = Array.from({ length: N }, () => client(true));
-const m = (w, x = '') => `/api/c/moments/${w}${x}`;
+/** Staff routes sit at /moments, a student's own at /me/moments. */
+const m = (w, x = '') => `/api/c${/^\/(state|staff|tas|tournament)$/.test(x) ? '' : '/me'}/moments/${w}${x}`;
 const state = async (w, action, who = prof) => (await who.post(m(w, '/state'), { action }));
 const LOCKED = /hasn't opened this yet/;
 /** No student response so far holds a forbidden string, except those named. */
@@ -98,7 +98,7 @@ test('a TA closing early releases nothing, to any role, in any week; then facult
     const s = await f.post('/api/c/setup', { setupToken: SETUP, email: 'p4@example.edu', name: 'Prof Four', password: PW }, at), join = (who, i) => who.post('/api/c/join', { code: s.data.class.joinCode, email: `j${i}@example.edu`, name: `Joiner ${i}`, password: PW, consent: true }, at);
     await join(c, 1); await join(idle, 2);
     const inv = await f.post('/api/c/class/ta-invite', { all: true }, at), made = await t.post('/api/c/link/use', { token: inv.data.link.split('#')[1], email: 't4@example.edu', name: 'Tee Four', password: PW }, at);
-    const looks = async (w) => { const out = []; for (const [who, ps] of [[t, [m(w, '/staff'), '/api/c/moments', '/api/c/moments/closing', '/']], [c, [m(w), '/api/c/moments', '/api/c/moments/closing', '/api/c/me/moments', '/']], [idle, [m(w), '/']]]) for (const p of ps) out.push([p, JSON.stringify((await who.get(p, at)).data)]); return out; };
+    const looks = async (w) => { const out = []; for (const [who, ps] of [[t, [m(w, '/staff'), '/api/c/me/moments', '/api/c/me/moments/closing', '/']], [c, [m(w), '/api/c/me/moments', '/api/c/me/moments/closing', '/api/c/me/moment-pieces', '/']], [idle, [m(w), '/']]]) for (const p of ps) out.push([p, JSON.stringify((await who.get(p, at)).data)]); return out; };
     const words = 'Totals hide the store count here. Sales per store is a fairer number to use. Check one full year before anyone acts on it.', act = {
       3: ['/vote', { id: 'w03-vote', option: 'a' }], 7: ['/flaws', { id: 'w07-flaws-1', tags: [{ id: 'f2', why: 'the math is off', fix: 'use ten percent' }] }], 8: ['/contest', { id: 'w08-contest', values: [1, 2, 3], why: 'I carried on the trend of two more mugs every month.' }], 10: ['/agent', { settings: {}, plan: 'I stay calm and leave when the price passes what the whole lot is worth to me.' }] };
     for (let w = 1; w <= 14; w++) {
@@ -229,8 +229,8 @@ test('texts stay with their writer', async () => {
   assert.equal((await stu[0].post(m(6, '/text'), { part: 'teach', text: 'Too short.' })).status, 400);
   assert.equal((await stu[0].post(m(6, '/text'), { part: 'constructor', text })).status, 400);
   assert.equal((await stu[0].post(m(6, '/text'), { part: 'teach', text })).data.texts.teach.text, text);
-  for (const [who, p] of [[stu[1], m(6)], [stu[1], '/api/c/me/moments'], [prof, m(6, '/staff')], [ta, m(6, '/staff')], [stu[1], '/api/c/moments']]) assert.ok(!/Quokka/.test(JSON.stringify((await who.get(p)).data)), p);
-  assert.equal((await stu[0].get('/api/c/me/moments')).data.pieces.find((x) => x.kind === 'teach').text, text);
+  for (const [who, p] of [[stu[1], m(6)], [stu[1], '/api/c/me/moment-pieces'], [prof, m(6, '/staff')], [ta, m(6, '/staff')], [stu[1], '/api/c/me/moments']]) assert.ok(!/Quokka/.test(JSON.stringify((await who.get(p)).data)), p);
+  assert.equal((await stu[0].get('/api/c/me/moment-pieces')).data.pieces.find((x) => x.kind === 'teach').text, text);
   assert.equal((await prof.get(m(6, '/staff'))).data.taken.n, null, 'one writer is not counted out loud');
 });
 
@@ -262,13 +262,13 @@ test('tournament: staff start it, each student gets only their own result, and a
 });
 
 test('the closing total needs enough people and is rounded down', async () => {
-  assert.equal((await stu[0].get('/api/c/moments/closing')).data.ready, false);
-  await state(14, 'open'); assert.equal((await stu[0].get('/api/c/moments/closing')).data.ready, false, 'not before it closes');
-  await state(14, 'close'); const r = (await stu[0].get('/api/c/moments/closing')).data;
+  assert.equal((await stu[0].get('/api/c/me/moments/closing')).data.ready, false);
+  await state(14, 'open'); assert.equal((await stu[0].get('/api/c/me/moments/closing')).data.ready, false, 'not before it closes');
+  await state(14, 'close'); const r = (await stu[0].get('/api/c/me/moments/closing')).data;
   assert.equal(r.ready, true); assert.equal(r.total % 10, 0); assert.deepEqual(Object.keys(r).sort(), ['ready', 'total']);
 });
 
-test('the page a student is served holds no key either', async () => { heard = []; assert.equal((await stu[0].get('/')).status, 200); await stu[0].get('/api/c/moments'); clean(); });
+test('the page a student is served holds no key either', async () => { heard = []; assert.equal((await stu[0].get('/')).status, 200); await stu[0].get('/api/c/me/moments'); clean(); });
 
 test('private files: faculty upload, bad files store nothing, uploads win over the folder', async () => {
   const list = (await prof.get('/api/c/bank')).data; assert.equal(list.total, 8); assert.ok(!/CANARY-(item|staff|reveal|f\d|matched|vote)/.test(JSON.stringify(list)), 'names and counts only');
@@ -292,7 +292,7 @@ test('a class with no private files still works', async () => {
 });
 test('deleting an account takes the student out of a running tournament and removes their entries', async () => {
   const st = createMemoryDocStore(), on = { get() {}, post() {} }, locks = (k, f) => f();
-  const ctx = { store: st, clock: Date.now, auth: () => null, HttpError: Error, bad: Error, classOf() {}, settingsOf: () => ({ minCell: 10 }), withLock: locks, bootParts: [], rateLimiter: () => ({ hit: () => true }), logger: console, taSections: () => null };
+  const ctx = { store: st, clock: Date.now, auth: () => null, HttpError: Error, bad: Error, classOf() {}, settingsOf: () => ({ minCell: 10 }), withLock: locks, bootParts: [], rateLimiter: () => ({ hit: () => true }), logger: console, staffRoute() {} };
   register(on, ctx); assert.equal(ctx.onErase.length, 1);
   const job = M.stepTournament(M.newTournament([{ userId: 'gone', s: {} }, { userId: 'stays', s: {} }], 1), 5);
   await st.put('momentjobs', 'c:w10:g', { classId: 'c', status: 'running', job }); await st.put('momententries', 'w10:gone', { classId: 'c', userId: 'gone', week: 10, agent: {} }); await st.put('momententries', 'w10:stays', { classId: 'c', userId: 'stays', week: 10, agent: {} });
@@ -300,7 +300,7 @@ test('deleting an account takes the student out of a running tournament and remo
   const left = await st.get('momentjobs', 'c:w10:g'); assert.ok(!JSON.stringify(left).includes('gone')); assert.equal(left.job.agents.length, job.agents.length, 'the draw stays the same'); assert.ok(JSON.stringify(left).includes('stays'));
   assert.equal(await st.get('momententries', 'w10:gone'), null); assert.ok(await st.get('momententries', 'w10:stays'));
 });
-test('deleting an account through the real route clears entries and unfinished tournaments', { todo: ERASES ? false : 'eraseUser does not call ctx.onErase in this branch yet' }, async () => {
+test('deleting an account through the real route clears entries and unfinished tournaments', async () => {
   const u = (await store.find('users', { email: 'm5@example.edu' }))[0], job = M.stepTournament(M.newTournament([{ userId: u.id, s: {} }], 1), 3);
   await store.put('momentjobs', 'x:w10:real', { classId: u.classId, week: 10, group: 'real', status: 'running', job });
   assert.ok((await store.find('momententries', { userId: u.id })).length);

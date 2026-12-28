@@ -223,11 +223,12 @@ function runMatch(seller, buyer, { first = 0, trace = false } = {}) {
     }
   }
 }
+const THIN = 0.25; // a deal that keeps less than this share of the room there was is no win
 /** Practice: the student's buying agent against one house seller. verdict says whether the call was a good one. */
 function practiceMatch(s, h, worth, trace = true) {
   const me = cleanAgent(s), m = runMatch(sellerOf(h), buyerOf(me), { trace }), possible = h.reserve <= worth;
   const kept = m.deal ? worth - m.price : 0;
-  const verdict = m.deal ? (kept >= 0 ? 'deal' : 'overpaid') : possible ? 'missed' : 'refused';
+  const verdict = m.deal ? (kept < 0 ? 'overpaid' : kept < (worth - h.reserve) * THIN ? 'thin' : 'deal') : possible ? 'missed' : 'refused';
   return { name: h.name, about: h.about || '', ...m, kept, verdict, good: verdict === 'deal' || verdict === 'refused', why: m.deal ? null : failReason(m, 1, me, possible) };
 }
 function practiceRun(s, setup = bargainSetup(), trace = true) {
@@ -416,6 +417,9 @@ function controlChecks(text) { return CONTROL_SIGNS.map(([id, label, re]) => ({ 
 
 /* ---------- the scripted client ---------- */
 const clientOK = (c) => isObj(c) && isText(c.opening) && Array.isArray(c.facts) && c.facts.length > 0 && c.facts.every((f) => isObj(f) && isText(f.id, 60) && Array.isArray(f.ask) && isText(f.answer));
+/** The plain form of each word, so "reps", "losing" and "tested" match "rep", "loss" and "test". */
+const LOSS = { lose: 'loss', loses: 'loss', losing: 'loss', lost: 'loss', losses: 'loss' };
+const stem = (t) => plain(t).replace(/[a-z]+/g, (w) => LOSS[w] || (w.length > 5 && /(?:ing|ed)$/.test(w) ? w.replace(/(?:ing|ed)$/, '') : w.length > 3 && !/ss$/.test(w) ? w.replace(/s$/, '') : w).replace(/e$/, ''));
 const NEUTRAL = ['I don\'t have more on that. What else do you need to know?', 'I\'m not sure what you\'re after. Can you ask it another way?', 'That isn\'t something I can help with. Try a different question.'];
 const newMeeting = () => ({ phase: 'ask', given: [], blanks: 0, push: 0 });
 /** One question to the client. Words match whole, the best fact not yet given comes first, and an unknown question gets a
@@ -431,8 +435,9 @@ function clientReply(client, state, text) {
     st.phase = 'done'; return say(isText(client.closing) ? client.closing : 'Okay. Put it in writing.');
   }
   if (st.phase === 'done') return say('We\'re done talking. Put it in writing.');
+  const asked = stem(text);
   // More matching words, then longer phrases, make a better match.
-  const scored = client.facts.map((f, i) => ({ f, i, n: f.ask.filter((a) => hasPhrase(text, a)).reduce((s, a) => s + 1 + wordsIn(a) * 0.5, 0) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i);
+  const scored = client.facts.map((f, i) => ({ f, i, n: f.ask.filter((a) => hasPhrase(text, a) || hasPhrase(asked, stem(a))).reduce((s, a) => s + 1 + wordsIn(a) * 0.5, 0) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i);
   const fresh = scored.find((x) => !st.given.includes(x.f.id));
   if (fresh) { st.given.push(fresh.f.id); return say(fresh.f.answer, { fact: fresh.f.id }); }
   if (scored.length) return say(`As I said: ${scored[0].f.answer}`, { fact: scored[0].f.id, repeat: true });

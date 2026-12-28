@@ -143,6 +143,7 @@ test("bargaining: practice counts a refusal as right when no price could work", 
     assert.equal(over.verdict, "overpaid"); assert.ok(over.kept < 0); assert.equal(over.good, false);
     let best = 0; for (const s of GRID) best = Math.max(best, M.practiceRun(s, setup, false).good);
     assert.ok(best >= 4, "a good brief can make at least four good calls");
+    assert.ok(M.practiceRun({ first: 2600, max: 2600 }, setup, false).good < best, 'paying the full value is not good play');
     assert.ok(M.practiceRun({}, setup).rows.every((r) => r.log.length && r.log.every((l) => Number.isFinite(l.price))));
   }
 });
@@ -230,6 +231,10 @@ test("client: whole words, the best new fact first, then a neutral line", () => 
   r = M.clientPush(c, r.state); assert.equal(r.reply, "P1");
   r = M.clientReply(c, r.state, "because"); assert.equal(r.reply, "P2");
   r = M.clientReply(c, r.state, "ok"); assert.equal(r.reply, "END"); assert.equal(r.state.phase, "done");
+});
+test("client: other forms of a word match too", () => {
+  const c = { opening: "Hi", facts: [{ id: "a", ask: ["loss"], answer: "A" }, { id: "b", ask: ["test"], answer: "B" }, { id: "c", ask: ["price"], answer: "C" }] }, id = (t) => M.clientReply(c, null, t).fact;
+  assert.deepEqual(["How much did Texas lose?", "Have we tested it?", "What are the prices?", "Is it the latest?"].map(id), ["a", "b", "c", null]);
 });
 test("client: every week's meeting can reach every fact and the end", () => {
   const clients = [boss, ...Array.from({ length: 14 }, (_, i) => movesOf(i + 1)?.boss?.client).filter(Boolean)];

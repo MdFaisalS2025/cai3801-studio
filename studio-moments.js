@@ -57,7 +57,7 @@
   }
   function closing(){
     if(!live())return "";const s=S(14),out=((states[14]||{}).released===true);
-    if(out&&!s.asked){s.asked=true;CLS.get("/moments/closing").then(r=>{if(r&&r.ready){s.closing=r;paint();}});}
+    if(out&&!s.asked){s.asked=true;CLS.get("/me/moments/closing").then(r=>{if(r&&r.ready){s.closing=r;paint();}});}
     return s.closing?`<div class="board mo-total"><span>Together, this class finished</span><b>${num(s.closing.total)}</b><span>calls, designs, briefs and ideas this term.</span></div>`:"";
   }
   /* Private versions come from the server. The practice version is the week's public data, scored in this page. */
@@ -141,7 +141,7 @@
     /* ----- bargaining agents ----- */
     tournament(w,a){
       const setup=C.bargainSetup(a.data),s=S(w),ag=agentState(w),run=s.run,old=s.prev,mine=remote()?srv[w].agent:null,R=C.AGENT_RANGE;
-      const sl=(k,label,hint,step)=>{const m=k==="pace"?100:1;return `<label class="mo-slide"><span><b>${label}</b><output id="moOut-${k}">${showSet(k,ag[k])}</output></span><input type="range" data-set="${k}" min="${Math.round(R[k][0]*m)}" max="${Math.round(R[k][1]*m)}" step="${step}" value="${Math.round(ag[k]*m)}" aria-valuetext="${showSet(k,ag[k])}"><small>${hint}</small></label>`;};
+      const sl=(k,label,hint,step)=>{const m=k==="pace"?100:1;return `<label class="mo-slide"><span><b>${label}</b><output id="moOut-${k}">${showSet(k,ag[k])}</output></span><input type="range" aria-label="${label}" data-set="${k}" min="${Math.round(R[k][0]*m)}" max="${Math.round(R[k][1]*m)}" step="${step}" value="${Math.round(ag[k]*m)}" aria-valuetext="${showSet(k,ag[k])}"><small>${hint}</small></label>`;};
       const TONE={warm:["Warm","Builds goodwill, but looks patient"],even:["Even","Plain and steady"],firm:["Firm","Pushes the price, but can end the talks"]};
       return `<div class="card"><span class="mo-tag">The deal</span><p><b>${esc(setup.item)}.</b> You're the buyer. The lot is worth <b>${money(setup.worth)}</b> to you. You don't know the seller's lowest price.</p><p class="small muted">You keep what is left between ${money(setup.worth)} and the price you pay. No deal keeps $0, and sometimes that is the right answer.</p></div>
         <div class="mo-two"><div class="card"><h3>Brief your agent</h3>${sl("first","First offer","Too low can end the talks early.",25)}${sl("max","Most it may pay",`Above ${money(setup.worth)} you lose money.`,25)}${sl("pace","How fast it gives ground","The share of the gap it gives up each round.",1)}${sl("walk","Walks away after","How many rounds it stays.",1)}
@@ -187,7 +187,7 @@
     /* ----- pick four, defend one ----- */
     portfolio(w,a){
       const d=a.data,s=S(w),sent=sentText(w,"portfolio"),pv=["evidence","portfolio"].find(v=>EXTRA_VIEWS[v]),cap=x=>x[0].toUpperCase()+x.slice(1);
-      if(remote()&&!s.pieces){s.pieces=[];CLS.get("/me/moments").then(r=>{if(r&&r.pieces.length){s.pieces=r.pieces;paint();}});}
+      if(remote()&&!s.pieces){s.pieces=[];CLS.get("/me/moment-pieces").then(r=>{if(r&&r.pieces.length){s.pieces=r.pieces;paint();}});}
       return `${pv?`<p>${btn("goto","Open my portfolio",{c:"alt sm",v:pv})}</p>`:""}${(s.pieces||[]).length?more(`What you wrote in class activities (${s.pieces.length})`,s.pieces.map(p=>`<div class="card"><span class="mo-tag">Week ${p.week}</span>${lines(p.text)}</div>`).join("")):""}
         ${sent?`<p class="note mo-pre">${esc(sent.text)}</p>`:""}
         ${open(w)?`${picksOf(a).map(p=>`<div class="card"><span class="mo-tag">${esc(cap(p.move))}</span><p>${esc(p.ask)}</p>${area("pk-"+p.move,`Which piece? Finish the sentence: ${esc(d.finish||"This shows I can")} ...`,{rows:2,max:500})}</div>`).join("")}
@@ -203,7 +203,7 @@
     return `<div class="mo-bars" role="list" aria-label="Results">${res.rows.map(r=>`<div role="listitem"><b>${r.id==="other"?"Other":AZ[options.findIndex(o=>o.id===r.id)]}</b><span class="mo-bar"><i style="width:${r.n===null?4:Math.round(r.n/max*100)}%"></i></span><em>${r.n===null?"a few":(res.about?"about ":"")+r.n}</em></div>`).join("")}</div>${res.rows.some(r=>r.id==="other")?`<p class="tiny muted">Options with fewer than 5 votes are counted together as Other.</p>`:""}`;
   }
   function match(r,i){
-    const T={deal:["Deal","good"],overpaid:["Paid too much","bad"],missed:["Missed deal","bad"],refused:["Right to walk away","good"]}[r.verdict],f=r.why&&C.FAIL_WORDS[r.why];
+    const T={deal:["Deal","good"],thin:["Deal, but it kept little","bad"],overpaid:["Paid too much","bad"],missed:["Missed deal","bad"],refused:["Right to walk away","good"]}[r.verdict],f=r.why&&C.FAIL_WORDS[r.why];
     return `<details class="mo-match ${T[1]} mo-in" style="animation-delay:${i*.08}s"><summary><b>${esc(r.name)}</b><span class="mo-pill ${T[1]==="good"?"done":"warn"}">${T[0]}</span><span>${r.deal?`${money(r.price)}, kept ${money(r.kept)}`:`after ${r.rounds} round${r.rounds===1?"":"s"}`}</span></summary>${f?`<p class="small"><b>${esc(f[0])}</b> ${esc(f[1])}</p>`:""}
       <div class="tw" tabindex="0"><table class="t"><thead><tr><th>Round</th><th>Who</th><th>Price</th></tr></thead><tbody>${r.log.map(l=>`<tr><td>${l.round}</td><td>${l.by?"Your agent":esc(r.name)}</td><td>${l.act==="accept"?"Takes ":""}${money(l.price)}</td></tr>`).join("")}</tbody></table></div></details>`;
   }
@@ -324,15 +324,15 @@
   const typing=()=>{const e=document.activeElement;return !!(e&&root&&root.contains(e)&&e.matches("textarea,input,select"));};
   async function load(quiet){
     if(!live()||ST.view!==VIEW)return;
-    if(!ST.mweek){const r=await CLS.get("/moments");if(r){states=r.weeks;doneWeeks=r.done;}if(role()==="faculty"&&!bank)bank=await CLS.get("/bank");if(!ST.mweek)paint();return;}
+    if(!ST.mweek){const r=await CLS.get("/me/moments");if(r){states=r.weeks;doneWeeks=r.done;}if(role()==="faculty"&&!bank)bank=await CLS.get("/bank");if(!ST.mweek)paint();return;}
     const w=W(),box=staffer()?stf:srv,was=JSON.stringify(box[w]);
     if(quiet&&typing())return;
-    const r=await CLS.get(`/moments/${w}${staffer()?"/staff":""}`);if(!r)return;
+    const r=await CLS.get(staffer()?`/moments/${w}/staff`:`/me/moments/${w}`);if(!r)return;
     if(JSON.stringify(r)===was||W()!==w){box[w]=r;return;}
     box[w]=r;states[w]=r.state;
     if(!(quiet&&typing()))paint();const dl=$("#moScreen");if(dl&&dl.open)drawSlide();
   }
-  const sendW=(w,p,b)=>CLS.post(`/moments/${w}/${p}`,b);
+  const sendW=(w,p,b)=>CLS.post(`${staffer()?"":"/me"}/moments/${w}/${p}`,b);
   const took=(w,r)=>{if(!r)return false;srv[w]=r;states[w]=r.state;finished(w);return true;};
   const notYet=e=>{toast("Not yet. "+e);say(e);};
   const curFlaw=()=>{const w=W();return flawState(w,pick(w,act(w),"flaws").cur.id);};
@@ -426,7 +426,7 @@
 .mo-tile:hover{transform:translateY(-2px);border-color:var(--usf)}.mo-tile:focus-visible,.mo-opt:focus-visible,.mo-seg button:focus-visible,.mo-card button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .mo-tile.now{border:2px solid var(--usf);box-shadow:4px 4px 0 var(--lime)}.mo-tile b{font-size:1.05rem;line-height:1.25}.mo-wk,.mo-meta{font-size:.82rem;color:var(--muted)}.mo-wk{font-weight:700}
 .mo-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.5rem 0}.mo-tile .mo-row{margin:0;min-height:22px}
-.mo-pill{font-size:.76rem;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}.mo-pill.on{background:var(--lime);color:var(--lime-ink);border-color:transparent}.mo-pill.done{border-color:var(--gain);color:var(--gain)}.mo-pill.warn{border-color:var(--loss);color:var(--loss)}
+.mo-tabs .chip{white-space:normal;max-width:100%;text-align:left}.mo-pill{display:inline-block;white-space:nowrap;font-size:.76rem;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}.mo-pill.on{background:var(--lime);color:var(--lime-ink);border-color:transparent}.mo-pill.done{border-color:var(--gain);color:var(--gain)}.mo-pill.warn{border-color:var(--loss);color:var(--loss)}
 .mo .card{margin:12px 0;min-width:0}.mo-pre{white-space:pre-line;overflow-wrap:anywhere}.mo-list{padding-left:1.35em;margin:.4rem 0}.mo-list li{margin:.35rem 0;overflow-wrap:anywhere}
 .mo-tag{display:inline-block;font-size:.78rem;font-weight:700;color:var(--link);margin-bottom:4px}.mo-prompt{font-size:1.05rem}.mo-tall{max-height:300px;overflow:auto}
 .mo-dot{display:flex;gap:12px;align-items:flex-start;margin:14px 0;padding:12px 14px;border-radius:12px;border:1px dashed var(--edge);background:var(--sheet)}.mo-dot svg{width:46px;height:46px;flex:none}.mo-dot>div{min-width:0}.mo-dot p{margin:.2rem 0}

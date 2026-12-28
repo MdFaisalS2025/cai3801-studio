@@ -97,6 +97,9 @@ function numCheck(out,hits,q){const have=new Set([...nums(hits.map(c=>c.txt+" "+
   return bad.length?`<div class="tcheck">Check: ${bad.slice(0,3).map(esc).join(", ")} ${bad.length>1?"aren't":"isn't"} in these sources.</div>`:"";}
 function after(m){return `<div class="tact">${m==="hint"?`<button data-more="hint">Another hint</button>`:`<button data-more="quiz">Quiz me on this</button><button data-more="hint">Just a hint</button>`}<button class="fb" data-fb="up" aria-label="Helpful">👍</button><button class="fb" data-fb="down" aria-label="Not helpful">👎</button></div>`;}
 
+/* Without an AI: a prepared hint, using the reading's own check question. */
+function readingHint(hits){const c=hits.find(h=>h.id);if(!c)return "";const ex=(R[c.id].ex||[])[0];return `<span class="hit"><b>Hint</b><br>Read that part first, then say the idea in one sentence of your own.${ex?" To test yourself: "+esc(strip(ex.q)):""}</span>`;}
+
 /* 3-5. ask */
 function setBusy(b){busy=b;const s=$("#send");s.textContent=b?"Stop":"Send ↑";s.classList.toggle("stop",b);}
 async function ask(q,o){o=o||{};q=String(q||"").trim();if(busy)return;const m=o.mode||mode;
@@ -109,7 +112,7 @@ async function ask(q,o){o=o||{};q=String(q||"").trim();if(busy)return;const m=o.
   else if(sample&&TRY_ON()&&!o.mode&&!o.skipTry&&!o.guess&&m==="explain"&&TRYQ.test(q)&&q.split(/\s+/).length>=4&&!GRADED.test(q)&&!(turns.length&&FOLLOW.test(q))){
     pendingTry=q;addMsg("bot",`Before I explain: what's your best guess? One sentence is fine. Trying first helps it stick.<div class="tact"><button data-skiptry="1">Skip, just explain</button></div>`);$("#q").placeholder="Your best guess…";tlog({tryAsked:true});return fin();}
   const bub=addMsg("bot",'<span class="status">Searching the readings</span>');
-  if(!sample){const {hits,grounded}=await retrieve(q,3);bub.innerHTML=grounded&&hits.length?"Here's where the course covers that:"+hits.map(c=>`<span class="hit">${c.id?`<button data-jump="${jump(c)}">${esc(srcName(c))}</button>`:`<b>${esc(srcName(c))}</b>`}<br>${esc(c.txt.slice(0,170))}${c.txt.length>170?"…":""}</span>`).join(""):"I couldn't find that in the readings. Try other words, or check the Glossary.";return fin();}
+  if(!sample){const {hits,grounded}=await retrieve(q,3);bub.innerHTML=grounded&&hits.length?"Here's where the course covers that:"+hits.map(c=>`<span class="hit">${c.id?`<button data-jump="${jump(c)}">${esc(srcName(c))}</button>`:`<b>${esc(srcName(c))}</b>`}<br>${esc(c.txt.slice(0,170))}${c.txt.length>170?"…":""}</span>`).join("")+readingHint(hits):"I couldn't find that in the readings. Try other words, or check the Glossary.";return fin();}
   const graded=GRADED.test(q),mm=graded&&m==="explain"?"hint":m;
   const sq=m==="check"?q:await standalone(q);if(my!==runId)return;
   let {hits,grounded}=await retrieve(sq,5);
@@ -157,13 +160,13 @@ Reply with only JSON: {"right":["up to 2 things they got right"],"missing":["up 
     if(my!==runId)return;const L=(k,ic,cls)=>(Array.isArray(j[k])?j[k]:[]).filter(Boolean).slice(0,3).map(x=>`<li class="${cls}">${ic} ${esc(clean(x))}</li>`).join("");
     bub.innerHTML=`<span class="tlv">Feedback on your explanation</span><ul class="cfb">${L("right","✓","ok")}${L("missing","+","add")}${L("wrong","✗","no")}</ul>${j.next?`<b>Next:</b> ${esc(clean(j.next))}`:""}<div class="srcs"><span>Compared with</span>${hits.slice(0,3).map(c=>c.id?`<button data-jump="${jump(c)}">${esc(srcName(c))}</button>`:"").join("")}</div>`;$("#msgs").scrollTop=1e9;}
   catch(e){if(my===runId)bub.textContent="I couldn't check that just now. Try again.";}}
-function tlog(x){try{const k="tutorLog",a=JSON.parse(localStorage.getItem(k)||"[]");a.push(Object.assign({t:Date.now()},x));localStorage.setItem(k,JSON.stringify(a.slice(-100)));}catch(e){}}
+function tlog(x){if(CLASSROOM)return;/* in a class, questions are not written to a shared browser */try{const k="tutorLog",a=JSON.parse(localStorage.getItem(k)||"[]");a.push(Object.assign({t:Date.now()},x));localStorage.setItem(k,JSON.stringify(a.slice(-100)));}catch(e){}}
 
 /* ui */
 function addMsg(who,html){const d=document.createElement("div");d.className="msg "+who;d.innerHTML=html;$("#msgs").appendChild(d);$("#msgs").scrollTop=1e9;return d;}
 function tutorContext(){const sub=$("#tutorSub");let saved=null;try{saved=EMBED&&window.parent.LS.promptsSaved?window.parent.LS.promptsSaved():null;}catch(e){}
   if(ST.view==="read"&&ST.rid)sub.textContent="Reading: "+numOf(ST.rid)+" "+R[ST.rid].t;else sub.textContent="Your course tutor";
-  if(saved!==null){sub.textContent+=saved?" · prompts saved for your TA":" · prompts not saved";sub.title="Course questions only. You can change whether prompts are saved on your Account page.";}
+  if(saved!==null){sub.textContent+=saved===true?" · prompts saved for your TA":" · prompts not saved";sub.title="Course questions only."+(saved==="never"?" This chat stays on this page and is gone when you close it.":" You can change whether prompts are saved on your Account page.");}
   $("#chips").innerHTML=ST.view==="read"&&ST.rid?`<button type="button" data-chip="explain">Explain this simply</button><button type="button" data-chip="quiz">${sample?"Quiz me on this":"Find related readings"}</button>`:"";}
 const PH={explain:"Ask about the readings…",hint:"What are you stuck on?",quiz:"A topic to quiz on (blank = this reading)",check:"Explain the idea in your own words…"};
 function tutorMode(){$("#tmode").textContent=sample?`${AIX.label} · answers from the readings, with sources${AIX.embReady?" · smart search":""}`:"Search mode: finds the reading that covers your question";
@@ -182,9 +185,10 @@ $("#msgs").addEventListener("click",e=>{
     [...box.children].forEach((b,k)=>{b.disabled=true;if(k===x.ans)b.classList.add("right");else if(k===+i)b.classList.add("wrong");});
     box.insertAdjacentHTML("afterend",`<p class="qres ${ok?"ok":"no"}"><b>${ok?"Correct.":"Not quite."}</b> ${esc(clean(x.why))} ${x.c.id?`<button class="cite" data-jump="${jump(x.c)}" title="${esc(srcName(x.c))}">src</button>`:""}</p><div class="tact"><button data-more="quiz">Another question</button></div>`);
     tlog({quiz:srcName(x.c),ok});if(!ok)toast("Reread the source, then try another question.");return;}
-  const fb=e.target.closest("[data-fb]");if(fb){fb.parentElement.querySelectorAll(".fb").forEach(b=>b.disabled=true);fb.classList.add("on");tlog({feedback:fb.dataset.fb});toast("Thanks. This helps your TA improve the tutor.");}});
+  const fb=e.target.closest("[data-fb]");if(fb){fb.parentElement.querySelectorAll(".fb").forEach(b=>b.disabled=true);fb.classList.add("on");tlog({feedback:fb.dataset.fb});toast(CLASSROOM?"Thanks.":"Thanks. This helps your TA improve the tutor.");}});
 
 /* AI connection: Ollama (Llama on this laptop) first, through the page or the Studio; Claude on claude.ai */
+const OWN_KEY=()=>{try{return window.parent.aiSource()==="student";}catch(e){return true;}};
 async function initAI(){let models=[];
   if(!CLASSROOM)try{const c=new AbortController();const t=setTimeout(()=>c.abort(),1500);const r=await fetch(OLL+"/api/tags",{signal:c.signal});clearTimeout(t);if(r.ok)models=((await r.json()).models||[]).map(m=>m.name);}catch(e){}
   AIX.local=models.length>0;AIX.embModel=models.find(n=>/embed|bge|e5-|minilm|gte|arctic/i.test(n))||"";
@@ -194,6 +198,6 @@ async function initAI(){let models=[];
   if(sample&&!document.getElementById("tryT")){const b=document.createElement("button");b.type="button";b.id="tryT";b.className="trytog";const lab=()=>{b.textContent="Try first: "+(TRY_ON()?"on":"off");b.setAttribute("aria-pressed",TRY_ON());b.title="When on, the tutor asks for your guess before explaining a why or how question.";};lab();
     b.onclick=()=>{try{localStorage.setItem("tutorTry",TRY_ON()?"off":"on");}catch(e){}lab();};const m=document.getElementById("tmodes");if(m)m.insertAdjacentElement("afterend",b);}
   if(sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length&&/Right now I can find/.test(m.textContent))m.textContent="I'm Desk Tutor. I answer only from the CAI 3801 readings and show my sources. Pick a mode: Explain, Hint, Quiz me, or Check me.";}
-  if(!sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length){m.textContent="I'm Desk Tutor. Right now I can find where the readings cover your question. For full answers with Explain, Hint, Quiz and Check me, "+(CLASSROOM?"":"sign in to Claude (on claude.ai) or start Ollama (on your laptop).");
-    if(CLASSROOM){const b=document.createElement("button");b.type="button";b.className="linkish";b.textContent="connect an AI model.";b.onclick=()=>{try{window.parent.LS.openAI();}catch(e){}};m.append(b);}}}
+  if(!sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length){m.textContent="I'm Desk Tutor. Right now I can find where the readings cover your question. "+(CLASSROOM?(OWN_KEY()?"For full answers with Explain, Hint, Quiz and Check me, you can ":"I also give a hint to get you started."):"For full answers with Explain, Hint, Quiz and Check me, "+"sign in to Claude (on claude.ai) or start Ollama (on your laptop).");
+    if(CLASSROOM&&OWN_KEY()){const b=document.createElement("button");b.type="button";b.className="linkish";b.textContent="connect your own AI (optional).";b.onclick=()=>{try{window.parent.LS.openAI();}catch(e){}};m.append(b);}}}
   if(AIX.embModel)buildEmb().catch(()=>{});}

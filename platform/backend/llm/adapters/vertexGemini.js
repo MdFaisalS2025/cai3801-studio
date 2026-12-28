@@ -3,7 +3,7 @@
 // `gcloud auth application-default login` locally). No API key is used.
 //
 // Env: GOOGLE_CLOUD_PROJECT (required), GOOGLE_CLOUD_LOCATION (default us-central1),
-//      GEMINI_MODEL (default gemini-3.5-flash; the 2.5 models shut down on Vertex AI on 20 October 2026), LLM_TEMPERATURE (default 0.2)
+//      GEMINI_MODEL (default gemini-3.5-flash, on Vertex until at least 19 May 2027; Vertex retires 3.6 Flash on 28 January 2027), LLM_TEMPERATURE (default 0.2)
 
 import { parseJson } from '../parseJson.js';
 

@@ -91,9 +91,10 @@ export function answerOK(given, want, tol = 0) {
   return !!norm(given) && norm(given) === norm(want);
 }
 
-/** What students see of the settings: everything except the expected answers. */
-export function studentActs(acts) {
+/** What students see of the settings: everything except the expected answers. With server marking the instructor's own
+ *  quick-check question is marked on the server too (item wNN-own), so its key and explanation stay there. */
+export function studentActs(acts, marked = false) {
   const out = {};
-  for (const [k, v] of Object.entries(acts || {})) out[k] = v.check ? { ...v, check: { q: v.check.q } } : v;
+  for (const [k, v] of Object.entries(acts || {})) out[k] = { ...v, ...(v.check ? { check: { q: v.check.q } } : {}), ...(marked && v.quiz ? { quiz: { q: v.quiz.q, o: v.quiz.o } } : {}) };
   return out;
 }

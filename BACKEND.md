@@ -111,7 +111,7 @@ Tested in `platform/backend/test/resilience.test.js` (fictional people, throwawa
 - The same work submitted twice while it is still waiting (a double click, a resend) is one
   submission and one version. A grade can't land on a version the grader did not open (the revision
   check), and a second sign-off changes nothing and sends no second notice.
-- Account records are changed one writer at a time (`editUser`), so a sign-in that updates
+- Account and class records are changed one writer at a time (`editUser`, `editClass`), so a sign-in that updates
   "last seen" can't put back an account faculty just turned off.
 
 **Personal data**
@@ -130,6 +130,9 @@ Tested in `platform/backend/test/resilience.test.js` (fictional people, throwawa
   tags on other posts, push devices, reminder logs, problem reports, reset requests and the email claim.
   An audit record (`audit`, included in the class data export) keeps that an account was deleted, its role
   and section, who deleted it and when, and how many records went, but not who it was.
+- `classroom/collections.js` lists every collection and says what the download, the class export and a deletion do
+  with it. The account is turned off first and saves already under way finish, so nothing is written afterwards. If one
+  part fails, the deletion is reported as unfinished, the account stays off, and deleting it again finishes the job.
 - Kept on purpose after deleting a staff member: their name in the grading history of students they
   graded, because that history is the grade's audit trail. Replies other students wrote stay; they are
   the other students' work. Database backups keep a deleted person until those backups expire.
@@ -144,6 +147,9 @@ Tested in `platform/backend/test/resilience.test.js` (fictional people, throwawa
   a minute, and a submission whose first try failed keeps the text the student was told was saved.
 - Restarting resets two things kept in memory: rate-limit counters and each person's AI requests for
   the day (only when the server runs a shared AI provider).
+
+- On SIGTERM the server stops taking connections, lets running requests finish for up to 8 seconds, frees its lease
+  and closes the database. `/healthz` says the process is up. `/readyz` also asks the database (answer kept 5 seconds).
 
 **One server process**
 

@@ -101,7 +101,7 @@ test('setup: faculty, two sections, a TA for each, a student in each', async () 
 });
 
 test("the week's steps: reading, practice set and lab progress are saved to the right account", async () => {
-  const ev = [{ verb: 'read', object: 'r-12a', week: 12, score: 30 }, { verb: 'completed', object: 'w12-read', week: 12 }, { verb: 'completed', object: 'w12-practice', week: 12, score: 1 }];
+  const ev = [{ verb: 'read', object: 'r-8a', week: 12, score: 30 }, { verb: 'completed', object: 'w12-read', week: 12 }, { verb: 'completed', object: 'w12-practice', week: 12, score: 1 }];
   assert.equal((await riley.post('/api/c/me/events', { events: ev, bid: 'b-riley-1' })).data.n, 3);
   assert.equal((await riley.post('/api/c/me/events', { events: ev, bid: 'b-riley-1' })).data.dup, true, 'a resent batch is not counted twice');
   assert.equal((await jordan.post('/api/c/me/events', { events: ev.slice(1), bid: 'b-jordan-1' })).data.n, 2);

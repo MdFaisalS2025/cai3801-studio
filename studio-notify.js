@@ -10,7 +10,7 @@
    one reminder a day and four a week; nothing guilt-tripping; the student can mute any kind, pick the tone,
    and keep quiet hours. */
 
-const NOTE_KINDS=[["grades","Grades & feedback"],["replies","Replies in your discussion group"],["announce","Announcements from your instructor"],["reminders","Reminders from Dot"],["staff","Review requests from students"]];
+const NOTE_KINDS=[["grades","Grades & feedback"],["replies","Replies in your discussion group"],["announce","Announcements from your instructor"],["reminders","Reminders from Dot"],["staff","Review requests and your contact list"]];
 const N_DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const nToday=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
 const nDayNum=t=>Math.floor((t-new Date().getTimezoneOffset()*60000)/86400000);
@@ -115,8 +115,13 @@ function nPop(n){if(!n||!N_HOME(ST.view)||document.getElementById("npop"))return
 function nRun(item){const a=item&&(item.act||(item.view?{go:item.view}:null));if(!a)return;if(item.read===false){item.read=true;nMarkServer([item.id]);}
   if(a.open){const b=document.createElement("button");b.dataset.open=a.open;b.hidden=true;document.body.appendChild(b);b.click();b.remove();}else if(a.go){go(a.go.view,a.go);}else if(a.v){go(a.v);}save();}
 async function nMarkServer(ids){if(!nServerOn())return;try{await fetch("/api/c/me/notes/read",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify(ids?{ids}:{})});}catch(e){}}
+/* This browser's time zone by name, so quiet hours stay right when the clocks change. */
+function nZone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||undefined;}catch(e){return undefined;}}
+/* The same message sent again after a lost answer keeps its id, so the class hears it once. */
+let N_SEND=null;
+function nSendId(text,section){const k=section+"|"+text;if(!N_SEND||N_SEND.k!==k)N_SEND={k,id:Date.now().toString(36)+Math.random().toString(36).slice(2,10)};return N_SEND.id;}
 async function nSavePrefs(patch){ST.nprefsLocal=Object.assign({},ST.nprefsLocal||{},patch);save();
-  if(nServerOn()){try{const r=await fetch("/api/c/me/notify-prefs",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({...patch,tz:new Date().getTimezoneOffset()})});const j=await r.json();if(j.prefs){window.CAI_BOOT.user.notify=j.prefs;ST.nprefsLocal={};save();}}catch(e){toast("Couldn't save. Try again.");}}
+  if(nServerOn()){try{const r=await fetch("/api/c/me/notify-prefs",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({...patch,zone:nZone(),tz:new Date().getTimezoneOffset()})});const j=await r.json();if(j.prefs){window.CAI_BOOT.user.notify=j.prefs;ST.nprefsLocal={};save();}}catch(e){toast("Couldn't save. Try again.");}}
   nRefreshBell();}
 /* push on this device: service worker, permission (from a click, as iPhones require), subscribe */
 function nKey(b64){const p="=".repeat((4-b64.length%4)%4);const raw=atob((b64+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0));}
@@ -127,7 +132,7 @@ async function nPush(cmd){const msg=t=>{const m=document.getElementById("npushms
   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){msg(/iPhone|iPad/.test(navigator.userAgent)?"On iPhone or iPad: tap Share, then Add to Home Screen, open the Studio from there and turn this on.":"This browser can't receive notifications. Try Chrome, Edge, Firefox or Safari.");return;}
   try{const reg=await navigator.serviceWorker.register("/sw.js");const perm=await Notification.requestPermission();if(perm!=="granted"){msg("Notifications are blocked for this site. You can allow them in the browser's site settings.");return;}
     const {publicKey}=await fetch("/api/c/push/key").then(r=>r.json());const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:nKey(publicKey)});
-    const j=await fetch("/api/c/me/push",{method:"POST",headers:H,body:JSON.stringify({subscription:sub.toJSON(),tz:new Date().getTimezoneOffset()})}).then(r=>r.json());if(j.prefs){window.CAI_BOOT.user.notify=j.prefs;nRefreshBell();msg("On. Send a test to check.");}}
+    const j=await fetch("/api/c/me/push",{method:"POST",headers:H,body:JSON.stringify({subscription:sub.toJSON(),zone:nZone(),tz:new Date().getTimezoneOffset()})}).then(r=>r.json());if(j.prefs){window.CAI_BOOT.user.notify=j.prefs;nRefreshBell();msg("On. Send a test to check.");}}
   catch(e){msg("Couldn't turn it on: "+(e&&e.message?e.message:"try again"));}}
 
 /* ---------- wiring ---------- */
@@ -142,7 +147,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-nsettings]")){ST.nset=!ST.nset;nRefreshBell();return;}
   const pu=e.target.closest("[data-npush]");if(pu){nPush(pu.dataset.npush);return;}
   if(e.target.closest("[data-nann]")){const t=(document.getElementById("nanntext").value||"").trim();const sec=document.getElementById("nannsec");
-    fetch("/api/c/class/announce",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({text:t,section:sec&&sec.value||null})}).then(r=>r.json()).then(j=>{toast(j.sent!=null?`Sent to ${j.sent} student${j.sent===1?"":"s"}.`:(j.message||"Couldn't send."));if(j.sent!=null)document.getElementById("nanntext").value="";}).catch(()=>toast("Couldn't send."));return;}
+    fetch("/api/c/class/announce",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({text:t,section:sec&&sec.value||null,sendId:nSendId(t,sec&&sec.value||"")})}).then(r=>r.json()).then(j=>{toast(j.sent!=null?`Sent to ${j.sent} student${j.sent===1?"":"s"}.`:(j.message||"Couldn't send."));if(j.sent!=null){N_SEND=null;document.getElementById("nanntext").value="";}}).catch(()=>toast("Couldn't send."));return;}
 });
 document.addEventListener("change",e=>{
   const m=e.target.closest("[data-nmute]");if(m){const P=nPrefs();const s=new Set(P.mute||[]);m.checked?s.delete(m.dataset.nmute):s.add(m.dataset.nmute);nSavePrefs({mute:[...s]});return;}

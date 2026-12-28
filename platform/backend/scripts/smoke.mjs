@@ -13,7 +13,9 @@ const must = (c, m) => { if (!c) throw new Error(m); };
 await check('health', async () => { const r = await fetch(base + '/healthz'); must(r.ok, `status ${r.status}`); const j = await r.json(); must(j.ok, 'not ok'); console.log(`      store=${j.store} ai=${j.llm}`); });
 await check('signed-out visitors go to /login', async () => { const r = await fetch(base + '/', { redirect: 'manual' }); must(r.status === 302 && r.headers.get('location') === '/login', `got ${r.status} ${r.headers.get('location')}`); });
 await check('sign-in page loads', async () => { const r = await fetch(base + '/login'); must(r.ok, `status ${r.status}`); must((await r.text()).includes('CAI 3801'), 'unexpected page'); });
-await check('lab, companion and blueprint are served', async () => { for (const p of ['/lab.html', '/companion.html', '/blueprint.html']) { const r = await fetch(base + p); must(r.ok, `${p} ${r.status}`); } });
+await check('the database answers', async () => { const r = await fetch(base + '/readyz'); must(r.ok, `status ${r.status}`); });
+await check('lab and companion are served', async () => { for (const p of ['/lab.html', '/companion.html']) { const r = await fetch(base + p); must(r.ok, `${p} ${r.status}`); } });
+await check('the demo pages lead to the course', async () => { for (const p of ['/blueprint.html', '/index.html']) { const r = await fetch(base + p, { redirect: 'manual' }); must(r.status === 302 && r.headers.get('location') === '/', `${p} ${r.status} ${r.headers.get('location')}`); } });
 await check('security headers', async () => {
   const r = await fetch(base + '/login'); const h = (k) => r.headers.get(k) || '';
   must(h('x-content-type-options') === 'nosniff', 'nosniff missing');

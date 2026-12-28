@@ -20,9 +20,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   hashPassword, verifyPassword, passwordProblem, newToken, sha256, newId, newJoinCode, normCode,
-  normEmail, validEmail, parseCookies, sessionCookie, rateLimiter,
+  normEmail, validEmail, parseCookies, sessionCookie, rateLimiter, passwordQueue,
 } from './security.js';
-import { weekOf } from './calendar.js';
+import { weekOf as weekIn, dueAt as dueIn, defaultBreak, calendarWarnings } from './calendar.js';
+import { courseZone, localDate, realDate, validZone } from './courseTime.js';
+import { READING, cleanEvent } from './events.js';
+import { eraseRecords, studentRecords, streamClassExport } from './people-data.js';
 import { rubricFor, oldTitle, RUBRIC_VERSION, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
 import { createNotifier, pushEndpointOk, KINDS as NOTE_KINDS } from './notify.js';
 import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
@@ -87,6 +90,8 @@ export class HttpError extends Error {
 }
 const bad = (msg, code = 'bad_request') => new HttpError(400, code, msg);
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+/** One line of text with no control characters: names end up in CSV files and page titles. */
+const oneLine = (v, max) => (typeof v === 'string' ? str(v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' '), max) : '');
 
 /** "001, 002 ,003" -> ['001','002','003'] (at most 40, each up to 12 characters). */
 export function cleanSections(v) {
@@ -94,7 +99,7 @@ export function cleanSections(v) {
   return list.length ? [...new Set(list)].slice(0, 40) : null;
 }
 
-export { weekOf };
+export { weekOf } from './calendar.js';
 
 export function createClassroomApp({ store, llm, env = process.env, siteDir, logger = console, setupToken, clock = () => Date.now(), newClass = LEGACY }) {
   const app = express();
@@ -103,10 +108,16 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const secureCookies = env.COOKIE_SECURE ? env.COOKIE_SECURE === 'on' : false;
   const loginLimit = rateLimiter({ max: 8, windowMs: 15 * 60_000 });
   // Campus Wi-Fi puts hundreds of students behind one address, so per-network limits are generous.
+  const loginPerIp = rateLimiter({ max: 3000, windowMs: 15 * 60_000 });
   const joinLimit = rateLimiter({ max: 1000, windowMs: 60 * 60_000 });
-  const today = () => new Date().toISOString().slice(0, 10);
+  // Weeks, due dates and "today" follow the course's time zone, wherever the server runs.
+  const zone = courseZone(env);
+  if (env.COURSE_TZ && env.COURSE_TZ !== zone) logger.error(`COURSE_TZ "${env.COURSE_TZ}" is not a time zone. Using ${zone}.`);
+  const weekOf = (cls, now = new Date(clock())) => weekIn(cls, now, zone);
+  const dueAt = (cls, week) => dueIn(cls, week, zone);
+  const today = () => localDate(clock(), zone);
 
-  const CSP = "frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
+  const CSP = "frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'";
   app.use((req, res, next) => {
     res.set({
       'X-Content-Type-Options': 'nosniff',
@@ -114,14 +125,36 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
       // Pages may only call this server. studio() below adds the AI companies when students may use their own key.
       'Content-Security-Policy': CSP + "; connect-src 'self'",
+      // Not enforced yet: the pages use inline scripts, and this shows whether anything else runs before a rule is set.
+      'Content-Security-Policy-Report-Only': "script-src 'self' 'unsafe-inline'; report-uri /api/csp-report",
       'X-Robots-Tag': 'noindex, nofollow',
     });
     if (req.secure) res.set('Strict-Transport-Security', 'max-age=31536000');
     next();
   });
+  const cspLimit = rateLimiter({ max: 20, windowMs: 60 * 60_000 });
+  app.post('/api/csp-report', express.json({ limit: '10kb', type: () => true }), (req, res) => {
+    // Only the rule and the site of the script are logged, never the page address or a code sample.
+    const r = req.body?.['csp-report'] || {};
+    let from = str(r['blocked-uri'], 200); try { from = new URL(from).origin; } catch { from = from.replace(/[^a-z-]/gi, '').slice(0, 20); }
+    if (r['violated-directive'] && cspLimit.hit('all')) logger.error('csp report', str(r['violated-directive'], 60).replace(/[^a-z0-9 -]/gi, ''), from);
+    res.status(204).end();
+  });
   // A gradebook export of a full course is larger than anything else the Studio is sent.
   app.use('/api/c/canvas-files', express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '1mb' }));
+  // A request without a JSON object as its body reads as an empty one, so a route can say what is missing.
+  app.use((req, res, next) => { if (!req.body || typeof req.body !== 'object') req.body = {}; next(); });
+  // Can this server do its job? It asks the database one small question. /healthz only says the process is up.
+  let ready = { at: 0, ok: false };
+  app.get('/readyz', async (req, res) => {
+    if (Date.now() - ready.at > 5000) {
+      let t; const slow = new Promise((_, no) => { t = setTimeout(() => no(new Error('timed out')), 3000); });
+      const ok = await Promise.race([store.get('meta', 'setup'), slow]).then(() => true, (e) => { logger.error('readyz', e?.message || e); return false; }).finally(() => clearTimeout(t));
+      ready = { at: Date.now(), ok };
+    }
+    res.set('Cache-Control', 'no-store').status(ready.ok ? 200 : 503).json({ ok: ready.ok, store: store.kind });
+  });
   app.get('/healthz', (req, res) => res.json({ ok: true, store: store.kind, llm: llm?.id || 'none' }));
   app.get('/robots.txt', (req, res) => res.type('text').send('User-agent: *\nDisallow: /\n'));
 
@@ -173,7 +206,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, ...(c.breakStart === undefined ? {} : { breakStart: c.breakStart }), now: weekOf(c),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
     acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
-    ...(staff ? { joinCode: c.joinCode, joinOpen: c.joinOpen, rosterOnly: !!c.rosterOnly } : {}),
+    ...(staff ? { joinCode: c.joinCode, joinOpen: c.joinOpen, rosterOnly: !!c.rosterOnly, warnings: calendarWarnings(c) } : {}),
   });
 
   // Expired sessions and one-time links are removed once an hour.
@@ -186,7 +219,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // emails/<address> says which account owns an address. It is created in one step, so two sign-ups with
   // the same email at the same moment can't both win. Accounts made before this existed are added once.
   let emailsReady = null;
-  const ensureEmails = () => (emailsReady ??= (async () => { for (const u of await store.find('users')) if (u.email) await store.create('emails', u.email, { userId: u.id, at: u.createdAt || null }); })());
+  const ensureEmails = () => (emailsReady ??= (async () => {
+    if (await store.get('meta', 'emails-ready')) return;
+    for (const u of await store.find('users')) if (u.email) await store.create('emails', u.email, { userId: u.id, at: u.createdAt || null });
+    await store.put('meta', 'emails-ready', { at: new Date().toISOString() });
+  })().catch((e) => { emailsReady = null; throw e; })); // a database error is tried again next time
   async function claimEmail(email, userId, message) {
     await ensureEmails();
     if (await store.create('emails', email, { userId, at: new Date().toISOString() })) return;
@@ -203,7 +240,12 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // sleeps when idle, call POST /api/c/cron/nudges from Cloud Scheduler instead (see BACKEND.md).
   const notes = createNotifier({ store, env, logger, clock });
   app.locals.notes = notes;
-  if (env.NODE_ENV !== 'test' && env.NUDGES !== 'off') setInterval(() => notes.nudges(weekOf).catch((e) => logger.error('nudges', e?.message || e)), 3600_000).unref();
+  // Work that goes on after the answer was sent. A clean stop waits for it (shutdown.js).
+  const background = new Set(); app.locals.background = background;
+  const later = (p) => { const q = p.catch((e) => logger.error('background', e?.message || e)).finally(() => background.delete(q)); background.add(q); };
+  // Students' reminders, then the TAs' contact list reminders (caseload.js).
+  const remind = async () => (await notes.nudges(weekOf)) + (await ctx.contactReminders());
+  if (env.NODE_ENV !== 'test' && env.NUDGES !== 'off') setInterval(() => remind().catch((e) => logger.error('nudges', e?.message || e)), 3600_000).unref();
 
   // ---------- API ----------
   const api = express.Router();
@@ -238,22 +280,31 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     return s;
   };
 
+  /** A date from a form: '' when it was left empty, an error when it is not a real date. */
+  const dateField = (v, what) => { if (v === undefined || v === null || v === '') return ''; if (!realDate(v)) throw bad(`${what} is not a real date.`); return v; };
+
   // first run
-  api.get('/setup', async (req, res) => {
-    const users = await store.find('users');
-    res.json({ needsSetup: users.length === 0 });
-  });
+  // meta/setup names the first account. Once a course is set up it stays set up, so the answer is remembered.
+  // A database from before meta/setup existed, or a setup that stopped halfway, is settled by looking for any account.
+  let setupDone = false;
+  const isSetUp = async () => {
+    if (setupDone) return true;
+    const m = await store.get('meta', 'setup');
+    return (setupDone = (!!m?.userId && !!await store.get('users', m.userId)) || (await store.find('users', {}, { newest: 1 })).length > 0);
+  };
+  api.get('/setup', async (req, res) => res.json({ needsSetup: !await isSetUp() }));
   api.post('/setup', async (req, res) => {
-    if ((await store.find('users')).length) throw new HttpError(409, 'done', 'Setup is already done. Sign in instead.');
+    if (await isSetUp()) throw new HttpError(409, 'done', 'Setup is already done. Sign in instead.');
     if (!setupToken || str(req.body.setupToken, 200) !== setupToken) throw new HttpError(403, 'bad_token', 'The setup code is incorrect. Check SETUP_TOKEN in the server configuration, or the startup log for an automatically generated code.');
-    const email = normEmail(req.body.email), name = str(req.body.name, 80);
+    const email = normEmail(req.body.email), name = oneLine(req.body.name, 80);
     if (!validEmail(email)) throw bad('Enter a valid email.');
     if (!name) throw bad('Enter your name.');
     const p = passwordProblem(req.body.password, email); if (p) throw bad(p);
+    const termStart = dateField(req.body.termStart, 'The first day of week 1') || '2027-01-11';
+    const breakStart = req.body.breakStart === undefined ? defaultBreak(termStart) : dateField(req.body.breakStart, 'The week with no classes');
     const cls = {
-      id: newId('cls'), name: str(req.body.className, 120) || 'CAI 3801: AI & Analytics for Organizations',
-      term: str(req.body.term, 40) || 'Spring 2027', termStart: /^\d{4}-\d{2}-\d{2}$/.test(req.body.termStart || '') ? req.body.termStart : '2027-01-11',
-      breakStart: /^\d{4}-\d{2}-\d{2}$/.test(req.body.breakStart || '') ? req.body.breakStart : '',
+      id: newId('cls'), name: oneLine(req.body.className, 120) || 'CAI 3801: AI & Analytics for Organizations',
+      term: str(req.body.term, 40) || 'Spring 2027', termStart, breakStart,
       instructor: name, joinCode: newJoinCode(), joinOpen: true, aiDailyLimit: 150, createdAt: new Date().toISOString(),
       sections: cleanSections(req.body.sections) || ['001'],
       features: { ...newClass, ...cleanSettings(req.body.features) },
@@ -282,9 +333,14 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.status(201).json({ user: publicUser(u), class: publicClass(cls, true) });
   });
 
+  const busy = () => new HttpError(503, 'busy', 'Many people are signing in right now. Wait a few seconds and try again.');
   api.post('/login', async (req, res) => {
     const email = normEmail(req.body.email);
+    if (email.length > 254) throw bad('Enter a valid email.');
+    // Checked first, so waiting out a rush doesn't use up a person's tries.
+    if (passwordQueue.full()) throw busy();
     const key = `${req.ip}|${email}`;
+    if (!loginPerIp.hit(req.ip)) throw new HttpError(429, 'slow_down', 'Too many sign-ins from this network. Try again in a few minutes.');
     if (!loginLimit.hit(key)) throw new HttpError(429, 'slow_down', 'Too many tries. Wait 15 minutes, or ask your TA for a reset link.');
     const [u] = await store.find('users', { email });
     // Hash even when there is no such account, so response time doesn't reveal who has one.
@@ -320,7 +376,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const [c] = await store.find('classes', { joinCode: normCode(req.body.code) });
     if (!c || !c.joinOpen) throw new HttpError(404, 'bad_code', 'That class code is not open. Check it with your instructor.');
     if (c.rosterOnly) throw ROSTER_ONLY();
-    const email = normEmail(req.body.email), name = str(req.body.name, 80);
+    const email = normEmail(req.body.email), name = oneLine(req.body.name, 80);
     if (!validEmail(email)) throw bad('Enter a valid email.');
     if (name.length < 2) throw bad('Enter your name as your instructor knows it.');
     // STUDENT_EMAIL_DOMAIN=usf.edu: the Canvas export matches students by the part of their email before @,
@@ -366,13 +422,13 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       u = await store.get('users', t.userId);
       if (!u || u.disabled) throw new HttpError(404, 'bad_token', 'This account is no longer active.');
       const p = passwordProblem(req.body.password, u.email); if (p) throw bad(p);
+      const pw = await hashPassword(req.body.password); // before the link is spent, in case the server is too busy to hash
       await consume();
-      const pw = await hashPassword(req.body.password);
       u = await editUser(u.id, (v) => { v.pw = pw; });
       for (const s of await store.find('sessions', { userId: u.id })) await store.del('sessions', s.id);
       await revokeLinks(u.classId, (x) => x.kind === 'reset' && x.userId === u.id);
     } else if (t.kind === 'ta-invite') {
-      const email = normEmail(req.body.email), name = str(req.body.name, 80);
+      const email = normEmail(req.body.email), name = oneLine(req.body.name, 80);
       if (!validEmail(email)) throw bad('Enter a valid email.');
       if (name.length < 2) throw bad('Enter your name.');
       const p = passwordProblem(req.body.password, email); if (p) throw bad(p);
@@ -405,6 +461,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const resetPerEmail = rateLimiter({ max: 3, windowMs: 60 * 60_000 });
   api.post('/reset-request', async (req, res) => {
     const email = normEmail(req.body.email);
+    if (email.length > 254) throw bad('Enter a valid email.');
     if (!resetLimit.hit(req.ip) || !resetPerEmail.hit(email)) throw new HttpError(429, 'slow_down', 'Too many requests. Try again later.');
     const [u] = validEmail(email) ? await store.find('users', { email }) : [];
     if (u && !u.disabled) {
@@ -449,6 +506,19 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       return u;
     });
   }
+  /** Changes one class record the same way. If fn throws, nothing is saved. */
+  /** Saves something for a person who may be in the middle of being deleted. fn gets a fresh copy of the account.
+   *  Deletion turns the account off first and then waits for these, so no record is written after it looked. */
+  const writing = new Map();
+  async function whileActive(userId, fn) {
+    const p = (async () => {
+      const u = await store.get('users', userId);
+      if (!u || u.disabled) throw new HttpError(401, 'unauthenticated', 'Please sign in.');
+      return fn(u);
+    })();
+    const set = writing.get(userId) || new Set(); writing.set(userId, set); set.add(p);
+    try { return await p; } finally { set.delete(p); if (!set.size && writing.get(userId) === set) writing.delete(userId); }
+  }
   /** Deletes unused one-time links in a class that match. */
   async function revokeLinks(classId, match) {
     for (const t of await store.find('tokens', { classId })) if (!t.used && match(t)) await store.del('tokens', t.id);
@@ -470,13 +540,13 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     // baseRev is the revision this browser last loaded or saved. If the server has moved on (another tab or
     // device saved since), the save is refused with the newer copy, instead of silently replacing it.
     const base = req.body?.baseRev;
-    const out = await withLock('state:' + id, async () => {
+    const out = await whileActive(req.user.id, () => withLock('state:' + id, async () => {
       const prev = await store.get('state', id);
       if (Number.isInteger(base) && prev && prev.rev !== base) return { stale: true, rev: prev.rev, data: stripAIText(req.params.app, prev.data), updatedAt: prev.updatedAt };
       const rev = (prev?.rev || 0) + 1;
       await store.put('state', id, { userId: req.user.id, classId: req.user.classId, app: req.params.app, data, rev, updatedAt: new Date().toISOString() });
       return { rev };
-    });
+    }));
     if (out.stale) return res.status(409).json({ error: 'stale', message: 'This was saved from another tab or device since you opened it.', rev: out.rev, data: out.data, updatedAt: out.updatedAt });
     res.json(out);
   });
@@ -485,18 +555,21 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // process, which is how the free hosting runs; several instances would need a database-level check.
   /* withLock is defined with the other helpers, above */
   const checkLimit = rateLimiter({ max: 40, windowMs: 10 * 60_000 });
+  // The page sends activity at most every 1.5 seconds, a prompt when one is sent to the AI, and a submission on a click.
+  const eventLimit = rateLimiter({ max: 600, windowMs: 10 * 60_000 });
+  const promptLimit = rateLimiter({ max: 200, windowMs: 10 * 60_000 });
+  const submitLimit = rateLimiter({ max: 60, windowMs: 10 * 60_000 });
   // Two writes per batch, whatever its size: the raw batch (kept for export and research) and the
   // student's running summary, which is all the staff pages need. Keeps us inside free database quotas.
   api.post('/me/events', auth(), async (req, res) => {
+    if (!eventLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many updates. Wait a few minutes.');
     const ts = new Date().toISOString();
-    const list = (Array.isArray(req.body?.events) ? req.body.events.slice(0, 50) : []).map((e) => ({
-      verb: str(e.verb, 30), object: str(e.object, 80), week: Number.isInteger(e.week) ? e.week : null, score: typeof e.score === 'number' ? e.score : null, ts,
-    })).filter((e) => e.verb && e.object);
+    const list = (Array.isArray(req.body?.events) ? req.body.events.slice(0, 50) : []).map((e) => cleanEvent(e, ts)).filter(Boolean);
     if (!list.length) return res.json({ ok: true, n: 0 });
     // bid: the browser's id for this batch. It resends the same batch, with the same id, until it gets an
     // answer, so a batch that arrived but whose answer was lost is not counted twice.
     const bid = str(req.body?.bid, 40);
-    const dup = await withLock('stats:' + req.user.id, async () => {
+    const dup = await whileActive(req.user.id, () => withLock('stats:' + req.user.id, async () => {
     const sum = (await store.get('stats', req.user.id)) || { userId: req.user.id, classId: req.user.classId, weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
     if (bid) { sum.bids = sum.bids || []; if (sum.bids.includes(bid)) return true; sum.bids = [...sum.bids, bid].slice(-30); }
     await store.put('evlog', newId('evl'), { userId: req.user.id, classId: req.user.classId, ts, events: list, bid: bid || null });
@@ -514,8 +587,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       }
       if (e.verb === 'asked') sum.tutorQ += 1;
       // "read": active seconds on one reading (the companion's running total), kept per week.
-      // Keys come from the client, so only reading ids (r-4a) and weeks 1 to 20 are accepted.
-      if (e.verb === 'read' && Number.isInteger(e.week) && e.week >= 1 && e.week <= 20 && /^r-[1-9][a-h]$/.test(e.object) && e.score != null) {
+      // cleanEvent (events.js) has already checked the object and the week.
+      if (e.verb === 'read' && READING.test(e.object) && e.score != null) {
         sum.read = sum.read || {};
         const r = (sum.read[e.week] = sum.read[e.week] || {});
         if (r[e.object] !== undefined || Object.keys(r).length < 12) {
@@ -530,7 +603,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     sum.lastTs = ts; sum.classId = req.user.classId;
     await store.put('stats', req.user.id, sum);
     return false;
-    });
+    }));
     res.json({ ok: true, n: dup ? 0 : list.length, dup });
   });
   // Students choose whether the prompts they write in the Studio's AI tools are saved for the teaching team.
@@ -553,8 +626,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.post('/me/prompts', auth('student'), async (req, res) => {
     // Only classes from before server marking still collect prompts, and only with the student's yes.
     if (req.user.promptConsent !== true || settingsOf(await classOf(req.user)).serverMarking) return res.json({ ok: true, stored: 0 });
+    if (!promptLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many prompts. Wait a few minutes.');
     const list = Array.isArray(req.body?.prompts) ? req.body.prompts.slice(0, 20) : [];
+    await whileActive(req.user.id, async () => {
     for (const p of list) {
+      if (!p || typeof p !== 'object') continue;
       const text = str(p.text, 4000); if (!text) continue;
       await store.put('prompts', newId('prm'), {
         userId: req.user.id, classId: req.user.classId, name: req.user.name, tool: str(p.tool, 30), text,
@@ -562,12 +638,14 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
         dims: p.dims && typeof p.dims === 'object' ? p.dims : null, ie: !!p.ie, intent: str(p.intent, 12), words: Number(p.words) || 0, key: str(p.key, 40), ts: new Date().toISOString(),
       });
     }
+    });
     res.json({ ok: true });
   });
   // The lab case carries the time it was exported, which differs on every click; compare without it.
   const caseKey = (k) => (k ? JSON.stringify({ ...k, exportedAt: null }) : null);
   const sameWork = (prev, text, aiuse, kase) => prev.text === text && prev.aiuse === aiuse && caseKey(prev.case) === caseKey(kase);
   api.post('/me/submissions', auth('student'), async (req, res) => {
+    if (!submitLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many submissions. Wait a few minutes.');
     await refuseInCanvasMode(req.user);
     const key = str(req.body.key, 40);
     if (!/^w\d{1,2}-(build|reflect|lab)$/.test(key)) throw bad('Unknown activity.');
@@ -582,7 +660,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       kase = req.body.case; checks = caseChecks(kase, req.user);
       if (checks.error) throw bad('The lab case could not be read: ' + checks.error);
     }
-    const sub = await withLock('sub:' + id, async () => {
+    const sub = await whileActive(req.user.id, (me) => withLock('sub:' + id, async () => {
       await refuseInCanvasMode(req.user); // again here, in case faculty switched while this request waited
       const prev = await store.get('subs', id);
       if (prev && prev.status === 'released') throw new HttpError(409, 'released', 'This was already graded. Ask for a human review instead.');
@@ -590,7 +668,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (prev && sameWork(prev, text, str(req.body.aiuse, 20) || 'None', kase)) return prev;
       const version = (prev?.version || 0) + 1, at = new Date().toISOString();
       const next = {
-        ...(prev || {}), userId: req.user.id, classId: req.user.classId, name: req.user.name, section: req.user.section || null, key, week: Number(key.slice(1).split('-')[0]),
+        ...(prev || {}), userId: req.user.id, classId: req.user.classId, name: me.name, section: me.section || null, key, week: Number(key.slice(1).split('-')[0]),
         text, aiuse: str(req.body.aiuse, 20) || 'None', submittedAt: at, status: 'submitted', ai: null, ta: null, comment: prev?.comment || '',
         case: kase, checks, version, rubricVer: RUBRIC_VERSION, rev: (prev?.rev || 0) + 1,
         history: [...(prev?.history || []), { at, by: req.user.id, role: 'student', action: 'submitted', version }].slice(-40),
@@ -602,10 +680,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (!await store.create('subver', `${id}:v${version}`, ver)) await store.put('subver', `${id}:v${version}`, ver);
       await store.put('subs', id, next);
       return next;
-    });
+    }));
     dropSnap(req.user.classId);
     res.status(201).json({ ok: true, submittedAt: sub.submittedAt, status: sub.status, version: sub.version, checks: sub.checks ? { objective: sub.checks.objective } : null });
   });
+  const MAX_APPEALS = 2;
   // Week 12 in Canvas mode: tells a student what is missing from their case before they hand it in on Canvas.
   // It is not graded, nothing is stored, and no points or answers go back.
   api.post('/me/case-check', auth('student'), async (req, res) => {
@@ -628,29 +707,37 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.post('/me/submissions/:key/appeal', auth('student'), async (req, res) => {
     await refuseInCanvasMode(req.user);
     const id = `${req.user.id}:${str(req.params.key, 40)}`;
-    const sub = await withLock('sub:' + id, async () => {
+    const sub = await whileActive(req.user.id, () => withLock('sub:' + id, async () => {
       const s = await store.get('subs', id);
       if (!s || s.status !== 'released') throw bad('You can ask for a review once a grade is released.');
+      if (s.appeal && !s.appeal.done) throw new HttpError(409, 'open', 'Your review request is already with your instructor.');
+      const past = s.appeals || [];
+      if (s.appeal && past.length + 1 >= MAX_APPEALS) throw new HttpError(409, 'no_appeals', `You have asked for ${MAX_APPEALS} reviews of this work. Talk to your instructor if something is still wrong.`);
+      // Earlier requests and the written answers to them are kept.
+      if (s.appeal) s.appeals = [...past, s.appeal];
       s.appeal = { at: new Date().toISOString(), note: str(req.body.note, 1000), done: false };
       s.rev = (s.rev || 0) + 1; s.history = [...(s.history || []), { at: s.appeal.at, by: req.user.id, role: 'student', action: 'review requested' }].slice(-40);
       await store.put('subs', s.id, s);
       return s;
-    });
+    }));
     for (const f of (await store.find('users', { classId: sub.classId })).filter((u) => u.role === 'faculty')) await notes.event(f, 'staff', 'appeal', { from: req.user.name, week: sub.week, about: req.user.id }, { view: 'calib' });
     dropSnap(sub.classId);
     res.json({ ok: true });
   });
+  /** What a download may hold, given the class's settings: { skip: collections left out, view: changes one record }.
+   *  own: the person's own file, which keeps prompts they saved before the class changed.
+   *  AI text a page saved before the rule existed is taken out here as well. */
+  const visibleIn = (cls, own = false) => {
+    const { pods, serverMarking } = settingsOf(cls);
+    return {
+      skip: new Set([...(pods ? [] : ['posts', 'podevents']), ...(serverMarking && !own ? ['prompts'] : [])]),
+      view: (coll, d) => (coll === 'state' ? { ...d, data: stripAIText(d.app, d.data) } : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
+    };
+  };
   api.get('/me/export', auth(), async (req, res) => {
-    const mine = (coll) => store.find(coll, { userId: req.user.id });
-    const [state, events, prompts, subs, versions, posts, notesList, checks] = await Promise.all(['state', 'evlog', 'prompts', 'subs', 'subver', 'posts', 'notes', 'checks'].map(mine));
-    const { pods } = settingsOf(await classOf(req.user));
+    const records = await studentRecords(store, req.user.id, visibleIn(await classOf(req.user), true));
     res.set('Content-Disposition', 'attachment; filename="my-cai3801-data.json"');
-    res.json({
-      account: publicUser(req.user), state: state.map((s) => ({ ...s, data: stripAIText(s.app, s.data) })), events, prompts, submissions: subs.map(({ ai, ...s }) => s), versions,
-      // Podmates' tags on your posts keep their name only.
-      ...(pods ? { posts: posts.map((p) => ({ ...p, tags: (p.tags || []).map(({ name, tag, ts }) => ({ name, tag, ts })) })) } : {}),
-      notes: notesList.filter((n) => pods || n.kind !== 'replies').map(({ about, ...n }) => n), checks,
-    });
+    res.json({ account: publicUser(req.user), ...records });
   });
 
   // ---------- notifications ----------
@@ -664,13 +751,18 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     for (const n of await store.find('notes', { userId: req.user.id })) if (!n.read && (!ids || ids.includes(n.id))) { n.read = true; await store.put('notes', n.id, n); }
     res.json({ ok: true });
   });
+  // The browser's time zone by name. Pages from before this sent only an offset, which is kept until they send a name.
+  const saveZone = (n, b) => {
+    if (validZone(b?.zone)) { n.zone = b.zone; delete n.tz; }
+    else if (!n.zone && Number.isInteger(b?.tz) && Math.abs(b.tz) <= 840) n.tz = b.tz;
+  };
   api.post('/me/notify-prefs', auth(), async (req, res) => {
     const u = await editUser(req.user.id, (v) => {
       v.notify = v.notify || {};
       if (Array.isArray(req.body?.mute)) v.notify.mute = req.body.mute.filter((k) => NOTE_KINDS.includes(k));
       if (typeof req.body?.quiet === 'boolean') v.notify.quiet = req.body.quiet;
       if (['playful', 'plain'].includes(req.body?.tone)) v.notify.tone = req.body.tone;
-      if (Number.isInteger(req.body?.tz) && Math.abs(req.body.tz) <= 840) v.notify.tz = req.body.tz;
+      saveZone(v.notify, req.body);
     });
     res.json({ prefs: notePrefs(u) });
   });
@@ -681,7 +773,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     await store.put('pushsubs', sha256(sub.endpoint), { userId: req.user.id, classId: req.user.classId, sub: { endpoint: sub.endpoint, keys: { p256dh: str(sub.keys.p256dh, 200), auth: str(sub.keys.auth, 100) } }, at: new Date().toISOString() });
     const u = await editUser(req.user.id, (v) => {
       v.notify = { ...(v.notify || {}), push: true };
-      if (Number.isInteger(req.body?.tz) && Math.abs(req.body.tz) <= 840) v.notify.tz = req.body.tz;
+      saveZone(v.notify, req.body);
     });
     res.json({ prefs: notePrefs(u) });
   });
@@ -699,19 +791,30 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // Staff send a short announcement to the class or one section; it lands in each student's bell.
   const announceLimit = rateLimiter({ max: 10, windowMs: 60 * 60_000 });
   staffRoute('post', '/class/announce', { action: 'announce' }, async (req, res) => {
-    if (!announceLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Ten announcements an hour is the limit.');
     const text = str(req.body?.text, 280); if (text.length < 5) throw bad('Write a little more.');
     const section = req.body?.section ? String(req.body.section) : null;
     const mine = taSections(req.user), byGroup = req.scope.basis === 'groups';
     if (byGroup ? !req.scope.userIds.size : mine && (!section || !mine.includes(section))) throw bad(byGroup ? 'You have no students yet.' : 'Pick one of your sections.');
-    const users = (await store.find('users', { classId: req.user.classId })).filter((u) => u.role === 'student' && !u.disabled && req.scope.has(u.id) && (!section || u.section === section));
-    for (const u of users) await notes.event(u, 'announce', 'announce', { from: req.user.name, text, about: req.user.id }, { view: 'home' });
-    res.json({ sent: users.length });
+    // sendId: the page's id for this message. If the answer was lost and the page sends it again, nobody hears twice.
+    const sendId = str(req.body?.sendId, 60), key = sendId ? sha256(`${req.user.id}:${sendId}`).slice(0, 24) : null;
+    const out = await withLock('announce:' + req.user.id, async () => {
+      const log = key && await store.get('nudgelog', 'send:' + key);
+      if (log?.done) return { sent: log.sent, dup: true };
+      if (!announceLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Ten announcements an hour is the limit.');
+      const entry = { userId: req.user.id, classId: req.user.classId, at: new Date().toISOString(), exp: Date.now() + 2 * DAY };
+      if (key && !log) await store.put('nudgelog', 'send:' + key, { ...entry, done: false });
+      const users = (await store.find('users', { classId: req.user.classId })).filter((u) => u.role === 'student' && !u.disabled && req.scope.has(u.id) && (!section || u.section === section));
+      const { pushing } = await notes.broadcast(users, 'announce', 'announce', { from: req.user.name, text, about: req.user.id }, { view: 'home' }, { key, retry: !!log });
+      if (key) await store.put('nudgelog', 'send:' + key, { ...entry, done: true, sent: users.length });
+      later(pushing());
+      return { sent: users.length };
+    });
+    res.json(out);
   });
   // For Cloud Scheduler (or any cron): runs the reminder job once. Off unless CRON_TOKEN is set.
   app.post('/api/c/cron/nudges', async (req, res) => {
     if (!env.CRON_TOKEN || req.get('x-cron-token') !== env.CRON_TOKEN) return res.status(404).json({ error: 'not_found', message: 'No such API route.' });
-    res.json({ sent: await notes.nudges(weekOf) });
+    res.json({ sent: await remind() });
   });
 
   // ---------- problem reports during testing ----------
@@ -734,13 +837,14 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
 
   // ---------- AI (the key stays on the server) ----------
-  const usage = new Map();
+  const usage = new Map(); let usageDay = '';
   api.post('/ai', auth(), async (req, res) => {
     const c = await classOf(req.user);
     if (!relayOpen(c)) throw new HttpError(403, 'ai_off', 'This class does not use the course AI.');
     if (!llm) throw new HttpError(503, 'no_ai', 'AI is not set up on this server.');
     const limit = req.user.role === 'student' ? (c?.aiDailyLimit ?? 150) : 2000;
-    const key = `${req.user.id}:${today()}`;
+    if (usageDay !== today()) { usage.clear(); usageDay = today(); }
+    const key = req.user.id;
     const n = (usage.get(key) || 0) + 1;
     if (n > limit) throw new HttpError(429, 'ai_limit', `You have used today's ${limit} AI requests. It resets tomorrow.`);
     usage.set(key, n);
@@ -761,8 +865,33 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // ---------- staff ----------
   // Staff pages share one snapshot per class for up to 60 seconds, so ten TAs refreshing don't
   // multiply database reads. Any grading action clears it.
-  const snapCache = new Map();
-  const dropSnap = (cid) => { snapCache.delete(cid); dropSizes(cid); };
+  // dropSnap(classId) goes AFTER the write. It also starts a new generation, so a build that read the old
+  // records and finishes later is not kept. People who ask while a build is running share it.
+  const generation = new Map();
+  function perClass(build) {
+    const cache = new Map(), running = new Map();
+    return {
+      drop: (cid) => cache.delete(cid),
+      async get(cid) {
+        const hit = cache.get(cid);
+        if (hit && Date.now() - hit.at < 60_000) return hit.data;
+        const gen = generation.get(cid) || 0, now = running.get(cid);
+        if (now && now.gen === gen) return now.promise;
+        const mine = { gen, promise: null };
+        mine.promise = (async () => {
+          try {
+            const data = await build(cid);
+            if ((generation.get(cid) || 0) === gen) cache.set(cid, { at: Date.now(), data });
+            return data;
+          } finally { if (running.get(cid) === mine) running.delete(cid); }
+        })();
+        running.set(cid, mine);
+        return mine.promise;
+      },
+    };
+  }
+  const snaps = perClass(buildSnapshot);
+  const dropSnap = (cid) => { generation.set(cid, (generation.get(cid) || 0) + 1); snaps.drop(cid); dropSizes(cid); };
   // ?view=lite leaves out the submission list (the staff pages page through it with /class/queue).
   staffRoute('get', '/class/snapshot', { action: 'class list' }, async (req, res) => { const snap = await snapshot(req.user); await sendJson(req, res, req.query.view === 'lite' ? liteSnapshot(snap) : snap); });
   // The grading queue, a page at a time: ?section=&week=&status=all|todo|faculty|released|appeal&q=&ta=&sort=conf|date|name&limit=&cursor=
@@ -781,7 +910,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const inMySections = (user, section) => { const secs = taSections(user); return !secs || secs.includes(section || null); };
   /** The class as one staff member may see it, by who is in their scope now. */
   async function snapshot(user) {
-    const base = await classSnapshot(user.classId);
+    const base = await snaps.get(user.classId);
     const scope = user.scope || await scopeFor(user);
     if (user.role === 'faculty') return base;
     // The reports a TA sees are the ones they may close (/reports/:id/done): their own and their students'. Password help
@@ -792,9 +921,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const mine = (list, id) => (scope.all ? list : list.filter((x) => scope.has(x[id])));
     return { ...base, reports, resets, students: mine(base.students, 'id'), subs: mine(base.subs, 'userId'), prompts: mine(base.prompts, 'userId'), ...(scope.basis === 'groups' ? { groups: scope.groups } : {}) };
   }
-  async function classSnapshot(cid) {
-    const hit = snapCache.get(cid);
-    if (hit && Date.now() - hit.at < 60_000) return hit.data;
+  async function buildSnapshot(cid) {
     const [users, stats, prompts, subs, cls, resets, reports] = await Promise.all([
       store.find('users', { classId: cid }), store.find('stats', { classId: cid }), store.find('prompts', { classId: cid }, { newest: 2000 }),
       store.find('subs', { classId: cid }), store.get('classes', cid), store.find('resetreq', { classId: cid }), store.find('reports', { classId: cid }, { newest: 200 }),
@@ -832,7 +959,6 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       resets: resets.map(({ userId, name, email, section, role, at }) => ({ userId, name, email, section, role, at })),
       reports: reports.filter((r) => !r.done).reverse(),
     };
-    snapCache.set(cid, { at: Date.now(), data });
     return data;
   }
   // With TA groups on, a TA holding a student's reset link could sign in as that student, so only faculty get one.
@@ -872,7 +998,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       // Reset links a TA made for their old sections stop working when their sections change.
       if (was !== JSON.stringify([all, next])) await revokeLinks(s.classId, (t) => t.kind === 'reset' && t.by === s.id);
     }
-    for (const sub of await store.find('subs', { userId: s.id })) if (s.role === 'student') { sub.section = s.section; await store.put('subs', sub.id, sub); }
+    // Under each submission's lock and from a fresh copy, so a grade being saved now is not undone.
+    if (s.role === 'student') for (const { id } of await store.find('subs', { userId: s.id })) {
+      await withLock('sub:' + id, async () => {
+        const sub = await store.get('subs', id);
+        if (!sub || sub.section === s.section) return;
+        sub.section = s.section; sub.rev = (sub.rev || 0) + 1;
+        await store.put('subs', id, sub);
+      });
+    }
     dropSnap(s.classId);
     res.json({ ok: true });
   });
@@ -880,44 +1014,42 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const s = req.student;
     if (s.id === req.user.id) throw bad("You can't delete your own account here.");
     if (String(req.body.confirm || '') !== s.email) throw bad('Type the email address to confirm.');
-    const removed = await eraseUser(s);
+    const { removed, failed } = await eraseUser(s);
     // The audit record says a deletion happened, by whom and when, without keeping who was deleted.
-    await store.put('audit', newId('aud'), { classId: s.classId, action: 'account deleted', role: s.role, section: s.section || null, by: req.user.id, byName: req.user.name, at: new Date().toISOString(), removed });
+    await store.put('audit', newId('aud'), { classId: s.classId, action: failed.length ? 'account deletion incomplete' : 'account deleted', role: s.role, section: s.section || null, by: req.user.id, byName: req.user.name, at: new Date().toISOString(), removed, ...(failed.length ? { failed } : {}) });
     dropSnap(s.classId);
+    if (failed.length) return res.status(500).json({ error: 'incomplete', message: `The account is turned off and its records are deleted, but one part did not finish (${failed.join(', ')}). Delete it again to finish.`, removed, failed });
     res.json({ ok: true, removed });
   });
-  /** Removes one person from every collection: their own records, notes about them, their tags on others'
-   *  posts, links for them or made by them, push devices and reminder logs. Returns counts per collection. */
-  const eraseHooks = []; // feature modules add async (user) => ({ collection: count }) for lists that hold many people
+  /** Removes one person from every collection (collections.js says how). Returns counts per collection. */
   async function eraseUser(s) {
-    const removed = {};
-    for (const hook of eraseHooks) for (const [coll, n] of Object.entries((await hook(s)) || {})) removed[coll] = (removed[coll] || 0) + n;
-    const drop = async (coll, id) => { await store.del(coll, id); removed[coll] = (removed[coll] || 0) + 1; };
-    for (const t of await store.find('tokens', { classId: s.classId })) if (t.userId === s.id || t.by === s.id) await drop('tokens', t.id);
-    for (const coll of ['state', 'evlog', 'prompts', 'subs', 'subver', 'sessions', 'checks', 'posts', 'reports', 'tokens', 'notes', 'pushsubs', 'nudgelog', 'podevents']) for (const d of await store.find(coll, { userId: s.id })) await drop(coll, d.id);
-    for (const n of await store.find('notes', { classId: s.classId })) if (n.about === s.id) await drop('notes', n.id);
-    for (const p of await store.find('posts', { classId: s.classId })) {
-      if (!(p.tags || []).some((t) => t.userId === s.id)) continue;
-      p.tags = p.tags.filter((t) => t.userId !== s.id); await store.put('posts', p.id, p);
+    // Off first: signed-in devices stop here, and saves already under way finish before the records are read.
+    await editUser(s.id, (v) => { v.disabled = true; });
+    await Promise.allSettled([...(writing.get(s.id) || [])]);
+    const failed = [], counts = {};
+    for (const [i, hook] of onErase.entries()) {
+      try { for (const [coll, n] of Object.entries((await hook(s)) || {})) counts[coll] = (counts[coll] || 0) + n; } catch (e) { const name = hook.part || hook.name || `part ${i + 1}`; logger.error('erase hook', name, e?.message || e); failed.push(name); }
     }
-    for (const [coll, id] of [['stats', s.id], ['resetreq', s.id]]) if (await store.get(coll, id)) await drop(coll, id);
-    await ctx.eraseRoster(s); // roster row, group place, account links and group history (roster.js)
-    await releaseEmail(s.email, s.id);
-    await withLock('user:' + s.id, () => store.del('users', s.id));
-    return removed;
+    const removed = await eraseRecords(store, s); // skips what eraseRoster covers
+    for (const [coll, n] of Object.entries(counts)) removed[coll] = (removed[coll] || 0) + n;
+    // The roster row links the person to other lists, so it stays until every hook above has finished.
+    if (!failed.length) try { await ctx.eraseRoster(s); } catch (e) { logger.error('erase roster', e?.message || e); failed.push('roster'); } // roster row, group place, account links and group history (roster.js)
+    // If a feature could not let go of this person, the account stays (turned off) so the deletion can be run again.
+    if (!failed.length) {
+      await releaseEmail(s.email, s.id);
+      await withLock('user:' + s.id, () => store.del('users', s.id));
+    }
+    return { removed, failed };
   }
+  const onErase = []; // feature modules add async (user) => ({ collection: count }), or nothing to count. Also ctx.eraseHooks.
   staffRoute('get', '/class/export.json', { action: 'export class records', roles: ['faculty'] }, async (req, res) => {
     const cid = req.user.classId;
-    const out = { exportedAt: new Date().toISOString(), class: await store.get('classes', cid) };
-    const { pods, serverMarking } = settingsOf(out.class);
-    for (const coll of ['users', 'state', 'stats', 'evlog', 'prompts', 'subs', 'subver', 'reports', 'checks', 'posts', 'audit']) {
-      if ((coll === 'posts' && !pods) || (coll === 'prompts' && serverMarking)) continue;
-      out[coll] = (await store.find(coll, { classId: cid })).map(({ pw, ...d }) => (coll === 'state' ? { ...d, data: stripAIText(d.app, d.data) } : d));
-    }
     // A copy of the class's records for keeping or research. It is not a backup: it can't be restored and has
     // no passwords. Back up the database itself (see BACKEND.md).
-    res.set('Content-Disposition', `attachment; filename="cai3801-class-data-${today()}.json"`);
-    res.json(out);
+    const head = { exportedAt: new Date().toISOString(), class: await store.get('classes', cid) };
+    res.type('json').set('Content-Disposition', `attachment; filename="cai3801-class-data-${today()}.json"`);
+    try { await streamClassExport(res, store, cid, head, visibleIn(head.class)); }
+    catch (e) { logger.error('class export', e?.message || e); res.destroy(); } // a cut-off download shows as failed, not as a short file
   });
   staffRoute('post', '/class/ta-invite', { action: 'invite TA', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const c = await classOf(req.user), secs = c.sections && c.sections.length ? c.sections : ['001'];
@@ -940,17 +1072,18 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ ok: true });
   });
   staffRoute('post', '/class/settings', { action: 'class settings', roles: ['faculty'], kind: 'class' }, async (req, res) => {
-    const c = await editClass(req.user.classId, (x) => {
-      if (req.body.newCode) x.joinCode = newJoinCode();
-      if (typeof req.body.joinOpen === 'boolean') x.joinOpen = req.body.joinOpen;
-      if (Number.isInteger(req.body.aiDailyLimit)) x.aiDailyLimit = Math.max(0, Math.min(1000, req.body.aiDailyLimit));
-      if (/^\d{4}-\d{2}-\d{2}$/.test(req.body.termStart || '')) x.termStart = req.body.termStart;
-      if (req.body.breakStart === '' || /^\d{4}-\d{2}-\d{2}$/.test(req.body.breakStart || '')) x.breakStart = req.body.breakStart;
-      if (req.body.name) x.name = str(req.body.name, 120);
-      if (req.body.sections !== undefined) { const secs = cleanSections(req.body.sections); if (!secs) throw bad('Add at least one section.'); x.sections = secs; }
+    const termStart = dateField(req.body.termStart, 'The first day of week 1'), breakStart = dateField(req.body.breakStart, 'The week with no classes');
+    const c = await editClass(req.user.classId, (c) => {
+      if (req.body.newCode) c.joinCode = newJoinCode();
+      if (typeof req.body.joinOpen === 'boolean') c.joinOpen = req.body.joinOpen;
+      if (Number.isInteger(req.body.aiDailyLimit)) c.aiDailyLimit = Math.max(0, Math.min(1000, req.body.aiDailyLimit));
+      if (termStart) c.termStart = termStart;
+      if (typeof req.body.breakStart === 'string') c.breakStart = breakStart;
+      if (req.body.name) c.name = oneLine(req.body.name, 120) || c.name;
+      if (req.body.sections !== undefined) { const secs = cleanSections(req.body.sections); if (!secs) throw bad('Add at least one section.'); c.sections = secs; }
       // Due dates are optional, one per week. Students only see a due date the instructor set.
-      if (req.body.dues !== undefined) x.dues = cleanDues(req.body.dues);
-      if (req.body.participation !== undefined) { x.participation = cleanParticipation(req.body.participation, x.participation || PART_DEFAULT); }
+      if (req.body.dues !== undefined) c.dues = cleanDues(req.body.dues);
+      if (req.body.participation !== undefined) c.participation = cleanParticipation(req.body.participation, c.participation || PART_DEFAULT);
     });
     dropSnap(c.id);
     res.json({ class: publicClass(c, true) });
@@ -1017,7 +1150,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (Number.isInteger(r) && r !== (s.rev || 0)) throw new HttpError(409, 'changed', 'This submission changed since you opened it. Reload it and check again.');
   };
   const record = (req, s, action) => { s.rev = (s.rev || 0) + 1; s.history = [...(s.history || []), { at: new Date().toISOString(), by: req.user.id, name: req.user.name, role: req.user.role, action, status: s.status }].slice(-40); };
-  const onSub = (fn) => async (req, res) => { await refuseInCanvasMode(req.user); const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); return fn(req, s); }); res.json(out); };
+  const onSub = (fn) => async (req, res) => { await refuseInCanvasMode(req.user); const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); const r = await fn(req, s); dropSnap(s.classId); return r; }); res.json(out); };
   staffRoute('get', '/subs/:id', { action: 'open submission', ...subOf }, async (req, res) => {
     const s = await subInClass(req);
     res.json({ sub: { ...s, rubric: rubricFor(s) } });
@@ -1028,25 +1161,42 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (s.status === 'faculty') throw new HttpError(409, 'with_faculty', 'This work is waiting for the instructor. Only they can change it now.');
     if (s.status === 'released') throw new HttpError(409, 'released', 'This grade is already released. Ask the instructor to change it.');
   };
-  staffRoute('post', '/subs/:id/ai', { action: 'AI first pass', ...subOf }, onSub(async (req, s) => {
+  // The model can take a minute, so it is asked before the submission is locked. If the work changed meanwhile, the
+  // answer is about the older version and is not saved.
+  const AI_WAIT_MS = Number(env.AI_TIMEOUT_MS) || 60_000;
+  staffRoute('post', '/subs/:id/ai', { action: 'AI first pass', ...subOf }, async (req, res) => {
+    await refuseInCanvasMode(req.user);
+    const opened = await subInClass(req);
     if (!firstPassOpen(await classOf(req.user))) throw new HttpError(403, 'ai_grading_off', 'This class does not use AI on student work.');
     // Student work never goes through someone's personal AI account, so a result made in the browser is not taken.
     if (req.body?.json) throw new HttpError(403, 'own_key', 'Your own AI key can\'t be used on student work.');
-    taMayGrade(req, s); fresh(req, s);
-    const rubric = rubricFor(s);
+    taMayGrade(req, opened); fresh(req, opened);
+    const rubric = rubricFor(opened);
     let json;
     if (!llm) throw new HttpError(503, 'no_ai', 'This server has no AI. Score this one yourself.');
-    try { json = (await llm.complete({ messages: [{ role: 'user', content: firstPassPrompt(rubric, s.text) }], json: true })).json; }
+    let t; const slow = new Promise((_, no) => { t = setTimeout(() => no(new Error('timed out')), AI_WAIT_MS); });
+    try { json = (await Promise.race([llm.complete({ messages: [{ role: 'user', content: firstPassPrompt(rubric, opened.text) }], json: true }), slow]))?.json; }
     catch (err) { logger.error('first pass', err?.message || err); throw new HttpError(502, 'ai_error', 'The AI did not answer. Try again.'); }
-    dropSnap(s.classId);
-    const before = s.ai?.flags || [];
-    s.ai = cleanFirstPass(rubric, json, s.text);
-    s.ai.flags = [...new Set([...before, ...s.ai.flags])];
-    s.ai.by = 'server';
-    s.status = 'ai_suggested'; record(req, s, 'AI first pass');
-    await store.put('subs', s.id, s);
-    return { sub: { ...s, rubric } };
-  }));
+    finally { clearTimeout(t); }
+    // An answer with no usable score would otherwise show up as a row of made-up threes. A flag on its own is kept:
+    // flagged work goes to faculty.
+    const scored = (Array.isArray(json?.criteria) ? json.criteria : []).some((x) => x && x.score != null && x.score !== '' && Number.isFinite(+x.score) && rubric.some((c) => c.id === x.id));
+    if (!scored && !str(json?.flag, 160)) throw new HttpError(502, 'ai_error', 'The AI answer had no scores for this rubric. Try again.');
+    const out = await withLock('sub:' + opened.id, async () => {
+      await refuseInCanvasMode(req.user); // again here, in case faculty switched while the model answered
+      const s = await subInClass(req);
+      if ((s.rev || 0) !== (opened.rev || 0)) throw new HttpError(409, 'changed', 'This submission changed since you opened it. Reload it and check again.');
+      const before = s.ai?.flags || [];
+      s.ai = cleanFirstPass(rubric, json, s.text);
+      s.ai.flags = [...new Set([...before, ...s.ai.flags])];
+      s.ai.by = 'server';
+      s.status = 'ai_suggested'; record(req, s, 'AI first pass');
+      await store.put('subs', s.id, s);
+      return { sub: { ...s, rubric } };
+    });
+    dropSnap(opened.classId);
+    res.json(out);
+  });
   staffRoute('post', '/subs/:id/review', { action: 'grade', ...subOf }, onSub(async (req, s) => {
     taMayGrade(req, s); fresh(req, s);
     const rubric = rubricFor(s);
@@ -1065,7 +1215,6 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const flagged = (s.ai?.flags?.length || 0) > 0 || !!graderInjection(s.text);
     const idFlag = (s.checks?.identity?.length || 0) > 0;
     const why = req.user.role === 'faculty' ? null : (idFlag ? 'lab case may not be this student\'s' : flagged ? 'flagged' : lowConf ? 'low AI confidence' : gap ? 'TA and AI differ by 2+' : null);
-    dropSnap(s.classId);
     s.status = why ? 'faculty' : 'released'; s.why = why; if (!why) s.releasedAt = new Date().toISOString();
     s.rubricId = rubric.map((c) => c.id + ':' + c.name).join('|');
     record(req, s, why ? 'sent to faculty: ' + why : 'reviewed and released');
@@ -1078,14 +1227,12 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (!s.ta) throw bad('Score it first, then sign off.');
     // Already released (a second click, or two sign-offs sent together): nothing changes, no second notice.
     if (s.status === 'released') return { ok: true, rev: s.rev, already: true };
-    dropSnap(s.classId);
     s.status = 'released'; s.signedOffBy = req.user.name; s.releasedAt = new Date().toISOString(); record(req, s, 'signed off and released');
     await store.put('subs', s.id, s);
     await notes.event(await store.get('users', s.userId), 'grades', 'grades', { week: s.week }, { view: 'grades' });
     return { ok: true, rev: s.rev };
   }));
   staffRoute('post', '/subs/:id/appeal-done', { action: 'answer review request', roles: ['faculty'], ...subOf }, onSub(async (req, s) => {
-    dropSnap(s.classId);
     if (!s.appeal) throw bad('This work has no open review request.');
     s.appeal.done = true;
     if (req.body?.note) s.appeal.reply = str(req.body.note, 2000);
@@ -1109,14 +1256,14 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     // Tries are counted here, not in the browser. A right answer stays right; after that, no more guessing.
     const max = Number.isInteger(act.attempts) && act.attempts > 0 ? act.attempts : 10;
     const id = `${req.user.id}:${key}`;
-    const out = await withLock('check:' + id, async () => {
+    const out = await whileActive(req.user.id, () => withLock('check:' + id, async () => {
     const rec = (await store.get('checks', id)) || { userId: req.user.id, classId: req.user.classId, key, tries: 0, ok: false };
     if (rec.ok) return { ok: true, tries: rec.tries, left: Math.max(0, max - rec.tries) };
     if (rec.tries >= max) throw new HttpError(403, 'no_tries', `You have used all ${max} tries on this check. Ask your TA if you need another.`);
     rec.tries += 1; rec.ok = answerOK(str(req.body.answer, 200), chk.a, chk.tol); rec.at = new Date().toISOString();
     await store.put('checks', id, rec);
     return { ok: rec.ok, tries: rec.tries, left: Math.max(0, max - rec.tries) };
-    });
+    }));
     res.json(out);
   });
  // ---------- small-group discussion & study pods (groups of up to 4 per section) ----------
@@ -1422,15 +1569,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     // what the student sees: received (nobody has looked yet), review (a person or the AI first pass has it), released, closed (the class moved to Canvas)
     stage: s.status === 'released' || s.status === 'closed' ? s.status : s.status === 'submitted' ? 'received' : 'review',
     ...(s.status === 'released' ? { scores: s.ta, comment: s.comment, rubric: rubricFor(s), reviewedBy: s.reviewedBy, releasedAt: s.releasedAt || s.reviewedAt || null,
-      auto: /-lab$/.test(s.key) ? { pts: s.checks?.objective?.pts || 0, max: LAB_AUTO_MAX, items: (s.checks?.items || []).filter((i) => i.auto).map(({ label, pts, max, note }) => ({ label, pts, max, note })) } : null } : {}), appeal: s.appeal || null,
+      auto: /-lab$/.test(s.key) ? { pts: s.checks?.objective?.pts || 0, max: LAB_AUTO_MAX, items: (s.checks?.items || []).filter((i) => i.auto).map(({ label, pts, max, note }) => ({ label, pts, max, note })) } : null } : {}), appeal: s.appeal || null, pastAppeals: s.appeals || [],
   });
 
-  const csvCell = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };
+  // Canvas looks for its points row by this exact cell, spaces included.
+  const csvCell = (v) => { const t = String(v ?? ''); return t !== '    Points Possible' && (/[",\n\r\t]|^\s|\s$/.test(t) || /^[=+\-@]/.test(t)) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };
   const sendCsv = (res, name, rows) => {
     res.set('Content-Type', 'text/csv; charset=utf-8');
     // Named by the course's calendar date (servers run in UTC, which is a day ahead in the evening).
-    const day = new Date().toLocaleDateString('en-CA', { timeZone: env.COURSE_TZ || 'America/New_York' });
-    res.set('Content-Disposition', `attachment; filename="${name}-${day}.csv"`);
+    res.set('Content-Disposition', `attachment; filename="${name}-${today()}.csv"`);
     res.send(rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n');
   };
   // Out of 100. For the lab, the server's automatic points count with the TA's judgment points.
@@ -1469,8 +1616,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
 
   // Feature modules (one file each) add their routes here. bootParts lets a module add data to the page it is served with.
-  const bootParts = [];
-  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, editClass, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks, onErase: eraseHooks };
+  const bootParts = []; app.locals.bootParts = bootParts; app.locals.onErase = onErase;
+  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks: onErase };
   registerModules(api, ctx);
   app.locals.api = api; // for the test that walks every route
   app.use('/api/c', api);
@@ -1515,7 +1662,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       // ai: the course AI answers in the page. aiGrade: it may also write a first pass on submitted work.
       ai: !!llm && relayOpen(c), aiGrade: isStaff && !!llm && firstPassOpen(c), aiServer: isStaff && !!llm,
     };
-    for (const part of bootParts) Object.assign(boot, await part(u, c));
+    // One feature failing must not keep a person out of the course. The page hides what is named in bootErrors.
+    for (const [i, part] of bootParts.entries()) {
+      try { Object.assign(boot, await part(u, c)); }
+      catch (e) { const name = part.part || part.name || `part ${i + 1}`; logger.error('boot part', name, e?.message || e); (boot.bootErrors ??= []).push(name); }
+    }
     const LSEP = String.fromCharCode(0x2028), PSEP = String.fromCharCode(0x2029);
     const json = JSON.stringify(boot).split('<').join('\\u003c').split(LSEP).join('\\u2028').split(PSEP).join('\\u2029');
     const html = read('studio.html').replace('<head>', () => `<head><script>window.CAI_BOOT=${json};</script>`);
@@ -1540,6 +1691,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   app.use((req, res) => res.status(404).type('html').send(NOT_FOUND));
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
+    if (err.code === 'busy') { res.set('Retry-After', '10'); err = err instanceof HttpError ? err : busy(); } // eslint-disable-line no-ex-assign
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, message: err.message });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad_request', message: 'Body is not valid JSON.' });
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'too_big', message: 'That request is too large.' });

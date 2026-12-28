@@ -6,7 +6,7 @@
 // A list also remembers who qualified but didn't fit ("waiting"): after three weeks of that they go first.
 //
 // contactlists  {groupId}:w{n}  { groupId, week, at, list: [{ sisLoginId, userId, reasons, order, added, removed, snoozeUntil }], waiting: [{ sisLoginId, userId }] }
-// contacts      id              { sisLoginId, userId, groupId, taId, week, contactedAt, how, repliedAt, outcome, note, originalNote }
+// contacts      id              { sisLoginId, userId, groupId, taId, week, contactedAt, how, repliedAt, outcome, note, originalNote, withdrawn: { by, at } }
 // Both keep updatedBy, updatedAt and changes: [{ field, from, by, at }], written by change() below.
 
 import { settingsOf } from './settings.js';
@@ -17,7 +17,7 @@ const S = settingsOf, DAY = 86400_000, MOVES = ['judge', 'design', 'say', 'stret
 export const HOW = ['Canvas message', 'Email', 'In person', 'Office hours'];
 export const OUTCOMES = ['No reply yet', 'Back on track', 'Has a plan', 'Coming to office hours', 'Passed to the instructor', 'No help needed'];
 export const REMOVE_REASONS = ['Already in touch', 'Not needed', 'Wrong information', 'Instructor is handling it'];
-export const QUIET_DAYS = 10, WAIT_WEEKS = 3, RECENT_DAYS = 14;
+export const QUIET_DAYS = 10, WAIT_WEEKS = 3, RECENT_DAYS = 14, FRESH_MS = DAY;
 /** The order that ranks the list. */
 export const RULES = ['noaccount', 'twoweeks', 'quiet', 'drop', 'canvas', 'asked'];
 
@@ -115,7 +115,7 @@ export function register(api, ctx) {
       const [done, pulse, canvas] = await Promise.all([practice(cls), store.find('pulse', { classId: cid }), ctx.missingWork ? ctx.missingWork(cid) : null]);
       const asked = new Map(); for (const p of pulse) if (p.help === true && p.week >= w - 1) asked.set(p.userId, Math.max(p.week, asked.get(p.userId) || 0));
       const missing = new Map(); for (const r of canvas?.rows || []) for (const k of [r.userId, r.sisLoginId]) if (k) (missing.get(k) || missing.set(k, []).get(k)).push(String(r.title || `Week ${r.week}`));
-      const said = byLogin(d.contacts), snooze = new Map();
+      const said = byLogin(d.contacts.filter((c) => !c.withdrawn)), snooze = new Map();
       for (const l of d.lists) for (const r of l.list) if (r.snoozeUntil > (snooze.get(r.sisLoginId) || '')) snooze.set(r.sisLoginId, r.snoozeUntil);
       const day = today();
       const all = d.people.filter((p) => !p.user?.disabled).map((p) => {
@@ -136,7 +136,8 @@ export function register(api, ctx) {
 
   // ---------- who may change what ----------
   /** The note and how the contact was made are the author's words. Only they or faculty may change or delete them. */
-  const authorOnly = (c, user, message) => { if (c.taId !== user.id && user.role !== 'faculty') throw new HttpError(403, 'forbidden', message); };
+  const theirs = (c, user) => c.taId === user.id || user.role === 'faculty';
+  const authorOnly = (c, user, message) => { if (!theirs(c, user)) throw new HttpError(403, 'forbidden', message); };
   /** The one way to change a saved contact or list row: keeps who, when and what was there before. */
   function change(rec, user, values) {
     const at = nowIso();
@@ -147,15 +148,16 @@ export function register(api, ctx) {
       rec[field] = to ?? null; rec.updatedBy = user.id; rec.updatedAt = at;
     }
   }
-  const editsOf = (rec, d, not) => (rec.changes || []).filter((x) => x.by !== not).map((x) => ({ field: x.field, from: x.from, at: x.at, by: d.accounts.get(x.by)?.name || 'Former staff' }));
+  const editsOf = (rec, d, not) => (rec.changes || []).filter((x) => x.by !== not && x.field !== 'withdrawn').map((x) => ({ field: x.field, from: x.from, at: x.at, by: d.accounts.get(x.by)?.name || 'Former staff' }));
 
-  const pub = (c, d, me) => ({ id: c.id, week: c.week, at: c.contactedAt, how: c.how, by: d.accounts.get(c.taId)?.name || 'Former staff', repliedAt: c.repliedAt || null, outcome: c.outcome || null, note: c.note || '', originalNote: c.originalNote ?? null, edits: editsOf(c, d, c.taId), mine: c.taId === me });
+  const pub = (c, d, me) => ({ id: c.id, week: c.week, at: c.contactedAt, how: c.how, by: d.accounts.get(c.taId)?.name || 'Former staff', repliedAt: c.repliedAt || null, outcome: c.outcome || null, note: c.note || '', originalNote: c.originalNote ?? null, edits: editsOf(c, d, c.taId), mine: c.taId === me,
+    ...(c.withdrawn ? { withdrawn: { by: d.accounts.get(c.withdrawn.by)?.name || 'Former staff', at: c.withdrawn.at } } : {}) });
   const domain = String(env.STUDENT_EMAIL_DOMAIN || 'usf.edu').trim().toLowerCase().replace(/^@/, '');
   /** This week in one group, in counts. */
   function countsOf(d, g, w) {
     const mine = d.people.filter((p) => p.groupId === g.id), here = new Set(mine.map((p) => p.sisLoginId));
     const rows = (d.lists.find((l) => l.id === `${g.id}:w${w}`)?.list || []).filter((r) => here.has(r.sisLoginId) && !r.removed);
-    const talks = d.contacts.filter((c) => c.week === w && here.has(c.sisLoginId));
+    const talks = d.contacts.filter((c) => c.week === w && !c.withdrawn && here.has(c.sisLoginId));
     return { students: mine.length, listed: rows.length, contacted: new Set(talks.map((c) => c.sisLoginId)).size, replied: new Set(talks.filter((c) => c.repliedAt).map((c) => c.sisLoginId)).size };
   }
 
@@ -168,14 +170,15 @@ export function register(api, ctx) {
     const pick = { ...st, how: HOW, outcomes: OUTCOMES, removeReasons: REMOVE_REASONS, size: S(req.cls).contactSize, groups: groups.map((g) => ({ id: g.id, name: g.name, ta: d.accounts.get(g.ownerTaId)?.name || null })) };
     const g = asksFor(req) ? groups.find((x) => x.id === asksFor(req)) : groups[0];
     if (!g) { if (asksFor(req)) throw new HttpError(404, 'not_found', 'No such group.'); return res.json({ ...pick, group: null, list: [], others: [] }); }
-    const mine = new Map(d.people.filter((p) => p.groupId === g.id).map((p) => [p.sisLoginId, p])), said = byLogin(d.contacts), day = today();
+    const mine = new Map(d.people.filter((p) => p.groupId === g.id).map((p) => [p.sisLoginId, p])), said = byLogin(d.contacts), talks = (r) => said.get(r.sisLoginId) || [], day = today();
     const doc = d.lists.find((l) => l.id === `${g.id}:w${st.week}`), rows = (doc?.list || []).filter((r) => mine.has(r.sisLoginId)); // someone who moved away is their new TA's
     res.json({
       ...pick, group: g.id, at: doc?.at || null, counts: countsOf(d, g, st.week),
       list: rows.map((r) => {
         const p = mine.get(r.sisLoginId);
         return { login: r.sisLoginId, userId: p.userId, name: p.name, section: p.section, email: p.email || (r.sisLoginId.includes('@') ? r.sisLoginId : `${r.sisLoginId}@${domain}`), code: r.reasons[0]?.code || null, reasons: r.reasons.map((x) => x.text), added: r.added ? d.accounts.get(r.added)?.name || 'Staff' : null,
-          removed: r.removed || null, snoozeUntil: r.snoozeUntil > day ? r.snoozeUntil : null, edits: editsOf(r, d), contacts: (said.get(r.sisLoginId) || []).slice(0, 5).map((c) => pub(c, d, req.user.id)) };
+          removed: r.removed || null, snoozeUntil: r.snoozeUntil > day ? r.snoozeUntil : null, edits: editsOf(r, d), contacts: talks(r).filter((c) => !c.withdrawn).slice(0, 5).map((c) => pub(c, d, req.user.id)),
+          withdrawn: talks(r).filter((c) => c.withdrawn && theirs(c, req.user)).slice(0, 5).map((c) => pub(c, d, req.user.id)) };
       }),
       others: [...mine.values()].filter((p) => !rows.some((r) => r.sisLoginId === p.sisLoginId)).map((p) => ({ login: p.sisLoginId, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
     });
@@ -188,7 +191,8 @@ export function register(api, ctx) {
   const byBody = { missing, student: async (req) => (req.person = await personOf(req.user.classId, str(req.body?.login, 100).toLowerCase())) };
   const byContact = { missing, student: async (req) => {
     const c = await store.get('contacts', str(req.params.id, 40));
-    return (req.person = c && c.classId === req.user.classId ? await personOf(c.classId, c.sisLoginId) : null);
+    req.contact = c;
+    return (req.person = c && c.classId === req.user.classId && !(c.withdrawn && !theirs(c, req.user)) ? await personOf(c.classId, c.sisLoginId) : null);
   } };
   const need = (cls) => { const st = ready(cls); if (!st.on || !st.open) throw new HttpError(409, 'lists_off', st.on ? `Contact lists start in week ${st.firstWeek}.` : 'Contact lists need TA groups. Your instructor turns them on in Class settings.'); return st.week; };
   const noteOf = (v) => str(v, 280);
@@ -198,21 +202,25 @@ export function register(api, ctx) {
     if (!HOW.includes(how)) throw bad('Choose how you contacted them.');
     const id = await locked(req.user.classId, async () => {
       // A second click, or a retry after a dropped connection, is the same contact.
-      const same = (await store.find('contacts', { classId: req.user.classId })).find((c) => c.sisLoginId === login && c.taId === req.user.id && c.how === how && clock() - Date.parse(c.contactedAt) < 10 * 60_000);
+      const same = (await store.find('contacts', { classId: req.user.classId })).find((c) => !c.withdrawn && c.sisLoginId === login && c.taId === req.user.id && c.how === how && clock() - Date.parse(c.contactedAt) < 10 * 60_000);
       if (same) return same.id;
       const c = { id: newId('con'), classId: req.user.classId, userId, sisLoginId: login, groupId, taId: req.user.id, week: w, contactedAt: nowIso(), how, repliedAt: null, outcome: null, note: noteOf(req.body?.note) };
       await store.put('contacts', c.id, c); return c.id;
     });
     res.status(201).json({ ok: true, id });
   });
-  staffRoute('post', '/class/contacts/:id/update', { action: 'update contact', ...byContact }, async (req, res) => {
+  // The author never changes, so asking before the lock is enough. The handlers ask again inside it.
+  const NOT_YOURS = 'Only the person who wrote this can change it. Record your own contact to add a note.', NO_UNDO = 'Only the person who recorded this can undo it.';
+  const rule = (message, asks = () => true) => (req) => (!asks(req.body || {}) || theirs(req.contact, req.user) ? null : new HttpError(403, 'forbidden', message));
+  staffRoute('post', '/class/contacts/:id/update', { action: 'update contact', ...byContact, check: rule(NOT_YOURS, (b) => b.note !== undefined || b.how !== undefined) }, async (req, res) => {
     const b = req.body || {};
     if (b.outcome !== undefined && b.outcome !== '' && !OUTCOMES.includes(b.outcome)) throw bad('Choose an outcome from the list.');
     if (b.how !== undefined && !HOW.includes(b.how)) throw bad('Choose how you contacted them.');
     await locked(req.user.classId, async () => {
       const c = await store.get('contacts', req.params.id); if (!c) throw new HttpError(404, 'not_found', missing);
       const words = b.note !== undefined || b.how !== undefined, values = {};
-      if (words) authorOnly(c, req.user, 'Only the person who wrote this can change it. Record your own contact to add a note.');
+      if (words) authorOnly(c, req.user, NOT_YOURS);
+      if (c.withdrawn) throw new HttpError(409, 'withdrawn', 'This contact was withdrawn. Record a new one.');
       if (typeof b.replied === 'boolean') values.repliedAt = b.replied ? c.repliedAt || nowIso() : null;
       if (b.outcome !== undefined) values.outcome = b.outcome || null;
       if (b.how !== undefined) values.how = b.how;
@@ -225,11 +233,16 @@ export function register(api, ctx) {
     });
     res.json({ ok: true });
   });
-  staffRoute('post', '/class/contacts/:id/undo', { action: 'undo contact', ...byContact }, async (req, res) => {
+  staffRoute('post', '/class/contacts/:id/undo', { action: 'undo contact', ...byContact, check: rule(NO_UNDO) }, async (req, res) => {
     await locked(req.user.classId, async () => {
       const c = await store.get('contacts', req.params.id); if (!c) return;
-      authorOnly(c, req.user, 'Only the person who recorded this can undo it.');
-      await store.del('contacts', c.id);
+      authorOnly(c, req.user, NO_UNDO);
+      if (c.withdrawn) return;
+      // A slip just made, that nobody else has touched, can go. Anything else is a record: it is kept, marked withdrawn.
+      const slip = c.taId === req.user.id && clock() - Date.parse(c.contactedAt) < FRESH_MS && !(c.changes || []).some((x) => x.by !== c.taId);
+      if (slip) return void await store.del('contacts', c.id);
+      change(c, req.user, { withdrawn: { by: req.user.id, at: nowIso() } });
+      await store.put('contacts', c.id, c);
     });
     res.json({ ok: true });
   });

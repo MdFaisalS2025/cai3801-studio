@@ -790,7 +790,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   // Staff send a short announcement to the class or one section; it lands in each student's bell.
   const announceLimit = rateLimiter({ max: 10, windowMs: 60 * 60_000 });
-  staffRoute('post', '/class/announce', { action: 'announce' }, async (req, res) => {
+  const otherSection = (req) => (req.scope.sections && req.body?.section && !req.scope.sections.includes(String(req.body.section)) && req.scope.basis === 'sections' ? bad('Pick one of your sections.') : null);
+  staffRoute('post', '/class/announce', { action: 'announce', deny: otherSection }, async (req, res) => {
     const text = str(req.body?.text, 280); if (text.length < 5) throw bad('Write a little more.');
     const section = req.body?.section ? String(req.body.section) : null;
     const mine = taSections(req.user), byGroup = req.scope.basis === 'groups';
@@ -982,15 +983,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     dropSnap(s.classId);
     res.json({ ok: true });
   });
-  staffRoute('post', '/students/:uid/section', { action: 'change section', own: true, deny: groupsRule('Your instructor changes sections in this class.') }, async (req, res) => {
+  staffRoute('post', '/students/:uid/section', { action: 'change section', own: true, deny: groupsRule('Your instructor changes sections in this class.'), check: (req) => (req.user.role === 'faculty' ? null
+    : req.student.role !== 'student' ? new HttpError(403, 'forbidden', 'Only faculty assign TAs.')
+    : inMySections(req.user, String(req.body.section)) ? null : new HttpError(403, 'forbidden', 'Only faculty can move students outside your sections.')) }, async (req, res) => {
     const s = req.student, c = req.cls;
     const secs = c.sections && c.sections.length ? c.sections : ['001'];
     if (s.role === 'student') {
       if (!secs.includes(String(req.body.section))) throw bad('Unknown section.');
-      if (!inMySections(req.user, String(req.body.section))) throw new HttpError(403, 'forbidden', 'Only faculty can move students outside your sections.');
       Object.assign(s, await editUser(s.id, (v) => { if (v.section !== String(req.body.section)) delete v.dgroup; v.section = String(req.body.section); }));
     } else {
-      if (req.user.role !== 'faculty') throw new HttpError(403, 'forbidden', 'Only faculty assign TAs.');
       const all = req.body.all === true;
       const next = all ? [] : (Array.isArray(req.body.sections) ? req.body.sections : []).map(String).filter((x) => secs.includes(x));
       const was = JSON.stringify([taAll(s), s.sections || []]);
@@ -1156,6 +1157,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ sub: { ...s, rubric: rubricFor(s) } });
   });
   // Once work is sent to faculty or released, only faculty can change it. Flags never clear.
+  const mayGrade = async (req) => { const s = await store.get('subs', req.params.id); try { taMayGrade(req, s); return null; } catch (e) { return e; } }; // so the log says refused
   const taMayGrade = (req, s) => {
     if (req.user.role === 'faculty') return;
     if (s.status === 'faculty') throw new HttpError(409, 'with_faculty', 'This work is waiting for the instructor. Only they can change it now.');
@@ -1164,7 +1166,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // The model can take a minute, so it is asked before the submission is locked. If the work changed meanwhile, the
   // answer is about the older version and is not saved.
   const AI_WAIT_MS = Number(env.AI_TIMEOUT_MS) || 60_000;
-  staffRoute('post', '/subs/:id/ai', { action: 'AI first pass', ...subOf }, async (req, res) => {
+  staffRoute('post', '/subs/:id/ai', { action: 'AI first pass', ...subOf, check: mayGrade }, async (req, res) => {
     await refuseInCanvasMode(req.user);
     const opened = await subInClass(req);
     if (!firstPassOpen(await classOf(req.user))) throw new HttpError(403, 'ai_grading_off', 'This class does not use AI on student work.');
@@ -1197,7 +1199,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     dropSnap(opened.classId);
     res.json(out);
   });
-  staffRoute('post', '/subs/:id/review', { action: 'grade', ...subOf }, onSub(async (req, s) => {
+  staffRoute('post', '/subs/:id/review', { action: 'grade', ...subOf, check: mayGrade }, onSub(async (req, s) => {
     taMayGrade(req, s); fresh(req, s);
     const rubric = rubricFor(s);
     const scores = {};

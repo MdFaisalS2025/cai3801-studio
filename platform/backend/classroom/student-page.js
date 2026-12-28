@@ -2,16 +2,27 @@
 // examples and samples. studio.html is built for the open demo too, and the demo marks answers in the page, so it holds
 // all of them. In these classes a student's page asks the server instead (answers.js), which sends each part when it is due.
 import { BY_ID, WEEK_MOVES } from './core-files.js';
+import { M } from './moments-core.js';
 
 const js = (x) => JSON.stringify(x).split('<').join('\\u003c').split(String.fromCharCode(0x2028)).join('\\u2028').split(String.fromCharCode(0x2029)).join('\\u2029');
-const each = (fn) => Object.fromEntries(Object.keys(WEEK_MOVES).map((w) => [w, fn(WEEK_MOVES[w] || {})]));
+const each = (fn) => Object.fromEntries(Object.keys(WEEK_MOVES).map((w) => [w, fn(WEEK_MOVES[w] || {}, +w)]));
+/* Class activities. Votes, planted errors and the contest have answers staff release later, so the page gets those only
+   from moments.js. The other kinds are ungraded and run in the page (a scripted talk, a bot, a bargaining game), so their
+   script has to be there. Nothing from them counts for credit or progress. */
+const RUNS_IN_PAGE = ['call', 'teach', 'bot', 'tournament', 'portfolio'];
+function activity(week, moves) {
+  const { type, title, minutes, steps, online, data } = M.resolveMoment(week, moves);
+  return { type, title, minutes, steps, online, data: RUNS_IN_PAGE.includes(type) ? data : {} };
+}
+const openParts = ({ story, boss, ...moves }, week) => ({
+  story: story ? { act: story.act, title: story.title, text: story.text } : null,
+  boss: boss ? { title: boss.title, prompt: boss.prompt, checks: boss.checks, client: boss.client } : null, // the client meeting runs in the page
+  moment: activity(week, moves),
+});
 // Only what is named here goes out, so a new field in a week file stays on the server until someone adds it.
 const PARTS = [
   ['const LSETS=', '\nconst MISSIONS=', () => each(() => [])],
-  ['const MOVES=', '\nconst WEEK_MOVES=', () => each(({ story, boss }) => ({
-    story: story ? { act: story.act, title: story.title, text: story.text } : null,
-    boss: boss ? { title: boss.title, client: boss.client } : null, // the client meeting runs in the page
-  }))],
+  ['const MOVES=', '\nconst WEEK_MOVES=', () => each(openParts)],
   ['const PRACTICE=', '\n', () => ({})],
 ];
 

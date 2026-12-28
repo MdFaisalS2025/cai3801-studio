@@ -9,9 +9,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boot } from './helpers.mjs';
 import { MARK } from '../classroom/core-files.js';
+import { written } from './answers-kit.mjs';
 import { LEGACY, NEW_CLASS } from '../classroom/settings.js';
 import { studentPage, studentCompanion } from '../classroom/student-page.js';
 
+const STUDIO = createRequire(import.meta.url)('../../../tests/studio-page.js');
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), site = path.join(root, 'site');
 const { WEEKS } = createRequire(import.meta.url)(path.join(root, 'content', 'index.js'));
 
@@ -29,6 +31,7 @@ const secrets = WEEKS.flatMap(({ week, items, moves: m }) => {
     add(it.id + ' question', it.q); // the questions come from the server too
   }
   add('design example', m.design.example); add('say example', m.say.example); add('boss example', m.boss?.example); add('stretch sample', m.stretch.sample); add('matched', m.matched); add('hints', m.hints);
+  if (['vote', 'flaws', 'contest'].includes(m.moment.type)) add('activity', { ...m.moment.data, title: '' });
   return out;
 });
 // The readings teach these three ideas in the same words. That is the lesson, not the key of a question.
@@ -60,9 +63,10 @@ test('a student\'s page and every file it can load hold no key, hint, example, s
   assert.deepEqual(found(page.text).map((s) => `${s.week} ${s.where}`), []);
   const L = constant(page.text, 'LSETS'), M = constant(page.text, 'MOVES');
   for (let w = 1; w <= 14; w += 1) {
-    assert.deepEqual(L[w], []); assert.deepEqual(Object.keys(M[w]).sort(), ['boss', 'story']);
+    assert.deepEqual(L[w], []); assert.deepEqual(Object.keys(M[w]).sort(), ['boss', 'moment', 'story']);
     const m = WEEKS.find((x) => x.week === w).moves; assert.deepEqual(M[w].story, m.story);
-    assert.deepEqual(M[w].boss, m.boss ? { title: m.boss.title, client: m.boss.client } : null);
+    assert.deepEqual(M[w].boss, m.boss ? { title: m.boss.title, prompt: m.boss.prompt, checks: m.boss.checks, client: m.boss.client } : null);
+    assert.equal(M[w].moment.title, m.moment.title); assert.equal(Object.keys(M[w].moment.data).length > 0, [1, 6, 10, 12, 13].includes(w), `week ${w} activity`);
   }
   assert.deepEqual(constant(page.text, 'PRACTICE'), {});
   const linked = [...page.text.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g)].map((m) => '/' + m[1].replace(/^\//, '')).filter((x) => !/^\/(https?:|data:|\/)/.test(x));
@@ -92,6 +96,31 @@ test('reading checks that repeat a marked question are taken out of the students
   assert.deepEqual(checks((await stu('GET', '/companion.html')).text), mine);
   assert.ok(mine.length >= 20 && mine.length < all.length && mine.every((x) => all.includes(x)), `${mine.length} of ${all.length}`);
   assert.ok(!mine.some((x) => /exactly twice SUM|low-temperature model|Z-pattern/.test(x)));
+});
+
+test('the page works without them: a student opens every week, its moves, activities and progress, and answers', async () => {
+  const cls = await K.db.get('classes', K.cid), day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  await K.db.put('classes', K.cid, { ...cls, termStart: day(100), breakStart: '' }); // week 14, everything open
+  const sent = (await stu('GET', '/')).text, boot = JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(sent)[1]); assert.equal(boot.class.now, 14);
+  const failed = [], api = async (m, p, b) => { const r = await stu(m, '/api/c' + p, b); if (r.s < 400) return r.d; failed.push(`${m} ${p} ${r.s}`); };
+  const p = STUDIO.open({ boot, api, html: sent.slice(sent.indexOf('<body>') + 6) });
+  const settle = async () => { for (let i = 0; i < 4; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await p.settle(); } };
+  const see = async (js, want) => { p.run(js); await settle(); assert.match(p.text(), want, js); assert.doesNotMatch(p.text(), /undefined|NaN|\[object/, js); };
+  await settle(); assert.ok(p.text().length > 100);
+  for (let w = 1; w <= 14; w += 1) {
+    await see(`ST.week=${w};go("week")`, /four moves/);
+    for (const m of ['judge', 'design', 'say', 'stretch']) await see(`MVS.openMove(${w},"${m}")`, /Move \d of 4/);
+    await see(`ST.mweek=${w};go("moments")`, /Week/);
+  }
+  await see('ST.mweek=null;go("moments")', /Class activities/); await see('go("progress")', /./); await see('go("home")', /./);
+  // Week 9's boss brief: the client meeting in the page, then the prompt, the saved brief and the example from the server.
+  const boss = WEEKS[8].moves.boss, example = strings(boss.example).join(' ').slice(0, 40);
+  p.run('MVS.openMove(9,"say")'); await settle(); assert.ok(p.text().includes(boss.client.opening.slice(0, 40)));
+  p.run('DRAFT.get("w09-say-meet").over=true;MVS.openMove(9,"say")'); await settle();
+  assert.ok(p.text().includes(boss.prompt.slice(0, 40)) && !p.text().includes(example));
+  p.type('#mvt-text', written.say.text); p.click('.mvform button.btn'); await settle();
+  assert.equal((await K.db.get('answers', `${stu.id}:w09-say:only:1`)).response.text, written.say.text); assert.ok(p.text().includes(example));
+  assert.deepEqual(failed, []);
 });
 
 test('a page laid out differently is refused, not sent with its keys', () => {

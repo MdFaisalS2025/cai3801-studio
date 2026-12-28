@@ -98,7 +98,7 @@ export function calibration(subs) {
   for (const s of subs) {
     if (!s.ai || !s.ta) continue;
     // the three weekly skills are the same criteria every week, so their agreement is pooled
-    const sig = rubricRef(s).replace(/^skills-(v2-)?\d+$/, 'skills');
+    const sig = rubricRef(s).replace(/^skills-(v2-)?\d+$/, 'skills').replace(/^skills-v4-\d+$/, 'skills-v4');
     const R = RUBRICS[sig];
     if (!groups.has(sig)) groups.set(sig, { rubricRef: sig, weeks: new Set(), n: 0, pairs: {} });
     const g = groups.get(sig); g.weeks.add(s.week); g.n += 1;

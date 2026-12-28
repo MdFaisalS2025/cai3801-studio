@@ -36,8 +36,9 @@ const PW = 'pw-' + Math.random().toString(36).slice(2, 12) + '-long';
 // Term start 11 weeks and 2 days ago, so this is week 12 (the Discount Desk lab week).
 const termStart = new Date(Date.now() - (11 * 7 + 2) * 86400000).toISOString().slice(0, 10);
 let server, base;
+const llm = { id: 'fake', answer: null, async complete() { return { json: this.answer, text: '{}' }; } };
 async function start() {
-  const app = createClassroomApp({ store, llm: null, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
+  const app = createClassroomApp({ store, llm, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}`;
 }
@@ -221,9 +222,10 @@ test('a section transfer after submitting: the work follows the student to the n
 test('TA review, faculty signoff, and the student sees the feedback and a note in the bell', async () => {
   const rid = encodeURIComponent(`${P.riley}:w12-lab`);
   let sub = (await ta2.get('/api/c/subs/' + rid)).data.sub;
-  // Drew ran an AI first pass with his own key; it was unsure, so the review goes to the professor
+  // Drew asked the course AI for a first pass; it was unsure, so the review goes to the professor
   const crit = sub.rubric.map((c) => ({ id: c.id, score: 3, evidence: 'pilot the caps', confidence: 0.4 }));
-  const ai = await ta2.post(`/api/c/subs/${rid}/ai`, { json: { criteria: crit, flag: '' }, rev: sub.rev });
+  llm.answer = { criteria: crit, flag: '' };
+  const ai = await ta2.post(`/api/c/subs/${rid}/ai`, { rev: sub.rev });
   assert.equal(ai.status, 200);
   sub = ai.data.sub;
   const scores = Object.fromEntries(sub.rubric.map((c) => [c.id, Math.min(c.max, 6)]));

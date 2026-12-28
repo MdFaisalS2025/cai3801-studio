@@ -1,5 +1,6 @@
-# Builds the site from a clean checkout, runs every test, then builds the classroom container and
-# rehearses Week 12 against it (join, save, submit the lab case, review, release, Canvas export).
+# Two jobs at the same time. "test" builds the site from a clean checkout, lints and runs every test.
+# "container" builds the classroom container and rehearses Week 12 against it (join, save, submit the
+# lab case, review, release, Canvas export).
 name: CI
 on:
   push:
@@ -7,6 +8,10 @@ on:
   pull_request:
 permissions:
   contents: read
+# A new push to a pull request stops the run it replaces. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -20,21 +25,34 @@ jobs:
           cache-dependency-path: platform/backend/package-lock.json
       - name: Build the site (site/ is not in git)
         run: node build-site.js
-      # studio.html and waypoint.html are committed build output. If a source changed and the page was
+      # These pages and the two core files are committed build output. If a source changed and the page was
       # not rebuilt, the build changes them here and this step fails: run node build-site.js and commit.
-      - name: Committed pages match their sources
-        run: git diff --exit-code --ignore-cr-at-eol --stat -- studio.html waypoint.html
+      - name: Committed build output matches their sources
+        run: git diff --exit-code --ignore-cr-at-eol --stat -- studio.html waypoint.html discount-desk.html companion.html core/week-skills.js core/item-index.js
+      - name: Lint (undefined and unused names only)
+        run: npx --yes eslint@9
       - name: Site and grader tests
         run: node --test tests/*.test.js
       - name: Server packages
         working-directory: platform/backend
         run: npm ci
+      - name: Known vulnerabilities (high or critical)
+        working-directory: platform/backend
+        run: npm audit --audit-level=high
       - name: Server tests
         working-directory: platform/backend
         run: npm test
       - name: Redeploy and restore rehearsal (SQLite, fictional data)
         working-directory: platform/backend
         run: node scripts/restore-rehearsal.mjs
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
       - name: Build the classroom container
         run: docker build -t cai3801-classroom .
       - name: Start it (throwaway, in-memory)

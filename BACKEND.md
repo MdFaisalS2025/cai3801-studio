@@ -10,7 +10,7 @@ choose next. For deploying, see `LAUNCH.md`.
 | Server | Node.js 24 and Express 5 (`platform/backend/classroom/`) | Serves the Studio and the API under `/api/c`: sign-in, roles, saved progress, submissions, grading, discussion, exports. |
 | Database | SQLite on one machine (Node's built-in `node:sqlite`); Turso (hosted libSQL) for Cloud Run; Firestore optional; in-memory for tests | One `docs` table holding JSON records, indexed by type, class, user and write order (`store.js`). |
 | Accounts | Email and password (scrypt), cookie sessions, a class code to join, one-time TA invites and reset links | No USF sign-in or Canvas link yet. Grades go to Canvas as a CSV import. |
-| AI | Off on the server by default. Each person uses their own key from their browser. | The server can also run one shared provider (`LLM_PROVIDER`) or local Ollama. |
+| AI | Optional. The class setting `aiSource` decides: `student` (each person may use their own key, from their browser), `usf` (the course's model on this server, `LLM_PROVIDER`) or `off`. | `POST /ai` refuses unless the class uses `usf`. The page may only call AI companies when the class uses `student` (`ai-source.js`). |
 | Lab scoring | `core/case-core.js`, the same file the lab page and the bulk grader use | The server now recomputes every automatic lab check from the submitted case. |
 | Hosting | Docker image; Cloud Run or Render (`LAUNCH.md`) | `platform/backend/api` and `mcp` are a separate prototype, not what students use. |
 | Checks | GitHub Actions (`.github/workflows/ci.yml`) | Builds the site, runs all tests, builds the container and runs the Week 12 rehearsal against it. |
@@ -41,7 +41,8 @@ choose next. For deploying, see `LAUNCH.md`.
 
 **Staff access**
 - A TA with assigned sections sees and acts on those sections only (queue, student progress, reset
-  links, section changes, CSV), matching the discussion pages. A TA with no sections covers the class.
+  links, section changes, CSV), matching the discussion pages. A TA has either All sections or the ones faculty
+  ticked. None ticked means no students. TAs made before this setting existed keep the whole class.
 - The staff page cache holds only what is the same for every staff member; each person's problem
   reports are added after, so a cache hit can't show one person another's reports.
 
@@ -100,9 +101,9 @@ Tested in `platform/backend/test/resilience.test.js` (fictional people, throwawa
   your password, cancels the rest and signs out every other device.
 - Turning an account off cancels links made for it and links that person made, so a TA who leaves
   can't use reset links made earlier. Changing a TA's sections cancels the reset links they made.
-- Known gap: the token is part of the URL path, so a host that logs request paths (Cloud Run does)
-  keeps it in its request log until the link expires. Moving it to the URL fragment would need a change
-  to the sign-in page. There is also no button yet to cancel an open TA invite; it expires in 7 days.
+- The token comes after `#` in the link, which browsers never send, so it stays out of request logs.
+  Links in the older path form still open.
+- Faculty can see open TA invites on Roster & invitations and cancel one before it expires.
 
 **Racing requests**
 - Two saves of the same progress from the same revision: one is kept, the other tab is told and is
@@ -114,8 +115,13 @@ Tested in `platform/backend/test/resilience.test.js` (fictional people, throwawa
   "last seen" can't put back an account faculty just turned off.
 
 **Personal data**
-- A student who says no to saving prompts has none kept in any app's saved progress, the prompt log,
-  the staff pages or the class data export. Saying no removes the ones kept before.
+- What a student types to an AI, and its answers, stay in their browser and are cleared at sign-out.
+  `core/ai-text.js` lists where that text sits in saved progress. The page leaves it out of each save and
+  the server drops it again on every save, read and export, for every class. `scripts/clear-ai-text.mjs`
+  counts what older records still hold; with `--apply` it clears it (back up and stop the server first).
+- Classes with server marking never collect named prompts. In older classes a student who says no has
+  none kept in the prompt log, the staff pages or the class data export, and saying no removes the ones
+  kept before.
 - "Download my data" holds the student's own account, progress, activity, prompts, submissions and
   every version, discussion posts (podmates' tags keep only their name), bell notes and answer checks.
 - **Deleting an account** (faculty, Roster and access, type the email to confirm) removes the person
@@ -166,7 +172,7 @@ moved into the database (a revision check in the write itself) and shared rate l
 | Which database for campus-wide use? | **PostgreSQL** (Cloud SQL if USF runs it; Supabase if approved). Keep Express; add tables with constraints for accounts, enrollments, links, submissions and grade revisions. Drafts and notes can stay JSON. Firestore wouldn't fix anything that matters here. |
 | How should AI work in a real class? | One course-managed, server-side provider for the tutor and the TA first pass, with per-activity rules and budgets on the server. Keep "bring your own key" for development. Browser keys can be read by scripts on the page, and the server can't limit calls that go straight from a browser to a provider. |
 | Sign-in and Canvas? | USF sign-in (SSO) or Canvas LTI 1.3 when IT supports it: no passwords to reset, real rosters, grade passback. Until then, check the SIS Login ID column against a real Canvas import preview; it is taken from the part of the email before @. |
-| TA permissions | Confirm the rule above (sections limit a TA; no sections means the whole class) with Dr. Uddin. |
+| TA permissions | Built: faculty tick a TA's sections or All sections. No sections ticked means the TA sees no students. |
 
 ## Still open
 
@@ -176,13 +182,14 @@ moved into the database (a revision check in the write itself) and shared rate l
 - Secrets in Secret Manager rather than plain environment variables on Cloud Run.
 - A browser test of Course schedule → Week 12 → reading → lab → My activity (the API path is covered by
   `scripts/rehearse.mjs`).
-- Paging the grading queue once a class has thousands of submissions.
+- The grading queue is sent a page at a time, but the server still reads the class's submissions to build
+  each page. Move the filter into the database if a class reaches many thousands.
 
 ## Running the checks yourself
 
 ```
 node build-site.js
-node --test tests/core.test.js tests/grader.test.js tests/lessons.test.js
+node --test tests/*.test.js
 cd platform/backend && npm test
 ```
 

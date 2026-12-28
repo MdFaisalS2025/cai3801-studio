@@ -85,7 +85,8 @@ function w8Hold(st,h){const y=LABCORE.D[st].m,n=48-h,tr=y.slice(0,n),te=y.slice(
 const w8Best=(st,h)=>{const r=w8Hold(st,h);return r.reduce((b,x,i)=>x[1]<r[b][1]?i:b,0);};
 const W8REC=[["\"Sales will be exactly as forecast, so order exactly that much.\"",1],["\"Order to the central forecast now, and hold a reorder option for the high end of the range.\"",0],["\"The forecast range crosses the target, so we will definitely miss it.\"",1]];
 function w9Camp(v){const base=v.rand?4:7,off=4,on=base+1;return {on,off,add:v.rand?1:4};}
-function w9CapBest(r){let b=null;for(let c=5;c<=80;c+=5)if(LABCORE.adj(r,c/100).ap>0)b=c;return b;}
+/* The same caps as the Week 12 policy, so the two labs agree. */
+const w9CapBest=r=>LABCORE.recCap(r);
 const W9PLAN={cmp:["Similar stores that keep today's rules","The same stores last year","No comparison"],len:["One week","One full quarter","Until it looks good"],meas:["Profit only","Sales only","Profit and units sold, together"],stop:["Stop if units fall more than 15%","Stop when Dana says so","No stop rule"]};
 const W9OK={cmp:0,len:1,meas:2,stop:0};
 const W10SW=[["total","Stop if a total is missing"],["appr","Hold every report until a person approves it"],["fresh","Approval counts only for the exact draft that was read"],["consent","Check consent again just before sending"],["once","Keep a send log, so the same report never goes twice"],["ask","Ask the AI whether the report looks right"]];
@@ -256,10 +257,10 @@ const LABS={
    live:v=>lbBars([["Added profit minus cost",1200-v.c]]),
    check:v=>lbNum(v.o)!==40?"Added orders are the ones that wouldn't have happened anyway.":lbNum(v.p)!==1200?"Added orders × $30.":+v.c>1200?"Now find a cost where the campaign stops losing money.":true,show:()=>({o:"40",p:"1200",c:1200}),
    after:"200 orders sounds like $6,000. Only 40 belong to the email. At $2,000 it lost $800.",note:v=>`The offer added 40 orders and $1,200, and cost $2,000: a loss of $800. It breaks even at $1,200. I tested ${lbUsd(v.c)}.`},
-  {t:"Find the cap",do:C=>`${C.p1.sub} lost ${lbUsd(Math.abs(C.p1.p))} in ${C.st} at about ${lbPct(100*C.p1.d,0)} off. Find the highest cap, in steps of 5, where it makes money.`,init:{c:80},
+  {t:"Find the cap",do:C=>`${C.p1.sub} lost ${lbUsd(Math.abs(C.p1.p))} in ${C.st} at about ${lbPct(100*C.p1.d,0)} off. Find the highest cap the policy uses (10, 20, 30, 40, 45, 60 or 80%) where it makes money.`,init:{c:80},
    ui:()=>lbRange("c","Discount cap",5,80,5,x=>x+"%")+'<div data-lblive></div>'+lbPick("as","What does this what-if assume?",["Discounts stop completely","Every customer still buys at the higher price","Costs go down"]),
    live:(v,C)=>lbBars([["Profit today",C.p1.p],[`Profit with a ${v.c}% cap`,LABCORE.adj(C.p1,v.c/100).ap]]),
-   check:(v,C)=>{const b=w9CapBest(C.p1);return +v.c>b?"Still losing money at this cap.":+v.c<b?"It makes money, but a higher cap would too. Leave reps as much room as you can.":v.as!==1?"The sales volume never moved in this chart. What does that assume?":true;},show:(v,C)=>({c:w9CapBest(C.p1),as:1}),
+   check:(v,C)=>{const b=w9CapBest(C.p1);if(!LABCORE.TABLE_CAPS.includes(+v.c))return "The policy uses only 10, 20, 30, 40, 45, 60 or 80%. Pick one of those.";return +v.c>b?"Still losing money at this cap.":+v.c<b?"It makes money, but a higher cap would too. Leave reps as much room as you can.":v.as!==1?"The sales volume never moved in this chart. What does that assume?":true;},show:(v,C)=>({c:w9CapBest(C.p1),as:1}),
    after:"The number is exact. The assumption behind it isn't. That's what the pilot is for.",note:(v,C)=>`${C.st}, ${C.p1.sub}: the highest cap that makes money is ${v.c}%, worth ${lbUsd(LABCORE.adj(C.p1,v.c/100).ap)} instead of ${lbUsd(C.p1.p)}, if every customer still buys.`},
   {t:"Plan the pilot",do:"Design a test of that assumption that could prove you wrong.",ui:()=>lbRow(lbSelect("cmp","Compare with",W9PLAN.cmp),lbSelect("len","Run it for",W9PLAN.len))+lbRow(lbSelect("meas","Measure",W9PLAN.meas),lbSelect("stop","Stop rule",W9PLAN.stop)),
    check:v=>{for(const k of ["cmp","len","meas","stop"])if(v[k]!==W9OK[k])return {cmp:"Last year had different prices and a different economy. What would move the same way this quarter?",len:"Long enough for normal ups and downs, with an end date.",meas:"Profit can rise while customers leave. What else would show that?",stop:"Decide now, in a number, what would make you stop."}[k];return true;},show:()=>Object.assign({},W9OK),

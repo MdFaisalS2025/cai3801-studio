@@ -33,6 +33,10 @@ whose records these are, and writes a row to `accesslog` before it answers. If t
 Rows hold ids, never names. The same list opened again within 10 minutes adds to a count in `accessrepeats` instead of a new
 row. Opening one student's record always adds a row.
 
+With TA groups on, `caseload.js` makes each TA a weekly contact list from fixed rules, with no AI and no score. The hourly job
+adds a note on Monday and, if nothing is recorded, on Thursday. Contact notes are staff records: in the class export, not in a
+student's own download.
+
 ## Run it locally
 
 From `platform/backend`:

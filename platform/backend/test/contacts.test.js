@@ -8,7 +8,7 @@ import path from 'node:path';
 import { createMemoryDocStore, createSqliteDocStore } from '../classroom/store.js';
 import { createClassroomApp } from '../classroom/app.js';
 import { NEW_CLASS } from '../classroom/settings.js';
-import { reasonsFor, pickList, waitedOf, RULES } from '../classroom/caseload.js';
+import { reasonsFor, pickList, waitedOf, weekFrom, RULES } from '../classroom/caseload.js';
 import { parseCsv } from '../classroom/roster.js';
 
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-con-'));
@@ -52,7 +52,6 @@ async function world({ sizes = [3, 2], claimed = 99, base: store = createMemoryD
       await store.put('tamembers', `${cid}:${login}`, { classId: cid, sisLoginId: login, groupId: gid, active: true, userId, comfort: null });
     }
   }
-  const done = (n, credited = n === 4) => ({ judge: n > 0, design: n > 1, say: n > 2, stretch: n > 3, credited });
   /** steps(login, [n in week 1, n in week 2, ...]) */
   const steps = (login, list) => store.put('progress', st[login].userId, { classId: cid, userId: st[login].userId, items: {}, weeks: Object.fromEntries(list.map((n, i) => [i + 1, done(n)])) });
   for (const s of Object.values(st)) if (s.userId) await steps(s.login, [4, 4, 4, 4, 4]);
@@ -66,6 +65,7 @@ async function world({ sizes = [3, 2], claimed = 99, base: store = createMemoryD
   };
   return { store, calls, app, client, prof, cid, tas, st, steps, cron, list, signIn };
 }
+const done = (n, credited = n === 4) => ({ judge: n > 0, design: n > 1, say: n > 2, stretch: n > 3, credited });
 const logins = (l) => l.list.map((x) => x.login);
 
 // ---------- the rules ----------
@@ -83,6 +83,13 @@ test('each rule fires for the plain fact behind it, and only then', () => {
   assert.deepEqual(codes(S({ lastActive: WEEK6 - 9.9 * DAY })), []); assert.deepEqual(codes(S({ lastActive: WEEK6 - 10 * DAY })), ['quiet']);
   assert.deepEqual(codes(S({ weeks: { 3: full, 4: full, 5: { n: 2, finished: false } } })), ['drop']); assert.deepEqual(codes(S({ weeks: { 3: full, 4: full, 5: { n: 3, finished: false } } })), []);
   assert.deepEqual(codes(S({ missing: ['Lab 2'], asked: 5 })), ['canvas', 'asked']);
+});
+test('late work is finished work: it earns no credit, but nobody is told it was not done', () => {
+  const late = { judge: true, design: true, say: true, stretch: true, credited: false, late: true }; // as credit.js saves it
+  assert.deepEqual(weekFrom(late), { n: 4, finished: true, credited: false });
+  assert.deepEqual(codes(S({ weeks: { 3: full, 4: weekFrom(late), 5: weekFrom(late) } })), []);
+  assert.deepEqual(weekFrom({ judge: true, credited: true }), { n: 1, finished: true, credited: true }, 'credited by the instructor');
+  assert.deepEqual(weekFrom(undefined), { n: 0, finished: false, credited: false });
 });
 test('the words are facts: no score, risk, prediction or label', () => {
   const all = [S({ userId: null }), S({ weeks: { 4: none, 5: none }, lastActive: WEEK6 - 20 * DAY, missing: ['A', 'B', 'C', 'D'], asked: 6 }), S({ weeks: { 3: full, 4: full, 5: none } })].flatMap((s) => reasonsFor(s, { week: 6, now: WEEK6 }));
@@ -217,11 +224,12 @@ test('Monday: one note per TA; Thursday: a note only when nothing is recorded; c
 test('the overview is counts in group order; small groups have no percentage', async () => {
   const w = await world({ sizes: [12, 3] }), [a, b] = w.tas;
   for (const k of [0, 1, 2]) await w.steps('s1x' + k, [4, 4, 4, 0, 0]); await w.steps('s2x0', [4, 4, 4, 0, 0]);
+  await w.store.put('progress', 'usr_s1x3', { classId: w.cid, userId: 'usr_s1x3', items: {}, weeks: { 5: done(4, false) } }); // late: not counted as credited
   await w.list(); const { id } = (await a.c.post('/class/contacts/log', { login: 's1x0', how: 'Email' })).data; await a.c.post(`/class/contacts/${id}/update`, { replied: true }); await b.c.post('/class/contacts/log', { login: 's2x1', how: 'In person' });
   const o = (await w.prof.get('/class/contacts/overview')).data;
   assert.equal(o.lastWeek, 5);
   assert.deepEqual(o.groups, [
-    { id: a.gid, name: 'Group 1', ta: 'Tia 1', students: 12, listed: 3, contacted: 1, replied: 1, credited: 9, creditedPct: 75 },
+    { id: a.gid, name: 'Group 1', ta: 'Tia 1', students: 12, listed: 3, contacted: 1, replied: 1, credited: 8, creditedPct: 67 },
     { id: b.gid, name: 'Group 2', ta: 'Tia 2', students: 3, listed: 1, contacted: 1, replied: 0, credited: 2, creditedPct: null },
   ]);
   assert.deepEqual(logins(await w.list(w.prof, b.gid)), ['s2x0'], 'faculty can open any group');

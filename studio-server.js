@@ -60,7 +60,7 @@ if(SRV)(function(){
   /* Leaving the page sends whatever is unsaved. A reload can still load before that save lands, so the page
      leaves a note (revision numbers only, no student work) and the next load waits for the newer copy. */
   const LEFT="cai-left:"+U.id;const pending={},busy={};
-  function flushAll(){Object.values(pending).forEach(f=>f());const apps=Object.keys(busy).filter(a=>busy[a]);if(!apps.length||staleShown)return;
+  function flushAll(){UX.flush();Object.values(pending).forEach(f=>f());const apps=Object.keys(busy).filter(a=>busy[a]);if(!apps.length||staleShown)return;
     try{sessionStorage.setItem(LEFT,JSON.stringify(Object.fromEntries(apps.map(a=>[a,REV[a]]))));}catch(e){}
     return Promise.all(apps.map(a=>chains[a])).catch(()=>{});}
   (function(){let left=null;try{left=JSON.parse(sessionStorage.getItem(LEFT)||"null");sessionStorage.removeItem(LEFT);}catch(e){}
@@ -164,23 +164,23 @@ if(SRV)(function(){
     // The lite snapshot has no submission list: the queue loads a page at a time from /class/queue.
     if(S.subs){const sel=ST.sel;ST.queue=S.subs.map(subToQ);ST.sel=ST.queue.some(q=>q.id===sel)?sel:null;}else QS.key=null;
     PCLASS=S.prompts.map(p=>{const sc=pscore(p.text,null);return Object.assign({},sc,{id:p.id,tool:p.tool,text:p.text,week:p.week||NOW,student:p.name,ie:!!p.ie,dims:p.dims||sc.dims,score:p.score??sc.score,intent:p.intent||sc.intent});});}
-  async function refreshSnap(quiet){const S=await call("GET","/class/snapshot?view=lite");if(S){applySnapshot(S);if(!quiet)toast("Class data updated");render();}}
+  async function refreshSnap(quiet){const S=await call("GET","/class/snapshot?view=lite");if(S){applySnapshot(S);if(quiet)bgRender();else{toast("Class data updated");render();}}}
   if(ROLE!=="student"&&SRV.snapshot)applySnapshot(SRV.snapshot);
   if(ROLE==="student"){COHORT.length=0;PCLASS=[];
     myComps=function(){return compsFrom(LESSONS.map(l=>Math.round(weekProgress(l.w)*4)),w=>ST.quiz["w"+w]?(ST.quiz["w"+w].ok?1:0.3):0);};
     COHORT.push({comps:myComps()});}
   /* No AI pass yet means nothing to route on; the server decides routing anyway. */
   routeToFaculty=function(s){if(s.flags&&s.flags.length)return "flagged";if(s.noAI)return null;if(s.crit.some(c=>c.conf<0.6))return "low AI confidence";
-    const v=c=>{const i=document.querySelector(`[data-score="${c.id}"]`);return i?parseInt(i.value):c.ai;};if(s.crit.some(c=>Math.abs(v(c)-c.ai)>=2))return "TA and AI differ by 2+";return null;};
+    const v=c=>{const t=(QDRAFT[s.id]||{})[c.id];return t?parseInt(t,10):c.ai;};if(s.crit.some(c=>Math.abs(v(c)-c.ai)>=2))return "TA and AI differ by 2+";return null;};
   qHigh=function(s){return !s.noAI&&!s.flags.length&&qMinConf(s)>=Q_CHECK;};
   qSection=()=>"001";qTA=()=>U.name;
 
   /* grading against the server */
   qApprove=async function(advance,useAI){const sel=ST.queue.find(s=>s.id===ST.sel);const fb=$("#fb").value.trim();
     if(fb.length<10){toast("Add feedback first. Tap a chip to start.");$("#fb").focus();return;}
-    const scores={};if(useAI)sel.crit.forEach(c=>{scores[c.id]=c.ai;});else{let bad=null;document.querySelectorAll("[data-score]").forEach(i=>{const lo=+i.min,hi=+i.max,v=parseInt(i.value,10);i.removeAttribute("aria-invalid");if(!Number.isInteger(v)||v<lo||v>hi){i.setAttribute("aria-invalid","true");bad=bad||i;}scores[i.dataset.score]=v;});if(bad){toast(`Scores must be ${bad.min} to ${bad.max}.`);bad.focus();return;}}
+    const scores=useAI?Object.fromEntries(sel.crit.map(c=>[c.id,c.ai])):readScores();if(!scores)return;
     const r=await post(`/subs/${encodeURIComponent(sel.id)}/review`,{scores,comment:fb,acceptedAI:!!useAI,rev:sel.rev});if(!r){sel._full=false;render();staleQueue();return;}
-    const was=sel.status;Object.assign(sel,subToQ(r.sub));bumpStats(was,sel.status,sel);QS.key=null;toast(sel.status==="faculty"?"Sent to faculty: "+sel.why:"Approved and released to the student");
+    const was=sel.status;delete QDRAFT[sel.id];Object.assign(sel,subToQ(r.sub));bumpStats(was,sel.status,sel);QS.key=null;toast(sel.status==="faculty"?"Sent to faculty: "+sel.why:"Approved and released to the student");
     if(advance){const l=qList();const i=l.findIndex(s=>s.id===sel.id);const next=l.slice(i+1).concat(l.slice(0,i)).find(s=>s.status==="ai_suggested");if(next)ST.sel=next.id;}
     save();render();};
   async function aiPass(btn){const sel=ST.queue.find(s=>s.id===ST.sel);btn.disabled=true;const m=$("#aiMsg");
@@ -206,15 +206,15 @@ if(SRV)(function(){
       :`<section class="card"><p class="soft">Nothing graded yet. Your weekly submissions show up here once you submit them.</p></section>`}
     <section class="card"><h3>Your data</h3><p class="small">Download everything the Studio stores about you: progress, submissions and grades${PROMPTS_ON?", and any saved prompts":""}.</p><a class="btn sm alt" href="/api/c/me/export" download>Download my data</a></section></div>`;};
   // work written but never submitted, so students don't think a saved draft reached the TA
-  function draftsHTML(G){const sent=new Set(G.map(g=>g.key));const d=LESSONS.flatMap(l=>l.acts.filter(a=>(a[1]==="build"||a[1]==="reflect")&&String(ST.reflect[a[0]]||"").trim()&&!sent.has(a[0])&&!ST.done[a[0]]).map(a=>[l.w,a]));
-    return d.length?`<section class="card"><h3>Drafts</h3><p class="small soft">Saved in your account but not submitted. Your TA can't see these yet.</p><ul class="small">${d.map(([w,a])=>`<li><span class="gstate draft">Draft</span> Week ${w}: ${esc(a[2])} <button class="link small" data-go='{"view":"week","week":${w}}'>Open</button></li>`).join("")}</ul></section>`:"";}
+  function draftsHTML(G){const sent=new Set(G.map(g=>g.key));const d=LESSONS.flatMap(l=>l.acts.filter(a=>(a[1]==="build"||a[1]==="reflect")&&String(ST.reflect[a[0]]||"").trim()&&(!sent.has(a[0])&&!ST.done[a[0]]||(ST.rev||{})[a[0]]&&!isReleased(a[0]))).map(a=>[l.w,a]));
+    return d.length?`<section class="card"><h3>Drafts</h3><p class="small soft">Saved in your account but not submitted. Your TA can't see these yet.</p><ul class="small">${d.map(([w,a])=>`<li><span class="gstate draft">${(ST.rev||{})[a[0]]?"Unsent changes":"Draft"}</span> Week ${w}: ${esc(a[2])} <button class="link small" data-go='{"view":"week","week":${w}}'>Open</button></li>`).join("")}</ul></section>`:"";}
   let gradesAt=Date.now();
 
   /* ---- names in a few fixed strings ---- */
   const firstVisit=!ST.homeSeen;if(firstVisit){ST.homeSeen=true;setTimeout(()=>save(),0);}
-  const _vHome=vHome;vHome=()=>_vHome().replace("Welcome back, Maya",(firstVisit?"Welcome, ":"Welcome back, ")+esc(FIRST));
-  const _vTaHome=vTaHome;vTaHome=()=>_vTaHome().replace("Hi Alex","Hi "+esc(FIRST)).replace("Week 10 work. AI scored first; you decide.",SRV.aiGrade?"Weekly submissions. Run the AI first pass if you like; you decide.":"Weekly submissions. You score them.");
-  const _vP=vPInsights;vPInsights=()=>_vP().replace(/Simulated class data, plus Maya's real prompts from this browser\./,"Real prompts from your class.").replace(/; Maya fact-checked [^<`]*/,"").replace(/Maya: \d+ disclosures?[^<]*/,"See each student's drill-down");
+  UX.first=firstVisit;
+  const _vTaHome=vTaHome;vTaHome=()=>{const h=swap(_vTaHome(),"Hi Alex","Hi "+esc(FIRST));return CLS.features.gradebook==="canvas"?h:swap(h,"Week 10 work. AI scored first; you decide.",SRV.aiGrade?"Weekly submissions. Run the AI first pass if you like; you decide.":"Weekly submissions. You score them.");};
+  const _vP=vPInsights;vPInsights=()=>swap(_vP(),/Simulated class data, plus Maya's real prompts from this browser\./,"Real prompts from your class.").replace(/; Maya fact-checked [^<`]*/,"").replace(/Maya: \d+ disclosures?[^<]*/,"See each student's drill-down");
   function qBar(){const f=qFilters(),C=(QS.data&&QS.data.counts)||{status:{},section:{},week:{}};const mine=ROLE==="ta"&&(U.sections||[]).length?U.sections:null;
     const opt=(v,cur,lab,n)=>`<option value="${esc(String(v))}" ${String(v)===String(cur)?"selected":""}>${esc(lab)}${n!=null?" ("+n+")":""}</option>`;
     const secs=Q_SECTIONS.filter(x=>!mine||mine.includes(x)),sum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
@@ -241,7 +241,7 @@ if(SRV)(function(){
     if(!QS.data)return `<div class="page"><h2>Grading queue</h2><section class="card"><p class="soft" role="status">Loading the queue…</p></section></div>`;
     if(!QS.data.counts.scope.total)return `<div class="page"><h2>Grading queue</h2><section class="card"><p>No submissions yet. When students submit their weekly work, it shows up here.</p><button class="btn sm alt" data-srefresh>Check again</button></section></div>`;
     if(!ST.queue.length)return `<div class="page"><h2>Grading queue</h2>${qHead()}${qBar()}<section class="card"><p class="small soft">No submissions match these filters.</p>${qPager()}</section></div>`;
-    let h=_vQ().replace(/<p class="soft" style="margin-top:-12px">[\s\S]*?<\/p>/,()=>qHead()).replace(/<div class="qbar">[\s\S]*?<\/div>/,()=>qBar()).replace(/ <span class="tiny soft">\(\)<\/span>/g,"").replace(">Simulated AI scores. ",(ST.queue.find(s=>s.id===ST.sel)||{}).noAI?">No AI first pass yet; score it yourself. ":">AI first pass scores. ")
+    let h=swap(swap(_vQ(),/<p class="soft" style="margin-top:-12px">[\s\S]*?<\/p>/,()=>qHead()),/<div class="qbar">[\s\S]*?<\/div>/,()=>qBar()).replace(/ <span class="tiny soft">\(\)<\/span>/g,"").replace(">Simulated AI scores. ",(ST.queue.find(s=>s.id===ST.sel)||{}).noAI?">No AI first pass yet; score it yourself. ":">AI first pass scores. ")
       .replace('<p class="small soft" id="qnone" hidden>No names match.</p></div>',m=>m.replace("</div>",qPager()+"</div>"));
     /* Graded work arrives without its text (keeps the class data small); fetch it when opened. */
     const sel=ST.queue.find(s=>s.id===ST.sel);
@@ -253,7 +253,7 @@ if(SRV)(function(){
   const _vSkills=vSkills;vSkills=()=>_vSkills().replace("Solid: you. Dashed: class average.","Built from your practice sets and weekly work.");
 
   /* ---- sidebar: sign out instead of switching personas, no demo tour ---- */
-  const _side=sideNav;sideNav=function(){return _side().replace(/<button class="nv" data-act="tour">[\s\S]*?<\/button>/,"").replace(/<button class="nv" data-act="switch">([\s\S]*?)<span>Switch persona<\/span><\/button>/,'<button class="nv" data-act="signout">$1<span>Sign out</span></button>');};
+  const _side=sideNav;sideNav=function(){return swap(swap(_side(),/<button class="nv" data-act="tour">[\s\S]*?<\/button>/,""),/<button class="nv" data-act="switch">([\s\S]*?)<span>Switch persona<\/span><\/button>/,'<button class="nv" data-act="signout">$1<span>Sign out</span></button>');};
 
   /* ---- Roster & invitations (faculty), My students (TAs) ---- */
   const isFac=ROLE==="faculty";
@@ -313,7 +313,7 @@ if(SRV)(function(){
     if(ST.persona&&ST.view==="aikey"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(TITLES.aikey);showPane("view");$("#view").innerHTML=vAIKey();bindView();drawSlots("aikey");return;}
     _render();
     if(ROLE!=="student"&&Date.now()-snapAt>90000&&["queue","roster","tahome","fhome","pinsights","risk","activity","cohort","calib"].includes(ST.view)){snapAt=Date.now();refreshSnap(true);}
-    if(ROLE==="student"&&ST.view==="grades"&&Date.now()-gradesAt>30000){gradesAt=Date.now();call("GET","/me/grades").then(r=>{if(r){SRV.grades=r.subs;render();}});}};
+    if(ROLE==="student"&&ST.view==="grades"&&Date.now()-gradesAt>30000){gradesAt=Date.now();call("GET","/me/grades").then(r=>{if(r){SRV.grades=r.subs;bgRender();}});}};
   const _bind=bindView;bindView=function(){_bind();
     const ag=$("#aiAgain");if(ag){if(ST.queue.find(s=>s.id===ST.sel)?.noAI)ag.textContent="Get AI first pass";ag.onclick=()=>aiPass(ag);}};
   let tQs=null;document.addEventListener("input",e=>{if(e.target.id!=="qsearch"||ROLE==="student")return;const v=e.target.value;clearTimeout(tQs);tQs=setTimeout(()=>{qFilters().q=v;save();if(ST.view==="queue")render();},350);});
@@ -326,7 +326,7 @@ if(SRV)(function(){
   /* a released grade closes the assignment: show the grade, not a Submit button the server would refuse */
   const isReleased=k=>(SRV.grades||[]).some(g=>g.key===k&&g.status==="released");
   const _panelRel=actPanel;actPanel=function(l,a){const h=_panelRel(l,a);if(a[1]!=="build"||!isReleased(a[0]))return h;
-    return h.replace(/<button class="btn" data-savetxt="[^"]*">Submit<\/button>/,()=>`<span class="small"><b>Graded.</b> This work is closed to changes.</span><button class="btn sm" data-v="grades">See feedback</button>`);};
+    return h.replace("Your TA still has the version you submitted. Select Submit to send these.","This work is graded, so they can't be sent.").replace(/<button class="btn" data-savetxt="[^"]*">Submit<\/button>/,()=>`<span class="small"><b>Graded.</b> This work is closed to changes.</span><button class="btn sm" data-v="grades">See feedback</button>`);};
   /* ---- clicks that need the server; run before the demo handlers ---- */
   document.addEventListener("click",async e=>{
     const t=e.target;const stop=()=>{e.preventDefault();e.stopImmediatePropagation();};
@@ -337,10 +337,10 @@ if(SRV)(function(){
       stop();
       const id=sv.dataset.savetxt,draft=readActivityDraft(id);
       if(!draft)return;
-      ST.reflect[id]=draft.txt;save();$("#subErr")?.remove();
+      keepDraft(id,{txt:draft.txt,gev:draft.evidence,aiuse:draft.aiuse});$("#subErr")?.remove();
       sv.disabled=true;sv.textContent="Submitting…";
       const receipt=await post("/me/submissions",{key:id,text:composeSubmission(id),aiuse:draft.aiuse});
-      if(receipt){gradesAt=0;finishActivity(draft);toast("Submitted. Your TA will review it.");}
+      if(receipt){const now=$("#txt"),typed=now&&now.value.trim()!==draft.txt?now.value:null;gradesAt=0;finishActivity(draft);if(typed!=null)keepDraft(id,{txt:typed});/* written while it was sending */toast("Submitted. Your TA will review it.");}
       else if((SRV.grades=(await call("GET","/me/grades"))?.subs||SRV.grades)&&isReleased(id)){render();}
       else{sv.disabled=false;sv.textContent="Retry submission";(sv.closest(".row")||sv).insertAdjacentHTML("afterend",'<p class="small bad" id="subErr" role="alert"><b>Not submitted.</b> Your draft is saved on this device. Check your connection and retry.</p>');}
       return;
@@ -366,7 +366,7 @@ if(SRV)(function(){
       if(SRV.snapshot.resets)SRV.snapshot.resets=SRV.snapshot.resets.filter(x=>x.userId!==rr.dataset.rreset);
       if(target.id==="rout2"){const cell=rr.parentNode;rr.remove();cell.insertAdjacentHTML("beforeend",'<span class="small soft">Link created</span>');}
       showLink(target,r.link,`Password reset link for ${s?s.name:"this student"} (48 hours)`);return;}
-    const ra=t.closest("[data-ractive]");if(ra){stop();const x=JSON.parse(ra.dataset.ractive);const s=SRV.snapshot.students.find(y=>y.id===x.id);if(!x.active&&!confirm(`Turn off ${s?s.name:"this account"}? They won't be able to sign in. Their work is kept.`))return;const r=await post(`/students/${encodeURIComponent(x.id)}/active`,{active:x.active});if(r){refreshSnap(true);}return;}
+    const ra=t.closest("[data-ractive]");if(ra){stop();const x=JSON.parse(ra.dataset.ractive);const s=SRV.snapshot.students.find(y=>y.id===x.id);if(!x.active&&!await confirmDialog({title:`Turn off ${s?s.name:"this account"}?`,body:"They won't be able to sign in. Their work is kept.",ok:"Turn off"}))return;const r=await post(`/students/${encodeURIComponent(x.id)}/active`,{active:x.active});if(r){refreshSnap(true);}return;}
     if(t.closest("[data-rta]")){stop();const all=!!($("#rtaall")||{}).checked,sections=[...document.querySelectorAll("[data-rtasec]")].filter(x=>x.checked).map(x=>x.value);
       if(!all&&!sections.length){toast("Choose the TA's sections, or All sections.");return;}
       const r=await post("/class/ta-invite",{all,sections});if(r){showLink($("#rtaout"),r.link,"TA invite link (7 days)");loadTaInvites();}return;}
@@ -383,7 +383,7 @@ if(SRV)(function(){
   function syncHost(){const h=SOURCE==="student"?customHost(getEndpoint()):"";document.cookie=HOST_COOKIE+"="+encodeURIComponent(h)+"; path=/; samesite=strict; max-age="+(h?31536000:0)+(location.protocol==="https:"?"; secure":"");return h;}
   /* an address saved before this page rule, or on another account, needs one reload */
   if(syncHost()!==HOST_AT_LOAD&&SOURCE==="student"&&getProvider()==="custom"&&getEndpoint())try{if(!sessionStorage.getItem("cai-host-reload")){sessionStorage.setItem("cai-host-reload","1");location.reload();}}catch(e){}
-  const inputCss="width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:inherit";
+  const inputCss="width:100%;font:inherit;padding:9px 11px;border:1px solid var(--field);border-radius:8px;background:var(--sheet);color:inherit";
   /* where this class's AI comes from, when personal keys aren't used */
   const vNoKey=()=>`<div class="page"><h2>Account</h2><section class="card"><h3>AI in this class</h3><p class="small">${SOURCE==="usf"?(AI.provider?"The tutor and AI tools use the course's own AI. You don't need a key.":"The course AI isn't available right now. The readings, search and practice sets work without it."):"This class doesn't use an AI model. The tutor finds the reading that covers your question and gives a hint."}</p>${SOURCE==="usf"?'<p class="small soft">Use it for course questions only. Leave out names, grades and private details.</p>':""}</section></div>`;
   const vNotice=()=>`<div class="note" id="keynotice"><p><b>Before you use a key</b></p><ul class="small"><li>The AI company sees what you type. Your messages go from this browser straight to them, not through the course.</li><li>Don't type names, grades or private information.</li><li>Some free plans may use what you type to improve their products, and some need you to be 18 or older. Check the plan's terms.</li><li>You never need a key to finish this course.</li></ul><label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gaccept" ${keyNoticeOK()?"checked":""}> I read this and want to use my own key</label></div>`;
@@ -411,7 +411,7 @@ if(SRV)(function(){
       <li><b>A chat subscription is not an API key.</b> ChatGPT Plus, Claude Pro and SuperGrok are for their own apps. API keys are made and billed separately on the provider's developer site.</li>
       <li><b>Limits.</b> Each provider caps how many requests a key can make. If you hit the cap, AI features pause; everything else keeps working.</li>
       <li><b>Privacy.</b> Free tiers may use what you send to improve the provider's products. Don't paste personal or sensitive information into AI tools.</li>
-      <li><b>Keep it secret.</b> Anyone with your key can use your quota or credit. Never post or submit the whole key. <button class="link small" onclick="openReading('r-3a')">Read 2.2 on API keys</button></li></ul></details></div>`;}
+      <li><b>Keep it secret.</b> Anyone with your key can use your quota or credit. Never post or submit the whole key. <button class="link small" onclick="openReading('r-3a')">Read 4.1 on API keys</button></li></ul></details></div>`;}
   function readConnection(){
     const provider=$("#gprov").value;
     if(!$("#gaccept").checked)throw {message:"Read the note above and tick the box first."};
@@ -460,7 +460,6 @@ if(SRV)(function(){
     }catch(err){msg.textContent=err?.message||"The connection test failed.";}
     finally{checkingAI=false;controls.forEach(control=>control.disabled=false);}
   }
-  const _vHome2=vHome;vHome=()=>{const h=_vHome2();if(AI.provider||ROLE==="student"||SOURCE!=="student")return h;return h.replace(/(<!--\/hero-->)/,`$1<section class="card" style="border-color:var(--gold)"><div class="hd"><h3>Connect your AI key</h3><button class="btn sm" data-v="aikey">Set it up</button></div><p class="small">The tutor and practice tools use your own AI key: Gemini, OpenAI, Claude, OpenRouter, Groq or Grok. Gemini and Groq are free and take about 2 minutes.</p></section>`);};
   /* AI setup is offered inside the tools that use it, not in the page header */
   const NO_AI={student:'Works without AI. <button class="link small" data-v="aikey">Connect a model</button> for live answers.',usf:"The course AI isn't available right now. This page works without it.",off:"This page works without AI."};
   const aiLine=h=>h.replace(/(<h2[^>]*>[\s\S]*?<\/h2>)/,(m,a)=>a+(AI.provider?"":`<p class="small ux-ailine">${NO_AI[SOURCE]}</p>`)+(ROLE==="student"?'<p class="tiny soft" data-aikeep>What you type here and what the AI answers stay in this browser. They are cleared when you sign out, so copy anything you want to keep.</p>':""));
@@ -511,7 +510,7 @@ if(SRV)(function(){
   else if(typeof NOTE_KINDS!=="undefined"){const i=NOTE_KINDS.findIndex(k=>k[0]==="replies");if(i>=0)NOTE_KINDS.splice(i,1);}
   TITLES.discuss="Study Pod";
   const DS={w:NOW,data:null,loading:false,open:null,at:0,mode:"checkin",ss:null,pingDraft:"",pingTool:"Tableau / Lab",pingSs:null};
-  function loadDiscuss(){if(DS.loading)return;DS.loading=true;DS.failed=false;call("GET",(ROLE==="student"?"/me/discuss/":"/class/discuss/")+DS.w).then(r=>{DS.loading=false;DS.failed=!r;DS.data=r;DS.at=Date.now();if(r&&typeof r.podXp==="number")SRV.podXp=r.podXp;if(ST.view==="discuss")render();});}
+  function loadDiscuss(){if(DS.loading)return;const first=!DS.data;DS.loading=true;DS.failed=false;call("GET",(ROLE==="student"?"/me/discuss/":"/class/discuss/")+DS.w).then(r=>{DS.loading=false;DS.failed=!r;DS.data=r;DS.at=Date.now();if(r&&typeof r.podXp==="number")SRV.podXp=r.podXp;if(ST.view==="discuss")(first?render:bgRender)();});}
   const wc=t=>(String(t).trim().match(/\S+/g)||[]).length;
   const when=ts=>new Date(ts).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   function compressScreenshot(file){return new Promise((res,rej)=>{if(!file)return res(null);if(!file.type.startsWith("image/"))return rej("Choose a PNG, JPEG, or WebP screenshot.");const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);const maxW=900,scale=Math.min(1,maxW/img.width),c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext("2d").drawImage(img,0,0,c.width,c.height);let data=c.toDataURL("image/jpeg",0.76);if(data.length>235000)data=c.toDataURL("image/jpeg",0.55);if(data.length>235000)return rej("Screenshot is still too large after compression. Crop it smaller.");res(data);};img.onerror=()=>{URL.revokeObjectURL(url);rej("Could not read that image.");};img.src=url;});}
@@ -590,11 +589,11 @@ if(SRV)(function(){
     const tg=e.target.closest("[data-dtag]");if(tg){const [postId,tag]=tg.dataset.dtag.split("|");const r=await post("/me/discuss/"+DS.w+"/tag",{postId,tag});if(r){DS.data=null;toast("Tag saved");loadDiscuss();}return;}
     const st=e.target.closest("[data-dstatus]");if(st){const [postId,action,replyId]=st.dataset.dstatus.split("|");const r=await post("/me/discuss/"+DS.w+"/status",{postId,action,replyId});if(r){DS.data=null;toast(action==="solve"?"Marked solved!":"Sent to your TA.");loadDiscuss();}return;}
     const sd=e.target.closest("[data-dsend]");if(sd){const id=sd.dataset.dsend,t=($("#dr-"+id)||{}).value||"";if(wc(t)<5){toast("Write a longer reply first.");return;}const r=await post("/me/discuss/"+DS.w,{text:t,replyTo:id});if(r){DS.open=null;DS.data=null;toast("Reply posted.");loadDiscuss();}return;}
-    const rm=e.target.closest("[data-dremove]");if(rm){if(!confirm("Remove this post for everyone?"))return;const r=await post("/class/discuss/remove",{id:rm.dataset.dremove});if(r){DS.data=null;toast("Removed");loadDiscuss();}return;}
+    const rm=e.target.closest("[data-dremove]");if(rm){if(!await confirmDialog({title:"Remove this post for everyone?",ok:"Remove post"}))return;const r=await post("/class/discuss/remove",{id:rm.dataset.dremove});if(r){DS.data=null;toast("Removed");loadDiscuss();}return;}
     if(e.target.closest("[data-dprompt]")){const r=await post("/class/discuss",{week:DS.w,prompt:($("#dpr")||{}).value||""});if(r){DS.data=null;toast("Question saved");loadDiscuss();}return;}
   });
 
-  const _vk=vAIKey;vAIKey=()=>_vk().replace(/<\/div>$/,`
+  const _vk=vAIKey;vAIKey=()=>swap(_vk(),/<\/div>$/,`
     <section class="card"><h3>Profile, password and data</h3><p class="small">${esc(U.name)} · ${esc(U.email)}${U.section?" · Section "+esc(U.section):""}</p>
       <details><summary class="small"><b>Change password</b></summary><div style="display:grid;gap:8px;max-width:360px;margin-top:8px">
         <label class="small">Current password<input type="password" id="pwcur" autocomplete="current-password" style="width:100%"></label>
@@ -604,7 +603,7 @@ if(SRV)(function(){
 
   /* ---- help for each role ---- */
   const HELP={student:[["Find this week","Home shows this week, its four steps (Read, Check, Apply, Reflect) and your next step. The Menu has This week, Schedule (all 14 weeks) and Grades & feedback."],["Study with AI, your way","Free study tools that guide instead of answering: ChatGPT's Study mode, Gemini's Guided Learning and Claude's learning mode. NotebookLM can turn a reading you upload into flashcards, a quiz or a podcast-style audio overview. Use them to learn, not to do graded work: each activity shows its AI rule, and \"AI OK, disclose it\" means you say how you used it. Never upload classmates' work or your API key."],["What works without AI","Everything that counts: readings, practice sets, reflections, submissions, grades and the Discount Desk lab. "+({student:"If you like, connect your own AI key on your Account page for the tutor's full answers. It's optional, and no credit depends on it.",usf:"The tutor's full answers use the course's own AI. You don't need a key.",off:"This class doesn't use an AI model. The tutor finds the reading that covers your question and gives a hint."})[SOURCE]],["Submitting","Your weekly build goes to your TA when you submit it. In the Discount Desk lab, press Submit to TA on the last step; it says Submitted to TA once your TA has it. You can send updates until a TA grades it."],["Grades","Grades & feedback shows scores once your TA releases them. Ask for a human review on any grade; no penalty."],["AI rules","The tutor gives hints, not answers. What you type to an AI and what it answers stay in your browser and are cleared when you sign out. "+(PROMPTS_ON?"Whether your teaching team also gets a copy of your prompts is your choice, on your Account page. ":"Your instructor and TAs can't see them. ")+"The prompt checklist never counts toward your grade."],["Problems","Use Report a problem in the menu. Forgot your password? Use the link on the sign-in page."]],
-    ta:[["Your queue","Grading queue opens on your sections, oldest work first. "+(SRV.aiGrade?"Get an AI first pass if you like, check":"Check")+" every score, add feedback with the chips, then Approve & next. Your own AI key is never used on student work."],["Contact list","A new list every Monday when TA groups are on, with plain reasons. Copy a message, send it yourself in Canvas or by email, then record it. Keep notes short and factual."],["Routing","Low AI confidence, flags or a 2+ point gap send the work to the instructor. That's expected, not an error."],["Students","My students lists your sections. Password resets and your students' problem reports are under Support requests: create a reset link and send it privately, and mark a report fixed when it is."],["Coaching",(PROMPTS_ON?"Prompt insights and Students to check on show":"Students to check on shows")+" who needs help. A flag is a reason to talk, never an automatic action."]],
+    ta:[["Your queue","Grading queue opens on your sections, with the work still to review. Use Filters to sort it. "+(SRV.aiGrade?"Get an AI first pass if you like, check":"Check")+" every score, add feedback with the chips, then Approve & next. Your own AI key is never used on student work."],["Contact list","A new list every Monday when TA groups are on, with plain reasons. Copy a message, send it yourself in Canvas or by email, then record it. Keep notes short and factual."],["Routing","Low AI confidence, flags or a 2+ point gap send the work to the instructor. That's expected, not an error."],["Students","My students lists your sections. Password resets and your students' problem reports are under Support requests: create a reset link and send it privately, and mark a report fixed when it is."],["Coaching",(PROMPTS_ON?"Prompt insights and Students to check on show":"Students to check on shows")+" who needs help. A flag is a reason to talk, never an automatic action."]],
     faculty:[["Set up","In Roster & invitations, set your sections under Exports and settings. Under Invitations, copy the invite message to Canvas, then invite TAs and choose their sections. Close joining after week 2."],["Grading","Sign off on work routed to you in Grading calibration. Export grades (CSV), or the Canvas import file, from Roster & invitations. Set AI rules, points, tries and tutor prompt limits for each activity in Course plan."],["TA contacts","Shows each group's weekly contact list in counts. Use it to balance the work, not to compare TAs."],["Data","Export class records (JSON) downloads class settings, account details, TA contact records, activity"+(PODS?", submissions and discussion posts":" and submissions")+". To restore the classroom after data loss, use a database backup. Delete accounts at the end of term."],["AI","Choose where the class's AI comes from in Class settings: each student's own key, the course's own AI, or none. No credit depends on it."],["Class settings","Class settings holds where work is graded, the AI choice, TA groups, goals and activities. Turn on TA groups only after the roster and the groups are set up."],["Testing","Problem reports from anyone land under Support requests in Roster & invitations. Mark them fixed as you go."]]};
   function vHelp(){const h=HELP[ROLE]||HELP.student;return `<div class="page"><h2>Help</h2><p class="soft lede">The short version for ${ROLE==="faculty"?"faculty":ROLE==="ta"?"TAs":"students"}.</p>${h.map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("")}<section class="card"><h3>Still stuck?</h3><button class="btn sm" data-report>Report a problem</button></section></div>`;}
 
@@ -614,7 +613,7 @@ if(SRV)(function(){
   const perWeek=()=>{const P=PR();return P.read+P.check+P.reflect;};
   if(ROLE==="student"){
     SRV.part=null;
-    async function loadPart(){SRV.partAt=Date.now();const r=await fetch("/api/c/me/participation",{headers:H}).then(x=>x.ok?x.json():null).catch(()=>null);if(r){SRV.part=r;if(ST.view==="home")render();}}
+    async function loadPart(){SRV.partAt=Date.now();const r=await fetch("/api/c/me/participation",{headers:H}).then(x=>x.ok?x.json():null).catch(()=>null);if(r){SRV.part=r;if(ST.view==="home")bgRender();}}
     loadPart();setInterval(()=>{if(document.visibilityState==="visible")loadPart();},120000);
     /* reading time from the reader, at most every 15 seconds per reading */
     const rtq={};let tRt=null;
@@ -627,17 +626,18 @@ if(SRV)(function(){
         <ul class="small plist" style="list-style:none;padding:0;margin:6px 0">${tick(wk.readMin>=P.readMin,`Reading: ${wk.readMin} of ${P.readMin} active minutes on this week's readings (up to ${P.read} points)`)}${tick(wk.checked,`Practice set finished (${P.check} points, right or wrong)`)}${tick(wk.reflected,`Reflection saved (${P.reflect} points)`)}</ul>
         <p class="small">Term so far: <b>${p.total}</b> of ${p.max} points.</p>
         <button class="link small" data-v="help">How points work</button></section>`;}
-    const _vHomeP=vHome;vHome=()=>{if(Date.now()-(SRV.partAt||0)>30000)loadPart();const h=_vHomeP();const c=partCard();return c?h.replace(/(<div class="grid2">)/,c+"$1"):h;};
+    const _vHomeP=vHome;vHome=()=>{if(Date.now()-(SRV.partAt||0)>30000)loadPart();return _vHomeP();};
+    addSlot({view:"home",role:"student",after:".ux-two",html:partCard});
   }
   const POINTS_HELP=()=>{const P=PR();return [["How participation points work",`Each week is worth ${perWeek()} participation points. Reading: up to ${P.read} points for ${P.readMin} active minutes on that week's readings, counted pro rata. Practice set: ${P.check} points for finishing it, right or wrong. Reflection: ${P.reflect} points for saving it. The timer on each reading counts only while the page is open and you scrolled, moved or typed in the last minute, and it pauses otherwise.`],
     ["Points and XP","XP and levels are for fun and never count toward your grade. Participation points are what your instructor may use. Your points are yours: they are never ranked against anyone else's."],
     ["AI rules for each activity","Every activity shows what AI use is allowed: AI OK, AI tutor OK, AI OK but disclose it, or No AI. Some assignments limit how many tutor prompts you can use; the reader shows how many you have left."]];};
-  const _vHelpP=vHelp;vHelp=()=>{const extra=POINTS_HELP().map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("");return _vHelpP().replace(/(<section class="card"><h3>Still stuck\?)/,extra+"$1");};
+  const _vHelpP=vHelp;vHelp=()=>{const extra=POINTS_HELP().map(([t,d])=>`<section class="card"><h3>${esc(t)}</h3><p class="small">${esc(d)}</p></section>`).join("");return swap(_vHelpP(),/(<section class="card"><h3>Still stuck\?)/,extra+"$1");};
   CLS.wrapHelp=fn=>{const h=vHelp;vHelp=()=>fn(h());};
 
   /* ---- consent for saving AI prompts (students) ---- */
   if(ROLE==="student"){
-    const _vkC=vAIKey;vAIKey=()=>_vkC().replace(/<\/div>$/,!PROMPTS_ON?`<section class="card" id="privacy"><h3>Privacy: your AI prompts</h3><p class="small">What you type to an AI and what it answers stay in this browser. The course never stores them, and your instructor and TAs can't see them. They are cleared when you sign out. Prompts you save to your Prompt library are kept with your work.</p>${AI.provider?`<p class="small">${esc(aiGoes())}</p>`:""}</section></div>`:`<section class="card" id="privacy"><h3>Privacy: your AI prompts</h3>
+    const _vkC=vAIKey;vAIKey=()=>swap(_vkC(),/<\/div>$/,!PROMPTS_ON?`<section class="card" id="privacy"><h3>Privacy: your AI prompts</h3><p class="small">What you type to an AI and what it answers stay in this browser. The course never stores them, and your instructor and TAs can't see them. They are cleared when you sign out. Prompts you save to your Prompt library are kept with your work.</p>${AI.provider?`<p class="small">${esc(aiGoes())}</p>`:""}</section></div>`:`<section class="card" id="privacy"><h3>Privacy: your AI prompts</h3>
       <fieldset class="pcset"><legend class="small"><b>Can your instructor and TAs see the prompts you write in the Studio?</b></legend>
       <label><input type="radio" name="pc" value="yes" data-pc="yes" ${U.promptConsent===true?"checked":""}> <b>Yes, save them for my teaching team</b><br><span class="small soft">They use them to coach the class and to grade assignments about prompting.</span></label>
       <label><input type="radio" name="pc" value="no" data-pc="no" ${U.promptConsent===true?"":"checked"}> <b>No, don't save them</b><br><span class="small soft">Prompts you saved before are deleted when you choose this.</span></label></fieldset>
@@ -668,14 +668,15 @@ if(SRV)(function(){
             <div><label>Answer check question<input type="text" data-pl="${id}|cq" value="${esc(S.check&&S.check.q||"")}" maxlength="300" style="width:100%" placeholder="e.g. Which state has the highest profit?"></label>
             <label>Expected answer <input type="text" data-pl="${id}|ca" value="${esc(S.check&&S.check.a||"")}" maxlength="120" style="width:140px"></label> <label>± <input type="number" data-pl="${id}|ct" value="${S.check&&S.check.tol||""}" min="0" style="width:80px"></label>
             <label style="display:block"><input type="checkbox" data-pl="${id}|evidence" ${(S.evidence??(ACT_DEFAULT[id]&&ACT_DEFAULT[id].evidence))?"checked":""}> Ask for a link to the work</label></div></div></td></tr>`:""}`;}).join("")}</table></div><div class="row"><button class="btn sm" data-plwk="${l.w}">Save week ${l.w}</button><span class="small plstat" role="status"></span></div></details>`).join("")}</div>
-      ${_vPl().replace(/^<div class="page"><h2>Course plan<\/h2>/,"<div><h3>Skills by week</h3>")}</div>`;};
+      ${swap(_vPl(),/^<div class="page"><h2>Course plan<\/h2>/,"<div><h3>Skills by week</h3>")}</div>`;};
     /* unsaved sections, by data-plsec; shown beside each Save button and on closed weeks */
     const dirty=new Map(),secOf=el=>el.closest("[data-plsec]"),keepClass=r=>{SRV.class=r.class;if(SRV.snapshot)SRV.snapshot.class=r.class;};
     const mark=(sec,on)=>{if(!sec)return;const k=sec.dataset.plsec;if(on)dirty.set(k,k==="part"?"participation points":k==="dues"?"due dates":"week "+k.slice(1));else dirty.delete(k);
       const s=sec.querySelector(".plstat"),d=sec.querySelector(".pldirty");if(s)s.textContent=on?"Unsaved changes":"Saved "+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});if(d)d.textContent=on?"· unsaved changes":"";};
     document.addEventListener("input",e=>{if(ST.view==="planner"&&e.target.closest)mark(secOf(e.target),true);});
     window.addEventListener("beforeunload",e=>{if(ST.view==="planner"&&dirty.size){e.preventDefault();e.returnValue="";}});
-    {const _go=go;go=function(v,x){if(ST.view==="planner"&&dirty.size){if(!confirm("Leave without saving? Unsaved: "+[...dirty.values()].join(", ")+"."))return;}dirty.clear();return _go(v,x);};}
+    {const _go=go;go=function(v,x){if(ST.view==="planner"&&dirty.size){confirmDialog({title:"Leave without saving?",body:"Not saved yet: "+esc([...dirty.values()].join(", "))+".",ok:"Leave without saving",no:"Stay here"}).then(y=>{if(y){dirty.clear();_go(v,x);}
+      else if(location.hash!=="#planner")history.pushState({v:"planner"},"","#planner");/* Back had already changed the address */});return;}dirty.clear();return _go(v,x);};}
     function readPlanner(root){const out={};root.querySelectorAll("[data-pl]").forEach(el=>{const [id,f]=el.dataset.pl.split("|");const o=out[id]=out[id]||{};
         if(f==="evidence"){o.evidence=el.checked;return;}const v=el.value.trim();if(v==="")return;
         if(f==="qq")(o.quiz=o.quiz||{}).q=v;else if(f==="qo")(o.quiz=o.quiz||{}).o=v;else if(f==="qa")(o.quiz=o.quiz||{}).a=+v-1;else if(f==="qw")(o.quiz=o.quiz||{}).w=v;else if(f==="cq")(o.check=o.check||{}).q=v;else if(f==="ca")(o.check=o.check||{}).a=v;else if(f==="ct")(o.check=o.check||{}).tol=+v;else if(f==="steps")o.steps=v;else o[f]=v;});
@@ -689,12 +690,6 @@ if(SRV)(function(){
       if(t.closest("[data-ppsave]")){e.preventDefault();e.stopImmediatePropagation();const v=k=>+(($("#"+k)||{}).value);const r=await post("/class/settings",{participation:{read:v("pp-read"),readMin:v("pp-min"),check:v("pp-check"),reflect:v("pp-ref")}});if(r){keepClass(r);mark(secOf(t),false);toast("Participation rules saved");}return;}},true);
   }
 
-  /* ---- a short form in a native dialog; resolves with the text, or null on Cancel/Escape ---- */
-  function askDialog(o){return new Promise(res=>{const opener=document.activeElement;let d=$("#askDlg");if(!d){d=document.createElement("dialog");d.id="askDlg";d.setAttribute("aria-labelledby","askH");d.style.cssText="max-width:480px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--sheet);color:inherit";document.body.appendChild(d);}
-    d.innerHTML=`<form method="dialog" style="display:flex;flex-direction:column;gap:10px"><h3 id="askH" style="margin:0">${esc(o.title)}</h3>${o.body?`<p class="small soft" style="margin:0">${o.body}</p>`:""}<label for="askT" class="small"><b>${esc(o.label)}</b>${o.optional?' <span class="soft">(optional)</span>':""}</label><textarea id="askT" rows="4" style="width:100%">${esc(o.value||"")}</textarea><div class="row"><button type="button" class="btn sm" data-askok>${esc(o.ok)}</button><button type="button" class="btn sm alt" data-askno>Cancel</button></div></form>`;
-    let done=false;const fin=v=>{if(done)return;done=true;if(d.open)d.close();d.remove();if(opener&&opener.focus)opener.focus();res(v);};
-    d.querySelector("[data-askok]").onclick=e=>{e.stopPropagation();fin($("#askT").value);};d.querySelector("[data-askno]").onclick=e=>{e.stopPropagation();fin(null);};
-    d.addEventListener("cancel",e=>{e.preventDefault();fin(null);});d.addEventListener("close",()=>fin(null));d.showModal();$("#askT").focus();});}
   /* ---- a question with buttons, in a native dialog; resolves with the button's name, or null on Escape.
      o.stay(name,dialog) may handle a button and return true to keep the question open. ---- */
   function choose(o){return new Promise(res=>{const opener=document.activeElement,d=document.createElement("dialog");d.setAttribute("aria-labelledby","chooseH");d.setAttribute("aria-describedby","chooseB");d.style.cssText="max-width:480px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--sheet);color:inherit";document.body.appendChild(d);
@@ -714,7 +709,7 @@ if(SRV)(function(){
     d.setAttribute("aria-labelledby","repH");d.innerHTML=`<h3 id="repH" style="margin-top:0">Report a problem</h3><p class="small soft">Sent to the course team with the page name: <b>${esc(ST.view==="week"?"Week "+(ST.week||NOW):TITLES[ST.view]||ST.view)}</b>.</p><label for="repText" class="small"><b>What happened, and what did you expect?</b></label><textarea id="repText" rows="5" style="width:100%">${esc(window._repDraft||"")}</textarea><div class="row" style="margin-top:10px"><button class="btn sm" data-repsend>Send</button><button class="btn sm alt" data-repclose>Close, keep my draft</button>${window._repDraft?'<button class="link small" data-repdiscard>Discard draft</button>':""}</div>`;
     // the draft is kept as it is typed, so however the box closes (Escape, Close), it is there next time
     d.showModal();const ta=$("#repText");ta.addEventListener("input",()=>{window._repDraft=ta.value;});ta.focus();}
-  const _side2=sideNav;sideNav=function(){return _side2().replace(/<button class="nv" data-act="about">[\s\S]*?<\/button>/,`<button class="nv" data-report>${ICON.info}<span>Report a problem</span></button>`);};
+  const _side2=sideNav;sideNav=function(){return swap(_side2(),/<button class="nv" data-act="about">[\s\S]*?<\/button>/,`<button class="nv" data-report>${ICON.info}<span>Report a problem</span></button>`);};
 
   /* ---- real data on faculty pages ---- */
   // Rubrics reuse criterion ids (c1 means "Problem framing" in one and "Uses the week's idea" in another),
@@ -738,12 +733,12 @@ if(SRV)(function(){
     let h=_vCal().replace(/<b>NaN<\/b>/g,"<b>–</b>").replace("Simulated history of 60 double-graded items per criterion.","Each row is one criterion of one rubric. n is how many submissions both the AI first pass and a TA scored. Below 20, treat the numbers as early signals.")
       .replace(/<tr><td>[^<]*\(n=(\d+)\)[\s\S]*?<\/tr>/g,(row,k)=>+k<KMIN?row.replace('<span class="bad">Below 0.70: human-only until fixed</span>','<span class="soft">Not enough graded work yet</span>'):row);
     return h.replace(/ <span class="tiny soft">\(\)<\/span>/g,"");};
-  const KMIN=5;const _vFac=vFacHome;vFacHome=()=>{const n=Math.min(...calibData().map(x=>x.n));return _vFac().replace(/(AI–TA agreement \(κ\)<\/span><b>)([^<]*)/,(m,a,b)=>n<KMIN||/NaN|Infinity/.test(b)?a+"–":m);};
+  const KMIN=5;const _vFac=vFacHome;vFacHome=()=>{const n=Math.min(...calibData().map(x=>x.n));return swap(_vFac(),/(AI–TA agreement \(κ\)<\/span><b>)([^<]*)/,(m,a,b)=>n<KMIN||/NaN|Infinity/.test(b)?a+"–":m);};
   const _vCoh=vCohort;vCohort=function(){if(!COHORT.length)return `<div class="page"><h2>Cohort insights</h2><section class="card"><p class="soft">No students yet. This fills in as your class joins and works.</p></section></div>`;
     const th=tutorThemes(allPrompts()).out.slice(0,3).map(x=>x.n.toLowerCase()).join(", ");
-    return _vCoh().replace("Most asked: workflows vs agents, MASE, prompt injection.",!PROMPTS_ON?"What they asked isn't collected.":th?"Most asked: "+esc(th)+".":"No tutor questions yet.");};
+    return swap(_vCoh(),"Most asked: workflows vs agents, MASE, prompt injection.",!PROMPTS_ON?"What they asked isn't collected.":th?"Most asked: "+esc(th)+".":"No tutor questions yet.");};
   /* no named prompts in this class: the cards that would list them are left out */
-  if(!PROMPTS_ON){const cut=(f,h)=>()=>f().replace(new RegExp('<section class="card"><div class="hd"><h3>'+h+'</h3>[\\s\\S]*?</section>'),"");
+  if(!PROMPTS_ON){const cut=(f,h)=>()=>swap(f(),new RegExp('<section class="card"><div class="hd"><h3>'+h+'</h3>[\\s\\S]*?</section>'),"");
     vCohort=cut(vCohort,"How the class prompts AI");vTaHome=cut(vTaHome,"What students asked the tutor");}
   const _vAct=vActivity;vActivity=()=>COHORT.length?_vAct():`<div class="page"><h2>Class activity</h2><section class="card"><p class="soft">No students yet.</p></section></div>`;
 
@@ -760,7 +755,7 @@ if(SRV)(function(){
     submit:async (S,kase)=>{if(ROLE!=="student")return null;const memo=String((S.memo&&S.memo.text)||"").trim();const rf=String(S.reflect||"").trim();const text=[memo,rf?"Reflection: "+rf:""].filter(Boolean).join("\n\n");
       clearTimeout(tLab);tLab=null;SRV.state.lab=JSON.parse(JSON.stringify(S));await putState("lab",SRV.state.lab).catch(()=>{});
       const r=await post("/me/submissions",{key:"w12-lab",text,aiuse:"See lab",case:kase||null});if(!r)return null;
-      if(!ST.done["w12-lab"]){ST.done["w12-lab"]=true;logEvent("completed","w12-lab",12);}save();gradesAt=0;toast("Submitted to your TA. +150 XP");return {at:r.submittedAt||new Date().toISOString()};}};
+      if(!ST.done["w12-lab"]){ST.done["w12-lab"]=true;logEvent("completed","w12-lab",12);}save();gradesAt=0;toast(`Submitted to your TA. +${actXP("w12-lab")} XP`);return {at:r.submittedAt||new Date().toISOString()};}};
 
   /* ---- clicks ---- */
   document.addEventListener("click",async e=>{const t=e.target;const stop=()=>{e.preventDefault();e.stopImmediatePropagation();};
@@ -769,7 +764,7 @@ if(SRV)(function(){
     if(t.closest("[data-repdiscard]")){stop();window._repDraft="";$("#repText").value="";t.closest("[data-repdiscard]").remove();$("#repText").focus();return;}
     if(t.closest("[data-repsend]")){stop();const txt=($("#repText").value||"").trim();if(txt.length<5){toast("Tell us a little more.");return;}const r=await post("/report",{text:txt,view:ST.view});if(r){window._repDraft="";$("#repDlg").close();toast("Thanks. Sent to the course team.");}else{window._repDraft=txt;toast("Couldn't send. Your text is kept; try again.");}return;}
     const rd=t.closest("[data-repdone]");if(rd){stop();const r=await post(`/reports/${encodeURIComponent(rd.dataset.repdone)}/done`);if(r){SRV.snapshot.reports=(SRV.snapshot.reports||[]).filter(x=>x.id!==rd.dataset.repdone);render();}return;}
-    const del=t.closest("[data-rdel]");if(del){stop();const s=SRV.snapshot.students.find(x=>x.id===del.dataset.rdel);if(!s)return;const typed=prompt(`Delete ${s.name} and all their work? This can't be undone.\nType their email to confirm: ${s.email}`);if(typed==null)return;const r=await post(`/students/${encodeURIComponent(s.id)}/delete`,{confirm:typed.trim()});if(r){toast("Deleted");refreshSnap(true);}return;}
+    const del=t.closest("[data-rdel]");if(del){stop();const s=SRV.snapshot.students.find(x=>x.id===del.dataset.rdel);if(!s)return;const typed=await askDialog({title:`Delete ${s.name} and all their work?`,body:"This can't be undone.",label:"Type their email to confirm: "+s.email,must:s.email,ok:"Delete"});if(typed==null)return;const r=await post(`/students/${encodeURIComponent(s.id)}/delete`,{confirm:typed.trim()});if(r){toast("Deleted");refreshSnap(true);}return;}
     if(t.closest("[data-pwsave]")){stop();const m=$("#pwmsg");const r=await post("/me/password",{current:$("#pwcur").value,password:$("#pwnew").value});if(r){m.textContent="Password changed.";$("#pwcur").value="";$("#pwnew").value="";}return;}
   },true);
   document.addEventListener("change",async e=>{const t=e.target;

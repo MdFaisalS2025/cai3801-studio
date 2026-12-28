@@ -21,8 +21,10 @@ export const QUIET_DAYS = 10, WAIT_WEEKS = 3, RECENT_DAYS = 14;
 export const RULES = ['noaccount', 'twoweeks', 'quiet', 'drop', 'canvas', 'asked'];
 
 const isDone = (v) => v === true || (typeof v === 'number' && v > 0) || (typeof v === 'string' && !!v) || v?.done === true;
-/** One week of a progress record: { n: moves done, finished }. */
-export const weekFrom = (p) => ({ n: MOVES.filter((m) => isDone(p?.[m])).length, finished: p?.credited === true });
+/** One week of a progress record: { n: moves done, finished, credited }. Work finished late earns no credit but is
+ *  finished, and a week the instructor credited by hand counts as finished too. */
+export const weekFrom = (p) => { const n = MOVES.filter((m) => isDone(p?.[m])).length, credited = p?.credited === true; return { n, finished: credited || n === MOVES.length, credited }; };
+const lastOf = (weeks) => Object.values(weeks || {}).flatMap((w) => [w.startedAt, w.at, ...MOVES.map((m) => w[m]?.at)]).filter((t) => typeof t === 'string').sort().pop() || null;
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /**
@@ -90,14 +92,14 @@ export function register(api, ctx) {
     groups.sort((a, b) => String(a.name).localeCompare(String(b.name), 'en', { numeric: true }));
     return { groups, people, accounts, contacts: contacts.sort((a, b) => String(b.contactedAt).localeCompare(String(a.contactedAt))), lists };
   }
-  /** Finished moves per student and week: userId -> { [w]: { n, finished } }, or null when the class has none yet. */
+  /** Finished moves per student and week: userId -> { at, weeks: { [w]: { n, finished, credited } } }, or null when the class has none yet. */
   async function practice(cls) {
     if (S(cls).serverMarking) {
       const all = await store.find('progress', { classId: cls.id });
-      return all.length ? new Map(all.map((p) => [p.userId || p.id, { at: p.updatedAt || null, weeks: Object.fromEntries(Object.entries(p.weeks || {}).map(([w, v]) => [w, weekFrom(v)])) }])) : null;
+      return all.length ? new Map(all.map((p) => [p.userId || p.id, { at: lastOf(p.weeks), weeks: Object.fromEntries(Object.entries(p.weeks || {}).map(([w, v]) => [w, weekFrom(v)])) }])) : null;
     }
     const all = await store.find('stats', { classId: cls.id });
-    return all.length ? new Map(all.map((s) => [s.userId || s.id, { at: s.lastTs || null, weeks: Object.fromEntries(Object.entries(s.weeks || {}).map(([w, v]) => { const n = Math.min(4, (v || []).length); return [w, { n, finished: n >= 4 }]; })) }])) : null;
+    return all.length ? new Map(all.map((s) => [s.userId || s.id, { at: s.lastTs || null, weeks: Object.fromEntries(Object.entries(s.weeks || {}).map(([w, v]) => { const n = Math.min(4, (v || []).length); return [w, { n, finished: n >= 4, credited: n >= 4 }]; })) }])) : null;
   }
 
   /** Makes this week's lists for every group that has none yet. Returns the class data with the lists in it. */
@@ -239,7 +241,7 @@ export function register(api, ctx) {
     res.json({
       ...st, minCell: min, lastWeek: shows ? last : null,
       groups: d.groups.map((g) => {
-        const c = countsOf(d, g, st.week), credited = shows ? d.people.filter((p) => p.groupId === g.id && done.get(p.userId)?.weeks[last]?.finished).length : null;
+        const c = countsOf(d, g, st.week), credited = shows ? d.people.filter((p) => p.groupId === g.id && done.get(p.userId)?.weeks[last]?.credited).length : null;
         const pct = (n, of) => (n === null || c.students < min || !of ? null : Math.round((100 * n) / of));
         return { id: g.id, name: g.name, ta: d.accounts.get(g.ownerTaId)?.name || null, ...c, credited, creditedPct: pct(credited, c.students) };
       }),

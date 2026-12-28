@@ -124,12 +124,11 @@ export async function inChunks(list, fn, size = 25) { for (let i = 0; i < list.l
 
 // ---------- routes ----------
 export function register(api, ctx) {
-  const { store, clock, HttpError, bad, str, newId, withLock, staffRoute, dropSnap, editUser, courseTz } = ctx;
+  const { store, clock, HttpError, bad, str, newId, withLock, staffRoute, dropSnap, editUser, editClass, courseTz } = ctx;
   const faculty = { roles: ['faculty'] };
   const nowIso = () => new Date(clock()).toISOString();
   const today = () => new Date(clock()).toLocaleDateString('en-CA', { timeZone: courseTz });
   const locked = (cid, fn) => withLock('groups:' + cid, fn);
-  const editClass = (cid, fn) => withLock('class:' + cid, async () => { const c = await store.get('classes', cid); await fn(c); await store.put('classes', cid, c); return c; });
   const event = (req, type, data = {}) => store.create('groupevents', newId('gev'), { classId: req.user.classId, type, by: req.user.id, at: nowIso(), sisLoginId: null, ...data });
   const groupsOf = async (cid) => (await store.find('tagroups', { classId: cid })).sort((a, b) => String(a.name).localeCompare(String(b.name), 'en', { numeric: true }));
   const bump = async (g) => { g.rev = (g.rev || 0) + 1; await store.put('tagroups', g.id, g); };
@@ -338,6 +337,8 @@ export function register(api, ctx) {
   });
   /** Ties an account to its place in a group. */
   ctx.linkMember = (cid, login, userId) => locked(cid, async () => { const id = `${cid}:${login}`, m = await store.get('tamembers', id); if (m) await store.put('tamembers', id, { ...m, userId }); });
+  /** Removes a student's place, or only the account and comfort level when they stay enrolled. */
+  ctx.dropMember = (cid, login, stays = false) => locked(cid, async () => { const id = `${cid}:${login}`, m = await store.get('tamembers', id); if (!m) return; if (stays) await store.put('tamembers', id, { ...m, userId: null, comfort: null }); else await store.del('tamembers', id); });
   /** Comfort levels from the week 1 quiz: a Map of login -> 1, 2 or 3. */
   ctx.setComfort = (cid, levels) => locked(cid, async () => { await inChunks((await people(cid)).filter((s) => levels.has(s.login) && levels.get(s.login) !== s.comfort), (s) => saveMember(cid, s, { comfort: levels.get(s.login) })); });
 }

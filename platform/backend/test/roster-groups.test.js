@@ -166,20 +166,25 @@ test('import: preview first, scores never saved, dropped students keep their acc
   const first = gradebook([['ann', 'Ames, Ann', 'CAI3801.001S27'], ['eve', 'Early, Eve', 'CAI3801.002S27'], ['two', 'Tate, Two', '"CAI3801.001S27 and CAI3801.002S27"']]);
   const p = (await w.prof.post('/class/roster/preview', { text: first })).data;
   assert.equal((await w.store.find('roster')).length, 0, 'a preview saves nothing');
-  assert.deepEqual([p.total, p.added.length, p.links.map((x) => x.login), p.unmatched.map((x) => x.name), p.twoSections.map((x) => x.sections)], [3, 3, ['eve'], ['Someone Else'], [['001', '002']]]);
+  assert.deepEqual([p.total, p.added.length, p.possible.map((x) => [x.login, x.email]), p.unmatched.map((x) => x.name), p.twoSections.map((x) => x.sections)], [3, 3, [['eve', 'eve@example.edu']], ['Eve Early', 'Someone Else'], [['001', '002']]]);
   assert.equal((await w.prof.post('/class/roster/import', { text: first, stamp: 'old' })).status, 409);
   const done = await w.prof.post('/class/roster/import', { text: first, stamp: p.stamp });
   assert.equal(done.status, 200, done.text);
   assert.deepEqual([done.data.class.sections, done.data.class.rosterOnly], [['001', '002'], true]);
   assert.ok(!/7\.77|88\.88|Quiz/.test(JSON.stringify(await w.store.find('roster'))), 'no score was saved');
   const eve = (await w.store.find('users', { classId: w.cid })).find((u) => u.email === 'eve@example.edu');
-  assert.deepEqual([eve.section, eve.sisLoginId], ['002', 'eve'], 'a matching account follows the roster');
+  assert.deepEqual([eve.section, eve.sisLoginId], ['001', undefined], 'an import never links an account, however well it matches');
+  assert.equal((await w.store.get('roster', `${w.cid}:eve`)).userId, null);
+  const maybe = (await w.prof.get('/class/roster')).data.unmatched.find((x) => x.id === eve.id);
+  assert.deepEqual([maybe.maybe.login, maybe.maybe.name], ['eve', 'Eve Early']);
+  assert.equal((await w.prof.post('/class/roster/match', { login: 'eve', userId: eve.id })).status, 200);
+  assert.deepEqual([(await w.store.get('users', eve.id)).section, (await w.store.get('users', eve.id)).sisLoginId], ['002', 'eve'], 'a confirmed account follows the roster');
   // not on the roster: refused, with or without an account link
   const late = await w.client().post('/join', { code: w.code, name: 'Not Listed', email: 'nl@example.edu', password: PW, consent: true });
   assert.deepEqual([late.status, late.data.error], [403, 'roster_only']);
   assert.equal((await w.client().get('/join/' + w.code)).status, 403);
   // faculty can match the other account by hand, once
-  const other = p.unmatched[0].id;
+  const other = p.unmatched.find((x) => x.name === 'Someone Else').id;
   assert.equal((await w.prof.post('/class/roster/match', { login: 'ann', userId: other })).status, 200);
   assert.equal((await w.store.get('users', other)).name, 'Ann Ames');
   assert.equal((await w.prof.post('/class/roster/match', { login: 'two', userId: other })).status, 400);
@@ -447,4 +452,79 @@ test('626 students, 400/200/26, five TAs, on the database the class uses', async
   assert.equal((await store.find('tamembers', { classId: w.cid, groupId: g.groups[0].id })).length, g.groups[0].n);
   assert.equal((await w.links('all')).text.trim().split('\r\n').length, 627);
   await store.close();
+});
+
+// ---------- after the security review ----------
+test('someone who signs up with a classmate\'s email and name gets nothing from the roster', async () => {
+  const w = await twoGroups(), was = await w.store.get('classes', w.cid);
+  await w.store.put('classes', w.cid, { ...was, rosterOnly: false });
+  const fake = w.client();
+  assert.equal((await fake.post('/join', { code: w.code, name: 'Zed Zane', email: 'zed@example.edu', password: PW, consent: true, section: '001' })).status, 201);
+  await w.importRoster(gradebook([['ann', 'Ames, Ann', 'CAI3801.001S27'], ['zed', 'Zane, Zed', 'CAI3801.002S27']]));
+  const u = (await w.store.find('users', { classId: w.cid })).find((x) => x.email === 'zed@example.edu');
+  assert.deepEqual([u.sisLoginId, u.section], [undefined, '001']);
+  assert.equal((await w.store.get('tamembers', `${w.cid}:zed`)).userId, null);
+  assert.ok((await w.links('new')).by.zed, 'the real student still gets a link');
+});
+test('deleting an account clears the roster, the group, the links and the group history', async () => {
+  const w = await twoGroups();
+  await w.importRoster(gradebook([['ann', 'Ames, Ann', 'CAI3801.001S27'], ['cat', 'Cole, Cat', 'CAI3801.002S27'], ['dan', 'Dunn, Dan', 'CAI3801.002S27']])); // Bob dropped
+  await w.prof.post('/class/roster/comfort', { text: 'NetID,Comfort\nann,2\nbob,1' });
+  await w.store.put('tokens', 'old-claim', { kind: 'claim', classId: w.cid, login: 'ann', exp: time + 1e9, tries: 0 });
+  await w.store.put('tokens', 'bob-claim', { kind: 'claim', classId: w.cid, login: 'bob', exp: time + 1e9, tries: 0 });
+  const del = (k) => w.prof.post(`/students/${w.S[k].id}/delete`, { confirm: k + '@example.edu' });
+  for (const k of ['ann', 'bob']) assert.equal((await del(k)).status, 200);
+  const everything = async () => JSON.stringify(await Promise.all(['users', 'roster', 'tamembers', 'tokens', 'groupevents'].map((c) => w.store.find(c, { classId: w.cid }))));
+  assert.ok(!/bob|Boyd/i.test(await everything()), 'a student who left the roster is gone from all of it');
+  const row = await w.store.get('roster', `${w.cid}:ann`), place = await w.store.get('tamembers', `${w.cid}:ann`);
+  assert.deepEqual([row.status, row.userId, row.claimedAt], ['active', null, null], 'still enrolled, so the roster keeps the row');
+  assert.deepEqual([place.groupId, place.userId, place.comfort], [w.gA.id, null, null]);
+  assert.ok(!(await everything()).includes(w.S.ann.id));
+  assert.equal(await w.store.get('tokens', 'old-claim'), null);
+  assert.ok(!(await w.store.find('groupevents', { classId: w.cid })).some((e) => e.sisLoginId === 'ann'));
+  // they can set up a fresh account
+  assert.equal((await w.claim((await w.links('new')).by.ann, 'ann')).status, 201);
+});
+test('Study Pod: a TA sees their students\' tags and only a count of the others; faculty see all', async () => {
+  const w = await twoGroups();
+  await w.prof.post('/class/features', { pods: true });
+  const tag = (s, name) => ({ userId: w.S[s].id, name, tag: 'Clear', ts: 't' });
+  await w.store.put('posts', 'pst_t', { classId: w.cid, userId: w.S.ann.id, name: 'Ann Ames', section: '001', group: '001-1', week: 3, kind: 'ping', status: 'escalated', text: 'Help', tags: [tag('bob', 'Bob Boyd'), tag('cat', 'Cat Cole'), tag('dan', 'Dan Dunn')], ts: new Date().toISOString() });
+  const r = await w.a.c.get('/class/discuss/3'), p = r.data.groups['001-1'][0];
+  for (const x of ['Cat Cole', 'Dan Dunn', w.S.cat.id, w.S.dan.id]) assert.ok(!r.text.includes(x), x);
+  for (const q of [p, r.data.escalated[0]]) assert.deepEqual([q.tags.map((x) => x.name), q.hiddenTags], [['Bob Boyd'], 2]);
+  const all = (await w.prof.get('/class/discuss/3')).data.groups['001-1'][0];
+  assert.deepEqual([all.tags.length, all.hiddenTags], [3, 0]);
+});
+test('a group TA can close a report from their own student, whatever the section', async () => {
+  const w = await twoGroups();
+  await w.S.ann.c.post('/report', { text: 'The menu is stuck.' });
+  const id = (await w.store.find('reports'))[0].id;
+  assert.equal((await w.b.c.post(`/reports/${id}/done`)).status, 404);
+  assert.equal((await w.a.c.post(`/reports/${id}/done`)).status, 200);
+});
+test('changes to the class that arrive together are all kept', async () => {
+  const mem = createMemoryDocStore(), slow = { ...mem, get: async (c, i) => { const d = await mem.get(c, i); if (c === 'classes') await new Promise((r) => setTimeout(r, 15)); return d; } };
+  const w = await world({ store: slow });
+  await w.prof.post('/class/features', { pods: true });
+  await w.importRoster(gradebook([['ann', 'Ames, Ann', 'CAI3801.001S27']]));
+  const sent = await Promise.all([
+    w.prof.post('/class/settings', { name: 'New name' }), w.prof.post('/class/settings', { aiDailyLimit: 7 }), w.prof.post('/class/features', { goalTarget: 70 }),
+    w.prof.post('/class/activities', { acts: { 'w3-build': { points: 5 } } }), w.prof.post('/class/discuss', { week: 3, prompt: 'What did you check?' }), w.prof.post('/class/roster/require', { on: false }),
+  ]);
+  assert.deepEqual(sent.map((r) => r.status), Array(6).fill(200));
+  const c = await mem.get('classes', w.cid);
+  assert.deepEqual([c.name, c.aiDailyLimit, c.features.goalTarget, c.features.pods, c.discuss[3], c.rosterOnly, !!c.acts], ['New name', 7, 70, true, 'What did you check?', false, true]);
+  assert.equal((await w.prof.post('/class/settings', { name: 'Half saved', sections: [] })).status, 400);
+  assert.equal((await mem.get('classes', w.cid)).name, 'New name', 'a refused change saves nothing');
+});
+test('class records are written through editClass only', () => {
+  const dir = new URL('../classroom/', import.meta.url), found = [];
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) for (const l of fs.readFileSync(new URL(f, dir), 'utf8').split('\n')) if (/(put|create)\('classes'/.test(l)) found.push(f + ': ' + l.trim().slice(0, 60));
+  assert.equal(found.length, 2, 'one in editClass and one in first-run setup: ' + found.join(' | '));
+});
+test('TA groups are switched on their own page only, where reset links are canceled too', async () => {
+  const w = await world();
+  assert.equal((await w.prof.post('/class/features', { groups: true })).status, 400);
+  assert.equal((await w.store.get('classes', w.cid)).features.groups, false);
 });

@@ -25,6 +25,7 @@ Faculty do all of this on **Roster and groups**.
 
 1. Import the Canvas gradebook export. The page removes the scores before it sends the file. A preview shows who is new, changed or gone.
 2. Download the account links (7 days, one use, locked after 5 wrong NetIDs) and send them as a mail merge. Then delete the file.
+   An account someone made with the class code is never tied to the roster by itself: its name and email were typed, not checked. Faculty confirm each one.
 3. Draw the TA groups, record each TA's FERPA training date, and turn groups on. Fix the groups after add/drop. Later imports place late students and make dropped ones inactive.
 
 Every staff route is added with `staffRoute` in `scope.js`. It checks the role, the training date (TAs, with groups on) and

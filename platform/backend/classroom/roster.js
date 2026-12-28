@@ -80,19 +80,22 @@ export function readComfort(text) {
   return rows.slice(1).map((r) => ({ ...Object.fromEntries(Object.entries(keys).map(([k, i]) => [k, i < 0 ? '' : norm(r[i])])), comfort: Number(/^\s*([123])(?!\d|\.\d*[1-9])/.exec(r[level] || '')?.[1]) || null }));
 }
 
+const letters = (v) => norm(v).replace(/[^\p{L}]/gu, '');
+/** A hint for faculty, not proof: the typed email name and full name both agree with the roster row. */
+const looksLike = (u, r) => local(u.email) === local(r.sisLoginId) && letters(u.name) === letters(r.name);
+
 /** Compares a file with the saved roster and the accounts. Pure: nothing is saved here. */
 export function compareRoster({ file, map, roster, users }) {
-  const saved = new Map(roster.map((r) => [r.sisLoginId, r])), out = { rows: [], added: [], dropped: [], changed: [], twoSections: [], links: [], unmatched: [], same: 0 };
-  const letters = (v) => norm(v).replace(/[^\p{L}]/gu, '');
-  const free = users.filter((u) => u.role === 'student' && !u.sisLoginId), taken = new Set();
+  const saved = new Map(roster.map((r) => [r.sisLoginId, r])), out = { rows: [], added: [], dropped: [], changed: [], twoSections: [], possible: [], unmatched: [], same: 0 };
+  const free = users.filter((u) => u.role === 'student' && !u.sisLoginId);
   for (const s of file) {
     const sections = [...new Set(s.sections.map((x) => map[x]).filter(Boolean))];
     if (!sections.length) continue;
     const section = sections[0], was = saved.get(s.login), who = { login: s.login, name: s.name, section };
     if (sections.length > 1) out.twoSections.push({ ...who, sections });
-    let userId = was?.userId || null;
-    // An account made with the class code is tied to its row only when both the email name and the full name agree.
-    if (!userId) { const u = free.find((x) => !taken.has(x.id) && local(x.email) === local(s.login) && letters(x.name) === letters(s.name)); if (u) { userId = u.id; taken.add(u.id); out.links.push({ ...who, email: u.email }); } }
+    // An account is never tied to a row here. Whoever made it typed the name and email, and neither was checked.
+    const userId = was?.userId || null, u = userId ? null : free.find((x) => looksLike(x, { name: s.name, sisLoginId: s.login }));
+    if (u) out.possible.push({ ...who, userId: u.id, email: u.email });
     if (!was) out.added.push(who);
     else if (was.status === 'dropped') out.added.push({ ...who, back: true });
     else {
@@ -103,19 +106,18 @@ export function compareRoster({ file, map, roster, users }) {
   }
   const here = new Set(out.rows.map((r) => r.sisLoginId));
   out.dropped = roster.filter((r) => r.status === 'active' && !here.has(r.sisLoginId)).map((r) => ({ login: r.sisLoginId, name: r.name, section: r.section, account: !!r.userId }));
-  out.unmatched = free.filter((u) => !taken.has(u.id)).map((u) => ({ id: u.id, name: u.name, email: u.email, section: u.section || null }));
+  out.unmatched = free.map((u) => ({ id: u.id, name: u.name, email: u.email, section: u.section || null }));
   return out;
 }
 
 export function register(api, ctx) {
-  const { store, env, clock, logger, HttpError, bad, str, newId, rateLimiter, withLock, staffRoute, editUser, dropSnap, publicClass, publicUser, hashPassword, passwordProblem, claimEmail, releaseEmail, startSession, sendCsv } = ctx;
+  const { store, env, clock, logger, HttpError, bad, str, newId, rateLimiter, withLock, staffRoute, editUser, editClass, dropSnap, publicClass, publicUser, hashPassword, passwordProblem, claimEmail, releaseEmail, startSession, sendCsv } = ctx;
   const faculty = { roles: ['faculty'] };
   const nowIso = () => new Date(clock()).toISOString();
   const domain = String(env.STUDENT_EMAIL_DOMAIN || 'usf.edu').trim().toLowerCase().replace(/^@/, '');
   const emailOf = (login) => (login.includes('@') ? login : `${login}@${domain}`);
   const say = (fn) => { try { return fn(); } catch (e) { throw bad(e.message); } };
   const rosterOf = (cid) => store.find('roster', { classId: cid });
-  const editClass = (cid, fn) => withLock('class:' + cid, async () => { const c = await store.get('classes', cid); fn(c); await store.put('classes', cid, c); return c; });
   const claimsOf = async (cid) => (await store.find('tokens', { classId: cid })).filter((t) => t.kind === 'claim' && !t.used);
   const live = (t) => t.exp > clock() && t.tries < CLAIM_TRIES;
 
@@ -130,7 +132,7 @@ export function register(api, ctx) {
       importedAt: rows.map((r) => r.importedAt).sort().pop() || null, rosterOnly: !!req.cls.rosterOnly, active: on.length, claimed: on.length - waiting.length, waiting,
       links: { live: count('live'), none: count('none'), locked: count('locked'), expired: count('expired') },
       dropped: rows.filter((r) => r.status === 'dropped').map((r) => ({ login: r.sisLoginId, name: r.name, section: r.section, account: !!r.userId })),
-      unmatched: rows.length ? users.filter((u) => u.role === 'student' && !u.sisLoginId).map((u) => ({ id: u.id, name: u.name, email: u.email, section: u.section || null })) : [],
+      unmatched: rows.length ? users.filter((u) => u.role === 'student' && !u.sisLoginId).map((u) => ({ id: u.id, name: u.name, email: u.email, section: u.section || null, maybe: waiting.find((r) => looksLike(u, { name: r.name, sisLoginId: r.login })) || null })) : [],
     });
   });
 
@@ -164,15 +166,15 @@ export function register(api, ctx) {
         if (r.userId && (!old?.userId || old.name !== r.name || old.section !== r.section)) await followRoster(r.userId, r);
       });
       await inChunks(diff.dropped, (d) => store.put('roster', `${cid}:${d.login}`, { ...was.get(d.login), status: 'dropped', droppedAt: at }));
-      // The link of a student who dropped, or whose account was just matched, must stop working.
-      const done = new Set([...diff.dropped, ...diff.links].map((d) => d.login));
+      // The link of a student who dropped must stop working.
+      const done = new Set(diff.dropped.map((d) => d.login));
       for (const t of await claimsOf(cid)) if (done.has(t.login)) await store.del('tokens', t.id);
       const cls = await editClass(cid, (c) => {
         c.sections = [...new Set([...(c.sections || []), ...diff.rows.map((r) => r.section)])].slice(0, 40);
         if (c.rosterOnly === undefined && c.newRules) c.rosterOnly = true;
       });
       const groups = await ctx.syncGroups(req);
-      return { total: diff.rows.length, added: diff.added.length, dropped: diff.dropped.length, changed: diff.changed.length, linked: diff.links.length, groups, class: publicClass(cls, true) };
+      return { total: diff.rows.length, added: diff.added.length, dropped: diff.dropped.length, changed: diff.changed.length, groups, class: publicClass(cls, true) };
     });
     dropSnap(cid);
     res.json({ ok: true, ...out });
@@ -185,7 +187,7 @@ export function register(api, ctx) {
     dropSnap(c.id);
     res.json({ class: publicClass(c, true) });
   });
-  // Ties an account made with the class code to its roster row, when the email or the name did not match by itself.
+  // Ties an account made with the class code to its roster row. Only faculty do this, one account at a time.
   staffRoute('post', '/class/roster/match', { action: 'match account', student: async (req) => str(req.body?.userId, 40), ...faculty }, async (req, res) => {
     const cid = req.user.classId, id = `${cid}:${norm(str(req.body?.login, 100))}`;
     await withLock('roster:' + cid, async () => {
@@ -201,15 +203,31 @@ export function register(api, ctx) {
     dropSnap(cid);
     res.json({ ok: true });
   });
+  /** Deletes a student's account links and takes their login out of the group history. */
+  async function forget(cid, login) {
+    for (const t of await store.find('tokens', { classId: cid })) if (t.kind === 'claim' && t.login === login) await store.del('tokens', t.id);
+    for (const e of await store.find('groupevents', { classId: cid })) if (e.sisLoginId === login) await store.put('groupevents', e.id, { ...e, sisLoginId: null });
+  }
+  /** Part of deleting an account (eraseUser). Someone still enrolled keeps their roster row and their place in a group,
+   *  without the account or the comfort level. Everyone else is removed from both. Safe to run again. */
+  ctx.eraseRoster = (u) => withLock('roster:' + u.classId, async () => {
+    const cid = u.classId, rows = await rosterOf(cid), mine = rows.filter((r) => r.userId === u.id).map((r) => r.sisLoginId);
+    for (const login of new Set([u.sisLoginId, ...mine].filter(Boolean))) {
+      const r = rows.find((x) => x.sisLoginId === login), stays = r?.status === 'active';
+      if (r?.userId && r.userId !== u.id) continue; // the row belongs to another account now
+      await forget(cid, login);
+      await ctx.dropMember(cid, login, stays);
+      if (stays) await store.put('roster', r.id, { ...r, userId: null, claimedAt: null }); else if (r) await store.del('roster', r.id);
+    }
+  });
   // Only for someone who left and never made an account. An account is deleted on the Roster & invitations page.
   staffRoute('post', '/class/roster/remove', { action: 'remove from roster', ...faculty }, async (req, res) => {
     const cid = req.user.classId, login = norm(str(req.body?.login, 100)), id = `${cid}:${login}`;
     await withLock('roster:' + cid, async () => {
       const r = await store.get('roster', id);
       if (!r || r.status !== 'dropped' || r.userId) throw bad('Only a dropped student with no account can be removed here.');
-      for (const t of await store.find('tokens', { classId: cid })) if (t.kind === 'claim' && t.login === login) await store.del('tokens', t.id);
-      for (const e of await store.find('groupevents', { classId: cid })) if (e.sisLoginId === login) await store.put('groupevents', e.id, { ...e, sisLoginId: null });
-      await store.del('tamembers', id); await store.del('roster', id);
+      await forget(cid, login);
+      await ctx.dropMember(cid, login); await store.del('roster', id);
     });
     res.json({ ok: true });
   });

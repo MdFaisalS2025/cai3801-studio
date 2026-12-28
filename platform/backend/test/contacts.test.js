@@ -169,6 +169,65 @@ test('recording: contact, reply, outcome, note, undo, snooze, remove, put back a
   assert.deepEqual(logins(await w.list()), ['s1x2', 's1x3']);
   time += 7 * DAY; assert.ok(logins(await w.list()).includes('s1x0'), 'back after the snooze');
 });
+// ---------- whose words they are ----------
+/** Group 1 covered by TA b, with one contact by TA a on s1x0. A third TA has another group. */
+async function covered() {
+  const w = await world({ sizes: [2, 1, 1] }), [a, b, c] = w.tas;
+  await w.steps('s1x0', [4, 4, 4, 0, 0]); await w.list();
+  await w.prof.post(`/class/groups/${a.gid}/cover`, { taId: b.id, from: '2027-02-15', until: '2027-02-21' });
+  const { id } = (await a.c.post('/class/contacts/log', { login: 's1x0', how: 'Email', note: 'Wrote on Monday.' })).data;
+  const up = (who, body) => who.post(`/class/contacts/${id}/update`, body), saved = () => w.store.get('contacts', id);
+  const shown = async (who = a.c) => (await w.list(who, a.gid)).list.find((x) => x.login === 's1x0').contacts.find((x) => x.id === id);
+  return { ...w, a, b, c, id, up, saved, shown };
+}
+test('a note and how the contact was made belong to the author: the author may change both', async () => {
+  const w = await covered();
+  assert.equal((await w.up(w.a.c, { note: 'Wrote on Monday, twice.', how: 'In person' })).status, 200);
+  const s = await w.saved(); assert.deepEqual([s.note, s.how, s.updatedBy], ['Wrote on Monday, twice.', 'In person', w.a.id]);
+  assert.equal((await w.up(w.a.c, { how: 'Carrier pigeon' })).status, 400);
+  assert.deepEqual((await w.shown()).edits, [], 'their own edits are not shown as somebody else\'s');
+});
+test('a cover TA records the reply and outcome but cannot touch the note, and a mixed request saves nothing', async () => {
+  const w = await covered(), before = await w.saved();
+  for (const body of [{ note: 'Changed' }, { note: '' }, { how: 'In person' }, { note: 'Changed', outcome: 'Has a plan' }, { how: 'In person', replied: true, outcome: 'Has a plan' }]) {
+    assert.equal((await w.up(w.b.c, body)).status, 403, JSON.stringify(body)); assert.deepEqual(await w.saved(), before);
+  }
+  assert.equal((await w.b.c.post(`/class/contacts/${w.id}/undo`)).status, 403);
+  await w.up(w.a.c, { outcome: 'No reply yet' });
+  assert.equal((await w.up(w.b.c, { replied: true, outcome: 'Has a plan' })).status, 200);
+  const s = await w.saved(); assert.deepEqual([s.note, s.outcome, !!s.repliedAt, s.updatedBy, !!s.updatedAt, s.taId], ['Wrote on Monday.', 'Has a plan', true, w.b.id, true, w.a.id]);
+  assert.deepEqual((await w.shown()).edits.map((e) => [e.field, e.from, e.by]), [['repliedAt', null, 'Tia 2'], ['outcome', 'No reply yet', 'Tia 2']]);
+  const n = s.changes.length; await w.up(w.b.c, { outcome: 'Has a plan', replied: true }); assert.equal((await w.saved()).changes.length, n, 'the same value again is not a change');
+  // their own words go in their own contact
+  assert.equal((await w.b.c.post('/class/contacts/log', { login: 's1x0', how: 'Email', note: 'Covering this week.' })).status, 201);
+  assert.deepEqual((await w.list()).list[0].contacts.map((x) => [x.by, x.note]).sort(), [['Tia 1', 'Wrote on Monday.'], ['Tia 2', 'Covering this week.']]);
+});
+test('faculty may change a note: the author\'s own text is kept and the edit is shown', async () => {
+  const w = await covered();
+  await w.up(w.a.c, { note: 'Wrote on Monday, by email.' });
+  assert.equal((await w.up(w.prof, { note: 'Shortened.' })).status, 200); await w.up(w.prof, { note: 'Shortened again.' });
+  const s = await w.saved(); assert.deepEqual([s.note, s.originalNote, s.taId], ['Shortened again.', 'Wrote on Monday, by email.', w.a.id]);
+  const x = await w.shown(); assert.equal(x.originalNote, 'Wrote on Monday, by email.'); assert.deepEqual(x.edits.map((e) => [e.field, e.from, e.by]), [['note', 'Wrote on Monday, by email.', 'Prof Contact'], ['note', 'Shortened.', 'Prof Contact']]);
+});
+test('after a group move the author is out of scope and the new TA is not the author; another group\'s TA sees nothing', async () => {
+  const w = await covered(), all = [{ note: 'Changed' }, { outcome: 'Has a plan' }];
+  for (const body of all) assert.equal((await w.up(w.c.c, body)).status, 404);
+  assert.equal((await w.c.c.post(`/class/contacts/${w.id}/undo`)).status, 404);
+  await w.prof.post('/class/groups/move', { login: 's1x0', groupId: w.c.gid });
+  for (const body of all) assert.equal((await w.up(w.a.c, body)).status, 404);
+  assert.equal((await w.a.c.post(`/class/contacts/${w.id}/undo`)).status, 404);
+  assert.equal((await w.up(w.c.c, { note: 'Changed' })).status, 403); assert.equal((await w.up(w.c.c, { outcome: 'Has a plan' })).status, 200);
+  assert.equal((await w.saved()).note, 'Wrote on Monday.');
+});
+test('a list row is shared by the group\'s TAs, so each change keeps who made it and what was there before', async () => {
+  const w = await covered(), change = (who, b) => who.post('/class/contacts/row', { login: 's1x0', ...b }), row = async () => (await w.list()).list.find((x) => x.login === 's1x0');
+  await change(w.a.c, { do: 'remove', reason: 'Already in touch' });
+  await change(w.b.c, { do: 'snooze', weeks: 1 });
+  const r = await row(); assert.equal(r.removed, null); assert.deepEqual(r.edits.map((e) => [e.field, e.by]), [['removed', 'Tia 1'], ['removed', 'Tia 2'], ['snoozeUntil', 'Tia 2']]);
+  assert.equal(r.edits[1].from.reason, 'Already in touch');
+  await change(w.b.c, { do: 'restore' }); await change(w.b.c, { do: 'restore' }); assert.equal((await row()).edits.length, 4);
+  assert.equal((await change(w.c.c, { do: 'restore' })).status, 404);
+});
 test('cover: the covering TA can use the list for those days; an untrained TA gets nothing', async () => {
   const w = await world(), [a, b] = w.tas;
   await w.prof.post(`/class/groups/${a.gid}/cover`, { taId: b.id, from: '2027-02-15', until: '2027-02-16' });

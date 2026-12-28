@@ -1,4 +1,365 @@
 // Class activities: votes, planted errors, the contest, the tournament and the approver.
-// Registered by modules.js. ctx is described in docs/FEATURE-CONTRACT.md.
-export function register(api, ctx) { // eslint-disable-line no-unused-vars
+// Registered by modules.js. ctx is described in docs/FEATURE-CONTRACT.md. The rules are in core/moments-core.js.
+//
+// Staff open and close one activity per week:
+//   locked  students see that it hasn't been opened
+//   open    in class
+//   online  open for 5 days for online students and anyone absent, then it closes by itself
+//   closed  no more entries; results and debriefs are out
+// Results are counted once, at the first close, and never counted again: a later vote can't be worked out by comparing
+// two totals. Votes made online after that are kept but not added.
+//
+// A student only ever gets their own entry back. No route returns another person's entry, not even to staff.
+// Never sent to students: staff notes, contest answers, the reasons and fixes behind planted errors.
+import { M } from './moments-core.js';
+
+const DAY = 86400000, ONLINE_DAYS = 5, CHUNK = 50;
+const pad = (w) => 'w' + String(w).padStart(2, '0');
+
+export function register(api, ctx) {
+  const { store, clock, auth, HttpError, bad, classOf, settingsOf, withLock, bootParts, rateLimiter } = ctx;
+  const student = auth('student');
+  const onStaff = (method, p, action, roles, h) => (ctx.staffRoute ? ctx.staffRoute(method, p, { action, roles, kind: 'class' }, h) : api[method](p, auth(...roles), h));
+  const now = () => clock(), iso = () => new Date(now()).toISOString();
+  const weekIn = (req) => { const w = Number(req.params.week); if (!Number.isInteger(w) || w < 1 || w > 14) throw new HttpError(404, 'not_found', 'No such week.'); return w; };
+  const LOCKED = 'Your instructor hasn\'t opened this yet.';
+  const writes = rateLimiter({ max: 60, windowMs: 60_000 });
+
+  // ---------- state ----------
+  const blank = (classId, week) => ({ classId, week, status: 'locked', until: null, results: null, revealed: false });
+  const stateKey = (classId, week) => `${classId}:${pad(week)}`;
+  /** The state now. An online window that has run out closes itself here. */
+  async function stateOf(classId, week) {
+    const s = await store.get('momentstate', stateKey(classId, week)) || blank(classId, week);
+    if (s.status !== 'online' || !s.until || now() < s.until) return s;
+    return withLock('moment:' + stateKey(classId, week), async () => {
+      const cur = await store.get('momentstate', stateKey(classId, week)) || blank(classId, week);
+      return cur.status === 'online' && cur.until && now() >= cur.until ? finish(cur) : cur;
+    });
+  }
+  const save = (s) => store.put('momentstate', stateKey(s.classId, s.week), s);
+  const publicState = (s) => ({ status: s.status, until: s.status === 'online' ? new Date(s.until).toISOString() : null });
+
+  // Entries of a week. Staff pages poll, so the class list is kept for a few seconds.
+  const seen = new Map();
+  async function entriesOf(classId, week, fresh) {
+    const hit = seen.get(classId);
+    if (!fresh && hit && Date.now() - hit.at < 5000) return hit.list.filter((e) => e.week === week);
+    const list = await store.find('momententries', { classId });
+    seen.set(classId, { at: Date.now(), list });
+    return list.filter((e) => e.week === week);
+  }
+  const entryKey = (week, userId) => `${pad(week)}:${userId}`;
+
+  /** Closes a week. Counts whatever has not been counted yet, from the entries there are now. */
+  async function finish(s) {
+    const cls = await store.get('classes', s.classId), minCell = settingsOf(cls).minCell;
+    const entries = await entriesOf(s.classId, s.week, true), list = await ctx.bankList(s.classId, { week: s.week });
+    const r = s.results || { votes: {}, flaws: {}, contest: {} };
+    for (const it of list) {
+      if (it.kind === 'vote' && !r.votes[it.id]?.ready) r.votes[it.id] = M.tallyVotes(it.data.options, entries.map((e) => e.votes?.[it.id]?.option).filter(Boolean), { minCell });
+      if (it.kind === 'flaws' && !r.flaws[it.id]?.ready) {
+        const got = entries.map((e) => e.flaws?.[it.id]).filter(Boolean);
+        r.flaws[it.id] = got.length < minCell ? { ready: false, need: minCell } : { ready: true, tagged: Object.fromEntries(it.data.segments.map((x) => [x.id, M.safeShare(got.filter((g) => g.tags.some((t) => t.id === x.id)).length, got.length)])), clean: M.safeShare(got.filter((g) => !g.tags.length).length, got.length) };
+      }
+      if (it.kind === 'contest' && !r.contest[it.id]?.ready) {
+        const got = entries.map((e) => e.contest?.[it.id]).filter((c) => c?.best);
+        r.contest[it.id] = got.length < minCell ? { ready: false, need: minCell } : { ready: true, ahead: M.safeShare(got.filter((c) => c.best.ahead).length, got.length) };
+      }
+    }
+    const out = { ...s, status: 'closed', until: null, results: r, revealed: true, closedAt: iso() };
+    await save(out);
+    return out;
+  }
+
+  // ---------- what a student sees ----------
+  const ready = (it) => it.kind !== 'vote' || !M.voteMissing(it.data).length;
+  function voteView(it, s, mine) {
+    // Reveals wait for staff to close the vote. In the online days after that, a student votes first.
+    const out = s.status === 'closed' || (s.revealed && !!mine);
+    const d = it.data;
+    return { id: it.id, title: d.title, prompt: d.prompt, label: String(d.label || ''), options: d.options.map((o) => ({ id: o.id, text: o.text, ...(out ? { reveal: String(o.reveal || '') } : {}) })), mine: mine ? mine.option : null, ...(out ? { debrief: String(d.debrief || ''), result: s.results?.votes?.[it.id] || { ready: false } } : {}) };
+  }
+  function flawsView(it, s, mine) {
+    if (!mine) return { id: it.id, ...M.publicFlaws(it.data), mine: null };
+    const r = M.scoreFlaws(it.data.segments, mine.tags);
+    // How many, right away. Which lines, once staff have closed it, so an answer key can't be passed around.
+    return { id: it.id, ...M.publicFlaws(it.data), mine: { tags: mine.tags, why: mine.why, at: mine.at, found: r.hits.length, of: r.total, alarms: r.falseAlarms.length, clean: r.clean, right: r.right, ...(s.status === 'closed' ? { hits: r.hits, missed: r.missed, falseAlarms: r.falseAlarms } : {}) } };
+  }
+  function contestView(it, s, mine) {
+    const p = M.publicContest(it.data), used = mine?.used || 0;
+    return { id: it.id, ...p, left: Math.max(0, p.tries - used), mine: mine?.best ? { values: mine.best.values, error: mine.best.error, baseline: mine.best.baseline, band: mine.best.band, why: mine.why, last: mine.last } : null, ...(s.status === 'closed' ? { debrief: M.contestAnswer(it.data).debrief } : {}) };
+  }
+  async function studentWeek(user, week) {
+    const s = await stateOf(user.classId, week), e = await store.get('momententries', entryKey(week, user.id));
+    const texts = Object.fromEntries(Object.entries(e?.texts || {}).map(([k, t]) => [k, { text: t.text, picks: t.picks || null, at: t.at }]));
+    const base = { week, state: publicState(s), texts };
+    if (week === 10 || week === 11) base.agent = await agentView(user);
+    if (s.status === 'locked') return { ...base, note: LOCKED, votes: [], flaws: [], contest: null };
+    const list = (await ctx.bankList(user.classId, { week })).filter(ready), of = (k) => list.filter((it) => it.kind === k), c = of('contest')[0];
+    return { ...base, note: LOCKED, votes: of('vote').map((it) => voteView(it, s, e?.votes?.[it.id])), flaws: of('flaws').map((it) => flawsView(it, s, e?.flaws?.[it.id])), contest: c ? contestView(c, s, e?.contest?.[c.id]) : null };
+  }
+
+  // ---------- student routes ----------
+  api.get('/moments', auth(), async (req, res) => {
+    const states = await statesOf(req.user.classId);
+    const mine = req.user.role === 'student' ? (await store.find('momententries', { userId: req.user.id })).map((e) => e.week) : [];
+    res.json({ weeks: states, done: mine });
+  });
+  // The closing screen: one class total, only when enough people are in it, rounded so one more entry can't be spotted.
+  const totals = new Map();
+  api.get('/moments/closing', auth(), async (req, res) => {
+    const classId = req.user.classId, s = await stateOf(classId, 14);
+    if (s.status === 'locked') return res.json({ ready: false, note: LOCKED });
+    let hit = totals.get(classId);
+    if (!hit || Date.now() - hit.at > 10 * 60_000) {
+      const people = new Set(), minCell = settingsOf(await classOf(req.user)).minCell; let n = 0;
+      for (const e of await store.find('momententries', { classId })) { people.add(e.userId); n += 1; }
+      for (const p of await store.find('progress', { classId })) {
+        const k = Object.values(p.weeks || {}).reduce((a, w) => a + ['judge', 'design', 'say', 'stretch'].filter((m) => w?.[m]).length, 0);
+        if (k) { people.add(p.userId || p.id); n += k; }
+      }
+      hit = { at: Date.now(), out: people.size >= minCell ? { ready: true, total: Math.floor(n / 10) * 10 } : { ready: false, need: minCell } };
+      totals.set(classId, hit);
+    }
+    return res.json(hit.out);
+  });
+  api.get('/moments/:week', student, async (req, res) => { res.json(await studentWeek(req.user, weekIn(req))); });
+
+  /** Changes one student's entry while the week takes entries, then answers with their own view of the week. */
+  function entry(p, fn) {
+    api.post(p, student, async (req, res) => {
+      const week = weekIn(req), u = req.user;
+      if (!writes.hit(u.id)) throw new HttpError(429, 'slow_down', 'Too many tries. Wait a minute.');
+      const s = await stateOf(u.classId, week);
+      if (s.status === 'locked') throw new HttpError(409, 'locked', LOCKED);
+      if (s.status === 'closed') throw new HttpError(409, 'closed', 'This activity is closed.');
+      const extra = await withLock('moment:' + entryKey(week, u.id), async () => {
+        const e = await store.get('momententries', entryKey(week, u.id)) || { classId: u.classId, userId: u.id, week, createdAt: iso() };
+        const out = await fn(req, e, s, week);
+        e.at = iso();
+        await store.put('momententries', entryKey(week, u.id), e);
+        return out || {};
+      });
+      res.json({ ...await studentWeek(u, week), ...extra });
+    });
+  }
+  async function item(req, week, kind) {
+    const it = await ctx.bankItem(req.user.classId, String(req.body?.id || ''));
+    if (!it || it.week !== week || it.kind !== kind || !ready(it)) throw new HttpError(404, 'not_open', LOCKED);
+    return it;
+  }
+  entry('/moments/:week/vote', async (req, e, s, week) => {
+    const it = await item(req, week, 'vote'), option = String(req.body?.option || '');
+    if (!it.data.options.some((o) => o.id === option)) throw bad('Pick one of the options.');
+    e.votes ??= {};
+    if (e.votes[it.id]) throw new HttpError(409, 'voted', 'You have already voted.');
+    e.votes[it.id] = { option, at: iso(), round: s.status };
+  });
+  entry('/moments/:week/flaws', async (req, e, s, week) => {
+    const it = await item(req, week, 'flaws'), r = M.cleanTags(it.data.segments, req.body);
+    if (r.error) throw bad(r.error);
+    e.flaws ??= {};
+    if (e.flaws[it.id]) throw new HttpError(409, 'done', 'You have already sent this one in.');
+    e.flaws[it.id] = { tags: r.tags, why: r.why, at: iso() };
+  });
+  entry('/moments/:week/contest', async (req, e, s, week) => {
+    const it = await item(req, week, 'contest'), d = it.data, r = M.cleanForecast(req.body?.values, d.answers.length), why = String(req.body?.why || '').trim().slice(0, 1000);
+    if (r.error) throw bad(r.error);
+    if (M.wordsIn(why) < 10) throw bad('Say how you made your forecast, in at least 10 words.');
+    e.contest ??= {};
+    const c = e.contest[it.id] || { used: 0, best: null }, max = d.tries || 3;
+    if (c.used >= max) throw new HttpError(409, 'no_tries', `You have used all ${max} tries. Your best one counts.`);
+    const score = { ...M.scoreContest(d, r.values), values: r.values };
+    c.used += 1; c.why = why; c.last = { error: score.error, band: score.band };
+    if (!c.best || score.error < c.best.error) c.best = score;
+    e.contest[it.id] = c;
+  });
+  entry('/moments/:week/text', async (req, e) => {
+    const part = String(req.body?.part || ''), r = M.cleanText(part, req.body?.text);
+    if (r.error) throw bad(r.error);
+    const picks = Array.isArray(req.body?.picks) ? req.body.picks.slice(0, 2).filter((x) => Number.isInteger(x) && x >= 0 && x < 12) : null;
+    (e.texts ??= {})[part] = { text: r.text, at: iso(), ...(picks?.length ? { picks } : {}) };
+  });
+  entry('/moments/:week/agent', async (req, e, s, week) => {
+    if (week !== 10) throw new HttpError(404, 'not_found', 'There is no tournament this week.');
+    const r = M.cleanPlan(req.body?.plan);
+    if (r.error) throw bad(r.error);
+    e.agent = { ...(e.agent?.result ? { result: e.agent.result } : {}), s: M.cleanAgent(req.body?.settings), plan: r.plan, at: iso() };
+  });
+  entry('/moments/:week/leave', async (req, e, s, week) => { if (week === 10) delete e.agent; });
+
+  // ---------- the tournament ----------
+  const active = new Set();
+  const jobKey = (classId, group) => `${classId}:w10:${group}`;
+  /** Which tournament each student belongs to: their TA group, or their section when the class has no groups. */
+  async function groupsOf(classId) {
+    const [members, groups] = await Promise.all([store.find('tamembers', { classId }), store.find('tagroups', { classId })]);
+    const name = new Map(groups.map((g) => [g.id, g.name])), at = new Map(members.filter((m) => m.userId && m.active !== false && m.groupId).map((m) => [m.userId, m.groupId]));
+    return (u) => (at.has(u.id) ? { key: at.get(u.id), name: name.get(at.get(u.id)) || 'Group' } : { key: `sec-${u.section || 'none'}`, name: u.section ? `Section ${u.section}` : 'No group' });
+  }
+  async function agentView(user) {
+    const e = await store.get('momententries', entryKey(10, user.id));
+    if (!e?.agent) return null;
+    const job = await store.get('momentjobs', jobKey(user.classId, (await groupsOf(user.classId))(user).key));
+    if (job && job.status !== 'done') drive(job.id);
+    return { settings: e.agent.s, plan: e.agent.plan, at: e.agent.at, result: e.agent.result || null, running: !!job && job.status !== 'done' };
+  }
+  /** Plays a job in small steps and saves after each, so a restart picks up where it stopped. */
+  async function drive(id) {
+    if (active.has(id)) return;
+    active.add(id);
+    try {
+      for (;;) {
+        const doc = await store.get('momentjobs', id);
+        if (!doc || doc.status === 'done') return;
+        const job = M.stepTournament(doc.job, CHUNK);
+        if (!job.done) { await store.put('momentjobs', id, { ...doc, job }); await new Promise((r) => setImmediate(r)); continue; }
+        await store.put('momentjobs', id, { ...doc, job, status: 'writing' });
+        // Each result goes into its own student's entry. Then the job forgets who took part.
+        for (let i = 0; i < job.agents.length; i++) {
+          const uid = job.agents[i].userId; if (!uid) continue;
+          await withLock('moment:' + entryKey(10, uid), async () => {
+            const e = await store.get('momententries', entryKey(10, uid));
+            if (e?.agent) { e.agent.result = { ...M.agentResult(job.acc[i]), s: job.agents[i].s, run: doc.run, at: iso() }; await store.put('momententries', entryKey(10, uid), e); }
+          });
+        }
+        await store.put('momentjobs', id, { classId: doc.classId, week: 10, group: doc.group, name: doc.name, run: doc.run, status: 'done', matches: job.total, startedAt: doc.startedAt, doneAt: iso() });
+        seen.delete(doc.classId);
+        return;
+      }
+    } catch (e) { ctx.logger.error('tournament', e?.message || e); } finally { active.delete(id); }
+  }
+  /** Staff reach: everyone, or the groups and sections in the person's scope. */
+  function reach(req) {
+    const s = req.scope;
+    if (req.user.role === 'faculty' || s?.all) return () => true;
+    if (s) return (g) => (s.groupIds || []).includes(g.key) || (s.sections || []).some((x) => g.key === `sec-${x}`);
+    const secs = ctx.taSections(req.user);
+    return (g) => !secs || secs.some((x) => g.key === `sec-${x}`);
+  }
+  async function tournamentGroups(req, fresh) {
+    const classId = req.user.classId, inReach = reach(req), groupOf = await groupsOf(classId), out = new Map();
+    const agents = new Map((await entriesOf(classId, 10, fresh)).filter((e) => e.agent).map((e) => [e.userId, e]));
+    for (const u of await store.find('users', { classId })) {
+      if (u.role !== 'student') continue;
+      const g = groupOf(u); if (!inReach(g)) continue;
+      const row = out.get(g.key) || { ...g, size: 0, entries: [] };
+      row.size += 1; if (agents.has(u.id) && !u.disabled) row.entries.push({ userId: u.id, s: agents.get(u.id).agent.s });
+      out.set(g.key, row);
+    }
+    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }
+  onStaff('post', '/moments/10/tournament', 'run tournament', ['faculty', 'ta'], async (req, res) => {
+    const classId = req.user.classId, only = req.body?.group ? String(req.body.group) : null;
+    if ((await stateOf(classId, 10)).status === 'locked') throw new HttpError(409, 'locked', 'Open week 10 first, so students can enter.');
+    const groups = (await tournamentGroups(req, true)).filter((g) => !only || g.key === only);
+    if (only && !groups.length) throw new HttpError(404, 'not_found', 'No such group.');
+    let started = 0;
+    for (const g of groups) {
+      if (!g.entries.length) continue;
+      const id = jobKey(classId, g.key);
+      const go = await withLock('job:' + id, async () => {
+        const old = await store.get('momentjobs', id);
+        if (old && old.status !== 'done') return true; // still running, or stopped halfway: carry on with it
+        const run = (old?.run || 0) + 1;
+        await store.put('momentjobs', id, { classId, week: 10, group: g.key, name: g.name, run, status: 'running', startedAt: iso(), job: M.newTournament(g.entries, M.hashText(`${id}:${run}`)) });
+        return true;
+      });
+      if (go) { started += 1; drive(id); }
+    }
+    if (!started) throw new HttpError(409, 'empty', 'No one has entered yet.');
+    res.status(202).json({ started });
+  });
+
+  // ---------- staff ----------
+  async function statesOf(classId) {
+    const out = {};
+    for (const s of await store.find('momentstate', { classId })) { const cur = s.status === 'online' && now() >= s.until ? await stateOf(classId, s.week) : s; out[s.week] = publicState(cur); }
+    return out;
+  }
+  onStaff('post', '/moments/:week/state', 'open or close an activity', ['faculty', 'ta'], async (req, res) => {
+    const week = weekIn(req), classId = req.user.classId, act = String(req.body?.action || '');
+    if (!['open', 'online', 'close', 'lock'].includes(act)) throw bad('Choose open, online, close or lock.');
+    await stateOf(classId, week);
+    const s = await withLock('moment:' + stateKey(classId, week), async () => {
+      const cur = await store.get('momentstate', stateKey(classId, week)) || blank(classId, week);
+      const list = await ctx.bankList(classId, { week }), contest = list.some((i) => i.kind === 'contest');
+      if (act === 'close') { if (cur.status !== 'open' && cur.status !== 'online') throw new HttpError(409, 'not_open', 'This activity isn\'t open.'); return finish(cur); }
+      if (act === 'lock') {
+        if (cur.revealed) throw new HttpError(409, 'revealed', 'Results are already out, so this can\'t be hidden again.');
+        const out = { ...cur, status: 'locked', until: null }; await save(out); return out;
+      }
+      if (contest && cur.revealed) throw new HttpError(409, 'revealed', 'The debrief is out, so the contest can\'t take new entries.');
+      const counted = Object.values(cur.results?.votes || {}).some((v) => v.ready);
+      if (act === 'open' && counted) throw new HttpError(409, 'counted', 'The vote is already counted. Open the online version instead.');
+      const out = { ...cur, status: act, openedAt: cur.openedAt || iso(), until: act === 'online' ? now() + ONLINE_DAYS * DAY : null };
+      await save(out); return out;
+    });
+    seen.delete(classId); totals.delete(classId);
+    res.json({ week, state: publicState(s) });
+  });
+  /** Everything staff need to run a week: what is ready, how many took part, and the frozen results. */
+  onStaff('get', '/moments/:week/staff', 'see activity results', ['faculty', 'ta'], async (req, res) => {
+    const week = weekIn(req), classId = req.user.classId, faculty = req.user.role === 'faculty', cls = await classOf(req.user), minCell = settingsOf(cls).minCell;
+    const s = await stateOf(classId, week), list = await ctx.bankList(classId, { week }), entries = await entriesOf(classId, week);
+    const people = (n) => (n >= minCell ? { n } : { n: null, under: minCell });
+    // Keys go to faculty, and to TAs once the activity has closed and they lead the debrief.
+    const key = faculty || s.revealed;
+    const out = { week, state: publicState(s), revealed: s.revealed, minCell, taken: people(entries.length), missing: [], votes: [], flaws: [], contest: null };
+    for (const it of list) {
+      const d = it.data;
+      if (it.kind === 'vote') {
+        const missing = M.voteMissing(d); out.missing.push(...missing.map((m) => `${d.title}: ${m}`));
+        out.votes.push({ id: it.id, title: d.title, prompt: d.prompt, ready: !missing.length, taken: people(entries.filter((e) => e.votes?.[it.id]).length), options: d.options.map((o) => ({ id: o.id, text: o.text, ...(key ? { reveal: String(o.reveal || '') } : {}) })), ...(key ? { debrief: String(d.debrief || '') } : {}), result: s.results?.votes?.[it.id] || null });
+      }
+      if (it.kind === 'flaws') out.flaws.push({ id: it.id, title: d.title, taken: people(entries.filter((e) => e.flaws?.[it.id]).length), segments: d.segments.map((x) => ({ id: x.id, text: x.text, ...(key ? { flaw: x.flaw } : {}) })), result: s.results?.flaws?.[it.id] || null });
+      if (it.kind === 'contest') out.contest = { id: it.id, ...M.publicContest(d), taken: people(entries.filter((e) => e.contest?.[it.id]).length), ...(key ? { ...M.contestAnswer(d), baselineError: M.scoreContest(d, d.baseline).baseline } : {}), result: s.results?.contest?.[it.id] || null };
+    }
+    if (week === 10 || week === 11) {
+      const ten = await entriesOf(classId, 10);
+      out.tournament = { opponents: M.OPPONENTS, groups: [], summary: summary(ten, minCell) };
+      for (const g of await tournamentGroups(req)) {
+        const job = await store.get('momentjobs', jobKey(classId, g.key));
+        if (job && job.status !== 'done') drive(job.id);
+        out.tournament.groups.push({ key: g.key, name: g.name, size: g.size, entered: g.entries.length, status: job?.status || 'none', played: job ? (job.status === 'done' ? job.matches : job.job?.next || 0) : 0, matches: job ? job.matches || job.job?.total || 0 : 0, doneAt: job?.doneAt || null });
+      }
+    }
+    if (faculty && (week === 8 || week === 10)) out.joined = await joinedBy(classId, week, entries, minCell);
+    res.json(out);
+  });
+  /** Class-wide tournament figures, only for groups of at least minCell agents. */
+  function summary(entries, minCell) {
+    const done = entries.map((e) => e.agent?.result).filter(Boolean);
+    if (done.length < minCell) return { ready: false, need: minCell };
+    const avg = (l) => Math.round(l.reduce((a, r) => a + r.perMatch, 0) / l.length), sum = (k) => done.reduce((a, r) => a + (r[k] || 0), 0);
+    const tone = M.TONES.map((t) => { const l = done.filter((r) => r.s.tone === t); return { tone: t, perMatch: l.length >= minCell ? avg(l) : null }; });
+    const fails = {}; for (const r of done) for (const f of r.fails) if (f.k !== 'no-room') fails[f.k] = (fails[f.k] || 0) + f.n;
+    const total = Object.values(fails).reduce((a, n) => a + n, 0);
+    return { ready: true, perMatch: avg(done), dealRate: Math.round((sum('deals') / Math.max(1, sum('matches') - sum('refused'))) * 100), tone, fails: Object.entries(fails).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => ({ text: M.FAIL_WORDS[k][0], pct: Math.round((n / total) * 100) })) };
+  }
+  /** For faculty: are the people who join mostly the ones already doing well? Half and half by weeks credited so far. */
+  async function joinedBy(classId, week, entries, minCell) {
+    const prog = await store.find('progress', { classId });
+    if (prog.length < minCell * 2) return null;
+    const joined = new Set(entries.filter((e) => (week === 10 ? e.agent : Object.keys(e.contest || {}).length)).map((e) => e.userId));
+    const rows = prog.map((p) => ({ id: p.userId || p.id, n: Object.entries(p.weeks || {}).filter(([w, x]) => Number(w) < week && x?.credited).length })).sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1));
+    const half = Math.floor(rows.length / 2), share = (l) => M.safeShare(l.filter((r) => joined.has(r.id)).length, l.length).label;
+    return { more: share(rows.slice(0, half)), fewer: share(rows.slice(half)) };
+  }
+
+  // ---------- for other modules ----------
+  /** What a student wrote in class activities: [{ week, kind, text, at }]. For their own portfolio only. */
+  ctx.momentPieces = async (userId) => {
+    const out = [];
+    for (const e of await store.find('momententries', { userId })) {
+      for (const [part, t] of Object.entries(e.texts || {})) out.push({ week: e.week, kind: part, text: t.text, at: t.at });
+      for (const f of Object.values(e.flaws || {})) out.push({ week: e.week, kind: 'flaws', text: f.tags.map((t) => `${t.why} ${t.fix}`).join('\n') || f.why, at: f.at });
+      for (const c of Object.values(e.contest || {})) if (c.why) out.push({ week: e.week, kind: 'contest', text: c.why, at: e.at });
+      if (e.agent) out.push({ week: e.week, kind: 'agent', text: e.agent.plan, at: e.agent.at });
+    }
+    return out.sort((a, b) => a.week - b.week);
+  };
+  api.get('/me/moments', student, async (req, res) => { res.json({ pieces: await ctx.momentPieces(req.user.id) }); });
+  bootParts.push(async (user, cls) => ({ moments: cls ? await statesOf(cls.id) : {} }));
 }

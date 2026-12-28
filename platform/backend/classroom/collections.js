@@ -29,6 +29,9 @@ export const COLLECTIONS = Object.freeze([
   { name: 'marks', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'pulse', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'momententries', owner: 'user', student: true, klass: true, erase: 'delete' },
+  { name: 'momentstate', owner: 'none', student: false, klass: true, erase: 'keep' }, // open or closed, and class totals
+  // A tournament job names its players only while it runs; then each result is in the player's own entry.
+  { name: 'momentjobs', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'contactlists', owner: 'list', student: false, klass: true, erase: 'unlink' },
   { name: 'contacts', owner: 'user', student: false, klass: true, erase: 'delete' },
   { name: 'canvasdata', owner: 'list', student: false, klass: false, erase: 'unlink' },

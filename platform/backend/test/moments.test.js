@@ -1,0 +1,217 @@
+// Class activities and private files, end to end: who can see what, and when.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createMemoryDocStore } from '../classroom/store.js';
+import { createClassroomApp } from '../classroom/app.js';
+import { readBankDir } from '../classroom/bank.js';
+import { M } from '../classroom/moments-core.js';
+
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'bank');
+const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-moments-'));
+fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head><title>S</title></head><body>studio</body></html>');
+fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
+const PW = 'correct horse battery', SETUP = 'moments-setup', N = 14;
+let server, base, skew = 0, store, heard = []; // heard: every response a student got
+const boot = async (env, st) => {
+  const app = createClassroomApp({ store: st, llm: null, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test', ...env }, siteDir: site, setupToken: SETUP, logger: { error() {} }, clock: () => Date.now() + skew });
+  return new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+};
+before(async () => { store = createMemoryDocStore(); server = await boot({ CLASS_BANK_DIR: fixtures }, store); base = `http://127.0.0.1:${server.address().port}`; });
+after(() => server.close());
+
+function client(listen) {
+  let cookie = '';
+  async function call(method, p, body, at = base) {
+    const headers = { ...(body ? { 'content-type': 'application/json' } : {}), ...(method !== 'GET' ? { 'x-cai-csrf': '1' } : {}), ...(cookie ? { cookie } : {}) };
+    const r = await fetch(at + p, { method, headers, body: body ? JSON.stringify(body) : undefined, redirect: 'manual' });
+    const m = /cai_s=([^;]*)/.exec(r.headers.get('set-cookie') || ''); if (m) cookie = m[1] ? `cai_s=${m[1]}` : '';
+    const text = await r.text(); if (listen) heard.push({ p: `${method} ${p}`, text });
+    let data = text; try { data = JSON.parse(text); } catch { /* a page */ }
+    return { status: r.status, data };
+  }
+  return { get: (p, at) => call('GET', p, null, at), post: (p, b, at) => call('POST', p, b || {}, at) };
+}
+const prof = client(), ta = client(), stu = Array.from({ length: N }, () => client(true));
+const m = (w, x = '') => `/api/c/moments/${w}${x}`;
+const state = async (w, action, who = prof) => (await who.post(m(w, '/state'), { action }));
+const LOCKED = /hasn't opened this yet/;
+/** No student response so far holds a forbidden string, except those named. */
+function clean(...allowed) {
+  for (const h of heard) {
+    const found = (h.text.match(/CANARY-[\w-]+/g) || []).filter((c) => !allowed.some((a) => c.startsWith(a)));
+    assert.deepEqual(found, [], h.p);
+    assert.ok(!/7010[123]|722(11|33|55)|"staff"|"answers"|"flaw"|"runs"/.test(h.text), h.p);
+  }
+}
+
+test('set up a class', async () => {
+  const s = await prof.post('/api/c/setup', { setupToken: SETUP, email: 'prof@example.edu', name: 'Prof Moments', password: PW, sections: ['001', '002'] });
+  assert.equal(s.status, 201);
+  await Promise.all(stu.map(async (c, i) => { const r = await c.post('/api/c/join', { code: s.data.class.joinCode, email: `m${i}@example.edu`, name: `Zed${i} Quill`, password: PW, section: i < 12 ? '001' : '002', consent: true }); assert.equal(r.status, 201); }));
+  const inv = await prof.post('/api/c/class/ta-invite', { sections: ['001'] });
+  const r = await ta.post('/api/c/link/use', { token: inv.data.link.split('#')[1], email: 'ta@example.edu', name: 'Tee Ay', password: PW });
+  assert.ok(r.status < 300, JSON.stringify(r.data));
+});
+
+test('who may use which route', async () => {
+  for (const [p, b] of [[m(3, '/state'), { action: 'open' }], [m(10, '/tournament'), {}], ['/api/c/bank', { week: 3, entries: [] }], ['/api/c/bank/remove', { id: 'w03-vote' }]]) assert.equal((await stu[0].post(p, b)).status, 403, p);
+  for (const p of [m(3, '/staff'), '/api/c/bank']) assert.equal((await stu[0].get(p)).status, 403, p);
+  assert.equal((await ta.get('/api/c/bank')).status, 403);
+  assert.equal((await ta.post('/api/c/bank', { week: 3, entries: [] })).status, 403);
+  assert.equal((await prof.get(m(3))).status, 403, 'a student view is for students');
+  assert.equal((await client().get(m(3))).status, 401);
+  for (const w of [0, 15, 'x', '1.5']) assert.equal((await stu[0].get(m(w))).status, 404);
+});
+
+test('a locked week shows a plain note and takes nothing', async () => {
+  for (let w = 1; w <= 14; w++) { const r = await stu[0].get(m(w)); assert.equal(r.status, 200); assert.equal(r.data.state.status, 'locked'); assert.deepEqual([r.data.votes, r.data.flaws, r.data.contest], [[], [], null]); assert.match(r.data.note, LOCKED); }
+  const r = await stu[0].post(m(3, '/vote'), { id: 'w03-vote', option: 'a' }); assert.equal(r.status, 409); assert.match(r.data.error?.message || JSON.stringify(r.data), LOCKED);
+  clean();
+});
+
+test('votes: one each, reveals and results only after staff close, unready votes stay hidden', async () => {
+  assert.equal((await state(3, 'open')).status, 200);
+  const v = (await stu[0].get(m(3))).data; assert.deepEqual(v.votes.map((x) => x.id), ['w03-vote']);
+  assert.match((await stu[0].post(m(3, '/vote'), { id: 'w03-vote-wait', option: 'a' })).data.error?.message || 'hasn\'t opened this yet', LOCKED);
+  assert.equal((await stu[0].post(m(3, '/vote'), { id: 'w03-vote-wait', option: 'a' })).status, 404);
+  for (const id of ['w03-item', 'w07-flaws-1', 'nope', '__proto__']) assert.equal((await stu[0].post(m(3, '/vote'), { id, option: 'a' })).status, 404);
+  assert.equal((await stu[0].post(m(3, '/vote'), { id: 'w03-vote', option: 'zz' })).status, 400);
+  await Promise.all(stu.slice(0, 11).map(async (c, i) => assert.equal((await c.post(m(3, '/vote'), { id: 'w03-vote', option: i < 6 ? 'a' : i < 9 ? 'b' : 'c' })).status, 200)));
+  const two = await Promise.all([stu[12], stu[12]].map((c) => c.post(m(3, '/vote'), { id: 'w03-vote', option: 'b' })));
+  assert.deepEqual(two.map((r) => r.status).sort(), [200, 409], 'two at once count once');
+  assert.equal((await stu[0].post(m(3, '/vote'), { id: 'w03-vote', option: 'b' })).status, 409);
+  const st = (await prof.get(m(3, '/staff'))).data;
+  assert.equal(st.votes[0].result, null, 'staff see no counts before closing'); assert.ok(st.missing.length, 'staff see what is missing');
+  const t = (await ta.get(m(3, '/staff'))).data; assert.ok(!/CANARY-(reveal|vote-debrief|staff)/.test(JSON.stringify(t)), 'TAs get the key after closing');
+  clean();
+
+  assert.equal((await state(3, 'close')).data.state.status, 'closed');
+  const c = (await stu[0].get(m(3))).data.votes[0];
+  assert.deepEqual(c.result.rows, [{ id: 'a', n: 6 }, { id: 'other', of: ['b', 'c'], n: 6 }]);
+  assert.equal(c.options[0].reveal, 'CANARY-reveal-a'); assert.equal(c.debrief, 'CANARY-vote-debrief');
+  clean('CANARY-reveal-', 'CANARY-vote-debrief');
+  assert.equal((await stu[13].post(m(3, '/vote'), { id: 'w03-vote', option: 'c' })).status, 409, 'closed');
+  assert.equal((await state(3, 'open')).status, 409, 'a counted vote is not run twice');
+  assert.equal((await state(3, 'lock')).status, 409);
+});
+
+test('the online window: vote first, totals never move, and it closes by itself', async () => {
+  const before = (await stu[0].get(m(3))).data.votes[0].result;
+  assert.equal((await state(3, 'online')).status, 200);
+  heard = []; const late = (await stu[13].get(m(3))).data.votes[0]; assert.equal(late.result, undefined); clean();
+  const r = await stu[13].post(m(3, '/vote'), { id: 'w03-vote', option: 'c' }); assert.equal(r.status, 200);
+  assert.deepEqual(r.data.votes[0].result, before, 'a late vote is not added');
+  skew += 5 * 86400000 + 1000;
+  assert.equal((await stu[0].get(m(3))).data.state.status, 'closed');
+  assert.deepEqual((await stu[0].get(m(3))).data.votes[0].result, before);
+  assert.equal((await stu[1].post(m(3, '/vote'), { id: 'w03-vote', option: 'c' })).status, 409);
+});
+
+test('planted errors: the count at once, the lines after closing, the reasons never', async () => {
+  heard = []; await state(7, 'open');
+  assert.equal((await stu[0].get(m(7))).data.flaws.length, 2);
+  const send = (c, id, body) => c.post(m(7, '/flaws'), { id, ...body }), tag = (...ids) => ({ tags: ids.map((x) => ({ id: x, why: 'the math is off here', fix: 'write ten percent' })) });
+  assert.equal((await send(stu[0], 'w07-flaws-1', { tags: [{ id: 'f2' }] })).status, 400);
+  const r = (await send(stu[0], 'w07-flaws-1', tag('f2', 'f3', 'f1'))).data.flaws[0].mine;
+  assert.deepEqual([r.found, r.of, r.alarms, r.right, r.hits, r.missed], [2, 3, 1, true, undefined, undefined]);
+  assert.equal((await send(stu[0], 'w07-flaws-1', tag('f5'))).status, 409, 'one try');
+  const c = (await send(stu[0], 'w07-flaws-2', { tags: [], clean: true, why: 'both counts match the source table' })).data.flaws[1].mine; assert.equal(c.right, true);
+  for (let i = 1; i < 11; i++) await send(stu[i], 'w07-flaws-1', tag('f2', 'f5'));
+  clean(); await state(7, 'close');
+  const d = (await stu[0].get(m(7))).data.flaws[0].mine; assert.deepEqual([d.hits, d.missed, d.falseAlarms], [['f2', 'f3'], ['f5'], ['f1']]);
+  clean();
+  const s = (await prof.get(m(7, '/staff'))).data.flaws; assert.equal(s[0].result.ready, true); assert.equal(s[0].result.tagged.f3.pct, null, 'one person is never shown'); assert.equal(s[1].result.ready, false);
+  assert.match(JSON.stringify((await ta.get(m(7, '/staff'))).data), /CANARY-f2-why/);
+});
+
+test('contest: limited tries, best kept, words not ranks, no debrief until it closes', async () => {
+  heard = []; await state(8, 'open');
+  const why = 'Each month grew by two mugs so I carried that on.';
+  const send = (values, w = why) => stu[0].post(m(8, '/contest'), { id: 'w08-contest', values, why: w });
+  const view = (await stu[0].get(m(8))).data.contest; assert.deepEqual(view.periods, ['M7', 'M8', 'M9']); assert.equal(view.left, 2);
+  assert.equal((await send([1, 2])).status, 400); assert.equal((await send([1, 2, 'x'])).status, 400); assert.equal((await send([1, 2, 3], 'short')).status, 400);
+  const a = (await send([72000, 72000, 72000])).data.contest; assert.equal(a.left, 1); assert.match(a.mine.band, /ahead/i);
+  const b = (await send([1, 2, 3])).data.contest; assert.equal(b.left, 0); assert.equal(b.mine.error, a.mine.error, 'the best try counts');
+  assert.equal((await send([1, 2, 3])).status, 409);
+  clean(); await state(8, 'close');
+  assert.deepEqual((await stu[0].get(m(8))).data.contest.debrief, ['CANARY-contest-debrief', 'CANARY-contest-twist']);
+  clean('CANARY-contest-debrief', 'CANARY-contest-twist');
+  for (const x of ['open', 'online', 'lock']) assert.equal((await state(8, x)).status, 409, x);
+});
+
+test('texts stay with their writer', async () => {
+  await state(6, 'open'); heard = [];
+  const text = 'Quokka totals hid the number of stores here. Sales per store is the fairer number to use. Check a full year of data before anyone acts.';
+  assert.equal((await stu[0].post(m(6, '/text'), { part: 'teach', text: 'Too short.' })).status, 400);
+  assert.equal((await stu[0].post(m(6, '/text'), { part: 'constructor', text })).status, 400);
+  assert.equal((await stu[0].post(m(6, '/text'), { part: 'teach', text })).data.texts.teach.text, text);
+  for (const [who, p] of [[stu[1], m(6)], [stu[1], '/api/c/me/moments'], [prof, m(6, '/staff')], [ta, m(6, '/staff')], [stu[1], '/api/c/moments']]) assert.ok(!/Quokka/.test(JSON.stringify((await who.get(p)).data)), p);
+  assert.equal((await stu[0].get('/api/c/me/moments')).data.pieces.find((x) => x.kind === 'teach').text, text);
+  assert.equal((await prof.get(m(6, '/staff'))).data.taken.n, null, 'one writer is not counted out loud');
+});
+
+test('tournament: staff start it, each student gets only their own result, and a restart carries on', async () => {
+  const plan = 'I start low and move slowly but stay past the first no because the lot is worth more to me.';
+  const enter = (c, tone = 'even') => c.post(m(10, '/agent'), { settings: { first: 1800, max: 2400, pace: 0.2, tone, walk: 8, userId: 'x' }, plan });
+  assert.equal((await enter(stu[0])).status, 409); assert.equal((await prof.post(m(10, '/tournament'))).status, 409);
+  await state(10, 'open'); assert.equal((await prof.post(m(10, '/tournament'))).status, 409, 'no one has entered');
+  assert.equal((await stu[0].post(m(10, '/agent'), { settings: {}, plan: 'win' })).status, 400);
+  await Promise.all(stu.map((c, i) => enter(c, M.TONES[i % 3])));
+  heard = [];
+  assert.equal((await ta.post(m(10, '/tournament'), { group: 'sec-002' })).status, 404, 'not this TA\'s section');
+  assert.deepEqual((await ta.get(m(10, '/staff'))).data.tournament.groups.map((g) => g.name), ['Section 001']);
+  assert.equal((await prof.post(m(10, '/tournament'))).data.started, 2);
+  const wait = async () => { for (let i = 0; i < 100; i++) { const g = (await prof.get(m(10, '/staff'))).data.tournament; if (g.groups.every((x) => x.status === 'done')) return g; await new Promise((r) => setTimeout(r, 20)); } throw new Error('never finished'); };
+  const t = await wait(); assert.deepEqual(t.groups.map((g) => [g.name, g.entered, g.matches]), [['Section 001', 12, 60], ['Section 002', 2, 60]]);
+  assert.equal(t.summary.ready, true); assert.ok(t.summary.tone.every((x) => x.perMatch === null), 'under ten in each tone');
+  const a = (await stu[0].get(m(10))).data.agent; assert.equal(a.result.matches, 10); assert.ok(a.result.band); assert.equal(a.running, false);
+  const other = (await store.find('users')).filter((u) => u.role === 'student').map((u) => u.id);
+  const text = JSON.stringify(a); assert.ok(other.every((id) => !text.includes(id))); assert.ok(!/rank|place|Zed/.test(text));
+  assert.ok(!JSON.stringify(await store.find('momentjobs')).includes(other[0]), 'a finished job names no one');
+
+  // A job cut off halfway (as after a crash) is picked up by the next look and ends the same way.
+  const id = (await store.find('momentjobs')).find((j) => j.group === 'sec-001').id, job = M.stepTournament(M.newTournament(other.slice(0, 12).map((userId) => ({ userId, s: {} })), 5), 17);
+  const doc = await store.get('momentjobs', id); await store.put('momentjobs', id, { ...doc, run: 9, status: 'running', job });
+  const seen = (await stu[0].get(m(10))).data.agent; assert.equal(seen.running, true); assert.equal((await wait()).groups[0].matches, 60);
+  const e = await store.get('momententries', `w10:${other[0]}`); assert.equal(e.agent.result.run, 9);
+  assert.equal((await stu[13].post(m(10, '/leave'))).data.agent, null);
+});
+
+test('the closing total needs enough people and is rounded down', async () => {
+  assert.equal((await stu[0].get('/api/c/moments/closing')).data.ready, false);
+  await state(14, 'open'); const r = (await stu[0].get('/api/c/moments/closing')).data;
+  assert.equal(r.ready, true); assert.equal(r.total % 10, 0); assert.deepEqual(Object.keys(r).sort(), ['ready', 'total']);
+});
+
+test('the page a student is served holds no key either', async () => { heard = []; assert.equal((await stu[0].get('/')).status, 200); await stu[0].get('/api/c/moments'); clean(); });
+
+test('private files: faculty upload, bad files store nothing, uploads win over the folder', async () => {
+  const list = (await prof.get('/api/c/bank')).data; assert.equal(list.total, 8); assert.ok(!/CANARY-(item|staff|reveal|f\d|matched|vote)/.test(JSON.stringify(list)), 'names and counts only');
+  const file = JSON.parse(fs.readFileSync(path.join(fixtures, 'week-07.json'), 'utf8'));
+  const bad = await prof.post('/api/c/bank', { files: [file, { week: 9, entries: [{ id: 'x', kind: 'vote', data: { title: 'CANARY-leak' } }] }] });
+  assert.equal(bad.status, 400); assert.ok(!/CANARY/.test(JSON.stringify(bad.data))); assert.equal((await prof.get('/api/c/bank')).data.items.filter((i) => i.source === 'uploaded').length, 0);
+  file.entries[0].data.title = 'Mug returns, new'; const ok = await prof.post('/api/c/bank', file); assert.equal(ok.status, 201); assert.equal(ok.data.count, 3); assert.equal(ok.data.total, 8);
+  assert.equal((await stu[0].get(m(7))).data.flaws[0].title, 'Mug returns, new');
+  assert.equal((await prof.post('/api/c/bank/remove', { id: 'w03-vote' })).status, 404, 'folder files are removed on the server');
+  assert.equal((await prof.post('/api/c/bank/remove', { id: 'w07-flaws-1' })).status, 200);
+  assert.equal((await stu[0].get(m(7))).data.flaws[0].title, 'Mug returns', 'back to the folder copy');
+});
+
+test('a class with no private files still works', async () => {
+  const s2 = await boot({}, createMemoryDocStore()), at = `http://127.0.0.1:${s2.address().port}`, f = client(), c = client();
+  try {
+    const s = await f.post('/api/c/setup', { setupToken: SETUP, email: 'p2@example.edu', name: 'Prof Two', password: PW }, at);
+    await c.post('/api/c/join', { code: s.data.class.joinCode, email: 's2@example.edu', name: 'Solo', password: PW, consent: true }, at);
+    for (let w = 1; w <= 14; w++) { assert.equal((await f.post(m(w, '/state'), { action: 'open' }, at)).status, 200); const r = await c.get(m(w), at); assert.equal(r.status, 200); assert.match(r.data.note, LOCKED); assert.equal((await f.get(m(w, '/staff'), at)).status, 200); assert.equal((await f.post(m(w, '/state'), { action: 'close' }, at)).status, 200); }
+  } finally { s2.close(); }
+});
+test('a broken folder never stops the server', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bank-')), said = [], log = { error: (x) => said.push(x) };
+  fs.writeFileSync(path.join(dir, 'week-01.json'), '{ CANARY not json'); fs.writeFileSync(path.join(dir, 'week-02.json'), JSON.stringify({ week: 2, entries: [{ id: 'ok', kind: 'stretch', data: { idea: 'x' } }, { id: 'bad', kind: 'zzz', data: {} }] })); fs.writeFileSync(path.join(dir, 'other.json'), 'x');
+  assert.deepEqual([...readBankDir(dir, log).keys()], ['ok']); assert.equal(said.length, 2); assert.ok(!said.join().includes('CANARY'));
+  assert.equal(readBankDir(path.join(dir, 'nope'), log).size, 0);
+});

@@ -1,0 +1,185 @@
+// What the built Studio page keeps, asks and announces. Run node build-site.js first, then: node --test tests/
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs"), path = require("path");
+const { open, boot, Ev } = require("./studio-page.js");
+const LONG = "I built the approval flow, tested it against the control total and one row is still not sure.";
+const RUB = [{ id: "c1", name: "Critical thinking", d: "Checks the claim.", max: 5, min: 1, comp: "critical" }, { id: "c2", name: "Communication", d: "Says it plainly.", max: 5, min: 1, comp: "communication" }];
+const sub = (id, x) => Object.assign({ id, userId: "s1", name: "Riley Morgan " + id, section: "001", key: "w10-build", week: 10, text: "Text of " + id, submittedAt: "2027-03-26T12:00:00Z", status: "submitted", rubric: RUB, ai: { crit: [{ id: "c1", ai: 3, conf: 0.9 }, { id: "c2", ai: 4, conf: 0.9 }], flags: [] }, rev: 1, version: 1 }, x || {});
+const queueApi = (subs, seen) => (m, p, b) => {
+  if (seen) seen.push([m, p, b]);
+  if (p.startsWith("/class/queue")) return { items: subs, rubrics: {}, total: subs.length, cursor: 0, nextCursor: null, prevCursor: null, counts: { scope: { total: subs.length, reviewed: 0 }, status: {}, section: {}, week: {} } };
+  if (/^\/subs\/[^/]+$/.test(p)) return { sub: subs.find((s) => p.endsWith(s.id)) };
+  if (p.startsWith("/class/snapshot")) return boot("ta").snapshot;
+  if (/review$/.test(p)) return { sub: Object.assign({}, subs.find((s) => p.includes(s.id)), { status: "released", ta: b.scores, comment: b.comment, rev: 2 }) };
+  if (p.includes("/discuss/")) return { week: 12, group: "A", prompt: "What did you check?", posts: [], people: [], groups: {}, escalated: [], podMembers: [] };
+  return /participation/.test(p) ? undefined : { invites: [], notes: [], subs: [] };
+};
+
+test("every text patch over a page still finds its text", async () => {
+  for (const role of ["student", "ta", "faculty"]) for (const live of [false, true]) {
+    const p = open(live ? { boot: boot(role), api: queueApi([sub("a", { status: "faculty", why: "flagged" })]) } : { persona: role });
+    await p.settle();
+    const views = p.run(`[...new Set(PERSONAS[ST.persona].nav.map(n=>n[0]))].filter(v=>v!=="tutor").concat(ST.persona==="student"?["week","practice","prompt","trainer","agent","role","verify","review","library"]:[])`);
+    for (const v of views) { p.run(`go(${JSON.stringify(v)},{})`); await p.settle(); assert.ok(p.html().length > 100, `${role} ${v} is empty`); }
+    assert.equal(p.run('[...SWAP_MISS].join(" and ")'), "", `${role}, ${live ? "class" : "demo"}`);
+  }
+});
+
+test("typed scores stay with their submission when the queue redraws, and clear once confirmed", async () => {
+  const p = open({ persona: "ta" }); await p.settle(); p.run('go("queue")'); await p.settle();
+  const ids = p.$$("[data-sel]").map((b) => b.dataset.sel), first = p.run("ST.sel");
+  p.type('[data-score="c1"]', "2"); p.run("render()");
+  assert.equal(p.$('[data-score="c1"]').value, "2");
+  p.click(`[data-sel="${ids.find((x) => x !== first)}"]`); p.click(`[data-sel="${first}"]`);
+  assert.equal(p.$('[data-score="c1"]').value, "2");
+  p.type("#fb", "Clear work, and the control total is right."); p.click("#confirmStay");
+  assert.equal(p.run(`ST.queue.find(s=>s.id==="${first}").ta.c1`), 2);
+  assert.equal(p.run("Object.keys(QDRAFT).length"), 0);
+});
+
+test("a blank score is asked for, not saved as 1", async () => {
+  const p = open({ persona: "ta" }); await p.settle(); p.run('go("queue")'); await p.settle();
+  p.type("#fb", "Clear work, and the control total is right."); p.type('[data-score="c2"]', ""); p.click("#confirmStay");
+  assert.equal(p.run("ST.queue.find(s=>s.id===ST.sel).status"), "ai_suggested");
+  assert.ok(p.doc.activeElement === p.$('[data-score="c2"]'));
+});
+
+test("in a class, scores and feedback survive a class data refresh and a reload of the list", async () => {
+  const p = open({ boot: boot("ta"), api: queueApi([sub("a"), sub("b")]) }); await p.settle(); p.run('go("queue")'); await p.settle();
+  p.click('[data-sel="a"]'); await p.settle(); p.type('[data-score="c1"]', "5"); p.type("#fb", "Half a comment"); p.doc.activeElement.blur();
+  p.click('[data-sel="b"]'); await p.settle(); change(p, '[data-qf="sort"]', "name"); await p.settle();
+  p.click('[data-sel="a"]'); await p.settle();
+  assert.equal(p.$('[data-score="c1"]').value, "5"); assert.equal(p.$("#fb").value, "Half a comment");
+});
+
+const change = (p, s, v) => { const e = p.$(s); e.value = v; e.dispatchEvent(new Ev("change")); };
+const week = async (st, x) => { const p = open(Object.assign({ persona: "student", state: Object.assign({ view: "week", week: 10, opened: { 10: "w10-build" } }, st || {}) }, x || {})); await p.settle(); return p; };
+test("the evidence link and the AI answer are part of the draft, and the AI answer is required", async () => {
+  const p = await week();
+  assert.ok(!p.$('input[name="aiuse"]:checked'), "no answer is chosen for the student");
+  p.type("#txt", LONG); p.type("#gev", "https://example.edu/work"); p.click('[data-savetxt="w10-build"]');
+  assert.equal(p.run('!!ST.done["w10-build"]'), false); assert.equal(p.doc.activeElement.name, "aiuse");
+  p.click('input[value="Ideas"]'); p.run('go("home")'); p.run('go("week",{week:10})');
+  assert.equal(p.$("#gev").value, "https://example.edu/work"); assert.equal(p.$('input[name="aiuse"]:checked').value, "Ideas"); assert.equal(p.$("#txt").value, LONG);
+  p.click('[data-savetxt="w10-build"]'); assert.equal(p.run('ST.aiuse["w10-build"]'), "Ideas");
+});
+
+test("edits to submitted work are kept apart from it and marked unsent", async () => {
+  const p = await week({ done: { "w10-build": true }, reflect: { "w10-build": LONG }, gev: { "w10-build": "https://example.edu/a" }, aiuse: { "w10-build": "None" } });
+  p.type("#txt", LONG + " One more line."); p.fire("pagehide");
+  assert.match(p.win.localStorage.getItem("studio-v1"), /One more line/, "leaving the page saves it");
+  assert.equal(p.run('ST.reflect["w10-build"]'), LONG, "what was submitted is unchanged");
+  p.run("render()"); assert.equal(p.$("#txt").value, LONG + " One more line."); assert.match(p.text(), /Unsent changes/);
+  p.click('[data-savetxt="w10-build"]'); assert.match(p.run('ST.reflect["w10-build"]'), /One more line/); assert.doesNotMatch(p.text(), /Unsent changes/);
+});
+
+test("a failed submission leaves the changes unsent", async () => {
+  const b = boot("student", { state: { studio: { view: "week", week: 10, opened: { 10: "w10-build" }, done: { "w10-build": true }, reflect: { "w10-build": LONG }, gev: { "w10-build": "https://example.edu/a" }, aiuse: { "w10-build": "None" } } } });
+  const p = open({ boot: b, api: (m, u) => (u === "/me/submissions" ? undefined : u === "/me/grades" ? { subs: [] } : { rev: 1 }) }); await p.settle();
+  p.type("#txt", LONG + " Fixed."); p.click('[data-savetxt="w10-build"]'); await p.settle();
+  assert.equal(p.run('ST.reflect["w10-build"]'), LONG); assert.match(p.text(), /Unsent changes/); assert.match(p.text(), /Not submitted/);
+});
+
+test("each state keeps its own lab work", async () => {
+  const p = open({ persona: "student", state: { view: "labs", labw: 5 } }); await p.settle();
+  const s = p.$("#labstate"), was = s.value, other = p.run(`LB_STATES.find(x=>x!=="${was}")`);
+  p.run('lbLab(5).done[0]={note:"mine"};lbLab(7).i=2');
+  const pick = (v) => change(p, "#labstate", v);
+  pick(other); assert.equal(p.run("lbDoneN(5)"), 0); pick(was);
+  assert.equal(p.run("lbDoneN(5)"), 1); assert.equal(p.run("lbLab(7).i"), 2);
+});
+
+test("a class keeps no tutor questions in the browser and clears old ones", async () => {
+  const p = open({ boot: boot("student"), local: { tutorLog: "[1]" }, api: queueApi([]) }); await p.settle();
+  assert.equal(p.win.localStorage.getItem("tutorLog"), null);
+  const eng = fs.readFileSync(path.join(__dirname, "..", "tutor-engine.js"), "utf8"), fn = /function tlog\([^\n]*/.exec(eng)[0];
+  for (const live of [true, false]) { const got = []; new Function("CLASSROOM", "localStorage", fn + ";tlog({q:'x'})")(live, { getItem: () => null, setItem: (k) => got.push(k) }); assert.equal(got.length, live ? 0 : 1); }
+  assert.ok(fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8").includes(fn), "run node sync-tutor.js");
+});
+
+test("participation is its own card on Home, outside the ungraded section", async () => {
+  const part = { rules: { readMin: 5, read: 4, check: 3, reflect: 3 }, perWeek: 10, total: 20, max: 120, weeks: Array.from({ length: 12 }, () => ({ pts: 4, readMin: 3 })), standing: {} };
+  const p = open({ boot: boot("student"), api: (m, u) => (u === "/me/participation" ? part : { notes: [], subs: [] }) }); await p.settle();
+  const h = p.$$("#view h3").find((x) => /Participation this week/.test(x.textContent));
+  assert.ok(h); assert.ok(!h.closest("details"));
+});
+
+test("a redraw keeps focus, the text cursor, open details and the scroll position", async () => {
+  const p = await week({ week: 14, opened: { 14: "w14-build" } });
+  const t = p.$('[data-port="decision"]'); t.focus(); t.setSelectionRange(2, 4); const d = p.$("details.sklbox"); d.open = true; p.win.scrollY = 300; p.run("render()");
+  const n = p.doc.activeElement; assert.ok(n !== t); assert.equal(n.dataset.port, "decision"); assert.deepEqual([n.selectionStart, n.selectionEnd], [2, 4]);
+  assert.equal(p.$("details.sklbox").open, true); assert.equal(p.win.scrollY, 300);
+  const b = p.$('[data-step], [data-open]'); b.focus(); const key = b.dataset.open || b.dataset.step; p.run("render()"); assert.equal(p.doc.activeElement.dataset.open || p.doc.activeElement.dataset.step, key);
+  p.run('go("lessons")'); assert.equal(p.doc.activeElement.localName, "h2", "a new page starts at its heading");
+});
+
+test("class data arriving in the background waits while someone is typing", async () => {
+  const p = open({ boot: boot("faculty"), api: queueApi([]) }); await p.settle(); p.run('ST.rtab="students";go("roster")'); await p.settle();
+  p.type("#rosterterm", "Ril"); const box = p.$("#rosterterm"); p.run("bgRender()"); assert.ok(p.$("#rosterterm") === box);
+  box.blur(); p.run("bgRender()"); assert.ok(p.$("#rosterterm") !== box);
+});
+
+test("closing notifications returns focus only when the keyboard or the bell closed them", async () => {
+  const p = await week();
+  p.click("[data-bell]"); p.click("#txt"); assert.ok(!p.$("#npanel")); assert.ok(p.doc.activeElement === p.$("#txt"), "the field that was clicked keeps focus");
+  p.run('go("home")'); p.click("[data-bell]"); p.key("Escape"); assert.equal(p.doc.activeElement.dataset.bell, "");
+  p.click("[data-bell]"); p.click("[data-bell]"); assert.equal(p.doc.activeElement.dataset.bell, "");
+});
+
+test("the lab has an address, Back leaves it, and a link to a step opens that step", async () => {
+  const p = await week({ week: 12, opened: {} }); p.run('go("lessons")'); p.run("LS.openLab(0)"); await p.settle();
+  assert.equal(p.win.location.hash, "#lab"); assert.equal(p.run("ST.view"), "lab"); assert.equal(p.run("deskAt()"), 0);
+  p.win.history.back(); await p.settle(); assert.equal(p.run("ST.view"), "lessons");
+  const f = open({ persona: "student" }); await f.settle(); f.run("LS.openLab()"); await f.settle(); f.win.history.back(); await f.settle(); assert.equal(f.run("ST.view"), "home", "Back works from the first page too");
+  const q = open({ persona: "student", hash: "#lab" }); await q.settle(); assert.equal(q.run("ST.view"), "lab");
+});
+
+test("class activity and the course plan can be read without color", async () => {
+  const p = open({ persona: "faculty" }); await p.settle();
+  p.run('ST.persona="ta";go("activity")'); let t = p.$("#view table");
+  assert.ok(t && t.querySelector("caption")); assert.equal(t.querySelectorAll('th[scope="col"]').length, p.run("NOW") + 1); assert.equal(t.querySelectorAll('th[scope="row"]').length, 32);
+  assert.ok(t.querySelectorAll("td").every((c) => /^[0-4]$/.test(c.textContent.trim())));
+  p.run('ST.persona="faculty";go("planner")'); t = p.$("#view table"); const heads = t.querySelectorAll('th[scope="col"]').map((x) => x.textContent.trim());
+  assert.equal(new Set(heads).size, heads.length, heads.join(", ")); assert.ok(t.querySelectorAll(".pdot i").every((d) => d.parentNode.textContent.trim()), "every dot has its name"); assert.equal(t.querySelectorAll('th[scope="row"]').length, 14);
+  p.run('go("fhome")'); assert.ok(p.$$("#view svg").every((s) => s.getAttribute("aria-hidden") === "true" || s.closest('[aria-hidden="true"]') || (s.getAttribute("role") === "img" && s.getAttribute("aria-label"))));
+});
+
+test("help and labels match how the page behaves", async () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "studio-server.js"), "utf8"), comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
+  assert.match(comp, /"4\.1 to 4\.3[^\n]*r:\["3a"\]/); assert.match(src, /openReading\('r-3a'\)">Read 4\.1 on API keys/);
+  assert.ok(!/oldest work first/.test(src));
+  const p = open(); await p.settle(); p.click('[data-persona="student"]');
+  for (let w = 1; w < 12; w++) { p.run(`go("week",{week:${w},opened:{${w}:"w${w}-build"}})`); if (p.run(`!!ST.done["w${w}-build"]`)) assert.ok(p.$("#txt").value.length > 40, "week " + w); }
+});
+
+test("removing an account asks in the app's own dialog, and only the right email deletes", async () => {
+  const seen = [], p = open({ boot: boot("faculty"), api: queueApi([], seen) }); await p.settle(); p.run('ST.rtab="students";go("roster")'); await p.settle();
+  p.click('[data-rdel="s1"]'); await p.settle(); assert.ok(p.$("#askDlg").open);
+  p.click("[data-askok]"); await p.settle(); assert.ok(!!p.$("#askDlg"), "stays open until the email matches"); assert.ok(!seen.some((x) => /delete$/.test(x[1])));
+  p.click("[data-askno]"); await p.settle(); assert.ok(!p.$("#askDlg")); assert.equal(p.doc.activeElement.dataset.rdel, "s1");
+  p.click('[data-rdel="s1"]'); await p.settle(); p.type("#askT", "riley@example.edu"); p.click("[data-askok]"); await p.settle(); assert.deepEqual(seen.find((x) => /delete$/.test(x[1]))[2], { confirm: "riley@example.edu" });
+  p.click("[data-ractive]"); await p.settle(); p.click("[data-askok]"); await p.settle(); assert.ok(seen.some((x) => /active$/.test(x[1])));
+  p.run('go("planner")'); p.type("#pp-read", "9"); p.run('go("fhome")'); await p.settle(); assert.equal(p.run("ST.view"), "planner"); p.click("[data-askno]"); await p.settle(); assert.equal(p.run("ST.view"), "planner");
+  p.run('go("fhome")'); await p.settle(); p.click("[data-askok]"); await p.settle(); assert.equal(p.run("ST.view"), "fhome");
+});
+
+test("the page looks for a local model only after someone asks for one", async () => {
+  const p = open({ persona: "faculty", host: "localhost" }); await p.settle();
+  assert.deepEqual(p.fetched.filter((u) => /11434/.test(u)), []);
+  p.run('go("settings")'); p.click("[data-localai]"); await p.settle(); assert.ok(p.fetched.some((u) => /11434/.test(u)));
+  assert.match(p.text(), /isn't running/); assert.equal(p.win.localStorage.getItem("cai-local-ai"), null, "a failed try isn't repeated on every load");
+  const shim = fs.readFileSync(path.join(__dirname, "..", "ollama-shim.js"), "utf8"); let hits = 0;
+  const w = { location: { hostname: "localhost" }, localStorage: { getItem: () => null } }; new Function("window", "location", "localStorage", "fetch", shim)(w, w.location, w.localStorage, () => { hits++; return Promise.reject(new Error("off")); });
+  assert.equal(hits, 0);
+});
+
+const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+test("field, right and wrong borders stand out in light and dark", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8").split("</style>")[0];
+  const read = (dark) => { const v = {}; for (const m of css.matchAll(/(:root(?:\[data-theme="dark"\])?)\{([^}]*)\}/g)) if (dark || m[1] === ":root") for (const d of m[2].matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,6})\b/gi)) v[d[1]] = d[2].length === 4 ? "#" + [...d[2].slice(1)].map((c) => c + c).join("") : d[2]; return v; };
+  for (const dark of [false, true]) { const v = read(dark); for (const k of ["field", "gain", "loss"]) for (const on of ["sheet", "paper"]) assert.ok(ratio(v[k], v[on]) >= 3, `${dark ? "dark" : "light"} ${k} on ${on}`); }
+  assert.ok(!/border(-color)?:[^;}]*#b3261e/.test(css), "one fixed red can't work on both backgrounds");
+  for (const s of [/\.right::after\{content:"✓ [A-Z]/, /\.wrong::after\{content:"✗ [A-Z]/]) assert.match(css, s);
+});

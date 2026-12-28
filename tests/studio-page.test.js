@@ -212,3 +212,11 @@ test("a Canvas class keeps every text patch with released and waiting work", asy
   p.run('go("week",{week:6,opened:{6:"w6-build"}})'); await p.settle();
   assert.equal(p.run('[...SWAP_MISS].join(" and ")'), "");
 });
+
+test("Prompt insights and Features fold their detail without losing any", async () => {
+  const p = open({ persona: "faculty" }); await p.settle(); p.run('go("features",{})');
+  for (const [g, n, d] of JSON.parse(p.run("JSON.stringify(FEATURES)"))) assert.ok(p.text().includes(g) && p.text().includes(n) && p.text().includes(d), n);
+  assert.equal(p.$$("details.fold").some((d) => d.open), false); p.click('[data-ff="Live"]'); assert.ok(p.$$("details.fold").every((d) => d.open));
+  p.run('go("pinsights",{})'); for (const h of ["Class average by week", "Which parts students use", "AI fluency: the 4Ds", "What students ask the tutor", "Prompt gallery"]) assert.ok(p.text().includes(h), h);
+  assert.equal(p.$("#pgal").open, false); p.click("[data-pf]"); assert.equal(p.$("#pgal").open, true, "a filter opens the prompts it filters"); p.run("render()"); assert.equal(p.$("#pgal").open, true);
+});

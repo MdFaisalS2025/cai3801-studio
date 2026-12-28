@@ -775,6 +775,8 @@ body:not(.out),.student-ui .side,.student-ui .bar{background-image:none}
 @media (max-width:480px){.act{flex-wrap:wrap}.act .t{flex:1 1 170px}.act>button{margin-left:auto}}
 .student-ui .page>h2{background:none;padding:0;margin-left:0}
 .student-ui .card{box-shadow:none}
+/* a card whose detail waits behind its title */
+.card.fold{display:block}.fold>summary{cursor:pointer;min-height:32px;line-height:1.5}.fold>summary h3{display:inline;margin-right:10px}.fold[open]>summary{margin-bottom:12px}
 .course-progress>summary,.week-extra>summary,.student-ui .side details>summary{cursor:pointer}
 .course-progress .grid2{margin-top:12px}
 /* ===== Redesign (Dec 2026): one menu per role, a task-first Home and week page ===== */

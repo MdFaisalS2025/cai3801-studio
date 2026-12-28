@@ -1,0 +1,38 @@
+// Week 10 practice items. The fields are explained in content/index.js.
+const { DOTQ } = require("../../dot.js");
+module.exports = [
+  {id:"w10-autonomy-dial",v:1,was:"10:0",comp:"agentic",move:"judge",measured:true,k:"match",q:"Match each level of the autonomy dial to what it does.",pairs:[["1 · Inform","Reports what it sees"],["2 · Advise","Recommends; a person does every action"],["3 · Act with approval","Prepares the action and pauses for a click"],["4 · Autonomous","Acts inside limits, logs, escalates exceptions"]],w:"Most business value sits at levels 2 and 3."},
+  {id:"w10-agent-loop",v:1,was:"10:1",comp:"agentic",move:"judge",measured:true,k:"order",q:"Put the agent loop in order.",steps:["Goal","Think: pick the next step","Act: call a tool","Observe: read the result","Stop, or decide again"],w:"A loop with an exit. The exit is a design decision."},
+  {id:"w10-expense-rules",v:1,was:"10:2",comp:"agentic",move:"judge",measured:true,k:"call",case:"Software checks each expense report against an allowed-category list and a $500 limit, then emails \"approved\" or \"sent to your manager\". Workflow or agent?",o:["Agent: it reads and writes text","Workflow: every step is a written rule"],a:1,ai:{pick:1,say:"Every decision is a written rule, so a workflow applies them the same way every time."},w:"The AI is right here. Add an agent only at the step where a rule runs out."},
+  {id:"w10-rule-runs-out",v:1,was:"10:3",comp:"agentic",move:"judge",measured:true,k:"blank",q:"Make's rule of thumb: start with a workflow, and add an agent only where a ___ runs out.",a:["rule"],w:"Least autonomy that delivers value."},
+  {id:"w10-approval-design",v:1,was:"10:4",comp:"design",move:"judge",measured:true,k:"multi",q:"Executives trust agents more for some jobs than others. Which design ships? Select all that apply.",o:["The agent proposes","A person approves","The agent acts after approval","The agent spends without asking"],a:[0,1,2],w:"38% trusted an agent to analyze; 20% to handle a transaction."},
+  {id:"w10-dot-writes-text",v:1,was:"10:5",comp:"agentic",move:"judge",measured:true,k:"teach",q:DOTQ,parts:[["In a workflow, a person designs the path and the model fills one step.",false],["Anything that writes text is an agent.",true],["Start with the least autonomy that delivers value.",false]],
+   fix:"Writing text doesn't make something an agent. An agent chooses its own next steps; a workflow follows steps a person designed.",w:"Architecture decides it, not the output."},
+  {id:"w10-why-an-agent",v:1,was:"10:6",comp:"agentic",move:"judge",measured:true,k:"mcq",q:"Which fact is the best reason to choose an agent over a workflow?",o:["The next step depends on what each case turns up, and you can't list every path","The task happens 200 times a week","A competitor uses agents","The task involves reading text"],a:0,w:"Volume and reading text both work in a workflow. An agent earns its extra risk only when the path can't be written down."},
+  {id:"w10-confirm-before-retry",v:1,was:"10:7",comp:"critical",move:"judge",measured:true,k:"call",
+  obj:"Distinguish a failed write from an unconfirmed write and choose a recovery that avoids publishing a duplicate report.",
+  case:"Dana asks for one report per run. The task that creates a draft timed out before the confirmation arrived. What should the workflow do next?",
+  ev:["The draft can be looked up by a run reference. This run uses RUN-014.",
+      "The delivery step is paused. No report has been sent to the VP."],
+  table:{cap:"Synthetic run history for a weekly sales report.",
+    head:["Step","Recorded result"],
+    rows:[["Check the three sales rows","Passed"],
+          ["Create report draft","Timed out before a confirmation"],
+          ["Look up RUN-014","One matching draft found"],
+          ["Deliver the report","Not run"]]},
+  calc:{q:"If a blind retry creates another matching draft, there would be ___ drafts for this run.",
+    n:{v:2,tol:0.01},hint:"A whole number. Two tries.",miss:"Not quite. Count the draft the lookup already found, then add the new one.",exact:true,w:"The lookup found one existing draft. A second creation would bring the total to two."},
+  o:["Create a fresh draft because the write timed out.",
+     "Verify the existing draft against the sales rows, then deliver it once and log the result.",
+     "Send both drafts so the VP can decide which one to use."],
+  a:1,ai:{pick:0,say:"The write step timed out. Rerun that step to make sure there is a draft."},
+  w:"A timeout describes what the workflow heard back. The lookup shows the write did happen. Verify that draft against the source, then resume at delivery and record the outcome.",
+  trap:"A retry is appealing because it often fixes a temporary connection issue. Here the timeout came after a draft may have been written, and the lookup recovered one with this run's reference. Creating another draft would repeat a side effect that already happened. Verify the draft and continue from the first unfinished step.",
+  debrief:{look:"The student cites the lookup and distinguishes a written draft from a completed delivery. Ask them to point to the step they would resume.",
+    errors:["Assuming a timeout proves nothing was written.","Treating an existing draft as proof the recipient got an accurate report."],
+    ask:["What would you do if the lookup found zero drafts or two drafts?",
+         "What evidence would you record before retrying a delivery that has also timed out?"]}
+},
+  {id:"w10-failed-report-note",v:1,was:"10:8",comp:"communication",move:"judge",measured:true,k:"mcq",q:"The Monday report failed after the draft was written. Which note helps the team most?",o:["The automation is broken again.","Error 504 at module 6.","The draft was saved but not emailed. Sam is checking it and will send it by 10. Don't rerun the scenario.","Everything is fine now."],a:2,w:"It says what happened, who owns it, what comes next, and what not to do."},
+  {id:"w10-stale-approval",v:2,was:"10:9",comp:"agentic",move:"judge",measured:true,k:"call",case:"A manager approved the draft, so stage two starts. Before sending, the check finds one customer who opted out and 12 of 40 people who already got this email. What should the workflow do?",o:["Send to all 40; the draft was approved","Hold. Take out the opt-out and the 12, show the new list to the manager, and send once it's approved","Delete the draft and start again"],a:1,ai:{pick:1,say:"The manager approved the draft before these problems turned up. Fix the list and ask again."},w:"The approval covered the words, not a list that turned out to be wrong. Check consent, recipient and duplicates right before anything leaves."}
+];

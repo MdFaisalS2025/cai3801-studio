@@ -119,7 +119,7 @@ The 95th-percentile join took 2.07 seconds, sign-in took 2.11 seconds, saves too
 
 To repeat, start a fresh local classroom with a disposable SQLite file and a setup code. From `platform/backend`, run `node scripts/loadtest.mjs http://127.0.0.1:PORT SETUP_CODE 600`. The script creates the faculty, TA and student accounts.
 
-For answers marked on the server, run `node scripts/loadtest-answers.mjs` from `platform/backend`. It starts its own server with a throwaway database and takes under a minute. December 28, 2026: 650 students at the pace of finishing a week in 3 minutes, half of the answers got a reply within 4 ms and 95% within 13 ms, with no errors.
+For answers marked on the server, run `node scripts/loadtest-answers.mjs` from `platform/backend`. It starts its own server with a throwaway database and takes under a minute. December 28, 2026: 650 students at the pace of finishing a week in 3 minutes, half of the answers got a reply within 6 ms and 95% within 22 ms, with no errors.
 
 ## Local redeploy and restore rehearsal
 

@@ -142,6 +142,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   // A gradebook export of a full course is larger than anything else the Studio is sent.
   app.use('/api/c/canvas-files', express.json({ limit: '4mb' }));
+  app.use('/api/c/class/evidence/tests', express.json({ limit: '8mb' })); // two test files for the whole course
   app.use(express.json({ limit: '1mb' }));
   // A request without a JSON object as its body reads as an empty one, so a route can say what is missing.
   app.use((req, res, next) => { if (!req.body || typeof req.body !== 'object') req.body = {}; next(); });

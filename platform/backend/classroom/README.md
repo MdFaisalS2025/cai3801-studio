@@ -88,6 +88,7 @@ Things to tell students, also shown on the Account page:
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | | For `libsql`. Without a URL it uses a local file. |
 | `TURSO_CONCURRENCY` | 20 | Most database calls at once, for `libsql` |
 | `COURSE_TZ` | `America/New_York` | Time zone for weeks, due dates and reminders |
+| `AI_TIMEOUT_MS` | `60000` | How long the server waits for the AI first pass on a submission before it says "The AI did not answer". In milliseconds |
 | `CLASS_DB` | `./data/classroom.db` | SQLite or local libSQL file. Back it up. |
 | `SITE_DIR` | `../../site` | Built site (`node build-site.js`) |
 | `LLM_PROVIDER` | none | Leave unset for the free setup (everyone uses their own key). Set `vertex-gemini` only if the course pays for a shared model; `openai-compatible` for Ollama on a laptop. |

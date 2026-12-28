@@ -1,0 +1,97 @@
+{
+ "week": 7,
+ "entries": [
+  {
+   "id": "w07-flaws-1",
+   "v": 1,
+   "kind": "flaws",
+   "week": 7,
+   "data": {
+    "title": "Mug returns",
+    "intro": "An AI wrote this.",
+    "source": "Made-up data\n100 mugs, 10 returned.",
+    "segments": [
+     {
+      "id": "f1",
+      "text": "100 mugs were sold.",
+      "flaw": null
+     },
+     {
+      "id": "f2",
+      "text": "50% came back.",
+      "flaw": {
+       "why": "CANARY-f2-why it is 10%",
+       "fix": "CANARY-f2-fix"
+      }
+     },
+     {
+      "id": "f3",
+      "text": "Returns prove the mugs are ugly.",
+      "flaw": {
+       "why": "CANARY-f3-why no evidence",
+       "fix": "CANARY-f3-fix"
+      }
+     },
+     {
+      "id": "f4",
+      "text": "Ask why they came back.",
+      "flaw": null
+     },
+     {
+      "id": "f5",
+      "text": "The price doubled.",
+      "flaw": {
+       "why": "CANARY-f5-why not in the source",
+       "fix": "CANARY-f5-fix"
+      }
+     }
+    ],
+    "checklist": [
+     "Recompute."
+    ],
+    "staff": {
+     "note": "CANARY-staff-flaws"
+    }
+   }
+  },
+  {
+   "id": "w07-flaws-2",
+   "v": 1,
+   "kind": "flaws",
+   "week": 7,
+   "data": {
+    "title": "Mug colors",
+    "source": "Made-up data\n4 red, 6 blue.",
+    "segments": [
+     {
+      "id": "g1",
+      "text": "Six of ten were blue.",
+      "flaw": null
+     },
+     {
+      "id": "g2",
+      "text": "Four were red.",
+      "flaw": null
+     }
+    ],
+    "checklist": []
+   }
+  },
+  {
+   "id": "w07-m1",
+   "v": 1,
+   "kind": "matched",
+   "week": 7,
+   "data": {
+    "q": "CANARY-matched-q",
+    "o": [
+     "Yes",
+     "No"
+    ],
+    "a": 1,
+    "w": "CANARY-matched-w",
+    "feedback": "CANARY-matched-fb"
+   }
+  }
+ ]
+}

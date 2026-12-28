@@ -69,6 +69,7 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 - `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited: `{ credited }` at least.
 - `ctx.missingWork(classId)` returns `{ at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }` from the latest missing-work file. `userId` is null for a student who has not joined. Added by `canvas-files.js`.
 - `ctx.outcomeSnapshots(classId)` returns `[{ week, at, rows }]`, one saved copy of Learning Mastery for each week. Added by `canvas-files.js`.
+- Class activities (`moments.js`, rules in `core/moments-core.js`). `momentstate` `{classId}:wNN` holds `{ week, status, until, released, tas, results }`. One flag, `released`, decides whether any view may show an answer, reveal, debrief or class result. `ctx.momentPieces(userId)` returns what one student wrote in activities, `[{ week, kind, text, at }]`, for that student's own portfolio. `CLASS_BANK_DIR` names a folder of `week-NN.json` private files for local use.
 - `CLS.wrapHelp(fn)` on the page changes the Help text: `fn` gets the HTML and returns it.
 
 ## Week files

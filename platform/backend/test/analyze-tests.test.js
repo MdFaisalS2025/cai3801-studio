@@ -63,11 +63,26 @@ test('fewer than 10 people: no number at all', () => {
   assert.doesNotMatch(text.replace(/^ {2}[SAB]\d.*$/gm, ''), /\b9\b/, 'does not even say how many there were');
 });
 
-test('a small order group is pooled and flagged, never shown alone', () => {
-  const r = analyze(simulate({ a: 30, b: 4 }), setOf);
+test('a small order group is left out and flagged, so it cannot be worked out', () => {
+  const w = simulate({ a: 30, b: 4 });
+  const r = analyze(w, setOf);
   assert.equal(r.balanced, false);
   assert.match(report(r), /Caution: one order has too few people/);
   assert.equal(r.items.find((i) => i.id === 'B1').week1, null);
+  const only = { 1: new Map([...w[1]].slice(0, 30)), 14: new Map([...w[14]].slice(0, 30)) };
+  assert.equal(report(r), report(analyze(only, setOf)), 'the report is the same as if the 4 people had not been there');
+});
+
+test('counts are rounded, so subtracting two of them never points to a few people', () => {
+  const w = simulate({ a: 63, b: 60 });
+  for (const n of [0, 1, 2]) w[14].delete('student-' + n);
+  const r = analyze(w, setOf, { enrolled: 126 });
+  const counts = [...Object.values(r.completion), ...r.items.flatMap((i) => [i.week1?.n, i.week14?.n])].filter((n) => n !== undefined);
+  assert.ok(counts.length > 60 && counts.every((n) => n % 10 === 0), counts.join(' '));
+  assert.match(report(r), /nearest 10/);
+  // The 3 people without a second test are left out of the question table too.
+  const stayed = { 1: new Map([...w[1]].slice(3)), 14: w[14] };
+  assert.deepEqual(r.items, analyze(stayed, setOf).items);
 });
 
 test('people without a swapped second test count as finished but not in the change', () => {
@@ -75,7 +90,12 @@ test('people without a swapped second test count as finished but not in the chan
   w[14].set('student-0', new Map(w[1].get('student-0')));
   w[14].delete('student-1');
   const r = analyze(w, setOf);
-  assert.deepEqual([r.completion.week1, r.completion.week14, r.completion.both, r.completion.used], [40, 39, 39, 38]);
+  assert.deepEqual([r.completion.week1, r.completion.week14, r.completion.both, r.completion.used], [40, 40, 40, 40]);
+  const more = simulate({ a: 40, b: 40 });
+  for (let n = 0; n < 20; n++) more[14].delete('student-' + n);
+  for (let n = 40; n < 50; n++) more[14].set('student-' + n, new Map(more[1].get('student-' + n)));
+  const m = analyze(more, setOf).completion;
+  assert.deepEqual([m.week1, m.week14, m.both, m.used], [80, 60, 60, 50]);
 });
 
 test('reads a Canvas Student Analysis file, with full points as correct', () => {
@@ -110,7 +130,7 @@ test('the command prints class totals and no student', () => {
     }
     const run = spawnSync(process.execPath, [SCRIPT, ...args, '--enrolled', '90'], { encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
-    assert.match(run.stdout, /Week 1: {3}80 of 90 \(89%\)/);
+    assert.match(run.stdout, /Week 1: {3}about 80 of 90 \(89%\)/);
     assert.match(run.stdout, /Extra change that may come from having seen them: [+-]?\d/);
     assert.doesNotMatch(run.stdout, /student-\d|NaN|undefined|\u2014/);
     assert.equal(spawnSync(process.execPath, [SCRIPT, '--week1', 'x'], { encoding: 'utf8' }).status, 2);

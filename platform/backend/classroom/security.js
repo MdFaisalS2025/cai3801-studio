@@ -11,7 +11,11 @@ const scrypt = promisify(crypto.scrypt);
 // instead of 128 MiB per hash. That matters on a small free-tier server when a class signs in at once.
 const SCRYPT = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 let running = 0; const waiting = [];
+/** How many sign-ins may wait for the four hashing slots. Past this, waiting would take longer than a person will. */
+export const passwordQueue = { max: 200, full: () => running >= 4 && waiting.length >= passwordQueue.max };
+export class BusyError extends Error { constructor() { super('The password queue is full.'); this.code = 'busy'; } }
 async function gate(fn) {
+  if (passwordQueue.full()) throw new BusyError();
   if (running >= 4) await new Promise((r) => waiting.push(r));
   running += 1;
   try { return await fn(); } finally { running -= 1; const next = waiting.shift(); if (next) next(); }
@@ -62,7 +66,11 @@ export function parseCookies(header) {
   const out = {};
   for (const part of String(header || '').split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0) continue;
+    const raw = part.slice(i + 1).trim();
+    // Another site on the same domain can set a cookie that isn't valid percent-encoding. Keep it as it is.
+    let v = raw; try { v = decodeURIComponent(raw); } catch { /* not encoded */ }
+    out[part.slice(0, i).trim()] = v;
   }
   return out;
 }
@@ -71,18 +79,22 @@ export function sessionCookie(name, value, { secure, maxAgeSec }) {
   return [`${name}=${value}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', secure ? 'Secure' : '', `Max-Age=${maxAgeSec}`].filter(Boolean).join('; ');
 }
 
-/** Fixed-window limiter kept in memory. Good for one instance; use a shared store if you scale out. */
-export function rateLimiter({ max, windowMs }) {
-  const hits = new Map();
+/** Fixed-window limiter kept in memory. Good for one instance; use a shared store if you scale out.
+ *  Keys are kept as hashes, so a long key costs no more than a short one. */
+export function rateLimiter({ max, windowMs, maxKeys = 50_000, now = () => Date.now() }) {
+  const hits = new Map(); // oldest window first
   return {
-    hit(key) {
-      const now = Date.now();
+    hit(rawKey) {
+      const key = sha256(rawKey), t = now();
       const h = hits.get(key);
-      if (!h || now - h.start > windowMs) { hits.set(key, { start: now, n: 1 }); return true; }
-      h.n += 1;
-      if (hits.size > 5000) for (const [k, v] of hits) if (now - v.start > windowMs) hits.delete(k);
-      return h.n <= max;
+      if (h && t - h.start <= windowMs) { h.n += 1; return h.n <= max; }
+      // Windows all last the same time, so the expired ones are at the front.
+      hits.delete(key);
+      for (const [k, v] of hits) { if (t - v.start <= windowMs && hits.size < maxKeys) break; hits.delete(k); }
+      hits.set(key, { start: t, n: 1 });
+      return max >= 1;
     },
-    reset(key) { hits.delete(key); },
+    reset(rawKey) { hits.delete(sha256(rawKey)); },
+    get size() { return hits.size; },
   };
 }

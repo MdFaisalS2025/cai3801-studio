@@ -42,6 +42,7 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `tagroups` | id | name, ownerTaId, cover `{taId, from, until, by}` or null, rev |
 | `tamembers` | `{classId}:{sisLoginId}` | groupId, comfort 1 to 3 or null, active, userId or null, assignedAt |
 | `groupevents`, `accesslog` | id | add only |
+| `accessrepeats` | `accesslog` row id | classId, staffId, n, lastAt: repeats of the same list view within 10 minutes |
 | `answers` | `{userId}:{itemId}:{stage}:{attempt}` | v, week, comp, move, response, correct true/false/null, at, sendId. stage is `before`, `after` or `only` |
 | `progress` | `{userId}` | running summary rebuilt from `answers`: `{ items: {itemId: {...}}, weeks: {w: {judge, design, say, stretch, credited, at, startedAt}} }` |
 | `bank` | `{classId}:{itemId}` | v, kind, week, data |
@@ -54,7 +55,7 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 
 ## Shared functions other modules may rely on
 
-- `ctx.scopeFor(user)` returns `{ all, userIds: Set, logins: Set, groupIds, basis }`. `ctx.staffRoute(method, path, { action, roles }, handler)` adds a staff route that checks role, training date and scope and writes the access log. The handler gets `req.scope`. Added by `scope.js`, called from `groups.js` or earlier.
+- `ctx.scopeFor(user)` returns `{ all, userIds: Set, logins: Set, groupIds, basis, has(userId) }`. The sets are empty when `all` is true, so check with `has()`. `ctx.staffRoute(method, path, { action, roles, student, kind }, handler)` adds a staff route that checks role, training date and scope and writes the access log. The handler gets `req.scope`, and `req.needStudent(userId)` refuses a student outside it. A `:uid` or `:userId` in the path is checked by itself. A test fails on any staff route added another way. Change `features.groups` only through `POST /class/groups/switch`. Added by `scope.js`, called from `groups.js` or earlier.
 - `ctx.dueAt(cls, week)` returns a time in milliseconds: 11:59:59 pm in the course time zone.
 - `ctx.bankItem(classId, id)` returns a private item or null. `ctx.bankList(classId, { week, kind })` returns a list.
 - `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited.

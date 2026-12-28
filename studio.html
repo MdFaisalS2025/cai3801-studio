@@ -6057,7 +6057,7 @@ SUBMISSION:
   const many=(n,one,more)=>`${n} ${n===1?one:more||one+"s"}`;
   const box=(label,inner)=>`<div class="tw" tabindex="0" role="region" aria-label="${esc(label)}">${inner}</div>`;
   const PAGE=()=>document.getElementById("rg");
-  const LINK={live:"Link sent",none:"No link yet",locked:"Locked",expired:"Expired"};
+  const LINK={live:"Link open",none:"No link yet",locked:"Locked",expired:"Expired"};
   const WHY={role:"faculty only",training:"no training date",scope:"not their student",missing:"no such record",rule:"faculty do this"};
 
   /* Reads the export here and keeps only the name, the IDs and the section, so no score leaves this computer. */
@@ -6112,7 +6112,7 @@ SUBMISSION:
     ${has?`<section class="card"><h3>Student accounts</h3><p><b>${D.claimed} of ${D.active}</b> students have an account.${wait?` ${many(L.live,"link")} open${L.none?`, ${L.none} not made yet`:""}${L.locked?`, ${L.locked} locked`:""}${L.expired?`, ${L.expired} expired`:""}.`:""}</p>
       ${wait?`<p class="small">Each student gets a personal link that works once, for 7 days. Download the file, send it as a mail merge from your USF email, then delete it. The links can't be shown again.</p>
       <div class="row">${need?`<button class="btn sm" data-links="new" data-k="lnew">Make links for ${many(need,"student")}</button>`:""}${L.live?`<button class="btn sm alt" data-links="all" data-k="lall">Replace all links</button><button class="btn sm alt" data-revoke>Cancel all links</button>`:""}</div>
-      <details data-d="wait"><summary>Students without an account (${wait})</summary><label class="small" style="display:block;margin:10px 0">Find a student <input type="search" data-find data-k="find" value="${esc(R.find)}" placeholder="Name or NetID" style="max-width:100%"></label>
+      <details data-d="wait"><summary>Students without an account (${wait})</summary><label class="small" style="display:block;margin:10px 0">Find a student &nbsp;<input type="search" data-find data-k="find" value="${esc(R.find)}" placeholder="Name or NetID" style="max-width:100%"></label>
         ${list.length?box("Students without an account",`<table class="t"><tr><th>Name</th><th>NetID</th><th>Section</th><th>Link</th><th aria-label="Actions"></th></tr>${list.slice(0,50).map(w=>`<tr><td>${esc(w.name)}</td><td class="small">${esc(w.login)}</td><td>${esc(w.section)}</td><td class="small">${LINK[w.link]}</td><td class="n"><button class="link small" data-links="${esc(w.login)}" aria-label="New link for ${esc(w.name)}">New link</button></td></tr>`).join("")}</table>`)+(list.length>50?`<p class="tiny soft">Showing 50 of ${list.length}. Search to find someone.</p>`:""):'<p class="soft small">No matching students.</p>'}</details>`:""}
       <label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-require data-k="req" ${D.rosterOnly?"checked":""} style="margin-top:4px"> <span>Only students on this roster can sign up. The class code stops working.</span></label></section>`:""}
     ${D.unmatched.length?`<section class="card"><h3>Accounts not on the roster (${D.unmatched.length})</h3><p class="small">Their email or name did not match by itself. Match each one, or turn it off on Roster &amp; invitations.</p>${box("Accounts not on the roster",`<table class="t"><tr><th>Account</th><th>Student on the roster</th><th aria-label="Actions"></th></tr>${D.unmatched.slice(0,50).map(u=>`<tr><td>${esc(u.name)}<div class="tiny soft">${esc(u.email)}</div></td><td><select data-matchto="${esc(u.id)}" aria-label="Roster student for ${esc(u.name)}" style="max-width:240px"><option value="">Choose…</option>${D.waiting.map(w=>`<option value="${esc(w.login)}">${esc(w.name)} (${esc(w.login)})</option>`).join("")}</select></td><td class="n"><button class="btn sm alt" data-match="${esc(u.id)}">Match</button></td></tr>`).join("")}</table>`)}</section>`:""}
@@ -6124,7 +6124,7 @@ SUBMISSION:
   const rowSum=s=>Object.values(R.draw.quotas[s]||{}).reduce((a,b)=>a+(+b||0),0);
   function vDraw(D){const W=R.draw,tas=D.tas.filter(t=>!t.disabled);
     if(!tas.length)return '<p>Invite your TAs on Roster &amp; invitations first.</p>';
-    if(!W)return `<p>Choose how many students from each section each TA gets. The Studio then mixes the comfort levels evenly, at random.</p><div class="row"><button class="btn" data-draw data-k="draw">${D.groups.length?"Draw the groups again":"Start"}</button></div>`;
+    if(!W)return `<p>Choose how many students from each section each TA gets. The Studio then mixes the comfort levels evenly, at random.</p><div class="row"><button class="btn ${D.groups.length?"sm alt":""}" data-draw data-k="draw">${D.groups.length?"Draw the groups again":"Start"}</button></div>`;
     const S=secs(D),P=W.preview;
     return `${box("Students for each TA",`<table class="t"><tr><th>Section</th>${tas.map(t=>`<th>${esc(t.name)}</th>`).join("")}<th class="n">Placed</th></tr>${S.map(s=>`<tr><th scope="row">${esc(s)}</th>${tas.map(t=>`<td><input type="number" min="0" max="${D.sizes[s]}" data-q="${esc(s)}|${esc(t.id)}" data-k="q-${esc(s)}-${esc(t.id)}" value="${esc((W.quotas[s]||{})[t.id]??0)}" aria-label="Section ${esc(s)}, ${esc(t.name)}" style="width:76px"></td>`).join("")}<td class="n" data-sum="${esc(s)}">${sumText(D,s)}</td></tr>`).join("")}</table>`)}
       <div class="row"><button class="btn sm" data-preview data-k="pv">Preview groups</button><button class="btn sm alt" data-even>Even split</button><button class="btn sm alt" data-nodraw>Cancel</button></div>
@@ -6156,7 +6156,7 @@ SUBMISSION:
     ${D.tas.length?box("FERPA training dates",`<table class="t"><tr><th>TA</th><th>Training date</th><th>Status</th><th aria-label="Actions"></th></tr>${D.tas.map(t=>`<tr><td>${esc(t.name)}${t.disabled?" (off)":""}</td><td><input type="date" data-train="${esc(t.id)}" max="${esc(D.today)}" value="${esc(t.trainedAt||"")}" aria-label="Training date for ${esc(t.name)}"></td><td class="small">${t.trained?'<span class="ok">Recorded</span>':'<span class="warn">Missing</span>'}</td><td class="n"><button class="btn sm alt" data-trainsave="${esc(t.id)}" data-k="tr-${esc(t.id)}">Save</button></td></tr>`).join("")}</table>`):"<p>No TAs yet. Invite them on Roster &amp; invitations.</p>"}</section>`;}
 
   /* ---- access log ---- */
-  const seen=r=>r.kind==="student"?esc(r.student||"A record that is not there"):r.kind==="class"?"Class settings":`${r.basis==="groups"?r.groups.map(g=>esc(g.name)+(g.via==="cover"?" (cover)":"")).join(", ")||"No group":r.basis==="sections"?"Section "+r.sections.map(esc).join(", "):"Whole class"}${r.count==null?"":` · ${many(r.count,"student")}`}`;
+  const seen=r=>r.kind==="student"?esc(r.student||"A record that is not there"):r.kind==="class"?"Class settings":`${r.basis==="groups"?r.groups.map(g=>esc(g.name)+(g.via==="cover"?" (cover)":"")).join(", ")||"No group":r.basis==="sections"?"Section "+r.sections.map(esc).join(", "):"Whole class"}${r.count==null||r.basis==="class"?"":` · ${many(r.count,"student")}`}`;
   function vLog(D){const tas=(R.groups&&R.groups.tas)||[];
     return `<section class="card"><h3>Who opened student records</h3><p class="small soft">Every look, change and refused try by the teaching team, newest first. A list that is opened again within 10 minutes is counted on one line.</p>
       <div class="row"><label class="small">Show <select data-logstaff data-k="ls"><option value="">Everyone</option><option value="${esc(CLS.user.id)}" ${R.staff===CLS.user.id?"selected":""}>Me</option>${tas.map(t=>`<option value="${esc(t.id)}" ${R.staff===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label><label class="small"><input type="checkbox" data-logref data-k="lr" ${R.refused?"checked":""}> Refused only</label><button class="btn sm alt" data-logload data-k="ll">Refresh</button></div>
@@ -6214,7 +6214,7 @@ SUBMISSION:
     if("find" in t.dataset){R.find=t.value;paint("find");return;}
     if("q" in t.dataset){const [s,ta]=t.dataset.q.split("|");(R.draw.quotas[s]=R.draw.quotas[s]||{})[ta]=t.value===""?0:Number(t.value);R.draw.preview=null;const el=PAGE().querySelector(`[data-sum="${CSS.escape(s)}"]`);if(el)el.innerHTML=sumText(R.groups,s);const p=PAGE().querySelector("[data-savegroups]");if(p)p.closest(".panel").remove();}}
   addView({id:"groups",title:"Roster and groups",icon:"cohort",roles:["faculty"],before:"cohort",
-    html:()=>`<div class="page"><h2>Roster and groups</h2><p class="soft lede">Who is in the class, who their TA is, and who opened what.</p><div id="rg">${body()}</div></div>`,
+    html:()=>`<div class="page"><h2>Roster and groups</h2><p class="soft lede">Who is in the class, who their TA is, and who opened what.</p><div id="rg" style="display:flex;flex-direction:column;gap:18px;min-width:0">${body()}</div></div>`,
     bind:()=>{const el=PAGE();el.addEventListener("click",onClick);el.addEventListener("change",onChange);el.addEventListener("input",onInput);load();}});
 })();
 

@@ -102,7 +102,7 @@ async function token(t){
   else{form("Join as a TA",`You've been invited to help with ${esc(info.className)}.`,F.name()+F.email()+F.pw(true),"Create TA account");bind(()=>api("/link/use",{token:t,name:val("name"),email:val("email"),password:val("pw")}));}}
 /* A student's personal link. The page never shows a name or an email, in case the link reached the wrong person. */
 async function claim(t){
-  const dead=m=>{$("#card").innerHTML=`<h1>This link no longer works</h1><p class="sub">${esc(m)}</p><div class="links"><a href="/login">Sign in</a></div>`;};
+  const dead=m=>{$("#card").innerHTML=`<h1>This link no longer works</h1><p class="sub">${esc(m.replace(/^This link no longer works\. /,""))}</p><div class="links"><a href="/login">Sign in</a></div>`;};
   let info;try{info=await api("/claim/info",{token:t});}catch(e){return dead(e.message);}
   form("Set up your account",`For ${esc(info.className)}.`,`<label for="netid">Your NetID</label><input type="text" id="netid" autocomplete="username" autocapitalize="none" spellcheck="false" required><div class="hint">The part of your USF email before the @.</div>`+F.pw(true)+`<label class="chk"><input type="checkbox" id="consent"> <span>I understand my instructor and TAs can see my work, my progress and my reading time.</span></label>`+PRIVACY,"Create account");
   $("#f").noValidate=true;$("#netid").focus();

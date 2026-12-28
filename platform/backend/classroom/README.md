@@ -13,11 +13,24 @@ temporary public link for teammates. The team test plan is in `TESTING.md`.
 | Role | Gets in by | Can |
 |---|---|---|
 | Faculty | First-run setup (needs the setup code from the server log) | Everything in the class: roster, class code, TA invites, settings, grading, sign-off, review requests, CSV export, turning accounts off |
-| TA | One-time invite link from faculty (7 days) | Roster, grading queue, AI first pass, reset links for students, all class insights, CSV export |
-| Student | Class code + own email and password | Their own work only. Download their data. Ask for a human review of any released grade |
+| TA | One-time invite link from faculty (7 days) | Roster, grading queue, AI first pass, reset links, insights and CSV export, for the students in their sections. With TA groups on: only their group, and faculty send reset links |
+| Student | Personal account link from the Canvas roster, or the class code while no roster is required | Their own work only. Download their data. Ask for a human review of any released grade |
 
 Forgotten passwords: a TA or faculty member makes a reset link (48 hours, works once) on
 **Roster & invitations** and sends it to the student privately. No email service is needed.
+
+## Roster, TA groups and the access log
+
+Faculty do all of this on **Roster and groups**.
+
+1. Import the Canvas gradebook export. The page removes the scores before it sends the file. A preview shows who is new, changed or gone.
+2. Download the account links (7 days, one use, locked after 5 wrong NetIDs) and send them as a mail merge. Then delete the file.
+3. Draw the TA groups, record each TA's FERPA training date, and turn groups on. Fix the groups after add/drop. Later imports place late students and make dropped ones inactive.
+
+Every staff route is added with `staffRoute` in `scope.js`. It checks the role, the training date (TAs, with groups on) and
+whose records these are, and writes a row to `accesslog` before it answers. If the row can't be written, the request is refused.
+Rows hold ids, never names. The same list opened again within 10 minutes adds to a count in `accessrepeats` instead of a new
+row. Opening one student's record always adds a row.
 
 ## Run it locally
 

@@ -7,6 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createMemoryDocStore } from '../classroom/store.js';
 import { createClassroomApp } from '../classroom/app.js';
+import { register } from '../classroom/moments.js';
+import { COLLECTIONS } from '../classroom/collections.js';
 import { readBankDir } from '../classroom/bank.js';
 import { M } from '../classroom/moments-core.js';
 
@@ -16,6 +18,7 @@ fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head><ti
 fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
 const PW = 'correct horse battery', SETUP = 'moments-setup', N = 14;
 let server, base, skew = 0, store, heard = []; // heard: every response a student got
+const taHeard = []; // and a TA, before any answer may be shown
 const boot = async (env, st) => {
   const app = createClassroomApp({ store: st, llm: null, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test', ...env }, siteDir: site, setupToken: SETUP, logger: { error() {} }, clock: () => Date.now() + skew });
   return new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
@@ -23,19 +26,19 @@ const boot = async (env, st) => {
 before(async () => { store = createMemoryDocStore(); server = await boot({ CLASS_BANK_DIR: fixtures }, store); base = `http://127.0.0.1:${server.address().port}`; });
 after(() => server.close());
 
-function client(listen) {
+function client(listen) { // true: a student. An array: keep the responses there.
   let cookie = '';
   async function call(method, p, body, at = base) {
     const headers = { ...(body ? { 'content-type': 'application/json' } : {}), ...(method !== 'GET' ? { 'x-cai-csrf': '1' } : {}), ...(cookie ? { cookie } : {}) };
     const r = await fetch(at + p, { method, headers, body: body ? JSON.stringify(body) : undefined, redirect: 'manual' });
     const m = /cai_s=([^;]*)/.exec(r.headers.get('set-cookie') || ''); if (m) cookie = m[1] ? `cai_s=${m[1]}` : '';
-    const text = await r.text(); if (listen) heard.push({ p: `${method} ${p}`, text });
+    const text = await r.text(); if (listen) (Array.isArray(listen) ? listen : heard).push({ p: `${method} ${p}`, text });
     let data = text; try { data = JSON.parse(text); } catch { /* a page */ }
     return { status: r.status, data };
   }
   return { get: (p, at) => call('GET', p, null, at), post: (p, b, at) => call('POST', p, b || {}, at) };
 }
-const prof = client(), ta = client(), stu = Array.from({ length: N }, () => client(true));
+const prof = client(), ta = client(taHeard), stu = Array.from({ length: N }, () => client(true));
 const m = (w, x = '') => `/api/c/moments/${w}${x}`;
 const state = async (w, action, who = prof) => (await who.post(m(w, '/state'), { action }));
 const LOCKED = /hasn't opened this yet/;
@@ -67,6 +70,46 @@ test('who may use which route', async () => {
   for (const w of [0, 15, 'x', '1.5']) assert.equal((await stu[0].get(m(w))).status, 404);
 });
 
+/** Nothing a TA has been sent holds an answer, a reveal, a debrief or a staff note. */
+function taClean() { for (const h of taHeard) assert.ok(!/CANARY-(?!pending-(?:title|prompt|text))|722(11|33|55)|7010[123]|"flaw"|"reveal"|"debrief"/.test(h.text), h.p); }
+
+test('an ordinary TA can not change a week, and faculty can name TAs for one week', async () => {
+  for (const action of ['open', 'online', 'close', 'lock']) for (const w of [3, 7, 8]) assert.equal((await state(w, action, ta)).status, 403, `${action} ${w}`);
+  assert.equal((await stu[0].get(m(3))).data.state.status, 'locked');
+  const id = (await store.find('users', { role: 'ta' }))[0].id;
+  assert.equal((await ta.post(m(3, '/tas'), { ids: [id] })).status, 403, 'a TA can not name themselves');
+  assert.equal((await prof.post(m(12, '/tas'), { ids: ['nobody'] })).status, 400);
+  const student = (await store.find('users', { role: 'student' }))[0].id;
+  assert.equal((await prof.post(m(12, '/tas'), { ids: [student] })).status, 400, 'only TAs of this class');
+  assert.deepEqual((await prof.post(m(12, '/tas'), { ids: [id] })).data.tas.map((t) => t.on), [true]);
+  assert.equal((await ta.get(m(12, '/staff'))).data.canRun, true); assert.equal((await ta.get(m(3, '/staff'))).data.canRun, false);
+  assert.equal((await state(12, 'open', ta)).status, 200); assert.equal((await state(3, 'open', ta)).status, 403, 'that week only');
+  assert.equal((await prof.post(m(12, '/tas'), { ids: [] })).status, 200); assert.equal((await state(12, 'close', ta)).status, 403, 'and only while named');
+  assert.equal((await state(12, 'lock')).status, 200);
+  taClean();
+});
+
+test('a TA named for a week gets no answers by opening and closing it at once', async () => {
+  const s2 = await boot({ CLASS_BANK_DIR: fixtures }, createMemoryDocStore()), at = `http://127.0.0.1:${s2.address().port}`, f = client(), t = client(taHeard), c = client();
+  try {
+    const s = await f.post('/api/c/setup', { setupToken: SETUP, email: 'p3@example.edu', name: 'Prof Three', password: PW }, at);
+    await c.post('/api/c/join', { code: s.data.class.joinCode, email: 's3@example.edu', name: 'Solo Three', password: PW, consent: true }, at);
+    const inv = await f.post('/api/c/class/ta-invite', { all: true }, at), made = await t.post('/api/c/link/use', { token: inv.data.link.split('#')[1], email: 't3@example.edu', name: 'Tee Three', password: PW }, at);
+    for (const w of [3, 7, 8]) {
+      await f.post(m(w, '/tas'), { ids: [made.data.user.id] }, at);
+      assert.equal((await t.post(m(w, '/state'), { action: 'open' }, at)).status, 200);
+      if (w === 3) await c.post(m(3, '/vote'), { id: 'w03-vote', option: 'a' }, at); // one entry is not a class
+      assert.equal((await t.post(m(w, '/state'), { action: 'close' }, at)).status, 200);
+      await t.get(m(w, '/staff'), at);
+    }
+    taClean();
+    // Faculty closing it is enough, even in a small class.
+    await f.post(m(7, '/state'), { action: 'open' }, at); await f.post(m(7, '/state'), { action: 'close' }, at);
+    assert.match(JSON.stringify((await client().get('/', at)).status), /\d+/);
+    const seen = await t.get(m(7, '/staff'), at); taHeard.pop(); assert.match(JSON.stringify(seen.data), /CANARY-f2-why/);
+  } finally { s2.close(); }
+});
+
 test('a locked week shows a plain note and takes nothing', async () => {
   for (let w = 1; w <= 14; w++) { const r = await stu[0].get(m(w)); assert.equal(r.status, 200); assert.equal(r.data.state.status, 'locked'); assert.deepEqual([r.data.votes, r.data.flaws, r.data.contest], [[], [], null]); assert.match(r.data.note, LOCKED); }
   const r = await stu[0].post(m(3, '/vote'), { id: 'w03-vote', option: 'a' }); assert.equal(r.status, 409); assert.match(r.data.error?.message || JSON.stringify(r.data), LOCKED);
@@ -86,7 +129,7 @@ test('votes: one each, reveals and results only after staff close, unready votes
   assert.equal((await stu[0].post(m(3, '/vote'), { id: 'w03-vote', option: 'b' })).status, 409);
   const st = (await prof.get(m(3, '/staff'))).data;
   assert.equal(st.votes[0].result, null, 'staff see no counts before closing'); assert.ok(st.missing.length, 'staff see what is missing');
-  const t = (await ta.get(m(3, '/staff'))).data; assert.ok(!/CANARY-(reveal|vote-debrief|staff)/.test(JSON.stringify(t)), 'TAs get the key after closing');
+  await ta.get(m(3, '/staff')); taClean();
   clean();
 
   assert.equal((await state(3, 'close')).data.state.status, 'closed');
@@ -208,6 +251,21 @@ test('a class with no private files still works', async () => {
     await c.post('/api/c/join', { code: s.data.class.joinCode, email: 's2@example.edu', name: 'Solo', password: PW, consent: true }, at);
     for (let w = 1; w <= 14; w++) { assert.equal((await f.post(m(w, '/state'), { action: 'open' }, at)).status, 200); const r = await c.get(m(w), at); assert.equal(r.status, 200); assert.match(r.data.note, LOCKED); assert.equal((await f.get(m(w, '/staff'), at)).status, 200); assert.equal((await f.post(m(w, '/state'), { action: 'close' }, at)).status, 200); }
   } finally { s2.close(); }
+});
+test('deleting an account takes the student out of a running tournament and removes their entries', async () => {
+  const st = createMemoryDocStore(), on = { get() {}, post() {} }, locks = (k, f) => f();
+  const ctx = { store: st, clock: Date.now, auth: () => null, HttpError: Error, bad: Error, classOf() {}, settingsOf: () => ({ minCell: 10 }), withLock: locks, bootParts: [], rateLimiter: () => ({ hit: () => true }), logger: console, taSections: () => null };
+  register(on, ctx); assert.equal(ctx.onErase.length, 1);
+  const job = M.stepTournament(M.newTournament([{ userId: 'gone', s: {} }, { userId: 'stays', s: {} }], 1), 5);
+  await st.put('momentjobs', 'c:w10:g', { classId: 'c', status: 'running', job }); await st.put('momententries', 'w10:gone', { classId: 'c', userId: 'gone', week: 10, agent: {} }); await st.put('momententries', 'w10:stays', { classId: 'c', userId: 'stays', week: 10, agent: {} });
+  await ctx.onErase[0]({ id: 'gone', classId: 'c' });
+  const left = await st.get('momentjobs', 'c:w10:g'); assert.ok(!JSON.stringify(left).includes('gone')); assert.equal(left.job.agents.length, job.agents.length, 'the draw stays the same'); assert.ok(JSON.stringify(left).includes('stays'));
+  assert.equal(await st.get('momententries', 'w10:gone'), null); assert.ok(await st.get('momententries', 'w10:stays'));
+});
+test('the collections are registered for download, export and deletion', () => {
+  const by = Object.fromEntries(COLLECTIONS.map((c) => [c.name, c]));
+  assert.deepEqual(by.momententries, { name: 'momententries', owner: 'user', student: true, klass: true, erase: 'delete' });
+  assert.deepEqual([by.momentjobs.owner, by.momentjobs.erase, by.momentjobs.klass], ['list', 'unlink', false]); assert.equal(by.momentstate.student, false); assert.equal(by.bank.klass, false);
 });
 test('a broken folder never stops the server', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bank-')), said = [], log = { error: (x) => said.push(x) };

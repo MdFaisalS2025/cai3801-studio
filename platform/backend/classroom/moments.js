@@ -9,6 +9,10 @@
 // Results are counted once, at the first close, and never counted again: a later vote can't be worked out by comparing
 // two totals. Votes made online after that are kept but not added.
 //
+// Faculty open and close. They can name TAs who may run one given week (the tas list on that week's state). TAs get the
+// answers, reveals and debrief of a week only once it has really run: it was open, and then faculty closed it, or it
+// closed with at least minCell entries. Opening and closing it at once gives a TA nothing.
+//
 // A student only ever gets their own entry back. No route returns another person's entry, not even to staff.
 // Never sent to students: staff notes, contest answers, the reasons and fixes behind planted errors.
 import { M } from './moments-core.js';
@@ -26,7 +30,9 @@ export function register(api, ctx) {
   const writes = rateLimiter({ max: 60, windowMs: 60_000 });
 
   // ---------- state ----------
-  const blank = (classId, week) => ({ classId, week, status: 'locked', until: null, results: null, revealed: false });
+  const blank = (classId, week) => ({ classId, week, status: 'locked', until: null, results: null, revealed: false, tas: [], taKey: false });
+  /** Who may open and close a week: faculty, and the TAs faculty named for it. */
+  const mayRun = (user, s) => user.role === 'faculty' || (user.role === 'ta' && (s.tas || []).includes(user.id));
   const stateKey = (classId, week) => `${classId}:${pad(week)}`;
   /** The state now. An online window that has run out closes itself here. */
   async function stateOf(classId, week) {
@@ -51,8 +57,8 @@ export function register(api, ctx) {
   }
   const entryKey = (week, userId) => `${pad(week)}:${userId}`;
 
-  /** Closes a week. Counts whatever has not been counted yet, from the entries there are now. */
-  async function finish(s) {
+  /** Closes a week. by is the person closing it, or nothing when its online days ran out. Counts whatever has not been counted yet, from the entries there are now. */
+  async function finish(s, by) {
     const cls = await store.get('classes', s.classId), minCell = settingsOf(cls).minCell;
     const entries = await entriesOf(s.classId, s.week, true), list = await ctx.bankList(s.classId, { week: s.week });
     const r = s.results || { votes: {}, flaws: {}, contest: {} };
@@ -67,7 +73,7 @@ export function register(api, ctx) {
         r.contest[it.id] = got.length < minCell ? { ready: false, need: minCell } : { ready: true, ahead: M.safeShare(got.filter((c) => c.best.ahead).length, got.length) };
       }
     }
-    const out = { ...s, status: 'closed', until: null, results: r, revealed: true, closedAt: iso() };
+    const out = { ...s, status: 'closed', until: null, results: r, revealed: true, taKey: s.taKey || by?.role === 'faculty' || entries.length >= minCell, closedAt: iso() };
     await save(out);
     return out;
   }
@@ -205,29 +211,32 @@ export function register(api, ctx) {
     if (job && job.status !== 'done') drive(job.id);
     return { settings: e.agent.s, plan: e.agent.plan, at: e.agent.at, result: e.agent.result || null, running: !!job && job.status !== 'done' };
   }
+  /** One step of a job. Returns true while there is more to do. */
+  async function step(id) {
+    const doc = await store.get('momentjobs', id);
+    if (!doc || doc.status === 'done') return false;
+    const job = M.stepTournament(doc.job, CHUNK);
+    await store.put('momentjobs', id, { ...doc, job, status: job.done ? 'writing' : 'running' });
+    if (!job.done) return true;
+    // Each result goes into its own student's entry. Then the job forgets who took part.
+    for (let i = 0; i < job.agents.length; i++) {
+      const uid = job.agents[i].userId; if (!uid) continue;
+      await withLock('moment:' + entryKey(10, uid), async () => {
+        const e = await store.get('momententries', entryKey(10, uid));
+        if (e?.agent) { e.agent.result = { ...M.agentResult(job.acc[i]), s: job.agents[i].s, run: doc.run, at: iso() }; await store.put('momententries', entryKey(10, uid), e); }
+      });
+    }
+    await store.put('momentjobs', id, { classId: doc.classId, week: 10, group: doc.group, name: doc.name, run: doc.run, status: 'done', matches: job.total, startedAt: doc.startedAt, doneAt: iso() });
+    seen.delete(doc.classId);
+    return false;
+  }
   /** Plays a job in small steps and saves after each, so a restart picks up where it stopped. */
   async function drive(id) {
     if (active.has(id)) return;
     active.add(id);
     try {
-      for (;;) {
-        const doc = await store.get('momentjobs', id);
-        if (!doc || doc.status === 'done') return;
-        const job = M.stepTournament(doc.job, CHUNK);
-        if (!job.done) { await store.put('momentjobs', id, { ...doc, job }); await new Promise((r) => setImmediate(r)); continue; }
-        await store.put('momentjobs', id, { ...doc, job, status: 'writing' });
-        // Each result goes into its own student's entry. Then the job forgets who took part.
-        for (let i = 0; i < job.agents.length; i++) {
-          const uid = job.agents[i].userId; if (!uid) continue;
-          await withLock('moment:' + entryKey(10, uid), async () => {
-            const e = await store.get('momententries', entryKey(10, uid));
-            if (e?.agent) { e.agent.result = { ...M.agentResult(job.acc[i]), s: job.agents[i].s, run: doc.run, at: iso() }; await store.put('momententries', entryKey(10, uid), e); }
-          });
-        }
-        await store.put('momentjobs', id, { classId: doc.classId, week: 10, group: doc.group, name: doc.name, run: doc.run, status: 'done', matches: job.total, startedAt: doc.startedAt, doneAt: iso() });
-        seen.delete(doc.classId);
-        return;
-      }
+      // Each step holds the job's lock, so deleting an account can't be undone by a step that was already under way.
+      while (await withLock('job:' + id, () => step(id))) await new Promise((r) => setImmediate(r));
     } catch (e) { ctx.logger.error('tournament', e?.message || e); } finally { active.delete(id); }
   }
   /** Staff reach: everyone, or the groups and sections in the person's scope. */
@@ -278,14 +287,25 @@ export function register(api, ctx) {
     for (const s of await store.find('momentstate', { classId })) { const cur = s.status === 'online' && now() >= s.until ? await stateOf(classId, s.week) : s; out[s.week] = publicState(cur); }
     return out;
   }
+  // Faculty choose which TAs may run one week. An empty list takes it back.
+  onStaff('post', '/moments/:week/tas', 'name TAs for an activity', ['faculty'], async (req, res) => {
+    const week = weekIn(req), classId = req.user.classId, ids = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids.map(String))] : null;
+    const all = (await store.find('users', { classId })).filter((u) => u.role === 'ta');
+    if (!ids || !ids.every((id) => all.some((u) => u.id === id))) throw bad('Choose TAs from this class.');
+    await stateOf(classId, week);
+    await withLock('moment:' + stateKey(classId, week), async () => { await save({ ...(await store.get('momentstate', stateKey(classId, week)) || blank(classId, week)), tas: ids }); });
+    res.json({ week, tas: all.map((u) => ({ id: u.id, name: u.name, on: ids.includes(u.id) })) });
+  });
   onStaff('post', '/moments/:week/state', 'open or close an activity', ['faculty', 'ta'], async (req, res) => {
     const week = weekIn(req), classId = req.user.classId, act = String(req.body?.action || '');
+    const denied = () => new HttpError(403, 'forbidden', 'Only faculty can open or close this. They can also name you for this week.');
+    if (!mayRun(req.user, await stateOf(classId, week))) throw denied();
     if (!['open', 'online', 'close', 'lock'].includes(act)) throw bad('Choose open, online, close or lock.');
-    await stateOf(classId, week);
     const s = await withLock('moment:' + stateKey(classId, week), async () => {
       const cur = await store.get('momentstate', stateKey(classId, week)) || blank(classId, week);
+      if (!mayRun(req.user, cur)) throw denied();
       const list = await ctx.bankList(classId, { week }), contest = list.some((i) => i.kind === 'contest');
-      if (act === 'close') { if (cur.status !== 'open' && cur.status !== 'online') throw new HttpError(409, 'not_open', 'This activity isn\'t open.'); return finish(cur); }
+      if (act === 'close') { if (cur.status !== 'open' && cur.status !== 'online') throw new HttpError(409, 'not_open', 'This activity isn\'t open.'); return finish(cur, req.user); }
       if (act === 'lock') {
         if (cur.revealed) throw new HttpError(409, 'revealed', 'Results are already out, so this can\'t be hidden again.');
         const out = { ...cur, status: 'locked', until: null }; await save(out); return out;
@@ -304,16 +324,16 @@ export function register(api, ctx) {
     const week = weekIn(req), classId = req.user.classId, faculty = req.user.role === 'faculty', cls = await classOf(req.user), minCell = settingsOf(cls).minCell;
     const s = await stateOf(classId, week), list = await ctx.bankList(classId, { week }), entries = await entriesOf(classId, week);
     const people = (n) => (n >= minCell ? { n } : { n: null, under: minCell });
-    // Keys go to faculty, and to TAs once the activity has closed and they lead the debrief.
-    const key = faculty || s.revealed;
-    const out = { week, state: publicState(s), revealed: s.revealed, minCell, taken: people(entries.length), missing: [], votes: [], flaws: [], contest: null };
+    // Keys go to faculty, and to TAs once the activity has really run and they lead the debrief.
+    const key = faculty || (s.revealed && s.taKey === true);
+    const out = { week, state: publicState(s), revealed: s.revealed, key, canRun: mayRun(req.user, s), minCell, taken: people(entries.length), missing: [], votes: [], flaws: [], contest: null };
     for (const it of list) {
       const d = it.data;
       if (it.kind === 'vote') {
         const missing = M.voteMissing(d); out.missing.push(...missing.map((m) => `${d.title}: ${m}`));
         out.votes.push({ id: it.id, title: d.title, prompt: d.prompt, ready: !missing.length, taken: people(entries.filter((e) => e.votes?.[it.id]).length), options: d.options.map((o) => ({ id: o.id, text: o.text, ...(key ? { reveal: String(o.reveal || '') } : {}) })), ...(key ? { debrief: String(d.debrief || '') } : {}), result: s.results?.votes?.[it.id] || null });
       }
-      if (it.kind === 'flaws') out.flaws.push({ id: it.id, title: d.title, taken: people(entries.filter((e) => e.flaws?.[it.id]).length), segments: d.segments.map((x) => ({ id: x.id, text: x.text, ...(key ? { flaw: x.flaw } : {}) })), result: s.results?.flaws?.[it.id] || null });
+      if (it.kind === 'flaws') out.flaws.push({ id: it.id, title: d.title, taken: people(entries.filter((e) => e.flaws?.[it.id]).length), segments: d.segments.map((x) => ({ id: x.id, text: x.text, ...(key ? { flaw: x.flaw } : {}) })), result: key ? s.results?.flaws?.[it.id] || null : null });
       if (it.kind === 'contest') out.contest = { id: it.id, ...M.publicContest(d), taken: people(entries.filter((e) => e.contest?.[it.id]).length), ...(key ? { ...M.contestAnswer(d), baselineError: M.scoreContest(d, d.baseline).baseline } : {}), result: s.results?.contest?.[it.id] || null };
     }
     if (week === 10 || week === 11) {
@@ -325,6 +345,7 @@ export function register(api, ctx) {
         out.tournament.groups.push({ key: g.key, name: g.name, size: g.size, entered: g.entries.length, status: job?.status || 'none', played: job ? (job.status === 'done' ? job.matches : job.job?.next || 0) : 0, matches: job ? job.matches || job.job?.total || 0 : 0, doneAt: job?.doneAt || null });
       }
     }
+    if (faculty) out.tas = (await store.find('users', { classId })).filter((u) => u.role === 'ta' && !u.disabled).map((u) => ({ id: u.id, name: u.name, on: (s.tas || []).includes(u.id) }));
     if (faculty && (week === 8 || week === 10)) out.joined = await joinedBy(classId, week, entries, minCell);
     res.json(out);
   });
@@ -347,6 +368,20 @@ export function register(api, ctx) {
     const half = Math.floor(rows.length / 2), share = (l) => M.safeShare(l.filter((r) => joined.has(r.id)).length, l.length).label;
     return { more: share(rows.slice(0, half)), fewer: share(rows.slice(half)) };
   }
+
+  // Deleting an account: out of any unfinished tournament (the seat stays, with no name, so the other results don't
+  // change), and all entries gone. Jobs come first, so none can write a result back.
+  (ctx.onErase ||= []).push(async (user) => {
+    for (const j of await store.find('momentjobs', { classId: user.classId })) {
+      await withLock('job:' + j.id, async () => {
+        const doc = await store.get('momentjobs', j.id);
+        if (!doc?.job?.agents.some((a) => a.userId === user.id)) return;
+        await store.put('momentjobs', j.id, { ...doc, job: { ...doc.job, agents: doc.job.agents.map((a) => (a.userId === user.id ? { ...a, userId: null } : a)) } });
+      });
+    }
+    for (const e of await store.find('momententries', { userId: user.id })) await withLock('moment:' + e.id, () => store.del('momententries', e.id));
+    seen.delete(user.classId);
+  });
 
   // ---------- for other modules ----------
   /** What a student wrote in class activities: [{ week, kind, text, at }]. For their own portfolio only. */

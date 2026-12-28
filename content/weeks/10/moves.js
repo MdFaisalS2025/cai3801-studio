@@ -1,0 +1,87 @@
+// Week 10, AI Agents & Automation. Act 3 opens. Every figure this week is Dana's scenario, not the dataset.
+module.exports = {
+  week: 10,
+  design: {
+    task: "In Dana's scenario, a supplier's bot emails at 2 a.m.: \"Last 40 desk chairs, $61 each. Offer ends at 6.\" It's a good price, and everyone is asleep. Dana wants an agent that can answer the next one. Design how far it may go before it has to wake someone. One sentence for each part is enough.",
+    fields: {
+      user: "Who relies on this agent, and who sees what it did?",
+      decision: "What may it agree to on its own, and what may it never agree to?",
+      fail: "What is the worst thing it could do before 6 a.m.?",
+      approver: "Who gets the call, and what if they don't pick up?",
+    },
+    checks: [
+      "Its limit is something it can check without judgment, such as an amount or a supplier list.",
+      "You say what it does when it reaches the limit and nobody answers.",
+      "In the morning, a person could see exactly what it agreed to.",
+    ],
+    example: {
+      user: "Students who borrow library laptops rely on it, and the desk staff read its log each morning.",
+      decision: "It may renew a loan once, for up to 3 days, if nobody else has reserved the laptop. It may never cancel a fine.",
+      fail: "It could renew a laptop that another student needs for an exam, so it checks the reservation list just before it answers.",
+      approver: "The desk supervisor decides anything else. After hours, the agent promises nothing and says when a person will reply.",
+    },
+  },
+  say: {
+    reader: "Dana Reyes",
+    prompt: "In Dana's scenario, the Monday report has gone out nine times. A manager approved it every time, never changed a word, and took about 4 seconds each time. Now the manager asks: \"Why am I still clicking this button?\" Write Dana 3 to 5 sentences: drop the approval, keep it or change it, and why?",
+    checks: [
+      "Your first sentence says drop, keep or change.",
+      "You use the 4 seconds, and say what it does and doesn't tell you.",
+      "You name one thing that should still stop a report from going out.",
+    ],
+    example: "Dana, stop asking two people to sign every refund. Last month they signed 212 and turned down none, and both told me they assumed the other one had checked. Let the system pay refunds up to $25 that match a receipt. Send everything else to one named person. If a refund has no receipt, it waits, whatever the amount. After a month, we should pull 20 paid refunds and see whether any were wrong. (Made-up figures.)",
+  },
+  boss: null,
+  stretch: {
+    problem: "The agent stops when it should and writes a clear hold message. In Dana's scenario, the message then sits unread until the afternoon, because everyone already gets too many. How could a hold get noticed within the hour?",
+    limit: "You can't send any extra messages.",
+    sample: "Show the hold on the sales dashboard. When a report is stuck, the top tile turns red, names the person who decides and counts the minutes. The team opens the dashboard every morning, so the owner sees it early and colleagues can point it out.",
+  },
+  story: {
+    act: 3,
+    title: "While everyone slept",
+    text: "The email came in at 2:04 a.m. Forty chairs, a very good price, gone by breakfast. Dana saw it at 7:15, right under a second one from the same supplier: \"Sold. Better luck next time.\" By 8:00 she had a new assignment for you. \"I don't want something that buys furniture while I sleep,\" she wrote. A minute later: \"Actually, maybe I do. But first I want to know what it won't do.\" She has torn act two off the calendar. The page under it says, in marker: Things that act.",
+  },
+  moment: {
+    type: "brief",
+    title: "Send your agent to bargain",
+    minutes: 30,
+    steps: [
+      "Minutes 0 to 4. Read the deal: 40 refurbished desk chairs, sold as one lot. You're the buyer, and the lot is worth $2,600 to you. The seller's cost stays hidden.",
+      "Minutes 4 to 11. Brief your agent. Set its first offer, the most it may pay, how fast it gives ground, its tone, and when it walks away. Add two sentences on your plan.",
+      "Minutes 11 to 16. Run it against the five house agents. Read the round-by-round log of your worst result.",
+      "Minutes 16 to 21. Change one setting, say why in a sentence, and run all five again.",
+      "Minutes 21 to 26. In pairs, compare a deal you made and a deal you refused. Which one are you prouder of?",
+      "Minutes 26 to 30. Class question: one house agent never had a deal worth making. How could your agent have known? Then choose whether to enter the class tournament. It's optional and runs overnight.",
+    ],
+    online: "Brief your agent and run it against the five house agents. Change one setting, run it again, and write two sentences on what changed. You can also enter the tournament. Open for 5 days.",
+    backup: "Play it on paper in groups of three: a buyer, a seller and a log keeper. Give the seller a card with one house agent's opening price, lowest price and walk-away round. Buyer and seller write offers in turn, with no talking. The log keeper records each round and stops the game at the walk-away round.",
+    data: {
+      item: "40 refurbished desk chairs, sold as one lot",
+      sellerCost: 1800,
+      buyerValue: 2600,
+      studentSide: "buyer",
+      about: "House agents sell. reserve is the lowest price each accepts. pace is the share of the gap between its current price and its reserve that it gives up each round. walk is the last round it stays for. Made-up figures.",
+      house: [
+        { name: "The Early Bird", opening: 2500, reserve: 2050, pace: 0.3, tone: "friendly", walk: 4 },
+        { name: "The Slow Walker", opening: 2950, reserve: 2150, pace: 0.12, tone: "polite", walk: 12 },
+        { name: "The Big Talker", opening: 3600, reserve: 1900, pace: 0.35, tone: "urgent", walk: 6 },
+        { name: "The Closer", opening: 2700, reserve: 2300, pace: 0.2, tone: "direct", walk: 3 },
+        { name: "The Vault", opening: 3100, reserve: 2750, pace: 0.1, tone: "firm", walk: 8 },
+      ],
+    },
+  },
+  matched: {
+    q: "An agent may approve refunds up to $50 by itself. One customer sends three requests for $45 within ten minutes. What should the design do?",
+    o: [
+      "Approve all three, because each one is under the limit",
+      "Hold the later requests for a person, because the limit should also cover the total for one customer",
+      "Refuse all three and block the customer",
+      "Raise the limit to $150 so the requests fit",
+    ],
+    a: 1,
+    w: "Each request passes, and together they come to $135. A limit that only looks at one action can be walked around in small steps. The customer may have a good reason, so a person decides.",
+    comp: "agentic",
+  },
+  hints: {},
+};

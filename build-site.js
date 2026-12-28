@@ -27,10 +27,9 @@ for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "graphs.js", "grap
 fs.copyFileSync(path.join(dir, "login.html"), path.join(out, "login.html"));
 // The blueprint is a page fragment like the others: give it a charset and a phone viewport, or "·" shows as "Â·"
 fs.writeFileSync(path.join(out, "blueprint.html"), '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n</head>\n<body>\n' + fs.readFileSync(path.join(dir, "studio-blueprint.html"), "utf8") + "\n</body>\n</html>\n");
-fs.writeFileSync(path.join(out, "index.html"), page(fs.readFileSync(path.join(dir, "waypoint.html"), "utf8")));
-fs.writeFileSync(path.join(out, "lab.html"), page(fs.readFileSync(path.join(dir, "discount-desk.html"), "utf8")));
-fs.writeFileSync(path.join(out, "studio.html"), page(fs.readFileSync(path.join(dir, "studio.html"), "utf8")));
-fs.writeFileSync(path.join(out, "companion.html"), page(fs.readFileSync(path.join(dir, "companion.html"), "utf8")));
+// The Studio is the front page. waypoint.html is the old Canvas mock-up; it keeps its own address.
+for (const [to, from] of [["index.html", "studio.html"], ["studio.html", "studio.html"], ["waypoint.html", "waypoint.html"], ["lab.html", "discount-desk.html"], ["companion.html", "companion.html"]])
+  fs.writeFileSync(path.join(out, to), page(fs.readFileSync(path.join(dir, from), "utf8")));
 
 // This template is the source of site/config.js. Change links here, not in site/, which is rebuilt every time.
 fs.writeFileSync(path.join(out, "config.js"), `// Class resources shown inside the Discount Desk lab.

@@ -50,6 +50,10 @@ const strings = "const DESK_CSS=" + JSON.stringify(scoped).replace(/<\//g, "<\\/
   "const DESK_MARKUP=" + JSON.stringify('<div class="desk">' + markup + "</div>").replace(/<\//g, "<\\/") + ";";
 must(!/<\/script/i.test(js), "desk js contains a closing script tag");
 const comp = read(path.join(dir, "companion.html"));
+// term dates, topics and lab numbers come from content/weeks, so the mock-up can't drift from the course
+const { WEEKS } = require("./content/index.js");
+const weekInfo = Object.fromEntries(WEEKS.map((x) => { const lab = /^Lab (\d+)/.exec(x.lesson.build); return [x.week, { topic: x.topic, due: x.lesson.due, ...(lab ? { lab: +lab[1] } : {}) }]; }));
+must(shell.includes("/*__WEEK_INFO__*/"), "week info placeholder missing");
 const compStr = "const COMP_HTML=" + JSON.stringify(comp).replace(/<\//g, "<\\/") + ";";
 must(shell.includes("/*__COMP_STRING__*/"), "companion placeholder missing");
 // function replacements: the inserted code contains $ sequences that string replacement would misread
@@ -57,6 +61,7 @@ const out = shell
   .replace("/*__DESK_TOKENS__*/", () => tokens)
   .replace("/*__DESK_STRINGS__*/", () => strings)
   .replace("/*__DESK_JS__*/", () => js)
+  .replace("/*__WEEK_INFO__*/", () => "const WEEK_INFO=" + JSON.stringify(weekInfo).replace(/<\//g, "<\\/") + ";")
   .replace("/*__COMP_STRING__*/", () => compStr);
 must(!out.includes("__DESK_"), "placeholder left unfilled");
 fs.writeFileSync(path.join(dir, "waypoint.html"), out);

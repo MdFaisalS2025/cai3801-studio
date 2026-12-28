@@ -1045,6 +1045,8 @@ const PEOPLE=[
  {id:"maya",name:"Maya Ortiz",letter:"O",section:"001",state:"New York",target:20500},
  {id:"sam",name:"Sam Torres",letter:"T",section:"001",state:"California",target:23000},
  {id:"instructor",name:"Dr. Nasir Uddin",letter:"",section:"",state:"",teacher:true}];
+const WEEK_INFO={"1":{"topic":"Introduction to AI & Analytics","due":"Jan 17"},"2":{"topic":"How Generative AI Works","due":"Jan 24","lab":1},"3":{"topic":"Business Prompting","due":"Jan 31","lab":2},"4":{"topic":"Tools & Setup","due":"Feb 7"},"5":{"topic":"Descriptive Analytics","due":"Feb 14","lab":3},"6":{"topic":"Data & Business Context","due":"Feb 21","lab":4},"7":{"topic":"Diagnostic Analytics","due":"Feb 28","lab":5},"8":{"topic":"Predictive Analytics","due":"Mar 7","lab":6},"9":{"topic":"Prescriptive Analytics","due":"Mar 14","lab":7},"10":{"topic":"AI Agents & Automation","due":"Mar 28","lab":8},"11":{"topic":"AI Performance & Cost","due":"Apr 4","lab":9},"12":{"topic":"AI Governance","due":"Apr 11"},"13":{"topic":"Capstone Integration","due":"Apr 18"},"14":{"topic":"Executive Presentation","due":"Apr 25"}};
+const TERM="Spring 2027",due=w=>WEEK_INFO[w].due,labNo=w=>"Lab "+WEEK_INFO[w].lab;
 const NOW_WEEK=12;
 const CV="https://usflearn.instructure.com/courses/2065356/files/";
 const SP="https://usfedu-my.sharepoint.com/:v:/g/personal/nasir1_usf_edu/";
@@ -1053,7 +1055,7 @@ const MODULES=[
  {t:"Weeks 1–2: Welcome",items:[["read","Reading 1.2: Check the Number First","1a"],["file","Lecture deck: AI, Analytics & Agents",CV+"220282844"],["asg","Pre-Course Survey","survey"]]},
  {t:"Weeks 2–3: Tool setup, API key",items:[["read","Reading 4.1: Your AI Key, Kept Safe","3a"],["file","How to get your AI model access",CV+"220517822"]]},
  {t:"Weeks 3–4: Tool setup, Tableau & Make",items:[["video","Tool setup walkthrough",SP+"IQBPdvVcKv5tTKsXgCpa1LonAaAImTxxHCYxHDLsQ_shJX0?e=GG6H1u"],["asg","Tool Installation","tools"]]},
- {t:"Week 4: First AI Simulation Lab",items:[["read","Reading 11.3: Evaluation and Human Responsibility","2c"],["video","Tutorial: exploring the AI Simulation Lab",SP+"IQBs75fpQY6xQIZsuwAhgYu0AVTLimiGklzbIBXEt7APc48?e=UwheZm"],["asg","Lab 1: From AI Output to Business Judgment","lab1"]]},
+ {t:"Week 4: First AI Simulation Lab",items:[["read","Reading 11.3: Evaluation and Human Responsibility","2c"],["video","Tutorial: exploring the AI Simulation Lab",SP+"IQBs75fpQY6xQIZsuwAhgYu0AVTLimiGklzbIBXEt7APc48?e=UwheZm"],["asg","AI Simulation Lab: From AI Output to Business Judgment","lab1"]]},
  {t:"Week 5: Tableau and Make AI",items:[["read","Reading 10.2: Tableau and Make, Who Does What","3b"],["video","Introduction to Tableau and Make, part 1",SP+"IQBAVSLYE0LgTa-1yCgNckJcAcb52M48H-TYXjjOLrNxYH4?e=UBOmKd"],["video","Introduction to Tableau and Make, part 2",SP+"IQC7gpi6Gw29S6-kpq_zVKLSAQWC-wmoSOf4NlTBM5XpUQQ?e=UsbOYh"],["file","superstore_sales_processed.csv",CV+"221478554"],["asg","Tableau and Make AI Practice Lab","practice"]]},
  {t:"Weeks 7–9: Descriptive & Diagnostic",items:[["read","Reading 5.1: Reconcile Before You Chart","4a"],["video","Descriptive and diagnostic walkthrough",SP+"IQCdLnd108ROT6NEPRDG-xOCAYzoK3VB9PkTaxEcB7mK1Zw?e=jKb80r"],["file","Lab answer sheet",CV+"223183592"],["asg","Lab: Descriptive and Diagnostic Analytics","dd"]]},
  {t:"Weeks 9–10: Predictive & Prescriptive",items:[["read","Reading 8.1: Reading a Forecast","5a"],["video","Forecasting with a state target",SP+"IQAAFegzWNSDQoeOOVkE0pHpAfyPC3kWqfaOeFTbB-pmsPo?e=Zcfylx"],["video","What-if with a discount cap",SP+"IQDy-BrFgKQUTL4qdTIVPQV_ARX-oJs6ZjSMeOQD-UnLbls?e=xOwfHD"],["file","Lab answer sheet",CV+"223561354"],["asg","Lab: Predictive & Prescriptive Analytics","pp"]]},
@@ -1061,18 +1063,18 @@ const MODULES=[
  {t:"Week 12: Agentic AI",now:true,items:[["read","Reading 10.1: Agentic AI for Business: Workflow or Agent?","7a"],["read","Reading 12.2: Guardrails and the Human Gate","7b"],["file","Discount Guardrail template",CV+"229250934"],["lab","Discount Desk lab","desk"]]},
  {t:"Weeks 13–14: Final project",items:[["read","Reading 14.1: What a Strong Project Proves","8a"],["lock","Final project checkpoint","final"]]}];
 const ASG={
- survey:{g:"Course logistics",t:"Pre-Course Survey",due:"Aug 28",pts:10,st:"closed",kind:"Survey",d:"Tell us about your background with analytics, Tableau and generative AI."},
- q1:{g:"Quizzes",t:"Quiz 1: Analytics, AI and Agents",due:"Sep 24",pts:20,st:"closed",kind:"Quiz",d:"Twenty questions on telling analytics, predictive AI, generative AI and agents apart."},
- q2:{g:"Quizzes",t:"Quiz 2: How to Judge AI in Business",due:"Sep 27",pts:20,st:"closed",kind:"Quiz",d:"Covers the Lab 1 simulations."},
- qdd:{g:"Quizzes",t:"Quiz: Descriptive and Diagnostic",due:"Oct 24",pts:20,st:"closed",kind:"Quiz",d:"Ten questions on the class charts."},
- qpp:{g:"Quizzes",t:"Quiz: Predictive and Prescriptive",due:"Nov 10",pts:20,st:"closed",kind:"Quiz",d:"Ten questions on MASE, forecast ranges and the discount what-if."},
- tools:{g:"Weekly labs",t:"Tool Installation",due:"Sep 22",pts:20,st:"closed",kind:"File upload",d:"Install Tableau Desktop and set up Make.com, then upload screenshots of both working."},
- lab1:{g:"Weekly labs",t:"Lab 1: From AI Output to Business Judgment",due:"Sep 27",pts:100,st:"closed",kind:"File upload (PDF)",d:"Complete the AI Simulation Lab for one career area and upload the Portfolio Report."},
- practice:{g:"Weekly labs",t:"Tableau and Make AI Practice Lab",due:"Oct 15",pts:100,st:"closed",kind:"File upload",d:"Rebuild the tutorial chart, run the Make workflow and check the report against your chart."},
- dd:{g:"Weekly labs",t:"Lab: Descriptive and Diagnostic Analytics",due:"Oct 21",pts:100,st:"closed",kind:"Workbook and answer sheet",d:"Build four sheets from the Superstore data and answer the questions in the answer sheet."},
- pp:{g:"Weekly labs",t:"Lab: Predictive & Prescriptive Analytics",due:"Nov 10",pts:100,st:"closed",kind:"Workbook and answer sheet",d:"Forecast monthly sales for your state against its target, then build the discount-cap what-if."},
- dash:{g:"Weekly labs",t:"Design and Present Your Dashboard",due:"Nov 13",pts:100,st:"closed",kind:"Workbook, wireframe and video link",d:"Build a one-screen Sales & Profit dashboard for your state and record a short walkthrough."},
- desk:{g:"Weekly labs",t:"Discount Desk lab",due:"Nov 23, 11:59 PM",pts:100,st:"open",kind:"Case file, workbook and answer sheet",lab:true,
+ survey:{g:"Course logistics",t:"Pre-Course Survey",due:due(1),pts:10,st:"closed",kind:"Survey",d:"Tell us about your background with analytics, Tableau and generative AI."},
+ q1:{g:"Quizzes",t:"Quiz 1: Analytics, AI and Agents",due:due(2),pts:20,st:"closed",kind:"Quiz",d:"Twenty questions on telling analytics, predictive AI, generative AI and agents apart."},
+ q2:{g:"Quizzes",t:"Quiz 2: How to Judge AI in Business",due:due(4),pts:20,st:"closed",kind:"Quiz",d:"Covers the AI Simulation Lab."},
+ qdd:{g:"Quizzes",t:"Quiz: Descriptive and Diagnostic",due:due(9),pts:20,st:"closed",kind:"Quiz",d:"Ten questions on the class charts."},
+ qpp:{g:"Quizzes",t:"Quiz: Predictive and Prescriptive",due:due(10),pts:20,st:"closed",kind:"Quiz",d:"Ten questions on MASE, forecast ranges and the discount what-if."},
+ tools:{g:"Weekly labs",t:"Tool Installation",due:due(4),pts:20,st:"closed",kind:"File upload",d:"Install Tableau Desktop and set up Make.com, then upload screenshots of both working."},
+ lab1:{g:"Weekly labs",t:"AI Simulation Lab: From AI Output to Business Judgment",due:due(4),pts:100,st:"closed",kind:"File upload (PDF)",d:"Complete the AI Simulation Lab for one career area and upload the Portfolio Report."},
+ practice:{g:"Weekly labs",t:"Tableau and Make AI Practice Lab",due:due(5),pts:100,st:"closed",kind:"File upload",d:"Rebuild the tutorial chart, run the Make workflow and check the report against your chart."},
+ dd:{g:"Weekly labs",t:"Lab: Descriptive and Diagnostic Analytics",due:due(9),pts:100,st:"closed",kind:"Workbook and answer sheet",d:"Build four sheets from the Superstore data and answer the questions in the answer sheet."},
+ pp:{g:"Weekly labs",t:"Lab: Predictive & Prescriptive Analytics",due:due(10),pts:100,st:"closed",kind:"Workbook and answer sheet",d:"Forecast monthly sales for your state against its target, then build the discount-cap what-if."},
+ dash:{g:"Weekly labs",t:"Design and Present Your Dashboard",due:due(11),pts:100,st:"closed",kind:"Workbook, wireframe and video link",d:"Build a one-screen Sales & Profit dashboard for your state and record a short walkthrough."},
+ desk:{g:"Weekly labs",t:"Discount Desk lab",due:due(12)+", 11:59 PM",pts:100,st:"open",kind:"Case file, workbook and answer sheet",lab:true,
    d:"The VP of Sales wants two answers: will your state hit next year's target, and how do we stop discounts from losing money? Along the way you'll check an AI agent's decisions."},
  final:{g:"Final project",t:"Final project checkpoint",due:"Week 13",pts:"TBA",st:"lock",kind:"Opens in Week 13",d:"Details will be posted in Week 13."}};
 const LAB_STEPS=[["Check the data","which total is real?"],["Forecast","will your state hit its target?"],["Set the cap","which discounts lose money?"],["Supervise the agent","approve, counter or escalate"],["Write the memo","catch the wrong number, then recommend"],["File the case","reflect and download"]];
@@ -1130,7 +1132,7 @@ function coursePage(tab,title,body){return `<header class="cbar">${crumbs([["CAI
 /* ---------- login ---------- */
 function vLogin(){return `<div class="login"><div class="lcard">
   <section class="lcourse"><span class="seal" aria-hidden="true">USF</span>
-    <div><div class="code">CAI 3801 · Fall 2026 · Section 001</div><h1 style="margin-top:6px">Artificial Intelligence &amp; Analytics for Organizations</h1></div>
+    <div><div class="code">CAI 3801 · ${TERM} · Section 001</div><h1 style="margin-top:6px">Artificial Intelligence &amp; Analytics for Organizations</h1></div>
     <p>Build an AI workflow that produces a real executive recommendation, and prove the numbers in it are right.</p>
     <dl class="facts"><dt>Instructor</dt><dd>Dr. Nasir Uddin</dd><dt>Office hours</dt><dd>Thursdays 3:30–4:30 PM, CIS 2007</dd><dt>Help session</dt><dd>Weekdays 6–7 PM, online</dd></dl></section>
   <section class="lsign"><h2>Sign in</h2><p class="soft">Pick a demo account. No password needed.</p>
@@ -1140,22 +1142,22 @@ function vLogin(){return `<div class="login"><div class="lcard">
 
 /* ---------- dashboard ---------- */
 function vDash(){const p=me();const s=labStatus(p);
-  const todo=p.teacher?[["asg","Discount Desk: lab overview","For instructors",'data-tab="overview"']]:[["lab","Discount Desk lab","Due Nov 23 · 100 points"+(s&&s.cls!=="go"?" · "+s.txt:""),'data-asg="desk"'],["read","Reading 12.2: Guardrails and the Human Gate","Week 12 reading",'data-read="7b"']];
+  const todo=p.teacher?[["asg","Discount Desk: lab overview","For instructors",'data-tab="overview"']]:[["lab","Discount Desk lab","Due "+due(12)+" · 100 points"+(s&&s.cls!=="go"?" · "+s.txt:""),'data-asg="desk"'],["read","Reading 12.2: Guardrails and the Human Gate","Week 12 reading",'data-read="7b"']];
   return `<header class="cbar">${crumbs([["Dashboard"]])}</header><main class="page"><h1>Dashboard</h1>
-    <div class="dash"><div class="ccards"><button class="ccard" data-nav="course" data-x='{"tab":"home"}'><span class="hd" aria-hidden="true">CAI 3801</span><span class="bd"><b>CAI 3801: AI &amp; Analytics</b><span>CAI3801.001F26 · Fall 2026</span></span></button></div>
+    <div class="dash"><div class="ccards"><button class="ccard" data-nav="course" data-x='{"tab":"home"}'><span class="hd" aria-hidden="true">CAI 3801</span><span class="bd"><b>CAI 3801: AI &amp; Analytics</b><span>CAI3801.001S27 · ${TERM}</span></span></button></div>
     <aside class="todo"><h2>To do</h2>${todo.map(([k,t,sm,at])=>`<button ${at}>${ic(k)}<span><b>${esc(t)}</b><small>${esc(sm)}</small></span></button>`).join("")}</aside></div></main>`;}
 
 /* ---------- course pages ---------- */
 function itemRow(it){const [k,t,target]=it;const p=me();
   if(k==="read")return `<button class="item read" data-read="${target}">${ic("read")}<span class="t"><b>${esc(t)}</b><small>Course companion</small></span></button>`;
-  if(k==="lab"){const s=labStatus(p);return `<button class="item lab" data-asg="${target}">${ic("lab")}<span class="t"><b>${esc(t)}</b><small>Due Nov 23 · 100 points</small></span>${s?`<span class="r"><span class="chip ${s.cls}">${esc(s.txt)}</span></span>`:""}</button>`;}
+  if(k==="lab"){const s=labStatus(p);return `<button class="item lab" data-asg="${target}">${ic("lab")}<span class="t"><b>${esc(t)}</b><small>Due ${due(12)} · 100 points</small></span>${s?`<span class="r"><span class="chip ${s.cls}">${esc(s.txt)}</span></span>`:""}</button>`;}
   if(k==="asg"){const a=ASG[target];return `<button class="item" data-asg="${target}">${ic("asg")}<span class="t"><b>${esc(t)}</b><small>${esc(a.due)} · ${a.pts} pts</small></span></button>`;}
   if(k==="lock")return `<div class="item locked">${ic("lock")}<span class="t"><b>${esc(t)}</b><small>Opens in Week 13</small></span></div>`;
   return `<a class="item" href="${esc(target)}" target="_blank" rel="noopener">${ic(k)}<span class="t"><b>${esc(t)}</b><small>${k==="video"?"Lecture recording":"File"} · opens in USF Canvas</small></span><span class="r">↗</span></a>`;}
 function vHome(){const p=me();const cur=MODULES.find(m=>m.now);
-  return coursePage("home","Home",`<div class="banner"><span class="code">CAI 3801 · Fall 2026</span><h1>Artificial Intelligence &amp; Analytics for Organizations</h1><p>Week ${NOW_WEEK} of 14: Agentic AI</p></div>
+  return coursePage("home","Home",`<div class="banner"><span class="code">CAI 3801 · ${TERM}</span><h1>Artificial Intelligence &amp; Analytics for Organizations</h1><p>Week ${NOW_WEEK} of 14: ${esc(WEEK_INFO[NOW_WEEK].topic)}</p></div>
     <div class="home2"><section class="sect"><h2>This week</h2><div class="mod" style="border-radius:var(--radius)">${cur.items.map(itemRow).join("")}</div>
-      <p class="small soft">Labs and quizzes are due Mondays at 11:59 PM.</p></section>
+      <p class="small soft">Labs and quizzes are due Sundays at 11:59 PM.</p></section>
     <aside class="side"><h2>Instructor</h2><dl><dt>Name</dt><dd>Dr. Nasir Uddin</dd><dt>Office hours</dt><dd>Thursdays 3:30–4:30 PM, CIS 2007</dd><dt>Help session</dt><dd>Weekdays 6–7 PM, online</dd></dl></aside></div>`);}
 function vModules(){return coursePage("modules","Modules",`<h1>Modules</h1><div class="mods">${MODULES.map(m=>`<details class="mod" ${m.now||W.openAll?"open":""}><summary><span class="chev" aria-hidden="true">${ICON.chev}</span>${esc(m.t)}${m.now?'<span class="now">This week</span>':""}</summary>${m.items.map(itemRow).join("")}</details>`).join("")}</div>`);}
 function vAssignments(){const p=me();const groups={};Object.entries(ASG).forEach(([id,a])=>(groups[a.g]=groups[a.g]||[]).push([id,a]));
@@ -1173,7 +1175,7 @@ function vAsg(){const p=me(),id=W.asg,a=ASG[id];if(!a){W.view="course";W.tab="as
     <p style="max-width:62ch">${esc(a.d)}</p>`;
   if(a.lab){const g=p.teacher?null:getProg(p.id);const done=g?Math.max(0,g.done-1):0;
     body+=`<div class="launch"><div><h2>${p.teacher?"Preview the lab":g&&g.filed?"Your case is filed":done?"Continue your case":"Start the lab"}</h2>
-      <p>${p.teacher?"Opens with a preview account.":g&&g.filed?"Upload the case file to Canvas if you haven't.":done?done+" of 6 steps done":"About 60–90 minutes. Have your Lab 2 Tableau workbook open."}</p>
+      <p>${p.teacher?"Opens with a preview account.":g&&g.filed?"Upload the case file to Canvas if you haven't.":done?done+" of 6 steps done":"About 60–90 minutes. Have your Tableau workbook from "+labNo(8)+" and "+labNo(9)+" open."}</p>
       ${g?`<div class="pbar" aria-label="${done} of 6 steps done">${Array.from({length:6},(_,i)=>`<i class="${i<done?"on":""}"></i>`).join("")}</div>`:""}</div>
       <button class="btn" id="startLab">${p.teacher?"Preview":done?"Continue":"Start"}</button></div>
     <section class="sect"><h2>Steps</h2><ol class="steps">${LAB_STEPS.map(([t,s])=>`<li><span><b>${t}</b>: ${s}</span></li>`).join("")}</ol></section>
@@ -1186,7 +1188,7 @@ function vAsg(){const p=me(),id=W.asg,a=ASG[id];if(!a){W.view="course";W.tab="as
 
 /* ---------- instructor overview ---------- */
 function vOverview(){return coursePage("overview","Lab overview",`<h1>Discount Desk: lab overview</h1>
-  <p style="max-width:66ch">A one-sitting case that builds on Lab 2. Students check the data, forecast against a target, set discount caps, supervise an AI agent that applies them, and file a signed recommendation to Canvas.</p>
+  <p style="max-width:66ch">A one-sitting case that builds on ${labNo(8)} and ${labNo(9)}. Students check the data, forecast against a target, set discount caps, supervise an AI agent that applies them, and file a signed recommendation to Canvas.</p>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="startTour">Take the tour</button><button class="btn alt" id="previewLab">Preview as a student</button></div>
   <section class="sect"><h2>What students learn</h2><ol class="steps">${OUTCOMES.map(o=>`<li><span>${esc(o)}</span></li>`).join("")}</ol></section>
   <section class="sect"><h2>Grading</h2><div class="tw"><table class="t"><tr><th>Step</th><th class="n">Script</th><th class="n">Instructor</th><th class="n">Points</th></tr>${RUBRIC.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[2]||""}</td><td class="n">${r[3]||""}</td><td class="n">${r[1]}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="n">69</td><td class="n">31</td><td class="n"><b>100</b></td></tr></table></div>

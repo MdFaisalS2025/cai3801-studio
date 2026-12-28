@@ -95,6 +95,7 @@ Things to tell students, also shown on the Account page:
 | `GEMINI_MODEL`, `GOOGLE_CLOUD_PROJECT` | | For `vertex-gemini` |
 | `SETUP_TOKEN` | random, printed once | First-run code. Only works while there are no accounts. |
 | `COOKIE_SECURE` | off locally, on in the Docker image | Must be on behind HTTPS |
+| `ANSWER_LIMIT` | `150` | Most answers one student can send in 10 minutes |
 | `PUBLIC_URL` | from the request | Base for invite and reset links, e.g. `https://studio.example.org` |
 | `PORT`, `HOST` | `8080`, `0.0.0.0` | |
 

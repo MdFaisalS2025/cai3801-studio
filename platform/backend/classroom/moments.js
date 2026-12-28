@@ -16,7 +16,13 @@
 // who closes a week with fewer than minCell entries closes it, and nothing comes out until faculty release it.
 //
 // A student only ever gets their own entry back. No route returns another person's entry, not even to staff.
-// Never sent to students: staff notes, contest answers, the reasons and fixes behind planted errors.
+// Never sent to students: staff notes and contest answers.
+// Planted errors: before release a student gets their own flags back and nothing else, not even a count. One count for a
+// single flagged line says whether that line is wrong, and classmates could put their counts together. After release,
+// students who sent flags see every error with its reason and fix. The others see the text and the class result, and get
+// the reasons when faculty choose "Show answers to everyone".
+// Contest: before release a try is answered in one of four phrases, never a number, because exact scores add up to the
+// hidden values.
 import { M } from './moments-core.js';
 
 const DAY = 86400000, ONLINE_DAYS = 5, CHUNK = 50;
@@ -35,6 +41,8 @@ export function register(api, ctx) {
   const blank = (classId, week) => ({ classId, week, status: 'locked', until: null, results: null, released: false, tas: [] });
   /** The only test for showing answers, reveals, debriefs, twists and class results. */
   const shown = (s) => s.released === true;
+  /** Whether this student may see what came out: always once it is closed, and in later online days after taking part. */
+  const sees = (s, mine) => shown(s) && (s.status === 'closed' || !!mine);
   /** Who may open and close a week: faculty, and the TAs faculty named for it. */
   const mayRun = (user, s) => user.role === 'faculty' || (user.role === 'ta' && (s.tas || []).includes(user.id));
   const stateKey = (classId, week) => `${classId}:${pad(week)}`;
@@ -85,20 +93,25 @@ export function register(api, ctx) {
   // ---------- what a student sees ----------
   const ready = (it) => it.kind !== 'vote' || !M.voteMissing(it.data).length;
   function voteView(it, s, mine) {
-    // Reveals wait for staff to close the vote. In the online days after that, a student votes first.
-    const out = shown(s) && (s.status === 'closed' || !!mine);
-    const d = it.data;
+    const out = sees(s, mine), d = it.data;
     return { id: it.id, title: d.title, prompt: d.prompt, label: String(d.label || ''), options: d.options.map((o) => ({ id: o.id, text: o.text, ...(out ? { reveal: String(o.reveal || '') } : {}) })), mine: mine ? mine.option : null, ...(out ? { debrief: String(d.debrief || ''), result: s.results?.votes?.[it.id] || { ready: false } } : {}) };
   }
   function flawsView(it, s, mine) {
-    if (!mine) return { id: it.id, ...M.publicFlaws(it.data), mine: null };
-    const r = M.scoreFlaws(it.data.segments, mine.tags);
-    // How many, right away. Which lines, once staff have closed it, so an answer key can't be passed around.
-    return { id: it.id, ...M.publicFlaws(it.data), mine: { tags: mine.tags, why: mine.why, at: mine.at, found: r.hits.length, of: r.total, alarms: r.falseAlarms.length, clean: r.clean, right: r.right, ...(shown(s) && s.status === 'closed' ? { hits: r.hits, missed: r.missed, falseAlarms: r.falseAlarms } : {}) } };
+    const out = { id: it.id, ...M.publicFlaws(it.data), mine: mine ? { tags: mine.tags, why: mine.why, at: mine.at } : null };
+    if (!sees(s, mine)) return out;
+    out.result = s.results?.flaws?.[it.id] || { ready: false };
+    if (mine) {
+      const r = M.scoreFlaws(it.data.segments, mine.tags);
+      Object.assign(out.mine, { found: r.hits.length, of: r.total, alarms: r.falseAlarms.length, clean: r.clean, right: r.right, hits: r.hits, missed: r.missed, falseAlarms: r.falseAlarms });
+    }
+    if (mine || s.everyone === true) out.reasons = Object.fromEntries(it.data.segments.filter((x) => x.flaw).map((x) => [x.id, { why: x.flaw.why, fix: x.flaw.fix }]));
+    return out;
   }
   function contestView(it, s, mine) {
-    const p = M.publicContest(it.data), used = mine?.used || 0;
-    return { id: it.id, ...p, left: Math.max(0, p.tries - used), mine: mine?.best ? { values: mine.best.values, error: mine.best.error, baseline: mine.best.baseline, band: mine.best.band, why: mine.why, last: mine.last } : null, ...(shown(s) && s.status === 'closed' ? { debrief: M.contestAnswer(it.data).debrief } : {}) };
+    const p = M.publicContest(it.data), out = { id: it.id, ...p, left: Math.max(0, p.tries - (mine?.used || 0)), mine: null }, open = sees(s);
+    if (mine?.best) out.mine = { band: mine.best.band, why: mine.why, last: { band: mine.last.band }, ...(open ? { values: mine.best.values, error: mine.best.error, baseline: mine.best.baseline, last: mine.last } : {}) };
+    if (open) out.debrief = M.contestAnswer(it.data).debrief;
+    return out;
   }
   async function studentWeek(user, week) {
     const s = await stateOf(user.classId, week), e = await store.get('momententries', entryKey(week, user.id));
@@ -300,7 +313,7 @@ export function register(api, ctx) {
     const week = weekIn(req), classId = req.user.classId, act = String(req.body?.action || '');
     const denied = () => new HttpError(403, 'forbidden', 'Only faculty can open or close this. They can also name you for this week.');
     if (!mayRun(req.user, await stateOf(classId, week))) throw denied();
-    if (!['open', 'online', 'close', 'lock', 'release'].includes(act)) throw bad('Choose open, online, close, lock or release.');
+    if (!['open', 'online', 'close', 'lock', 'release', 'everyone'].includes(act)) throw bad('Choose open, online, close, lock, release or everyone.');
     const s = await withLock('moment:' + stateKey(classId, week), async () => {
       const cur = await store.get('momentstate', stateKey(classId, week)) || blank(classId, week);
       if (!mayRun(req.user, cur)) throw denied();
@@ -311,11 +324,18 @@ export function register(api, ctx) {
         if (cur.status !== 'closed') throw new HttpError(409, 'not_closed', 'Close it first.');
         const out = { ...cur, released: true }; await save(out); return out;
       }
+      if (act === 'everyone') {
+        if (req.user.role !== 'faculty') throw new HttpError(403, 'forbidden', 'Only faculty can show the answers to everyone.');
+        if (cur.status !== 'closed' || !shown(cur)) throw new HttpError(409, 'not_released', 'Close it and release the answers first.');
+        if (!list.some((i) => i.kind === 'flaws')) throw bad('Everyone already sees everything this week has.');
+        const out = { ...cur, everyone: true }; await save(out); return out;
+      }
       if (act === 'lock') {
         if (shown(cur)) throw new HttpError(409, 'revealed', 'Results are already out, so this can\'t be hidden again.');
         const out = { ...cur, status: 'locked', until: null }; await save(out); return out;
       }
       if (contest && shown(cur)) throw new HttpError(409, 'revealed', 'The debrief is out, so the contest can\'t take new entries.');
+      if (cur.everyone) throw new HttpError(409, 'revealed', 'Everyone has the answers now, so this can\'t take new entries.');
       const counted = Object.values(cur.results?.votes || {}).some((v) => v.ready);
       if (act === 'open' && counted) throw new HttpError(409, 'counted', 'The vote is already counted. Open the online version instead.');
       const out = { ...cur, status: act, openedAt: cur.openedAt || iso(), until: act === 'online' ? now() + ONLINE_DAYS * DAY : null };
@@ -331,7 +351,7 @@ export function register(api, ctx) {
     const people = (n) => (n >= minCell ? { n } : { n: null, under: minCell });
     // Keys go to faculty, and to TAs once the activity has really run and they lead the debrief.
     const key = faculty || shown(s);
-    const out = { week, state: publicState(s), key, note: s.status === 'closed' && !shown(s) ? 'Closed. Faculty can release the answers.' : '', canRun: mayRun(req.user, s), minCell, taken: people(entries.length), missing: [], votes: [], flaws: [], contest: null };
+    const out = { week, state: publicState(s), everyone: s.everyone === true, key, note: s.status === 'closed' && !shown(s) ? 'Closed. Faculty can release the answers.' : '', canRun: mayRun(req.user, s), minCell, taken: people(entries.length), missing: [], votes: [], flaws: [], contest: null };
     for (const it of list) {
       const d = it.data;
       if (it.kind === 'vote') {

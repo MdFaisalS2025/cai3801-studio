@@ -59,7 +59,7 @@ function weekState(w){const l=LV(w),n=l.acts.filter(a=>ST.done[a[0]]).length;ret
 function stateChip([c,t]){return `<span class="ux-state ${c}">${esc(t)}</span>`;}
 
 /* ---- student menu: visible text, the main four first, nothing hidden in closed groups ---- */
-studentSide=function(p){
+function studentSide(p){
   const has=id=>p.nav.some(n=>n[0]===id),lab=id=>(p.nav.find(n=>n[0]===id)||[])[1];
   const onW=ST.view==="week"&&(ST.week||NOW)===NOW;
   const item=(v,label,ic,on,extra)=>`<button class="nv ${on?"on":""}" ${extra||`data-v="${v}"`} ${on?'aria-current="page"':""}>${ICON[ic]||ICON.info}<span>${label}</span></button>`;
@@ -86,8 +86,7 @@ studentSide=function(p){
 const STAFF_ORDER={
   ta:[["queue","Grading queue"],["roster","My students"],["risk","Students to check on"],["activity","Class activity"],["labs","Labs"],["pinsights","Prompt insights"],["discuss","Study Pod"],["tahome","Overview"],["tutor","Preview student content"]],
   faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["planner","Course plan"],["classset","Class settings"],["labs","Labs"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
-const _uxSide=sideNav;
-sideNav=function(){const p=PERSONAS[ST.persona];if(!p||ST.persona==="student")return _uxSide();
+function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";if(ST.persona==="student")return studentSide(p);
   const order=STAFF_ORDER[ST.persona]||[];const has=id=>id==="signoff"||p.nav.some(n=>n[0]===id);const icon=id=>(p.nav.find(n=>n[0]===id)||[])[2]||(id==="signoff"?"calib":"info");
   const signOn=ST.view==="queue"&&ST.qf&&ST.qf.status==="faculty";
   const main=order.filter(([v])=>has(v)).map(([v,l])=>{const on=v==="signoff"?signOn:(ST.view===v&&!(v==="queue"&&signOn));
@@ -104,10 +103,10 @@ sideNav=function(){const p=PERSONAS[ST.persona];if(!p||ST.persona==="student")re
    <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;};
 
 /* ---- top bar: a labeled Menu button; the page's own heading carries the title ---- */
-topBar=function(title){const p=ST.persona,student=p==="student",xp=myXP();
+function topBar(title){const p=ST.persona,student=p==="student",xp=myXP();
   return `<button class="menu ux-menu" data-act="nav" aria-controls="side" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button><h1 class="ux-bartitle">${esc(title)}</h1><span class="end">${student?`<span class="pill keep ux-xp" title="Practice XP is for fun and never counts toward your grade">${xp} practice XP</span>`:""}<button class="pill g ux-weekpill" data-go='{"view":"week","week":${NOW}}'${student?"":" disabled"}>Week ${NOW} of 14</button></span>`;};
 /* the sidebar is always there on wide screens, except beside the reader and the lab, which need the width */
-syncSidebar=function(){const student=ST.persona==="student",wide=!compactNavigation.matches;
+function syncSidebar(){const student=ST.persona==="student",wide=!compactNavigation.matches;
   const collapsed=wide&&["tutor","lab"].includes(ST.view)&&!document.body.classList.contains("navopen");
   document.body.classList.toggle("student-navigation",student);document.body.classList.toggle("sidebar-collapsed",collapsed);
   document.body.classList.toggle("ux-collapsible",!wide||collapsed||["tutor","lab"].includes(ST.view));
@@ -127,7 +126,7 @@ document.addEventListener("keydown",e=>{if(!document.body.classList.contains("na
 compactNavigation.addEventListener("change",()=>uxCloseMenu(false));
 
 /* =================== student Home: this week, the next step, work and feedback =================== */
-vHome=function(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(NOW);
+function vHome(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(NOW);
   const G=((window.CAI_BOOT&&window.CAI_BOOT.grades)||[]);const rel=G.filter(g=>g.status==="released").sort((a,b)=>String(b.releasedAt||"").localeCompare(String(a.releasedAt||"")));
   const waiting=G.filter(g=>g.status!=="released").length;
   const missed=LESSONS.filter(x=>x.w<NOW&&!weekState(x.w).done).slice(-3);
@@ -169,7 +168,7 @@ function courseMap(){return `<section class="ux-map" aria-labelledby="uxMap"><h3
      return `<li><button class="ux-wk ${w===NOW?"now":""}" data-go='{"view":"week","week":${w}}' ${w===NOW?'aria-current="date"':""}><span class="ux-wn">Week ${w}${tag?` <b class="ux-tag">${tag}</b>`:""}</span><span class="ux-wt">${esc(x.t)}</span>${stateChip(st)}</button></li>`;}).join("")}</ul></li>`).join("")}</ol></section>`;}
 
 /* =================== the week page: objective, work, rule, deliverable and state at a glance =================== */
-vWeek=function(){const w=ST.week||NOW,l=LV(w),nx=nextStep(w),ws=weekState(w),due=dueText(w),apply=l.acts[2],ar=actRule(apply[0],apply[1]);
+function vWeek(){const w=ST.week||NOW,l=LV(w),nx=nextStep(w),ws=weekState(w),due=dueText(w),apply=l.acts[2],ar=actRule(apply[0],apply[1]);
   const ph=PHASE_OF(w);
   return `<div class="page ux-week">
    <nav class="ux-crumb" aria-label="Breadcrumb"><button class="link" data-v="lessons">Schedule</button> <span aria-hidden="true">›</span> <span>${esc(ph?ph.n:"")}</span></nav>

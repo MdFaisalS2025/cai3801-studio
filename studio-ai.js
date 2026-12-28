@@ -144,7 +144,7 @@ function pickModel(p,names){const P=PROVIDERS[p];
   const ver=n=>{const m=/(\d+(?:\.\d+)?)/.exec(n);return m?parseFloat(m[1]):0;};const byNew=[...names].sort((a,b)=>ver(b)-ver(a));
   for(const re of P.prefer||[]){const m=byNew.find(n=>re.test(n)&&!/(preview|exp|beta)/.test(n))||byNew.find(n=>re.test(n));if(m)return m;}return names[0]||null;}
 /* Older code paths call these Gemini names. */
-const geminiModels=key=>listModels("gemini",key);const pickGemini=names=>pickModel("gemini",names);
+const geminiModels=key=>listModels("gemini",key);
 function splitSystem(msgs){const sys=msgs.filter(m=>m.role==="system").map(m=>m.content).join("\n\n");const rest=[];
   msgs.filter(m=>m.role!=="system").forEach(m=>{const role=m.role==="assistant"?"assistant":"user";const last=rest[rest.length-1];if(last&&last.role===role)last.content+="\n\n"+m.content;else rest.push({role,content:m.content});});
   if(!rest.length||rest[0].role!=="user")rest.unshift({role:"user",content:"(start)"});return {sys,rest};}

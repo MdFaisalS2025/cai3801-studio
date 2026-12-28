@@ -741,10 +741,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const base = await classSnapshot(user.classId);
     const secs = taSections(user);
     if (user.role === 'faculty') return base;
-    const reports = base.reports.filter((r) => r.userId === user.id);
     // Password help for staff is faculty business, so a TA sees requests from their own students only.
     const inScope = new Set(base.students.filter((st) => !secs || secs.includes(st.section)).map((st) => st.id));
     const resets = base.resets.filter((r) => inScope.has(r.userId));
+    // the reports this TA may close (see /reports/:id/done): their own, and their students'
+    const reports = base.reports.filter((r) => r.userId === user.id || inScope.has(r.userId));
     if (!secs) return { ...base, reports, resets };
     return { ...base, reports, resets, students: base.students.filter((st) => secs.includes(st.section)), subs: base.subs.filter((x) => secs.includes(x.section)),
       prompts: base.prompts.filter((p) => inScope.has(p.userId)) };

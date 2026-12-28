@@ -19,18 +19,18 @@ How the Spring 2027 features fit together. Read this before you change a feature
 |---|---|
 | Class settings | `platform/backend/classroom/settings.js`. Read them with `settingsOf(cls)` |
 | Server features | One module each in `platform/backend/classroom/`, registered in `modules.js` with `register(api, ctx)` |
-| Pages for features | `studio-moves.js`, `studio-progress.js`, `studio-caseload.js`, `studio-moments.js`, `studio-evidence.js` |
+| Pages for features | `studio-moves.js`, `studio-progress.js`, `studio-caseload.js`, `studio-moments.js`, `studio-evidence.js`, `studio-settings.js` (the faculty Class settings page) |
 | Week content | `content/weeks/NN/week.js`, `items.js`, `moves.js` (NN is 01 to 14) |
 | Competencies | `core/competencies.js` |
 | Private questions, keys and staff examples | Uploaded by faculty to the `bank` collection. Local copies go in `platform/backend/data/bank/`, which git ignores |
 
 `ctx` holds: `store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts`. A module may add to `ctx` for later modules. `ctx.bootParts.push(async (user, cls) => ({ key: value }))` adds data to the page a person is served.
 
-In the page: `addView(...)` adds a page, `addSlot(...)` puts a card on an existing page, and `window.CLS` (`user, role, cls, features, boot, call, post, get, allowView`) exists only in a real class. In the open demo `window.CLS` is undefined and features use the sample data in the week files.
+In the page: `addView(...)` adds a page, `addSlot(...)` puts a card on an existing page, and `window.CLS` (`user, role, cls, features, boot, call, post, get, allowView, choose, reload`) exists only in a real class. In the open demo `window.CLS` is undefined and features use the sample data in the week files.
 
 ## Settings
 
-See the comments in `settings.js`. A class without a setting behaves as it did before the setting existed.
+See the comments in `settings.js`. A new setting also needs an entry in `studio-settings.js` (a test compares the two). A class without a setting behaves as it did before the setting existed.
 
 ## Records
 

@@ -112,5 +112,14 @@ module.exports = {
     }
   },
   matched: null,
-  hints: {}
+  hints: {
+    "w04-setup-order": "Ask what each step needs before it can work. Which account do the others depend on?",
+    "w04-prove-ready": "For each one, ask what the tool actually did with data you could check. Section 4.3 explains a known-answer test.",
+    "w04-shared-laptop": "Treat the key like a password on a computer that other people use. See Section 4.1.",
+    "w04-next-step": "Read each message word by word. What does it say is wrong: the key, the limit, who can see it, or the computer?",
+    "w04-card-request": "What does this course say about paying for tools? Then ask who can tell you if you're on the right page.",
+    "w04-ask-for-help": "Read each message as the helper. Could you start fixing the problem without writing back?",
+    "w04-dot-leaked-key": "Picture a stranger who already copied the key. Does each sentence still hold? See Section 4.1.",
+    "w04-first-run": "Work out how many steps each plan would use, then compare it with the monthly limit. What do you need to learn from the first run?"
+  }
 };

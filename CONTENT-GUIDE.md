@@ -51,21 +51,26 @@ Use the [course review matrix](docs/COURSE-FEATURE-REVIEW.md#complete-curriculum
 
 ## The competencies
 
-**Critical thinking, critical design and communication are in every week.** What each week's work must
-show is written once, in `core/week-skills.js`. The week page, the assignment and the grading rubric (3
-criteria, 5 points each) all read it, so change it there. Week 12 is the Discount Desk lab and keeps the
-lab's own points. Every practice set has at least one item for each of the three.
+**Critical thinking, critical design, communication and creativity are in every week.** What each week's work must
+show is written once, in `content/weeks/NN/week.js`. The week page, the assignment and the grading rubric read it from
+there. The grade uses the first three (5 points each); creativity is practiced, not graded, unless a class uses the
+four-row "met or not met" rubric. Week 12 is the Discount Desk lab and keeps the lab's own points. Every practice set
+has at least one marked item for critical thinking, critical design and communication. The marked creativity question
+is in the private question bank.
 
-The others are tags for weeks where they fit (the `comps` list in `studio.src.html`):
+Every practice item carries exactly one of fifteen competencies, listed in `core/competencies.js`. Staff see all
+fifteen. Students see eight lines:
 
-| Skill | What an assignment can ask |
+| Line students see | Competencies |
 |---|---|
-| Critical thinking | Check a number, find the flaw in an AI answer, defend a judgment. |
-| Critical design | Who is the user, what do they decide, sketch before building. |
-| Computational thinking | Break a process into steps, spot where to add a check. |
-| Systems thinking | Trace how one change ripples through the business. |
-| Creativity | Several options, then pick one and say why. |
-| Communication | Headline first, one chart per point, say what's uncertain. |
+| Critical thinking | Check a number, find the flaw in an AI answer, defend a judgment |
+| Critical design | Who the user is, what they decide, where it fails, who approves |
+| Communication | Headline first, one point at a time, say what's uncertain |
+| Creativity | Offer an option beyond the AI's first answer, and say why it was kept or rejected |
+| AI foundations | AI literacy and responsible use; generative AI; language models, tokens and cost |
+| Working with AI | Prompting; context and sources |
+| Analytics | Descriptive, diagnostic, predictive, prescriptive; data storytelling |
+| Agentic AI | Workflows, agents, policies, approvals |
 
 ## Choosing tools
 
@@ -80,8 +85,10 @@ A tool can change from semester to semester if it is:
 | What | File | Look for |
 |---|---|---|
 | Readings and check questions | `companion.html` | `const R={` (one entry per reading) and `const UNITS=[` (order) |
-| Weeks and reflections | `studio.src.html` | `const LESSONS=[` |
-| Practice items, assignments and mission briefs | `studio-lessons.js` | `LSETS` and `MISSIONS` |
+| Weeks, reflections, assignments and mission briefs | `content/weeks/NN/week.js` | fields explained in `content/index.js` |
+| Practice items | `content/weeks/NN/items.js` | the item's `id` |
+| Weekly moves, class activities and hints | `content/weeks/NN/moves.js` | |
+| Competency names | `core/competencies.js` | `COMPETENCIES` |
 | Default guided-lab steps | `studio.src.html` | `const ACT_DEFAULT=` |
 | Prompt Lab tasks | `studio-prompts.js` | `PROMPT_TASKS` |
 | The lab | `desk.src.html` | |

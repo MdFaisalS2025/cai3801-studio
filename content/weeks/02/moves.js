@@ -79,5 +79,15 @@ module.exports = {
     }
   },
   matched: null,
-  hints: {}
+  hints: {
+    "w02-repeat-not-proof": "Running it five times tells you about the model. Did any run bring in new evidence? See Section 2.1.",
+    "w02-no-document": "List everything the assistant could see when it answered. Is the policy on your list? See Section 2.2.",
+    "w02-no-store-column": "Before you read the AI's view, look for the column that would answer the manager's question.",
+    "w02-risk-or-control": "For each example, ask if it causes harm or prevents it. Start with the one that prevents it. Section 2.2 can help.",
+    "w02-refund-rollout": "For each option, ask what it would catch if the chatbot gave a wrong refund answer.",
+    "w02-dot-temperature": "Imagine an answer that is wrong five times in a row. Does each sentence still hold? See Section 2.1.",
+    "w02-reply-cost": "Work out the tokens read and the tokens written separately. Each has its own price per million.",
+    "w02-contract-clause": "What made the clause easy to miss? And how would you check the next answer without reading all 60 pages?",
+    "w02-explain-failure": "Your manager will ask: why did it happen, and what have you done? Look for the note that answers both."
+  }
 };

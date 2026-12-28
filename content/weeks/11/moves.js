@@ -66,5 +66,15 @@ module.exports = {
     },
   },
   matched: null,
-  hints: {},
+  hints: {
+    "w11-run-cost": "Work out reading and writing apart, because the prices differ. Prices are per million tokens, so watch the zeros. Section 11.1 shows the layout.",
+    "w11-cost-per-usable": "You pay for all 100 runs and can use only some of them. Should one usable result cost more or less than one run? Use that to check your answer.",
+    "w11-cost-ledger": "Start with the quality floor and cross off anything below it. Then price what's left per usable answer, and count the person's minutes. Section 11.1 has the method.",
+    "w11-approval-tests": "Take the policy one line at a time: amount, supplier, then whether the item is covered at all. Pay close attention to \"up to\". Notes don't change any of it. Section 11.3 explains the two kinds of mistake.",
+    "w11-dot-easy-tests": "Think about which cases would teach you something new about the agent. Then reread each sentence. Section 11.3 describes a useful test set.",
+    "w11-shadow-pilot": "Both accuracy figures are right, so they can't settle it. Count each kind of mistake for both, then ask which one costs more. How many flags can the buyer handle?",
+    "w11-pilot-condition": "Picture two managers reading the same test results and the same log. Which sentence would lead both of them to the same answer?",
+    "w11-large-order": "Look at what makes this order unusual. There are two things. Then ask what happens if the order is wrong and nobody saw it first.",
+    "w11-return-on-cost": "Find the value of the saved hours first. Return compares what's left after the cost with the cost itself, not with the savings."
+  },
 };

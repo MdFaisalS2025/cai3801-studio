@@ -70,7 +70,7 @@ async function twoGroups(o) {
   assert.equal((await w.prof.post('/class/groups/save', { quotas, seed: p.data.seed, stamp: p.data.stamp })).status, 200);
   for (const t of [a, b]) assert.equal((await w.prof.post(`/class/staff/${t.id}/training`, { date: '2027-01-05' })).status, 200);
   await w.prof.post('/class/groups/fix', {});
-  const on = await w.prof.post('/class/features', { groups: true });
+  const on = await w.prof.post('/class/features', { groups: true, gradebook: 'studio' }); // work is handed in here, so there is something to protect
   assert.equal(on.status, 200, on.text);
   const G = (await w.prof.get('/class/groups')).data;
   return { ...w, a, b, S, gA: G.groups.find((g) => g.ownerTaId === a.id), gB: G.groups.find((g) => g.ownerTaId === b.id) };
@@ -286,7 +286,7 @@ test('every route is public, about the signed-in person, or added with staffRout
 });
 test('every staff route refuses a TA from another group or shows none of its students, and leaves a log row', async () => {
   const w = await twoGroups(), ann = w.S.ann, ta = w.b.c;
-  await ann.c.post('/me/submissions', { key: 'w3-build', text: 'Ann wrote this forecast note for the class.' });
+  assert.equal((await ann.c.post('/me/submissions', { key: 'w3-build', text: 'Ann wrote this forecast note for the class.' })).status, 201);
   await ann.c.post('/report', { text: 'Ann says the menu is stuck.' });
   await w.store.put('posts', 'pst_ann', { classId: w.cid, userId: ann.id, name: 'Ann Ames', section: '001', group: '001-1', week: 3, kind: 'checkin', text: 'Ann post', screenshot: 'data:image/png;base64,AAAA', ts: new Date().toISOString() });
   const rep = (await w.store.find('reports'))[0].id;

@@ -1425,8 +1425,12 @@ $("#msgs").addEventListener("click",e=>{
 
 /* AI connection: Ollama (Llama on this laptop) first, through the page or the Studio; Claude on claude.ai */
 const OWN_KEY=()=>{try{return window.parent.aiSource()==="student";}catch(e){return true;}};
+const localPicked=()=>{try{return localStorage.getItem("cai-local-ai")==="on";}catch(e){return false;}};
+const localPick=()=>{if(CLASSROOM||localPicked())return null;try{if(EMBED)return window.parent.LS.localAI();}catch(e){return null;}
+  return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)?()=>{try{localStorage.setItem("cai-local-ai","on");}catch(e){}location.reload();}:null;};
 async function initAI(){let models=[];
-  if(!CLASSROOM)try{const c=new AbortController();const t=setTimeout(()=>c.abort(),1500);const r=await fetch(OLL+"/api/tags",{signal:c.signal});clearTimeout(t);if(r.ok)models=((await r.json()).models||[]).map(m=>m.name);}catch(e){}
+  /* Ollama is looked for only after someone picks local AI (tutor message below, or AI & integrations) */
+  if(!CLASSROOM&&localPicked())try{const c=new AbortController();const t=setTimeout(()=>c.abort(),1500);const r=await fetch(OLL+"/api/tags",{signal:c.signal});clearTimeout(t);if(r.ok)models=((await r.json()).models||[]).map(m=>m.name);}catch(e){}
   AIX.local=models.length>0;AIX.embModel=models.find(n=>/embed|bge|e5-|minilm|gte|arctic/i.test(n))||"";
   try{if(EMBED&&window.parent.LS&&window.parent.LS.sampleReady){sample=(await window.parent.LS.sampleReady())?((i,o)=>window.parent.LS.sample(i,o)):null;}
     else sample=window.claude&&window.claude.use?await window.claude.use("sample"):null;}catch(e){sample=null;}
@@ -1434,7 +1438,8 @@ async function initAI(){let models=[];
   if(sample&&!document.getElementById("tryT")){const b=document.createElement("button");b.type="button";b.id="tryT";b.className="trytog";const lab=()=>{b.textContent="Try first: "+(TRY_ON()?"on":"off");b.setAttribute("aria-pressed",TRY_ON());b.title="When on, the tutor asks for your guess before explaining a why or how question.";};lab();
     b.onclick=()=>{try{localStorage.setItem("tutorTry",TRY_ON()?"off":"on");}catch(e){}lab();};const m=document.getElementById("tmodes");if(m)m.insertAdjacentElement("afterend",b);}
   if(sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length&&/Right now I can find/.test(m.textContent))m.textContent="I'm Desk Tutor. I answer only from the CAI 3801 readings and show my sources. Pick a mode: Explain, Hint, Quiz me, or Check me.";}
-  if(!sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length){m.textContent="I'm Desk Tutor. Right now I can find where the readings cover your question. "+(CLASSROOM?(OWN_KEY()?"For full answers with Explain, Hint, Quiz and Check me, you can ":"I also give a hint to get you started."):"For full answers with Explain, Hint, Quiz and Check me, "+"sign in to Claude (on claude.ai) or start Ollama (on your laptop).");
+  if(!sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length){m.textContent="I'm Desk Tutor. Right now I can find where the readings cover your question. "+(CLASSROOM?(OWN_KEY()?"For full answers with Explain, Hint, Quiz and Check me, you can ":"I also give a hint to get you started."):"For full answers with Explain, Hint, Quiz and Check me, "+"sign in to Claude (on claude.ai) or run Ollama on your laptop.");
+    const lp=localPick();if(lp){const b=document.createElement("button");b.type="button";b.className="linkish";b.textContent="Use Ollama on this computer";b.onclick=()=>lp();m.append(" ",b);}
     if(CLASSROOM&&OWN_KEY()){const b=document.createElement("button");b.type="button";b.className="linkish";b.textContent="connect your own AI (optional).";b.onclick=()=>{try{window.parent.LS.openAI();}catch(e){}};m.append(b);}}}
   if(AIX.embModel)buildEmb().catch(()=>{});}
 

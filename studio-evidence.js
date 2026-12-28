@@ -1,6 +1,11 @@
 /* Portfolio, study packs, Canvas files, term report.
    Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
 /* ---- Canvas files (faculty): setup files, weekly practice credit and imports. The rules are on the server (canvas-files.js). ---- */
+/* ---- met or not met lines: what a student sees before handing in, when work is graded here with rubric version 4 ---- */
+if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(function metLines(){
+  const _lines=skillLinesHTML;skillLinesHTML=w=>_lines(w,false);
+  const _panel=actPanel;actPanel=function(l,a){return _panel(l,a).replace("graded on these three, 5 points each","each one is marked met or not met");};
+})();
 (function canvasFilesPage(){
   if(!window.CLS||CLS.role!=="faculty")return;
   let D=null,failed=false,busy=false;
@@ -69,14 +74,14 @@
   async function onClick(e){const g=s=>e.target.closest(s);let b;
     if(g("[data-cfretry]")){failed=false;draw();return;}
     if(b=g("[data-cfsave]")){const k=b.dataset.cfsave;b.disabled=true;const r=await CLS.post(ROUTE[k],{...bodyOf(k,C[k].text),apply:true});if(r&&r.saved){C[k]=null;if(k==="gb")C.credit=null;toast("Saved");await load();draw(`[data-cffile="${k}"]`);}else b.disabled=false;return;}
-    if(b=g("[data-cfremove]")){if(!confirm("Remove this Canvas course from the Studio? Its record of sent credit is removed too. Nothing changes in Canvas."))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
+    if(b=g("[data-cfremove]")){if(!await confirmDialog({title:"Remove this Canvas course from the Studio?",body:"Its record of sent credit is removed too. Nothing changes in Canvas.",ok:"Remove course"}))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
     if(g("[data-cfclear]")){if(await CLS.post("/canvas-files/missing/clear")){toast("List cleared");load();}return;}
     if(g("[data-cfcols]")){const q=new URLSearchParams({course:C.course,from:val("cf-from"),to:val("cf-to"),points:val("cf-points")});
       const r=await fetch("/api/c/canvas-files/setup/columns.csv?"+q).catch(()=>null);if(!r||!r.ok){const j=r?await r.json().catch(()=>({})):{};toast(j.message||"The file didn't download. Try again.");return;}download("canvas-practice-columns.csv",await r.text());return;}
     if(b=g("[data-cfpreview]")){b.disabled=true;C.credit=await CLS.post("/canvas-files/credit/preview",{week:C.week,course:C.course});draw("[data-cffinal],[data-cfpreview]");return;}
     if(b=g("[data-cffinal]")){b.disabled=true;const r=await CLS.post("/canvas-files/credit/file",{week:C.week,course:C.course,stamp:C.credit.stamp,...(b.dataset.cffinal==="changes"?{only:"changes"}:{})});if(r){download(r.name,r.text);toast(`${r.name}: ${n(r.rows,"row")}`);C.credit=null;load();}else b.disabled=false;return;}
-    if(g("[data-cfclose]")){if(!confirm(`Close ${n(D.open,"open submission")}? No grade is released for them, and this can't be undone. Students can still read their work and hand it in on Canvas.`))return;await CLS.post("/class/submissions/close",{count:D.open});load();return;}
-    if(b=g("[data-cfmode]")){const to=b.dataset.cfmode;if(!confirm(to==="canvas"?"Switch to Canvas? Students then hand in on Canvas, and the grading pages here are hidden.":"Switch to the Studio? Students then submit here, and TAs grade here."))return;if(await CLS.post("/class/features",{gradebook:to}))location.reload();else load();}}
+    if(g("[data-cfclose]")){if(!await confirmDialog({title:`Close ${n(D.open,"open submission")}?`,body:"No grade is released for them, and this can't be undone. Students can still read their work and hand it in on Canvas.",ok:"Close them"}))return;await CLS.post("/class/submissions/close",{count:D.open});load();return;}
+    if(b=g("[data-cfmode]")){const to=b.dataset.cfmode;if(!await confirmDialog(to==="canvas"?{title:"Switch to Canvas?",body:"Students then hand in on Canvas, and the grading pages here are hidden.",ok:"Switch to Canvas"}:{title:"Switch to the Studio?",body:"Students then submit here, and TAs grade here.",ok:"Switch to the Studio"}))return;if(await CLS.post("/class/features",{gradebook:to}))location.reload();else load();}}
   addView({id:"canvasfiles",title:"Canvas files",icon:"plan",roles:["faculty"],before:"planner",html,bind:el=>{const p=el.querySelector(".page");if(p){p.onchange=onChange;p.onclick=onClick;}}});
   const at=STAFF_ORDER.faculty.findIndex(x=>x[0]==="planner");STAFF_ORDER.faculty.splice(at+1,0,["canvasfiles","Canvas files"]);
 })();

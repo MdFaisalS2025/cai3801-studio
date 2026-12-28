@@ -2518,7 +2518,7 @@ function qList(){const f=(ST.qf=ST.qf||{sec:"all",ta:"all",sort:"conf",q:"",todo
   let l=ST.queue.filter(s=>(f.sec==="all"||qSection(s)===f.sec)&&(f.ta==="all"||qTA(s)===f.ta)&&(!f.todo||s.status==="ai_suggested"));
   const by={conf:(a,b)=>qMinConf(a)-qMinConf(b),name:(a,b)=>a.name.localeCompare(b.name),date:(a,b)=>a.submittedAt.localeCompare(b.submittedAt)||a.id.localeCompare(b.id)}[f.sort]||(()=>0);
   return l.slice().sort(by);}
-function qChips(sel){const out=[];const RUB=sel.rubric||RUBRIC_W11;RUB.forEach(c=>{const x=sel.crit.find(y=>y.id===c.id);const v=sel.ta?sel.ta[c.id]:(x.ai??3);out.push(v>=4?[c.name+" ✓","Strong on "+c.name.toLowerCase()+". The goal was: "+c.d.charAt(0).toLowerCase()+c.d.slice(1)]:[c.name+" ↑","Next time, work on "+c.name.toLowerCase()+": "+c.d.charAt(0).toLowerCase()+c.d.slice(1)]);});out.push(["Quote evidence","Point to the exact numbers or lines that support each claim."],["Say what is uncertain","Name one thing the data can't tell you yet."]);return out;}
+function qChips(sel){const out=[];const RUB=sel.rubric||RUBRIC_W11;RUB.forEach(c=>{const x=sel.crit.find(y=>y.id===c.id);const v=sel.ta?sel.ta[c.id]:(x.ai??3);out.push((c.scale==="met"?x.ai===1||v===1:v>=4)?[c.name+" ✓","Strong on "+c.name.toLowerCase()+". The goal was: "+c.d.charAt(0).toLowerCase()+c.d.slice(1)]:[c.name+" ↑","Next time, work on "+c.name.toLowerCase()+": "+c.d.charAt(0).toLowerCase()+c.d.slice(1)]);});out.push(["Quote evidence","Point to the exact numbers or lines that support each claim."],["Say what is uncertain","Name one thing the data can't tell you yet."]);return out;}
 /* Scores and feedback being written, by submission, until they are approved. They outlive a redraw and a new page of the queue. */
 const QDRAFT={};
 const qKeep=(id,k,v)=>{(QDRAFT[id]=QDRAFT[id]||{})[k]=v;};
@@ -2541,16 +2541,16 @@ function vQueue(){const all=ST.queue;const f=(ST.qf=ST.qf||{sec:"all",ta:"all",s
    ${open&&qHigh(sel)?`<div class="qhigh"><span class="small"><b>High confidence.</b> Every criterion is at ${Math.round(Q_CHECK*100)}% or more and nothing is flagged.</span><button class="btn sm" id="acceptAI">Accept AI scores</button></div>`:""}
    <div><div class="crit" style="font-size:13px;color:var(--muted);font-weight:600"><span>Criterion and AI evidence</span><span>AI suggests</span><span>Your score</span></div>
    ${RUB.map(c=>{const x=sel.crit.find(y=>y.id===c.id);const typed=open?(QDRAFT[sel.id]||{})[c.id]:null,v=typed??(sel.ta?sel.ta[c.id]:(x.ai??3));const low=x.ai!=null&&x.conf<Q_CHECK;return `<div class="crit ${low?"lowc":""}"><div><b>${esc(c.name)}</b>${CN[c.comp]&&CN[c.comp]!==c.name?` <span class="tiny soft">(${esc(CN[c.comp])})</span>`:""}<div class="tiny soft">${esc(c.d)}</div>${x.evidence?`<q>${esc(x.evidence)}</q>`:""}</div>
-     <div>${x.ai==null?`<span class="small soft">No AI pass yet</span>`:`<b>${x.ai} / ${c.max}</b><div class="conf ${low?"amber":"soft"}">confidence ${Math.round(x.conf*100)}%${low?"<br>check this one":""}</div>`}</div>
-     <div><input type="number" min="${c.min??1}" max="${c.max}" value="${esc(v)}" data-score="${c.id}" aria-label="Your score for ${esc(c.name)}" ${open?"":"disabled"}></div></div>`;}).join("")}</div>
+     <div>${x.ai==null?`<span class="small soft">No AI pass yet</span>`:`<b>${c.scale==="met"?(x.ai?"Met":"Not met"):`${x.ai} / ${c.max}`}</b><div class="conf ${low?"amber":"soft"}">confidence ${Math.round(x.conf*100)}%${low?"<br>check this one":""}</div>`}</div>
+     <div>${c.scale==="met"?`<select data-score="${c.id}" aria-label="${esc(c.name)}: met or not met" ${open?"":"disabled"}><option value="">Choose</option>${[[1,"Met"],[0,"Not met"]].map(([n,l])=>`<option value="${n}" ${String(typed??(sel.ta?sel.ta[c.id]:x.ai??""))===String(n)?"selected":""}>${l}</option>`).join("")}</select>`:`<input type="number" min="${c.min??1}" max="${c.max}" value="${esc(v)}" data-score="${c.id}" aria-label="Your score for ${esc(c.name)}" ${open?"":"disabled"}>`}</div></div>`;}).join("")}</div>
    ${open?`<div class="fchips" role="group" aria-label="Feedback snippets"><span class="tiny soft">Tap to add:</span>${qChips(sel).map(([l,t],i)=>`<button type="button" class="fchip" data-fchip="${i}" title="${esc(t)}">${esc(l)}</button>`).join("")}</div>`:""}
    <label class="small"><b>Feedback to the student</b><textarea id="fb" ${open?"":"disabled"} placeholder="What worked, one thing to improve, and where the evidence is.">${esc((open&&(QDRAFT[sel.id]||{}).fb)??sel.comment)}</textarea></label>
    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${open?`<button class="btn" id="confirm">Approve &amp; next</button><button class="btn alt" id="confirmStay">Approve</button>${(window.CAI_BOOT?window.CAI_BOOT.aiGrade:sampleOK)?`<button class="btn alt" id="aiAgain">Ask AI for a fresh first pass</button>`:""}`:`<span class="small">${sel.status==="faculty"?"Sent to Dr. Uddin: "+esc(sel.why||""):"Released to the student with your feedback."}</span>`}
     ${route&&open?`<span class="tiny warn">Will route to faculty: ${esc(route)}</span>`:""}</div>
    <p class="tiny soft" id="aiMsg">Simulated AI scores. Students see only your confirmed scores. Amber means AI confidence under ${Math.round(Q_CHECK*100)}%.</p></section></div></div>`;}
 /* the scores on the page, or null after pointing at the first one that is empty or out of range */
-function readScores(){const out={};let bad=null;document.querySelectorAll("[data-score]").forEach(i=>{const lo=+i.min,hi=+i.max,v=Number(i.value);i.removeAttribute("aria-invalid");if(!String(i.value).trim()||!Number.isInteger(v)||v<lo||v>hi){i.setAttribute("aria-invalid","true");bad=bad||i;}out[i.dataset.score]=v;});
-  if(bad){toast(`Scores must be ${bad.min} to ${bad.max}.`);bad.focus();return null;}return out;}
+function readScores(){const out={};let bad=null;document.querySelectorAll("[data-score]").forEach(i=>{const pick=i.localName==="select",lo=pick?0:+i.min,hi=pick?1:+i.max,v=Number(i.value);i.removeAttribute("aria-invalid");if(!String(i.value).trim()||!Number.isInteger(v)||v<lo||v>hi){i.setAttribute("aria-invalid","true");bad=bad||i;}out[i.dataset.score]=v;});
+  if(bad){toast(bad.localName==="select"?"Choose met or not met on every line.":`Scores must be ${bad.min} to ${bad.max}.`);bad.focus();return null;}return out;}
 function qApprove(advance,useAI){const sel=ST.queue.find(s=>s.id===ST.sel);const fb=$("#fb").value.trim();
   if(fb.length<10){toast("Add feedback first. Tap a chip to start.");$("#fb").focus();return;}
   const ta=useAI?Object.fromEntries(sel.crit.map(c=>[c.id,c.ai])):readScores();if(!ta)return;delete QDRAFT[sel.id];
@@ -5435,7 +5435,7 @@ if(SRV)(function(){
     COHORT.push({comps:myComps()});}
   /* No AI pass yet means nothing to route on; the server decides routing anyway. */
   routeToFaculty=function(s){if(s.flags&&s.flags.length)return "flagged";if(s.noAI)return null;if(s.crit.some(c=>c.conf<0.6))return "low AI confidence";
-    const v=c=>{const t=(QDRAFT[s.id]||{})[c.id];return t?parseInt(t,10):c.ai;};if(s.crit.some(c=>Math.abs(v(c)-c.ai)>=2))return "TA and AI differ by 2+";return null;};
+    const v=c=>{const t=(QDRAFT[s.id]||{})[c.id];return t?parseInt(t,10):c.ai;};const met=(s.rubric||[]).length&&s.rubric.every(c=>c.scale==="met"),off=s.crit.map(c=>Math.abs(v(c)-c.ai));if(met)return off.filter(Boolean).length>=2?"TA and AI differ on 2 or more rows":null;if(off.some(d=>d>=2))return "TA and AI differ by 2+";return null;};
   qHigh=function(s){return !s.noAI&&!s.flags.length&&qMinConf(s)>=Q_CHECK;};
   qSection=()=>"001";qTA=()=>U.name;
 
@@ -5462,8 +5462,8 @@ if(SRV)(function(){
     return `<div class="page"><h2>Grades &amp; feedback</h2>${G.length?`<p class="lede"><b>${relN} released</b>, ${G.length-relN} waiting for review. Newest feedback first.</p>`:""}<div class="note">AI may score first. Your TA checks every score and writes the feedback. Want a full review by ${esc(SRV.class.instructor||"your instructor")}? Ask on any grade, no penalty.</div>
     ${G.length?G.map(g=>{const rel=g.status==="released";const work=/-lab$/.test(g.key)?"Discount Desk lab memo":g.title||(LV(g.week)||{acts:[[],[],[0,0,"Submission"]]}).acts[2][2];
       return `<section class="card"><div class="hd"><h3 style="margin:0">Week ${g.week}: ${esc(work)}</h3>${rel?`<span class="ux-state rel">Feedback ready</span>`:g.stage==="received"?`<span class="ux-state sub">Submitted</span>`:`<span class="ux-state rev">In review</span>`}</div>
-      <p class="tiny soft" style="margin:2px 0 6px">Submitted ${esc(when(g.submittedAt))}${rel&&g.releasedAt?` · released ${esc(when(g.releasedAt))}`:""}</p>${rel?`<p><b style="font-size:22px">${pct(g)}/100</b></p>`:""}
-      ${rel?`<div class="small" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0">${g.rubric.map(c=>`<span>${esc(c.name)} <b>${g.scores[c.id]||0}/${c.max}</b></span>`).join("")}</div>${g.auto?`<details class="small"><summary>Automatic checks: <b>${g.auto.pts}/${g.auto.max}</b> (counted in the grade)</summary><ul style="margin:6px 0;padding-left:18px">${g.auto.items.map(i=>`<li>${esc(i.label)}: <b>${i.pts}/${i.max}</b>${i.note?` <span class="soft">· ${esc(i.note)}</span>`:""}</li>`).join("")}</ul></details>`:""}
+      <p class="tiny soft" style="margin:2px 0 6px">Submitted ${esc(when(g.submittedAt))}${rel&&g.releasedAt?` · released ${esc(when(g.releasedAt))}`:""}</p>${rel?`<p><b style="font-size:22px">${g.rubric.every(c=>c.scale==="met")?`${g.rubric.filter(c=>g.scores[c.id]).length} of ${g.rubric.length} met`:pct(g)+"/100"}</b></p>`:""}
+      ${rel?`<div class="small" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0">${g.rubric.map(c=>`<span>${esc(c.name)} <b>${c.scale==="met"?(g.scores[c.id]?"Met":"Not met"):`${g.scores[c.id]||0}/${c.max}`}</b></span>`).join("")}</div>${g.auto?`<details class="small"><summary>Automatic checks: <b>${g.auto.pts}/${g.auto.max}</b> (counted in the grade)</summary><ul style="margin:6px 0;padding-left:18px">${g.auto.items.map(i=>`<li>${esc(i.label)}: <b>${i.pts}/${i.max}</b>${i.note?` <span class="soft">· ${esc(i.note)}</span>`:""}</li>`).join("")}</ul></details>`:""}
         <p class="small" style="margin:6px 0">${esc(g.comment)}</p><p class="tiny soft" style="margin:4px 0">Reviewed by ${esc(g.reviewedBy||"your TA")}</p>
         <div>${g.appeal?`<span class="chip">${g.appeal.done?"Full review done":"Full review requested"}</span>`:`<button class="link small" data-appeal2="${esc(g.key)}">Ask for a human review</button>`}</div>`
       :`<p class="small soft">Your TA has it. You can still edit and resubmit until it's graded.</p>`}</section>`;}).join("")+draftsHTML(G)
@@ -6954,6 +6954,11 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
 /* Portfolio, study packs, Canvas files, term report.
    Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
 /* ---- Canvas files (faculty): setup files, weekly practice credit and imports. The rules are on the server (canvas-files.js). ---- */
+/* ---- met or not met lines: what a student sees before handing in, when work is graded here with rubric version 4 ---- */
+if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(function metLines(){
+  const _lines=skillLinesHTML;skillLinesHTML=w=>_lines(w,false);
+  const _panel=actPanel;actPanel=function(l,a){return _panel(l,a).replace("graded on these three, 5 points each","each one is marked met or not met");};
+})();
 (function canvasFilesPage(){
   if(!window.CLS||CLS.role!=="faculty")return;
   let D=null,failed=false,busy=false;
@@ -7022,14 +7027,14 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
   async function onClick(e){const g=s=>e.target.closest(s);let b;
     if(g("[data-cfretry]")){failed=false;draw();return;}
     if(b=g("[data-cfsave]")){const k=b.dataset.cfsave;b.disabled=true;const r=await CLS.post(ROUTE[k],{...bodyOf(k,C[k].text),apply:true});if(r&&r.saved){C[k]=null;if(k==="gb")C.credit=null;toast("Saved");await load();draw(`[data-cffile="${k}"]`);}else b.disabled=false;return;}
-    if(b=g("[data-cfremove]")){if(!confirm("Remove this Canvas course from the Studio? Its record of sent credit is removed too. Nothing changes in Canvas."))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
+    if(b=g("[data-cfremove]")){if(!await confirmDialog({title:"Remove this Canvas course from the Studio?",body:"Its record of sent credit is removed too. Nothing changes in Canvas.",ok:"Remove course"}))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
     if(g("[data-cfclear]")){if(await CLS.post("/canvas-files/missing/clear")){toast("List cleared");load();}return;}
     if(g("[data-cfcols]")){const q=new URLSearchParams({course:C.course,from:val("cf-from"),to:val("cf-to"),points:val("cf-points")});
       const r=await fetch("/api/c/canvas-files/setup/columns.csv?"+q).catch(()=>null);if(!r||!r.ok){const j=r?await r.json().catch(()=>({})):{};toast(j.message||"The file didn't download. Try again.");return;}download("canvas-practice-columns.csv",await r.text());return;}
     if(b=g("[data-cfpreview]")){b.disabled=true;C.credit=await CLS.post("/canvas-files/credit/preview",{week:C.week,course:C.course});draw("[data-cffinal],[data-cfpreview]");return;}
     if(b=g("[data-cffinal]")){b.disabled=true;const r=await CLS.post("/canvas-files/credit/file",{week:C.week,course:C.course,stamp:C.credit.stamp,...(b.dataset.cffinal==="changes"?{only:"changes"}:{})});if(r){download(r.name,r.text);toast(`${r.name}: ${n(r.rows,"row")}`);C.credit=null;load();}else b.disabled=false;return;}
-    if(g("[data-cfclose]")){if(!confirm(`Close ${n(D.open,"open submission")}? No grade is released for them, and this can't be undone. Students can still read their work and hand it in on Canvas.`))return;await CLS.post("/class/submissions/close",{count:D.open});load();return;}
-    if(b=g("[data-cfmode]")){const to=b.dataset.cfmode;if(!confirm(to==="canvas"?"Switch to Canvas? Students then hand in on Canvas, and the grading pages here are hidden.":"Switch to the Studio? Students then submit here, and TAs grade here."))return;if(await CLS.post("/class/features",{gradebook:to}))location.reload();else load();}}
+    if(g("[data-cfclose]")){if(!await confirmDialog({title:`Close ${n(D.open,"open submission")}?`,body:"No grade is released for them, and this can't be undone. Students can still read their work and hand it in on Canvas.",ok:"Close them"}))return;await CLS.post("/class/submissions/close",{count:D.open});load();return;}
+    if(b=g("[data-cfmode]")){const to=b.dataset.cfmode;if(!await confirmDialog(to==="canvas"?{title:"Switch to Canvas?",body:"Students then hand in on Canvas, and the grading pages here are hidden.",ok:"Switch to Canvas"}:{title:"Switch to the Studio?",body:"Students then submit here, and TAs grade here.",ok:"Switch to the Studio"}))return;if(await CLS.post("/class/features",{gradebook:to}))location.reload();else load();}}
   addView({id:"canvasfiles",title:"Canvas files",icon:"plan",roles:["faculty"],before:"planner",html,bind:el=>{const p=el.querySelector(".page");if(p){p.onchange=onChange;p.onclick=onClick;}}});
   const at=STAFF_ORDER.faculty.findIndex(x=>x[0]==="planner");STAFF_ORDER.faculty.splice(at+1,0,["canvasfiles","Canvas files"]);
 })();
@@ -7043,6 +7048,8 @@ const CLASS_SETTINGS=[
     {k:"gradebook",name:"Submissions and grades",does:"Decides where students hand in assignments and see their grades.",note:"Release or close open submissions before you switch to Canvas. You can close them on the Canvas files page.",
       opts:[["studio","In the Studio","Students submit here, and TAs grade in the grading queue."],["canvas","In Canvas","Students submit in Canvas, and the Studio shows no grades."]],
       warn:(a,b)=>b==="canvas"?"Submitting, the grading queue and grades in the Studio close. Students use Canvas for both.":""},
+    {k:"metRubric",name:"Met or not met rubric",does:"New weekly work handed in here is marked met or not met on four lines, instead of 1 to 5 on three.",note:"Work already handed in keeps the rubric it had. In Canvas, import the lab rubrics from the Canvas files page.",
+      warn:(a,b)=>"Work handed in from now on uses the other rubric, so the two kinds of score should not be averaged together."},
     {k:"serverMarking",name:"Mark practice answers on the server",does:"The server checks practice answers, and weekly credit and progress come from that record.",
       warn:(a,b)=>b?"Copies of prompts that students chose to share are no longer collected or shown to your teaching team.":"Progress and weekly credit that come from marked answers are no longer shown."},
     {k:"firstWeek",name:"First week in the Studio",does:"Students do earlier weeks in Canvas and start here from this week.",range:[1,14],

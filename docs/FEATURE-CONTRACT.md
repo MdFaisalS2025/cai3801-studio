@@ -46,9 +46,9 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `answers` | `{userId}:{itemId}:{stage}:{attempt}` | v, week, comp, move, response, correct true/false/null, at, sendId. stage is `before`, `after` or `only` |
 | `progress` | `{userId}` | running summary rebuilt from `answers`: `{ items: {itemId: {...}}, weeks: {w: {judge, design, say, stretch, credited, at, startedAt}} }` |
 | `bank` | `{classId}:{itemId}` | v, kind, week, data |
-| `contactlists` | `{groupId}:w{n}` | list `[{userId, reasons, order, removed, note}]` |
-| `contacts` | id | userId, taId, week, contactedAt, repliedAt, action, outcome |
-| `marks`, `pulse` | `{userId}:{itemId}`, `{userId}:w{n}` | |
+| `contactlists` | `{groupId}:w{n}` | groupId, week, list `[{sisLoginId, userId, reasons: [{code, text}], order, added, removed: {reason, at}, snoozeUntil}]`, waiting `[{sisLoginId, userId}]` (qualified but did not fit). `userId` is null for a student with no account |
+| `contacts` | id | sisLoginId, userId, groupId, taId, week, contactedAt, how, repliedAt, outcome, note |
+| `marks`, `pulse` | `{userId}:{itemId}`, `{userId}:w{n}` | The contact list reads `pulse` as `{ classId, userId, week, help: true }` when a student asks for help |
 | `momententries` | `{momentId}:{userId}` | week, data |
 | `canvasdata` | `{classId}:{kind}` | imported column IDs, missing work, lab outcomes |
 | `packs`, `changes`, `doublemarks` | id | |

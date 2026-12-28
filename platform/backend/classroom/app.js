@@ -203,7 +203,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // sleeps when idle, call POST /api/c/cron/nudges from Cloud Scheduler instead (see BACKEND.md).
   const notes = createNotifier({ store, env, logger, clock });
   app.locals.notes = notes;
-  if (env.NODE_ENV !== 'test' && env.NUDGES !== 'off') setInterval(() => notes.nudges(weekOf).catch((e) => logger.error('nudges', e?.message || e)), 3600_000).unref();
+  // Students' reminders, then the TAs' contact list reminders (caseload.js).
+  const remind = async () => (await notes.nudges(weekOf)) + (await ctx.contactReminders());
+  if (env.NODE_ENV !== 'test' && env.NUDGES !== 'off') setInterval(() => remind().catch((e) => logger.error('nudges', e?.message || e)), 3600_000).unref();
 
   // ---------- API ----------
   const api = express.Router();
@@ -711,7 +713,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // For Cloud Scheduler (or any cron): runs the reminder job once. Off unless CRON_TOKEN is set.
   app.post('/api/c/cron/nudges', async (req, res) => {
     if (!env.CRON_TOKEN || req.get('x-cron-token') !== env.CRON_TOKEN) return res.status(404).json({ error: 'not_found', message: 'No such API route.' });
-    res.json({ sent: await notes.nudges(weekOf) });
+    res.json({ sent: await remind() });
   });
 
   // ---------- problem reports during testing ----------
@@ -910,7 +912,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const cid = req.user.classId;
     const out = { exportedAt: new Date().toISOString(), class: await store.get('classes', cid) };
     const { pods, serverMarking } = settingsOf(out.class);
-    for (const coll of ['users', 'state', 'stats', 'evlog', 'prompts', 'subs', 'subver', 'reports', 'checks', 'posts', 'audit']) {
+    for (const coll of ['users', 'state', 'stats', 'evlog', 'prompts', 'subs', 'subver', 'reports', 'checks', 'posts', 'contactlists', 'contacts', 'audit']) {
       if ((coll === 'posts' && !pods) || (coll === 'prompts' && serverMarking)) continue;
       out[coll] = (await store.find(coll, { classId: cid })).map(({ pw, ...d }) => (coll === 'state' ? { ...d, data: stripAIText(d.app, d.data) } : d));
     }

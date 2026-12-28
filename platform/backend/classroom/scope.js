@@ -135,7 +135,8 @@ export function createScope({ api, store, clock, auth, HttpError, env = {}, logg
    * Adds a staff route: staffRoute('get', '/class/queue', { action: 'queue', roles: ['faculty', 'ta'] }, handler).
    *   action   the word in the access log (required)
    *   roles    who may use it (default: faculty and TAs)
-   *   student  whose record it is: a path parameter's name, or async (req) => a user id or null.
+   *   student  whose record it is: a path parameter's name, or async (req) => a user id or null, or { userId, login } when the
+   *            student may have no account yet.
    *            A path with :uid or :userId is about that student without saying so.
    *   missing  the message when that record is not there or not theirs (both answer 404, so one can't be told
    *            from the other)
@@ -167,7 +168,13 @@ export function createScope({ api, store, clock, auth, HttpError, env = {}, logg
       const no = deny && deny(req);
       if (no) await refuse('rule', no);
       req.needStudent = one;
-      if (who) req.student = await one(await who(req));
+      const about = who ? await who(req) : null;
+      // Someone on the roster who has no account yet is known by login only: same rule, same log.
+      if (about && typeof about === 'object' && !about.userId) {
+        const extra = { kind: 'student', studentId: null, noAccount: true };
+        if (!req.scope.all && !req.scope.logins.has(about.login)) await refuse('scope', new HttpError(404, 'not_found', missing), extra);
+        await mustLog(req.user, req.scope, { ...base, allowed: true, ...extra });
+      } else if (who) req.student = await one(about && typeof about === 'object' ? about.userId : about);
       else await mustLog(req.user, req.scope, { ...base, allowed: true, kind, count: kind === 'list' ? await sizeOf(req.scope, req.user.classId) : null });
       return handler(req, res);
     };
@@ -193,7 +200,7 @@ export function createScope({ api, store, clock, auth, HttpError, env = {}, logg
       next: found.length > cursor + limit ? String(cursor + limit) : null,
       rows: await Promise.all(found.slice(cursor, cursor + limit).map(async (r) => {
         const seen = r.id.startsWith('aclv_') ? await store.get('accessrepeats', r.id) : null;
-        return { id: r.id, at: r.at, staff: who(r.staffId), role: r.role, action: r.action, allowed: r.allowed, why: r.why || null, kind: r.kind, student: who(r.studentId), basis: r.basis,
+        return { id: r.id, at: r.at, staff: who(r.staffId), role: r.role, action: r.action, allowed: r.allowed, why: r.why || null, kind: r.kind, noAccount: r.noAccount || undefined, student: who(r.studentId), basis: r.basis,
           groups: (r.groups || []).map((g) => ({ name: groups.get(g.id) || 'Old group', rev: g.rev, via: g.via })), sections: r.sections || [], count: r.count ?? null, times: 1 + (seen?.n || 0), lastAt: seen?.lastAt || r.at };
       })),
     });

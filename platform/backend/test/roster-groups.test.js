@@ -69,8 +69,9 @@ async function twoGroups(o) {
   const p = await w.prof.post('/class/groups/preview', { quotas });
   assert.equal((await w.prof.post('/class/groups/save', { quotas, seed: p.data.seed, stamp: p.data.stamp })).status, 200);
   for (const t of [a, b]) assert.equal((await w.prof.post(`/class/staff/${t.id}/training`, { date: '2027-01-05' })).status, 200);
-  const on = await w.prof.post('/class/groups/switch', { on: true });
-  assert.equal(on.status, 200, on.text); assert.deepEqual(on.data.untrained, []);
+  await w.prof.post('/class/groups/fix', {});
+  const on = await w.prof.post('/class/features', { groups: true });
+  assert.equal(on.status, 200, on.text);
   const G = (await w.prof.get('/class/groups')).data;
   return { ...w, a, b, S, gA: G.groups.find((g) => g.ownerTaId === a.id), gB: G.groups.find((g) => g.ownerTaId === b.id) };
 }
@@ -340,15 +341,15 @@ test('groups on: a TA sees their group, the page included, and the CSV holds onl
   assert.equal((await w.prof.post(`/class/groups/${w.gB.id}/owner`, { taId: w.a.id })).status, 200);
   assert.equal((await names(w.a.c)).length, 4); assert.deepEqual(await names(w.b.c), []);
   // off again: sections decide, and these TAs were invited for all sections
-  await w.prof.post('/class/groups/switch', { on: false });
+  await w.prof.post('/class/features', { groups: false });
   assert.equal((await names(w.b.c)).length, 4);
 });
 test('a TA reset link made before groups were turned on stops working', async () => {
   const w = await twoGroups();
-  await w.prof.post('/class/groups/switch', { on: false });
+  await w.prof.post('/class/features', { groups: false });
   const link = (await w.a.c.post(`/students/${w.S.cat.id}/reset-link`)).data.link.split('#')[1];
   assert.equal((await w.client().post('/link/info', { token: link })).status, 200);
-  await w.prof.post('/class/groups/switch', { on: true });
+  await w.prof.post('/class/features', { groups: true });
   assert.equal((await w.client().post('/link/info', { token: link })).status, 404);
 });
 test('cover opens a group for its days and ends by itself on the next request', async () => {
@@ -371,7 +372,7 @@ test('no training date, no students: checked on every request while groups are o
   const r = await w.a.c.get('/class/snapshot'); assert.deepEqual([r.status, r.data.error], [403, 'training']);
   const page = await w.a.c.get('/page'); assert.equal(page.status, 200); assert.ok(!/Ann Ames|Cat Cole/.test(page.text), 'the page opens with no students');
   assert.ok((await w.log()).some((x) => x.why === 'training' && x.staffId === w.a.id && x.allowed === false));
-  await w.prof.post('/class/groups/switch', { on: false }); assert.equal((await w.a.c.get('/class/snapshot')).status, 200, 'not enforced without groups');
+  await w.prof.post('/class/features', { groups: false }); assert.equal((await w.a.c.get('/class/snapshot')).status, 200, 'not enforced without groups');
 });
 test('late, dropped and returning students: the groups follow the roster the same day', async () => {
   const w = await twoGroups();
@@ -523,8 +524,27 @@ test('class records are written through editClass only', () => {
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) for (const l of fs.readFileSync(new URL(f, dir), 'utf8').split('\n')) if (/(put|create)\('classes'/.test(l)) found.push(f + ': ' + l.trim().slice(0, 60));
   assert.equal(found.length, 2, 'one in editClass and one in first-run setup: ' + found.join(' | '));
 });
-test('TA groups are switched on their own page only, where reset links are canceled too', async () => {
-  const w = await world();
-  assert.equal((await w.prof.post('/class/features', { groups: true })).status, 400);
-  assert.equal((await w.store.get('classes', w.cid)).features.groups, false);
+test('groups turn on only when they are fixed, each has a TA, and every student is in one; a refusal saves nothing', async () => {
+  const w = await world(), a = await w.addTa(1), text = gradebook([['ann', 'Ames, Ann', 'CAI3801.001S27'], ['bob', 'Boyd, Bob', 'CAI3801.001S27']]);
+  const no = async (why) => { const r = await w.prof.post('/class/features', { groups: true, goalTarget: 60 }); assert.equal(r.status, 409, r.text); assert.match(r.data.message, why); const f = (await w.store.get('classes', w.cid)).features; assert.deepEqual([f.groups, f.goalTarget], [false, 80]); };
+  await no(/Draw them and fix them/);
+  await w.importRoster(text); await no(/Draw them/);
+  const p = (await w.prof.post('/class/groups/preview', {})).data; await w.prof.post('/class/groups/save', { quotas: p.quotas, seed: p.seed, stamp: p.stamp });
+  await no(/fix them/); await w.prof.post('/class/groups/fix', {});
+  const id = `${w.cid}:bob`, m = await w.store.get('tamembers', id);
+  await w.store.put('tamembers', id, { ...m, groupId: null }); await no(/^1 student is not in a TA group/); await w.store.put('tamembers', id, m);
+  await w.store.put('users', a.id, { ...(await w.store.get('users', a.id)), disabled: true }); await no(/has no TA/); await w.store.put('users', a.id, { ...(await w.store.get('users', a.id)), disabled: false });
+  await w.store.put('users', 'usr_loose', { classId: w.cid, role: 'student', name: 'Lou Loose', email: 'lou@example.edu', section: '001' }); await no(/not matched to the roster/); await w.store.del('users', 'usr_loose');
+  const ok = await w.prof.post('/class/features', { groups: true, goalTarget: 60 });
+  assert.deepEqual([ok.status, ok.data.settings.groups, ok.data.settings.goalTarget], [200, true, 60]);
+  assert.equal((await w.prof.post('/class/features', { groups: true })).status, 200, 'already on');
+});
+test('groups on: the report list and the right to close a report are the same reports', async () => {
+  const w = await twoGroups();
+  for (const k of ['ann', 'cat']) await w.S[k].c.post('/report', { text: 'Report from ' + k });
+  for (const c of [w.a.c, w.b.c, w.prof]) await c.post('/report', { text: 'Report from staff' });
+  await w.store.put('users', w.a.id, { ...(await w.store.get('users', w.a.id)), allSections: true });
+  const all = await w.store.find('reports'), mine = async (c) => (await c.get('/class/snapshot')).data.reports.map((r) => r.id).sort();
+  assert.deepEqual(await mine(w.a.c), all.filter((r) => [w.S.ann.id, w.a.id].includes(r.userId)).map((r) => r.id).sort());
+  for (const t of [w.a, w.b]) { const seen = await mine(t.c); for (const r of all) { if ((await w.store.get('reports', r.id)).done) continue; assert.equal((await t.c.post(`/reports/${r.id}/done`)).status, seen.includes(r.id) ? 200 : 404); } }
 });

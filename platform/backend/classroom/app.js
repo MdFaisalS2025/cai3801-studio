@@ -755,9 +755,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const base = await classSnapshot(user.classId);
     const scope = user.scope || await scopeFor(user);
     if (user.role === 'faculty') return base;
-    // A TA sees their own problem reports and only students' reset requests. With groups on, faculty send the
+    // The reports a TA sees are the ones they may close (/reports/:id/done): their own and their students'. Password help
+    // for staff is faculty business. With groups on, faculty send the
     // reset links, because a TA holding one could sign in as the student.
-    const reports = base.reports.filter((r) => r.userId === user.id);
+    const reports = base.reports.filter((r) => r.userId === user.id || (r.role === 'student' && scope.has(r.userId)));
     const resets = scope.basis === 'groups' ? [] : base.resets.filter((r) => r.role === 'student' && scope.has(r.userId));
     const mine = (list, id) => (scope.all ? list : list.filter((x) => scope.has(x[id])));
     return { ...base, reports, resets, students: mine(base.students, 'id'), subs: mine(base.subs, 'userId'), prompts: mine(base.prompts, 'userId'), ...(scope.basis === 'groups' ? { groups: scope.groups } : {}) };
@@ -929,9 +930,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   staffRoute('post', '/class/features', { action: 'class features', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const next = cleanSettings(req.body);
     if (!Object.keys(next).length) throw bad('Nothing to change. Check the setting and its value.');
-    // Turning groups on also checks every group has a TA and cancels TA reset links, so it has its own route (groups.js).
-    if ('groups' in next) throw bad('Turn TA groups on or off on the Roster and groups page.');
-    const c = await editClass(req.user.classId, (x) => { x.features = { ...(x.features || {}), ...next }; });
+    // Changing who TAs can see has checks of its own (groups.js). They pass first, or none of these settings is saved.
+    const { groups, ...rest } = next, turn = groups !== undefined && groups !== settingsOf(req.cls).groups;
+    const c = turn ? await ctx.switchGroups(req, next) : await editClass(req.user.classId, (x) => { x.features = { ...(x.features || {}), ...rest }; });
     dropSnap(c.id);
     res.json({ settings: settingsOf(c), class: publicClass(c, true) });
   });

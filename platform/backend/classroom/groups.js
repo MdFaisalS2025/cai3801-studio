@@ -223,17 +223,23 @@ export function register(api, ctx) {
     });
     res.json({ ok: true, state: fixed ? 'fixed' : 'draft' });
   });
-  // On: a TA sees their group and nobody else. Off: sections decide again.
-  staffRoute('post', '/class/groups/switch', { action: 'switch group access', kind: 'class', ...faculty }, async (req, res) => {
-    const cid = req.user.classId, on = req.body?.on === true, tas = await tasOf(cid);
+  /** Turns group access on or off, with any other settings sent along (called by POST /class/features). On: a TA sees
+   *  their group and nobody else, so the groups must be fixed, each with a TA, and hold every enrolled student. */
+  ctx.switchGroups = async (req, next) => {
+    const cid = req.user.classId, on = next.groups === true, tas = await tasOf(cid);
+    const no = (msg) => new HttpError(409, 'groups_not_ready', msg);
     const c = await locked(cid, async () => {
       if (on) {
-        const groups = await groupsOf(cid);
-        if (!groups.length) throw bad('Preview and save the groups first.');
+        const [groups, list, cls] = await Promise.all([groupsOf(cid), people(cid), store.get('classes', cid)]);
+        if (!groups.length || cls.groupsState?.status !== 'fixed') throw no('TA groups are not ready. Draw them and fix them on the Roster and groups page first.');
         const none = groups.find((g) => !tas.some((t) => t.id === g.ownerTaId && !t.disabled));
-        if (none) throw bad(`${none.name} has no TA. Choose one first.`);
+        if (none) throw no(`${none.name} has no TA. Choose one on the Roster and groups page first.`);
+        const ids = new Set(groups.map((g) => g.id)), out = list.filter((s) => s.on && !(s.member?.active && ids.has(s.member.groupId))).length;
+        if (out) throw no(`${out} ${out === 1 ? 'student is' : 'students are'} not in a TA group yet. Place everyone on the Roster and groups page first.`);
+        const accounts = new Set(list.filter((s) => s.on).map((s) => s.userId)), loose = (await store.find('users', { classId: cid })).filter((u) => u.role === 'student' && !u.disabled && !accounts.has(u.id)).length;
+        if (loose) throw no(`${loose} student ${loose === 1 ? 'account is' : 'accounts are'} not matched to the roster, so no TA would see ${loose === 1 ? 'it' : 'them'}. Match ${loose === 1 ? 'it' : 'them'}, or turn ${loose === 1 ? 'it' : 'them'} off.`);
       }
-      const x = await editClass(cid, (k) => { k.features = { ...k.features, groups: on }; });
+      const x = await editClass(cid, (k) => { k.features = { ...k.features, ...next }; });
       await event(req, on ? 'access on' : 'access off');
       return x;
     });
@@ -242,9 +248,8 @@ export function register(api, ctx) {
       const ids = new Set(tas.map((t) => t.id));
       for (const t of await store.find('tokens', { classId: cid })) if (t.kind === 'reset' && ids.has(t.by) && !t.used) await store.del('tokens', t.id);
     }
-    dropSnap(cid);
-    res.json({ ok: true, class: ctx.publicClass(c, true), untrained: on ? tas.filter((t) => !t.disabled && !trained(t, clock(), courseTz)).map((t) => t.name) : [] });
-  });
+    return c;
+  };
 
   // ---------- one group ----------
   const groupIn = async (req, id) => { const g = await store.get('tagroups', str(id, 40)); if (!g || g.classId !== req.user.classId) throw new HttpError(404, 'not_found', 'No such group.'); return g; };

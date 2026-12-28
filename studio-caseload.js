@@ -97,15 +97,15 @@
   const secsText=g=>Object.entries(g.bySection).sort().map(([s,n])=>`${esc(s)}: ${n}`).join(", ")||"No students";
   function vGroupsTab(D){const total=Object.values(D.sizes).reduce((a,b)=>a+b,0),noTrain=D.tas.filter(t=>!t.disabled&&!t.trained);
     if(!total)return `<section class="card"><h3>Start with the roster</h3><p>Groups are made from the Canvas roster.</p><div class="row"><button class="btn" data-tab="roster">Import the roster</button></div></section>`;
-    return `<section class="card"><h3>What TAs see</h3><p>${D.on?"<b>Each TA sees only their group.</b> Cover ends by itself on its last day.":"<b>TAs see their sections.</b> Turn groups on when the draw looks right."}</p>
+    return `<section class="card"><h3>What TAs see</h3><p>${D.on?"<b>Each TA sees only their group.</b> Cover ends by itself on its last day.":"<b>TAs see their sections.</b> To change that, fix the groups below, then turn on TA groups in Class settings."}</p>
       ${noTrain.length?`<p class="small warn">${noTrain.map(t=>esc(t.name)).join(", ")} ${noTrain.length===1?"has":"have"} no FERPA training date${D.on?" and can't see any students":", so they would see no students"}. <button class="link small" data-tab="team">Add dates</button></p>`:""}
-      <div class="row">${D.on?'<button class="btn sm alt" data-switch="0" data-k="sw">Go back to sections</button>':`<button class="btn sm" data-switch="1" data-k="sw" ${D.groups.length?"":"disabled"}>Turn on TA groups</button>`}</div></section>
+      <div class="row"><button class="btn sm alt" data-settings data-k="sw">Open Class settings</button></div></section>
     <section class="card"><h3>Comfort levels</h3><p>${D.comfort.none===total?"None yet. The draw still works, but it can't balance them.":`Level 1: ${D.comfort[1]}, level 2: ${D.comfort[2]}, level 3: ${D.comfort[3]}, not set: ${D.comfort.none}.`}</p>
       <label class="small"><b>File with a NetID column and a "comfort" column (1 to 3)</b><br><input type="file" accept=".csv,text/csv" data-file="comfort" data-k="cfile" style="max-width:100%;margin-top:6px"></label></section>
     <section class="card"><div class="hd"><h3>Groups</h3>${D.state==="none"?"":`<span class="chip">${D.state==="fixed"?"Fixed":"Draft"}</span>`}</div>
       ${D.unplaced?`<p class="small warn">${many(D.unplaced,"student")} without a group. Import the roster again to place them.</p>`:""}
       ${D.state==="fixed"?`<p class="small">Late students join the smallest matching group, and dropped students become inactive. <button class="link small" data-fix="0">Unlock to draw again</button></p>`:vDraw(D)}
-      ${D.state==="draft"&&!R.draw?`<div class="row"><button class="btn sm alt" data-fix="1">Fix these groups</button><span class="tiny soft">Do this after add/drop.</span></div>`:""}
+      ${D.state==="draft"&&!R.draw?`<div class="row"><button class="btn sm alt" data-fix="1">Fix these groups</button><span class="tiny soft">Groups must be fixed before you turn them on. You can unlock them again.</span></div>`:""}
       ${R.draw?"":D.groups.map(g=>vGroup(D,g)).join("")}</section>`;}
   function vTeam(D){return `<section class="card"><h3>FERPA training</h3><p>With TA groups on, a TA sees no students until you record the day they finished USF's FERPA training. It is checked every time they open something.</p>
     ${D.tas.length?box("FERPA training dates",`<table class="t"><tr><th>TA</th><th>Training date</th><th>Status</th><th aria-label="Actions"></th></tr>${D.tas.map(t=>`<tr><td>${esc(t.name)}${t.disabled?" (off)":""}</td><td><input type="date" data-train="${esc(t.id)}" max="${esc(D.today)}" value="${esc(t.trainedAt||"")}" aria-label="Training date for ${esc(t.name)}"></td><td class="small">${t.trained?'<span class="ok">Recorded</span>':'<span class="warn">Missing</span>'}</td><td class="n"><button class="btn sm alt" data-trainsave="${esc(t.id)}" data-k="tr-${esc(t.id)}">Save</button></td></tr>`).join("")}</table>`):"<p>No TAs yet. Invite them on Roster &amp; invitations.</p>"}</section>`;}
@@ -147,8 +147,7 @@
     if(has("preview")){drawPreview();return;}if(has("again")){drawPreview();return;}
     if(has("savegroups")){const P=R.draw.preview,r=await act(CLS.post("/class/groups/save",{quotas:P.quotas,seed:P.seed,stamp:P.stamp}),"Groups saved as a draft");if(r){R.draw=null;paint("draw");}return;}
     if(has("fix")){act(CLS.post("/class/groups/fix",{fixed:d.fix==="1"}),d.fix==="1"?"Groups fixed":"Groups unlocked");return;}
-    if(has("switch")){const on=d.switch==="1";if(!confirm(on?"Turn on TA groups? Each TA then sees only their group, and only you can send reset links.":"Go back to sections? Each TA then sees the sections on Roster & invitations."))return;
-      const r=await act(CLS.post("/class/groups/switch",{on}),on?"TA groups are on":"TAs see their sections again");if(r)keep(r.class);return;}
+    if(has("settings")){go("classset");return;}
     if(has("endcover")){act(CLS.post(`/class/groups/${d.endcover}/cover`,{end:true}),"Cover ended");return;}
     if(has("cover")){const f=b.closest("details"),v=k=>f.querySelector(`[data-cov${k}]`).value;act(CLS.post(`/class/groups/${d.cover}/cover`,{taId:v("ta"),from:v("from"),until:v("until")}),"Cover saved");return;}
     if(has("members")){if(R.open&&R.open.id===d.members)R.open=null;else R.open=await CLS.get("/class/groups/"+d.members);paint("mem-"+d.members);return;}

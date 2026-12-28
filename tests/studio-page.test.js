@@ -220,3 +220,18 @@ test("Prompt insights and Features fold their detail without losing any", async 
   p.run('go("pinsights",{})'); for (const h of ["Class average by week", "Which parts students use", "AI fluency: the 4Ds", "What students ask the tutor", "Prompt gallery"]) assert.ok(p.text().includes(h), h);
   assert.equal(p.$("#pgal").open, false); p.click("[data-pf]"); assert.equal(p.$("#pgal").open, true, "a filter opens the prompts it filters"); p.run("render()"); assert.equal(p.$("#pgal").open, true);
 });
+
+test("Apply shows one stage at a time, keeps what was typed, and opens the stage a missing answer is on", async () => {
+  const p = await week(), shown = () => p.$$("[data-apsec]").filter((s) => !s.hidden).map((s) => s.dataset.apsec).join();
+  assert.equal(shown(), "1"); p.click('[data-apstage="w10-build|2"]'); assert.equal(shown(), "2"); assert.equal(p.doc.activeElement.id, "ap2");
+  p.type("#txt", LONG); p.click('.apnav [data-apstage="w10-build|3"]'); assert.equal(shown(), "3"); assert.equal(p.$("#txt").value, LONG);
+  p.click('[data-savetxt="w10-build"]'); assert.equal(shown(), "2", "the link is missing"); assert.equal(p.doc.activeElement.id, "gev");
+  p.type("#gev", "https://example.edu/work"); p.click('[data-savetxt="w10-build"]'); assert.equal(shown(), "3", "the AI answer is missing"); assert.equal(p.doc.activeElement.name, "aiuse");
+  p.run('go("home")'); p.run('go("week",{week:10})'); assert.equal(shown(), "3"); assert.equal(p.$("#txt").value, LONG);
+  p.click('.apnav [data-apstage="w10-build|1"]'); assert.equal(p.$$(".apnav [aria-current]").length, 1);
+});
+test("in Canvas mode the last stage keeps Copy, Download and the tick, and saved work opens on it", async () => {
+  const b = inMode("student", "canvas"); b.state = { studio: { view: "week", week: 6, opened: { 6: "w6-build" }, done: { "w6-build": true }, reflect: { "w6-build": LONG } } };
+  const p = open({ boot: b, api: queueApi([]) }); await p.settle();
+  for (const s of ["[data-cvcopy]", "[data-cvdown]", "[data-cvsave]", "[data-cvhand]"]) { const e = p.$(s); assert.ok(e, s); const sec = e.closest("[data-apsec]"); assert.equal(sec.dataset.apsec, "3"); assert.equal(sec.hidden, false); }
+});

@@ -383,7 +383,7 @@ function lbCheckSt(w,i){const S=LABS[w].s[i],st=lbSt(w,i),C=lbCtx(),L=lbLab(w),r
 function lbShowSt(w,i){const S=LABS[w].s[i],st=lbSt(w,i),C=lbCtx(),L=lbLab(w);Object.assign(st.v,S.show(st.v,C));const r=S.check(st.v,C);
   if(r===true){st.msg="";L.done[i]={note:S.note(st.v,C),help:true};}else st.msg="The choices are filled in. "+r;save();lbDraw("labcheck");}
 function labAdd(w){const id=`w${w}-build`,box=document.getElementById("txt"),t=labRecord(w),L=lbLab(w);if(!t)return;const cur=box?box.value:draftOf(id).txt;
-  UX.flush();const txt=L.last&&cur.includes(L.last)?cur.replace(L.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;L.last=t;keepDraft(id,{txt});render();const el=document.getElementById("txt");if(el){el.focus();el.scrollIntoView({block:"nearest"});}toast("Added to your submission. Read it through, then submit.");}
+  UX.flush();const txt=L.last&&cur.includes(L.last)?cur.replace(L.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;L.last=t;keepDraft(id,{txt});setApplyStage(id,2);render();const el=document.getElementById("txt");if(el){el.focus();el.scrollIntoView({block:"nearest"});}toast("Added to your submission. Read it through, then submit.");}
 
 /* ---------- the Labs page ---------- */
 function vLabs(){const w=ST.labw;if(w&&LABS[w])return `<div class="page"><h2>Labs</h2><div class="row"><button class="btn sm alt" data-labopen="0">All labs</button><button class="btn sm alt" data-go='{"view":"week","week":${w}}'>Open Week ${w}</button></div>${labHTML(w,false)}</div>`;

@@ -165,7 +165,7 @@ function portText(){const P=portVals();return ["Evidence portfolio",...PORT_FIEL
 function portAdd(){const P=ST.port=Object.assign({},portVals()),miss=PORT_FIELDS.find(([k])=>!String(P[k]||"").trim());
   if(miss){toast("Still to fill in: "+miss[1]+".");const el=document.getElementById("port-"+miss[0]);if(el)el.focus();return;}
   const id="w14-build",box=document.getElementById("txt"),cur=box?box.value:draftOf(id).txt,t=portText();UX.flush();
-  const txt=P.last&&cur.includes(P.last)?cur.replace(P.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;P.last=t;keepDraft(id,{txt});render();
+  const txt=P.last&&cur.includes(P.last)?cur.replace(P.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;P.last=t;keepDraft(id,{txt});setApplyStage(id,2);render();
   const el=document.getElementById("txt");if(el){el.focus();el.scrollIntoView({block:"nearest"});}toast("Added to your submission. Read it through, then submit.");}
 /* the finished exercise as plain text, for the week's assignment box */
 function lsPackNote(it,st){const f=st.log[0],l=st.log[st.log.length-1];return `Before. I gave it: ${lsPackNames(it,f)}. It said: "${lsPackReply(it,f).say}"\nAfter. I gave it: ${lsPackNames(it,l)}. It said: "${lsPackReply(it,l).say}"\nNo policy in force (Chairs). I chose: ${it.stress.o[st.s2]}.\nWhat I changed and why: ${st.text}`;}

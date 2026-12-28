@@ -422,6 +422,10 @@ details.strong p{margin-top:6px;background:var(--paper);border-left:3px solid va
 .gstate{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;border:1.5px solid var(--line)}.gstate.rel{background:var(--lime);color:#1d2100;border-color:var(--edge)}.gstate.wait{border-style:dashed}.gstate.draft{color:var(--muted)}
 .task{white-space:pre-line;font-size:16px;margin-bottom:10px}
 .phase{font-weight:600}.actnote{display:block;margin-top:2px;color:var(--muted)}
+.apnav{list-style:none;display:flex;gap:8px;margin:0 0 14px;padding:0}.apnav li{flex:1 1 0;min-width:0}
+.apnav button{width:100%;height:100%;min-height:44px;display:flex;align-items:center;gap:8px;padding:6px 10px;font:inherit;font-size:15px;line-height:1.25;text-align:left;color:var(--ink);background:none;border:0;border-bottom:3px solid var(--line);cursor:pointer}
+.apnav button:hover{border-color:var(--field)}.apnav [aria-current]{border-color:var(--usf);font-weight:700}.apn{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--field);display:grid;place-items:center;font-size:13px;font-weight:700}.apnav [aria-current] .apn{background:var(--usf);border-color:var(--usf);color:#fff}
+.apsec>h3{margin:0 0 8px;outline-offset:4px}@media (max-width:480px){.apnav button{flex-direction:column;align-items:flex-start;gap:4px;padding:6px 4px;font-size:14px}}
 .guided{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:var(--soft,transparent)}.gsteps{margin:6px 0 0 18px;padding:0}.gsteps li{margin:4px 0}.gsteps label{display:flex;gap:8px;align-items:flex-start}
 .fst{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
 .fst.live{color:var(--gain);border-color:color-mix(in srgb,var(--gain) 45%,var(--sheet))}
@@ -2441,6 +2445,14 @@ const WCHECKS={reflect:[["A specific moment or number",/\d|“|"|\b(when|row|ord
 function words(t){return (String(t).trim().match(/\S+/g)||[]).length;}
 function runChecks(kind,t){return WCHECKS[kind].map(([n,r])=>({n,ok:typeof r==="function"?r(t):r.test(t)}));}
 function checksHTML(kind,t){return runChecks(kind,t).map(c=>`<li class="${c.ok?"ok":""}">${c.ok?"✓":"○"} ${esc(c.n)}</li>`).join("");}
+const APPLY_STAGES=["Do the work","Write it up","Check and submit"];
+/* where a student is in Apply: the stage they left, else the writing if they started it, else the work */
+function applyStage(k){const n=(ST.apply||{})[k];return n>=1&&n<=3?n:ST.done[k]?3:draftOf(k).txt.trim()?2:1;}
+function setApplyStage(k,n){(ST.apply=ST.apply||{})[k]=n;save();
+  document.querySelectorAll("[data-apsec]").forEach(s=>{s.hidden=+s.dataset.apsec!==n;});
+  document.querySelectorAll(".apnav [data-apstage]").forEach(b=>{if(b.dataset.apstage===k+"|"+n)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");});}
+/* a field on another stage: show that stage first, because a hidden field can't take focus */
+function focusField(el){if(!el)return;const s=el.closest("[data-apsec]"),b=document.querySelector(".apnav [data-apstage]");if(s&&s.hidden&&b)setApplyStage(b.dataset.apstage.split("|")[0],+s.dataset.apsec);el.focus();}
 function actPanel(l,a){const w=l.w;
   if(a[1]==="practice"&&typeof LSETS!=="undefined"&&LSETS[w])return lessonPanel(w);
   if(a[1]==="practice"){const P=quizFor(w);if(!P)return "";const q=ST.quiz["w"+w];const tries=q?q.tries||1:0;const att=actSet(`w${w}-practice`).attempts||2;const final=q&&(q.ok||tries>=att);
@@ -2450,14 +2462,18 @@ function actPanel(l,a){const w=l.w;
      <div class="row">${q&&!q.ok?`<button class="btn sm alt" data-hint="${w}">Ask the tutor for a hint</button>`:""}${final?`<button class="btn sm" data-open="${l.acts[2][0]}">Next step</button>`:""}</div></div>`;}
   if(a[1]==="reflect"||a[1]==="build"){const k=a[0],kind=a[1],dr=draftOf(k),txt=dr.txt;
     const S=actSet(k),gs=(ST.gs||{})[k]||{},gc=(ST.gc||{})[k],gAtt=S.attempts||3;
-    const guided=kind==="build"&&(S.steps||S.check||S.evidence)?`<div class="guided">${S.steps?`<p class="small"><b>${LABS[w]?"Your assignment":"Steps"}</b> <span class="soft">· do these in the real tools with your own work, then come back</span></p><ol class="gsteps">${S.steps.map((x,j)=>`<li><label><input type="checkbox" data-gstep="${k}|${j}" ${gs[j]?"checked":""}> ${esc(x)}</label></li>`).join("")}</ol>`:""}${S.check?`<p class="small" style="margin-top:8px"><b>Check your result:</b> ${esc(S.check.q)}</p><div class="row"><input type="text" id="gans" aria-label="${esc(S.check.q)}" value="${gc?esc(gc.v):""}" ${gc&&(gc.ok||gc.tries>=gAtt)?"disabled":""} style="max-width:240px"><button class="btn sm alt" data-gcheck="${k}" ${gc&&(gc.ok||gc.tries>=gAtt)?"disabled":""}>Check</button></div><p class="small" aria-live="polite">${gc?(gc.ok?'<b class="ok">Correct.</b> That matches a finished worksheet.':gc.tries>=gAtt?'<b class="bad">Not this time.</b> Your TA will see your answer; explain what you found in your write-up.':`<b class="bad">Not quite.</b> Recheck the steps. ${gAtt-gc.tries} ${gAtt-gc.tries===1?"try":"tries"} left.`):""}</p>`:""}${S.evidence?`<label class="small" for="gev" style="display:block;margin-top:8px"><b>Link to your work</b> (Tableau Public, OneDrive or Google Drive). Links instead of uploads keep the course free.</label><input type="url" id="gev" placeholder="https://" value="${esc(dr.gev)}" style="width:100%">`:""}</div>`:"";
-    return `<div class="panel inl">${S.task?`<p class="task">${esc(S.task)}</p>`:""}${kind==="build"&&LABS[w]?labHTML(w,true):""}${guided}${k==="w14-build"&&typeof portfolioHTML==="function"?portfolioHTML():""}${kind==="build"?`<div class="sklbox"><p class="small"><b>Your work must show</b> <span class="soft">· graded on these three, 5 points each</span></p>${skillLinesHTML(w,true)}</div>`:""}<p class="small soft">${kind==="build"?(guided?"Then say what you did and what you checked.":"Paste a link and say what you did."):"Two or three sentences in your own words."} Tap a starter to begin.</p>
+    const guided=kind==="build"&&(S.steps||S.check)?`<div class="guided">${S.steps?`<p class="small"><b>${LABS[w]?"Your assignment":"Steps"}</b> <span class="soft">· do these in the real tools with your own work, then come back</span></p><ol class="gsteps">${S.steps.map((x,j)=>`<li><label><input type="checkbox" data-gstep="${k}|${j}" ${gs[j]?"checked":""}> ${esc(x)}</label></li>`).join("")}</ol>`:""}${S.check?`<p class="small" style="margin-top:8px"><b>Check your result:</b> ${esc(S.check.q)}</p><div class="row"><input type="text" id="gans" aria-label="${esc(S.check.q)}" value="${gc?esc(gc.v):""}" ${gc&&(gc.ok||gc.tries>=gAtt)?"disabled":""} style="max-width:240px"><button class="btn sm alt" data-gcheck="${k}" ${gc&&(gc.ok||gc.tries>=gAtt)?"disabled":""}>Check</button></div><p class="small" aria-live="polite">${gc?(gc.ok?'<b class="ok">Correct.</b> That matches a finished worksheet.':gc.tries>=gAtt?'<b class="bad">Not this time.</b> Your TA will see your answer; explain what you found in your write-up.':`<b class="bad">Not quite.</b> Recheck the steps. ${gAtt-gc.tries} ${gAtt-gc.tries===1?"try":"tries"} left.`):""}</p>`:""}</div>`:"";const evid=kind==="build"&&S.evidence?`<div class="guided"><label class="small" for="gev" style="display:block;margin-top:8px"><b>Link to your work</b> (Tableau Public, OneDrive or Google Drive). Links instead of uploads keep the course free.</label><input type="url" id="gev" placeholder="https://" value="${esc(dr.gev)}" style="width:100%"></div>`:"";
+    /* Apply is three stages. All three stay in the page and only one shows, so moving between them loses nothing. */
+    const B=kind==="build",at=B?applyStage(k):0,sec=(n,h)=>B?`<section class="apsec" data-apsec="${n}" aria-labelledby="ap${n}" ${n===at?"":"hidden"}><h3 id="ap${n}" tabindex="-1">${n}. ${APPLY_STAGES[n-1]}</h3>${h}</section>`:h;
+    const to=(n,t,c)=>`<button class="btn ${c||""}" data-apstage="${k}|${n}">${t}</button>`;
+    return `<div class="panel inl">${B?`<ol class="apnav" aria-label="Three stages of this assignment">${APPLY_STAGES.map((t,j)=>`<li><button data-apstage="${k}|${j+1}" ${j+1===at?'aria-current="step"':""}><span class="apn" aria-hidden="true">${j+1}</span> ${t}</button></li>`).join("")}</ol>`:""}
+     <p class="small" id="unsent" ${(ST.rev||{})[k]?"":"hidden"}><b class="warn">Unsent changes.</b> ${B?"Your TA still has the version you submitted. Select Submit to send these.":"Your saved reflection hasn't changed. Select Save reflection to keep these."}</p>
+     ${sec(1,`${S.task?`<p class="task">${esc(S.task)}</p>`:""}${B&&LABS[w]?labHTML(w,true):""}${guided}${k==="w14-build"&&typeof portfolioHTML==="function"?portfolioHTML():""}${B?`<div class="row">${to(2,"Next: write it up")}</div>`:""}`)}${sec(2,`${evid}${kind==="build"?`<div class="sklbox"><p class="small"><b>Your work must show</b> <span class="soft">· graded on these three, 5 points each</span></p>${skillLinesHTML(w,true)}</div>`:""}<p class="small soft">${kind==="build"?(guided||evid?"Say what you did and what you checked.":"Paste a link and say what you did."):"Two or three sentences in your own words."} Tap a starter to begin.</p>
      <div class="starters">${STARTERS[kind].map(s=>`<button class="chip" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div>
      <textarea id="txt" data-kind="${kind}" aria-label="${esc(a[2])}">${esc(txt)}</textarea>
-     <div class="wcheck"><span class="tiny soft" id="wc">${words(txt)} words</span><ul id="wchecks" aria-live="polite">${checksHTML(kind,txt)}</ul></div>
-     ${kind==="build"?`<fieldset class="aiuse"><legend>How did you use AI?</legend>${["None","Ideas","Drafting","Checking"].map(o=>`<label><input type="radio" name="aiuse" value="${o}" ${dr.aiuse===o?"checked":""}> ${o}</label>`).join("")}</fieldset>`:""}
-     <p class="small" id="unsent" ${(ST.rev||{})[k]?"":"hidden"}><b class="warn">Unsent changes.</b> ${kind==="build"?"Your TA still has the version you submitted. Select Submit to send these.":"Your saved reflection hasn't changed. Select Save reflection to keep these."}</p>
-     <div class="row"><button class="btn" data-savetxt="${k}">${kind==="build"?"Submit":"Save reflection"}</button>${sampleOK&&kind==="reflect"?`<button class="btn alt" data-wfb="${k}">Ask AI for one tip</button>`:""}</div><p class="small" id="wfb" aria-live="polite">${ST.wfb&&ST.wfb[k]?esc(ST.wfb[k]):""}</p></div>`;}
+     <div class="wcheck"><span class="tiny soft" id="wc">${words(txt)} words</span><ul id="wchecks" aria-live="polite">${checksHTML(kind,txt)}</ul></div>${B?`<div class="row">${to(3,"Next: check and submit")}${to(1,"Back","alt")}</div>`:""}`)}
+     ${sec(3,`${kind==="build"?`<fieldset class="aiuse"><legend>How did you use AI?</legend>${["None","Ideas","Drafting","Checking"].map(o=>`<label><input type="radio" name="aiuse" value="${o}" ${dr.aiuse===o?"checked":""}> ${o}</label>`).join("")}</fieldset>`:""}
+     <div class="row"><button class="btn" data-savetxt="${k}">${kind==="build"?"Submit":"Save reflection"}</button>${sampleOK&&kind==="reflect"?`<button class="btn alt" data-wfb="${k}">Ask AI for one tip</button>`:""}</div><p class="small" id="wfb" aria-live="polite">${ST.wfb&&ST.wfb[k]?esc(ST.wfb[k]):""}</p>`)}</div>`;}
   return "";}
 function weekDone(w){const l=LV(w);if(weekProgress(w)<1)return "";const n=LESSONS.find(x=>x.w===w+1);
   return `<section class="card wdone"><div class="burst" aria-hidden="true">★</div><div><h3>Week ${w} done</h3><p class="small">You practiced ${esc(linesOf(l.comps).map(([,n])=>n).join(", ").replace(/, ([^,]*)$/," and $1"))}. Your skills chart moved.</p>
@@ -3933,7 +3949,7 @@ function portText(){const P=portVals();return ["Evidence portfolio",...PORT_FIEL
 function portAdd(){const P=ST.port=Object.assign({},portVals()),miss=PORT_FIELDS.find(([k])=>!String(P[k]||"").trim());
   if(miss){toast("Still to fill in: "+miss[1]+".");const el=document.getElementById("port-"+miss[0]);if(el)el.focus();return;}
   const id="w14-build",box=document.getElementById("txt"),cur=box?box.value:draftOf(id).txt,t=portText();UX.flush();
-  const txt=P.last&&cur.includes(P.last)?cur.replace(P.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;P.last=t;keepDraft(id,{txt});render();
+  const txt=P.last&&cur.includes(P.last)?cur.replace(P.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;P.last=t;keepDraft(id,{txt});setApplyStage(id,2);render();
   const el=document.getElementById("txt");if(el){el.focus();el.scrollIntoView({block:"nearest"});}toast("Added to your submission. Read it through, then submit.");}
 /* the finished exercise as plain text, for the week's assignment box */
 function lsPackNote(it,st){const f=st.log[0],l=st.log[st.log.length-1];return `Before. I gave it: ${lsPackNames(it,f)}. It said: "${lsPackReply(it,f).say}"\nAfter. I gave it: ${lsPackNames(it,l)}. It said: "${lsPackReply(it,l).say}"\nNo policy in force (Chairs). I chose: ${it.stress.o[st.s2]}.\nWhat I changed and why: ${st.text}`;}
@@ -4725,7 +4741,7 @@ function lbCheckSt(w,i){const S=LABS[w].s[i],st=lbSt(w,i),C=lbCtx(),L=lbLab(w),r
 function lbShowSt(w,i){const S=LABS[w].s[i],st=lbSt(w,i),C=lbCtx(),L=lbLab(w);Object.assign(st.v,S.show(st.v,C));const r=S.check(st.v,C);
   if(r===true){st.msg="";L.done[i]={note:S.note(st.v,C),help:true};}else st.msg="The choices are filled in. "+r;save();lbDraw("labcheck");}
 function labAdd(w){const id=`w${w}-build`,box=document.getElementById("txt"),t=labRecord(w),L=lbLab(w);if(!t)return;const cur=box?box.value:draftOf(id).txt;
-  UX.flush();const txt=L.last&&cur.includes(L.last)?cur.replace(L.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;L.last=t;keepDraft(id,{txt});render();const el=document.getElementById("txt");if(el){el.focus();el.scrollIntoView({block:"nearest"});}toast("Added to your submission. Read it through, then submit.");}
+  UX.flush();const txt=L.last&&cur.includes(L.last)?cur.replace(L.last,()=>t):(cur.trim()?cur.trimEnd()+"\n\n":"")+t;L.last=t;keepDraft(id,{txt});setApplyStage(id,2);render();const el=document.getElementById("txt");if(el){el.focus();el.scrollIntoView({block:"nearest"});}toast("Added to your submission. Read it through, then submit.");}
 
 /* ---------- the Labs page ---------- */
 function vLabs(){const w=ST.labw;if(w&&LABS[w])return `<div class="page"><h2>Labs</h2><div class="row"><button class="btn sm alt" data-labopen="0">All labs</button><button class="btn sm alt" data-go='{"view":"week","week":${w}}'>Open Week ${w}</button></div>${labHTML(w,false)}</div>`;
@@ -5028,11 +5044,11 @@ function keepDraft(id,part){
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-localai]");if(!b)return;b.disabled=true;const ok=await useLocalAI();b.disabled=false;const m=$("#localMsg");if(!ok&&m)m.textContent="Ollama isn't running on this computer. Start it, then try again.";});
 function readActivityDraft(id){
   const txt=$("#txt").value.trim();
-  if(txt.length<15){toast("Write a little more first");return null;}
+  if(txt.length<15){toast("Write a little more first");focusField($("#txt"));return null;}
   const problem=id.endsWith("build")?guidedProblem(id):"";
-  if(problem){toast(problem);$("#gev")?.focus();return null;}
+  if(problem){toast(problem);focusField($("#gev"));return null;}
   const use=document.querySelector('input[name="aiuse"]:checked'),ask=document.querySelector('input[name="aiuse"]');
-  if(ask&&!use){toast("Choose how you used AI. None is fine.");ask.focus();return null;}
+  if(ask&&!use){toast("Choose how you used AI. None is fine.");focusField(ask);return null;}
   return {id,txt,evidence:$("#gev")?.value.trim(),aiuse:use?use.value:"None",
     missing:runChecks(id.endsWith("build")?"build":"reflect",txt).filter(c=>!c.ok).length};
 }
@@ -5071,6 +5087,7 @@ document.addEventListener("click",e=>{
   const sk=e.target.closest("[data-skill]");if(sk){ST.skillOpen=ST.skillOpen===sk.dataset.skill?null:sk.dataset.skill;save();render();return;}
   const tu=e.target.closest("[data-tour]");if(tu){const [p,v]=TOUR[+tu.dataset.tour];$("#tourDlg").close();ST.persona=p;if(v==="tutor"){ST.view="home";openReading("r-7b");return;}if(v==="lab"){openLab();return;}go(v,v==="week"?{week:NOW}:{});return;}
   const hi=e.target.closest("[data-hint]");if(hi){const w=+hi.dataset.hint;openReading("r-"+LV(w).acts[1][4].practice);toast("Ask the tutor: “Give me a hint about this week's idea.”");return;}
+  const aps=e.target.closest("[data-apstage]");if(aps){const [k,n]=aps.dataset.apstage.split("|");setApplyStage(k,+n);const h=document.getElementById("ap"+n);if(h){h.focus();h.scrollIntoView({block:"nearest"});}return;}
   const stt=e.target.closest("[data-starter]");if(stt){const ta=$("#txt");if(ta){ta.value=(ta.value.trim()?ta.value.trim()+" ":"")+stt.dataset.starter.replace(/…$/,"").trim()+" ";ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);ta.dispatchEvent(new Event("input"));}return;}
   const wf=e.target.closest("[data-wfb]");if(wf){const k=wf.dataset.wfb;const txt=($("#txt")||{}).value||"";const out=$("#wfb");if(words(txt)<8){out.textContent="Write a sentence or two first.";return;}wf.disabled=true;out.textContent="Reading your reflection…";
     const w=+k.split("-")[0].slice(1);const l=LV(w);

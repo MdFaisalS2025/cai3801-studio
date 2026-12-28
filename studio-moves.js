@@ -20,9 +20,9 @@ const FIELDS=[["user","User"],["decision","Decision"],["fail","Failure test"],["
 /* ---------- what is too short to save (the server checks the same) ---------- */
 function shortfall(move,r){r=r||{};
   if(move==="design"){const f=r.fields||{},empty=FIELDS.filter(([k])=>!String(f[k]||"").trim());if(empty.length)return {at:empty[0][0],text:"Still empty: "+empty.map(x=>x[1]).join(", ")+"."};
-    const n=wordsIn(FIELDS.map(([k])=>f[k]).join(" "));return n<MIN.design?{at:"user",text:`Say a little more. ${more(MIN.design-n)} across the card.`}:null;}
+    const n=wordsIn(FIELDS.map(([k])=>f[k]).join(" "));return n<MIN.design?{at:"user",text:`Say a little more. ${more(MIN.design-n)} across the card. A repeated word counts once.`}:null;}
   const [t,min]=move==="say"?[r.text,MIN.say]:move==="own"?[r.own,MIN.own]:move==="why"?[r.why,MIN.why]:[r.text,MIN[move]||1];
-  const n=wordsIn(t);return n<min?{text:`${n?"A little longer":"Nothing here yet"}. ${more(min-n)}.`}:null;}
+  const n=wordsIn(t);return n<min?{text:`${n?"A little longer":"Nothing here yet"}. ${more(min-n)}. A repeated word counts once.`}:null;}
 const more=n=>`${n} more word${n===1?"":"s"} to go`;
 
 /* ---------- views, the same shape the server sends ---------- */
@@ -261,7 +261,7 @@ function shownHTML(opts,right,mine){return `<ul class="mvshown">${opts.map(x=>`<
 const T=(opts,id)=>(opts.find(x=>x.id===id)||{}).t||"";
 function areaHTML(id,key,label,o){o=o||{};const s=S(id);return `<div class="mvf"><label for="mvt-${key}">${label}</label>${o.help?`<p class="small soft" id="mvh-${key}">${esc(o.help)}</p>`:""}<textarea id="mvt-${key}" data-mvf="${id}|${key}" rows="${o.rows||4}" maxlength="4000" ${o.help?`aria-describedby="mvh-${key}"`:""} ${frozen(id)?"readonly":""}>${esc(s.d[key]||"")}</textarea>${o.count?`<p class="mvcount tiny soft" data-mvcount="${o.count}|${id}|${key}"></p>`:""}</div>`;}
 function bindCounts(){document.querySelectorAll("#mvroot [data-mvcount]").forEach(el=>{const [kind,id,key]=el.dataset.mvcount.split("|"),t=(S(id).d[key]||""),miss=MV.shortfall(kind,{own:t,why:t,text:t});
-  const n=words(t);el.textContent=`${n} word${n===1?"":"s"}.${miss&&n?" "+miss.text.split(". ").pop():""}${t.trim()?" Draft kept on this device.":""}`;});
+  const n=words(t);el.textContent=`${n} word${n===1?"":"s"}.${miss&&n?" "+miss.text.split(". ")[1]+".":""}${t.trim()?" Draft kept on this device.":""}`;});
   const fl=q("#mvleft");if(fl){const f=S(fl.dataset.id).d,e=MV.FIELDS.filter(([k])=>!String(f[k]||"").trim()).map(x=>x[1]);fl.textContent=e.length?"Still empty: "+e.join(", ")+".":"All four parts have something in them. Draft kept on this device.";}}
 const savedAt=a=>a&&a.at?`Saved ${time(a.at)}`:"Saved";
 
@@ -394,7 +394,7 @@ function stretchHTML(w,d){const v=d.written.stretch,s=S(v.id),it=v.item,b=before
   const head=`<p class="mvtask">${esc(it.problem)}</p><p class="mvlimit"><b>One limit:</b> ${esc(it.limit)}</p>`;
   if(!b)return d.ended?head:`${head}<div class="mvform">${areaHTML(v.id,"own","Your idea",{rows:5,count:"own",help:"About 40 words. A strange idea is fine. The AI's idea stays hidden until yours is locked."})}<div class="row">${goBtn(v.id,`${lockSVG} Lock in my idea`,"before")}<span class="small soft">You can't change it after this.</span></div>${noteHTML(v.id)}</div>`;
   const ai=v.ai&&v.ai.idea,alike=ai?MV.overlap(b.response.own,ai):null;
-  const duel=`<div class="mvduel" ${v.done?"":'id="mvfb" tabindex="-1"'}><div><p class="mvk2">${lockSVG} Your idea${b.at?`, ${time(b.at)}`:""}</p><p>${esc(b.response.own)}</p></div><div class="ai"><p class="mvk2">The AI's idea</p><p>${ai?esc(ai):"There is no AI idea for this week yet. Your own idea is enough."}</p></div></div>${alike?`<p class="small soft">On wording alone, your idea uses ${alike==="many"?"many":alike==="some"?"some":"few"} of the same words as the AI's. That says nothing about which is better.</p>`:""}`;
+  const duel=`<div class="mvduel" ${v.done?"":'id="mvfb" tabindex="-1"'}><div><p class="mvk2">${lockSVG} Your idea${b.at?`, ${time(b.at)}`:""}</p><p>${esc(b.response.own)}</p></div><div class="ai"><p class="mvk2">The AI's idea, prepared for this course</p><p>${ai?esc(ai):"There is no AI idea for this week yet. Your own idea is enough."}</p></div></div>${alike?`<p class="small soft">On wording alone, your idea uses ${alike==="many"?"many":alike==="some"?"some":"few"} of the same words as the AI's. That says nothing about which is better.</p>`:""}`;
   if(!ai)return `${head}${duel}${finishHTML(w,d,"stretch")}`;
   if(v.done)return `${head}${duel}<p class="mvsaved" id="mvfb" tabindex="-1"><span class="ux-state done">${savedAt(f)}</span> You chose: <b>${CHOICE.find(x=>x[0]===f.response.ai)[1]}</b>.</p><p class="mvquote">${esc(f.response.why)}</p>${finishHTML(w,d,"stretch")}`;
   return `${head}${duel}<div class="mvform">${pickHTML(v.id,"ai",CHOICE.map(([id,t,x])=>({id,t:t+". "+x})),s.d.ai,{legend:"What would you do with the AI's idea?"})}${areaHTML(v.id,"why","Why?",{rows:3,count:"why",help:"One reason that Dana could argue with."})}<div class="row">${goBtn(v.id,"Save my choice","after")}</div>${noteHTML(v.id)}</div>`;}
@@ -473,8 +473,9 @@ window.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("
 
 /* ---- signing out clears this device, so work that was never saved gets one warning first ---- */
 function unsaved(){return DRAFT.ids().filter(id=>!id.endsWith("-meet")&&hasDraft(id));}
+addEventListener("cai-signedout",()=>DRAFT.shut(true));
 if(window.CLS)window.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest('[data-act="signout"]');if(!t)return;flush();const n=unsaved();
-  if(!n.length||t.dataset.sure){DRAFT.shut(true);return;}
+  if(!n.length||t.dataset.sure)return;
   e.preventDefault();e.stopImmediatePropagation();const ws=[...new Set(n.map(x=>+x.slice(1,3)))];
   const d=document.createElement("dialog");d.setAttribute("aria-labelledby","mvso");d.innerHTML=`<div class="dh"><h2 id="mvso">You have work that isn't saved</h2></div><div class="db"><p>Week ${list(ws.map(String))} has ${n.length===1?"an answer":n.length+" answers"} that only this device has. Signing out clears ${n.length===1?"it":"them"}, so that nobody else on this computer can read ${n.length===1?"it":"them"}.</p><div class="row"><button class="btn" data-x="stay">Go back to it</button><button class="btn alt" data-x="out">Sign out anyway</button></div></div>`;
   document.body.appendChild(d);d.addEventListener("close",()=>d.remove());d.addEventListener("click",x=>{const b=x.target.closest("[data-x]");if(!b)return;d.close();if(b.dataset.x==="out"){t.dataset.sure="1";t.click();}else{const id=n[0],k=/-(design|say|stretch)$/.exec(id);openMove(+id.slice(1,3),k?k[1]:"judge");if(!k){cur().i=id;draw();}}});d.showModal();},true);

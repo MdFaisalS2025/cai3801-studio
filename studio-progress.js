@@ -20,7 +20,7 @@ function advice(a){const n=a.caught+a.missed+a.trusted+a.doubted,t=k=>k===1?"onc
 function chapters(moves,upTo){return Object.keys(moves).map(Number).sort((a,b)=>a-b).filter(w=>moves[w]&&moves[w].story&&w<=upTo).map(w=>Object.assign({week:w},moves[w].story));}
 function place(moves,w){const all=chapters(moves,99),me=all.find(c=>c.week===w);if(!me)return null;const act=all.filter(c=>c.act===me.act);return {act:me.act,acts:Math.max(...all.map(c=>c.act)),n:act.indexOf(me)+1,of:act.length};}
 /* the opening of a chapter: whole sentences, about two lines */
-function opening(text,max){const parts=String(text).match(/[^.!?]+[.!?]+["”’]*\s*/g)||[String(text)];let a="",i=0;while(i<parts.length&&(i===0||(a+parts[i]).trim().length<=(max||170)))a+=parts[i++];return [a.trim(),String(text).slice(a.length).trim()];}
+function opening(text,max){const parts=String(text).split(/(?<=[.!?]["”’]?\s+)(?=["“]?[A-Z0-9])/);let a="",i=0;while(i<parts.length&&(i===0||(a+parts[i]).trim().length<=(max||170)))a+=parts[i++];return [a.trim(),String(text).slice(a.length).trim()];}
 return {often,change,toGo,advice,chapters,place,opening};
 })();
 

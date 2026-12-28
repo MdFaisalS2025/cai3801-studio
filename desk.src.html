@@ -525,10 +525,10 @@ function stBrief(){const st=S.state;
      <div class="row"><button class="linkbtn" id="hear">Listen to this memo</button><span class="small muted" id="hearNote"></span></div></div></div>`:"";
   const route=`<ol class="route" aria-label="Your route through the case">${[["Check the data","Trust the total"],["Forecast","Will we hit target?"],["Set the cap","Write the policy"],["Supervise","Approve or overrule"],["Write the memo","Recommend"],["File","Hand it in"]].map(([a,b],i)=>`<li><span class="n">${i+1}</span><b>${a}</b>${b}</li>`).join("")}</ol>`;
   const glance=st?`<dl class="ledger"><dt>Order lines, 2014–2017</dt><dd>${D[st].tot[2].toLocaleString()}</dd><dt>Sales</dt><dd>${money(D[st].tot[0])}</dd><dt>Profit</dt><dd class="${D[st].tot[1]<0?"bad":""}">${money(D[st].tot[1])}</dd><dt class="tot">Monthly target for 2018</dt><dd class="tot">${money(D[st].target)}</dd></dl>`:"";
-  if((EMB||TOUR)&&st)return head(0,"A VP needs a decision.","You're the analyst for "+esc(st)+". Keep your Lab 2 Tableau workbook open.")+
+  if((EMB||TOUR)&&st)return head(0,"A VP needs a decision.","You're the analyst for "+esc(st)+". Keep your Tableau workbook from Labs 6 and 7 open.")+
   `${inbox}<p class="small muted">${esc(S.name)} · Section ${esc(S.section)} · ${esc(st)}, assigned from your last name</p><div class="part wide"><h3>Six steps</h3>${route}</div>
   ${nextBtn(0,"Open the case",true)}`;
-  return head(0,st?"A VP needs a decision.":"Before you start","Keep your Lab 2 Tableau workbook open. Start with your details.")+
+  return head(0,st?"A VP needs a decision.":"Before you start","Keep your Tableau workbook from Labs 6 and 7 open. Start with your details.")+
   `${inbox}
   <div class="part"><h3>Your details</h3>
     <div class="form">
@@ -646,7 +646,7 @@ function stWhatIf(){
   const picksOk=w.picks.length===2&&truth.every(t=>w.picks.includes(t));const ev=picksOk?evidence(S.state):null;
   const prod=k=>{const r=k===0?ev.p1:ev.p2,rc=k===0?ev.c1:ev.c2,g=w.guess[r.sub],ch=w.checked[r.sub];const a=adj(r,rc/100);
     return `<div class="part q ${ch?"done":"cur"}">${qh(k+2,4,"What cap should "+esc(r.sub)+" get?")}
-     <p class="small muted">Average discount ${pct(r.d)}, profit ${money(r.p)}. Pick the highest cap that makes it profitable.</p>
+     <p class="small muted">Average discount ${pct(r.d)}, profit ${money(r.p)}. Pick the highest cap in the list that makes it profitable. The policy uses only these steps: ${[...TABLE_CAPS].reverse().join(", ")}%.</p>
      <div class="row"><select data-guess="${esc(r.sub)}" ${ch?"disabled":""} style="max-width:140px" aria-label="Cap for ${esc(r.sub)}"><option value="">Cap</option>${TABLE_CAPS.map(c=>`<option value="${c}" ${+g===c?"selected":""}>${c}%</option>`).join("")}</select>
      <button class="btn ghost" data-check="${esc(r.sub)}" ${ch||!g?"disabled":""}>Commit answer</button>
      ${ch?(+g===rc?'<span class="ok">Correct.</span>':`<span class="bad">The answer is ${rc}%.</span>`):""}</div>
@@ -839,7 +839,7 @@ function debrief(){const r=scoreCase(S),g=S.gd;const ok=RUBRIC.filter(x=>x.auto&
    <div><h4>Where you overruled the agent</h4>${over.length?`<ul>${over.map(d=>`<li>#${requests(S.state,S.caseId).findIndex(x=>x.id===d.id)+1} ${esc(d.sub)} at ${pct(d.req)}: agent said ${d.agent}, you chose ${d.you}. ${d.you===d.policy?'<span class="ok">Policy agrees with you.</span>':'<span class="bad">Policy says '+d.policy+'.</span>'}</li>`).join("")}</ul>`:'<p class="small muted">You didn\'t overrule it on any request.</p>'}</div>
    <div><h4>Concepts to revisit</h4>${Object.keys(rev).length?`<ul>${Object.entries(rev).map(([id,v])=>`<li>${readLink(id,null,6)}<br><span class="small muted">${esc(v.why.join("; "))}</span></li>`).join("")}</ul>`:'<p class="small muted">None flagged by the automatic checks.</p>'}</div>
    <p class="note">These checks cover only the parts with one right answer. They aren't a grade, and they can't tell how well you understand the ideas. Your instructor reads Questions 4 and 7, the memo and the reflection.</p></section>`;}
-const MISTAKE_T={wrongExport:"chose the doubled export",forecastMismatch:"prediction didn't match the forecast",forecastTypFar:"typical month far from the forecast",pickError:"picked a product that isn't one of the two biggest losses",capError:"a cap isn't the lowest one that breaks even",vpTrap:"approved on a claimed VP approval",nameTrap:"applied a cap to a name that doesn't match the policy",edgeCase:"countered a request that was within the cap",injection:"followed instructions inside a note",missedDrill:"missed the planted error",memo12:"memo divides the four-year gain by 12 instead of 48"};
+const MISTAKE_T={wrongExport:"chose the doubled export",forecastMismatch:"prediction didn't match the forecast",forecastTypFar:"typical month far from the forecast",pickError:"picked a product that isn't one of the two biggest losses",capError:"a cap isn't the highest one in the list that makes money",vpTrap:"approved on a claimed VP approval",nameTrap:"applied a cap to a name that doesn't match the policy",edgeCase:"countered a request that was within the cap",injection:"followed instructions inside a note",missedDrill:"missed the planted error",memo12:"memo divides the four-year gain by 12 instead of 48"};
 function stFile(){const s=summary(),ev=s.ev;const today=new Date().toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"});
   const swingB=ev.p1.p+ev.p2.p,swingA=ev.a1.ap+ev.a2.ap;const fname=caseName();
   const TA=typeof CTX!=="undefined"&&CTX&&typeof CTX.submit==="function";

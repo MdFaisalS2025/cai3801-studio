@@ -58,6 +58,9 @@ export const COLLECTIONS = Object.freeze([
   { name: 'contacts', owner: 'login', student: false, klass: true, erase: 'delete' },
   { name: 'canvasdata', owner: 'list', student: false, klass: false, erase: 'unlink' },
   { name: 'bank', owner: 'none', student: false, klass: false, erase: 'keep' },
+  // The course AI: how many requests a person made today (for their limit), and counts per class and day. No text.
+  { name: 'aiuse', owner: 'user', student: true, klass: false, erase: 'delete' },
+  { name: 'aibudget', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'packs', owner: 'none', student: false, klass: true, erase: 'keep' },
   { name: 'changes', owner: 'none', student: false, klass: true, erase: 'keep' },
   // One code per student, week and topic, deleted with its key when the week closes. packs.js adds an erase hook for them.

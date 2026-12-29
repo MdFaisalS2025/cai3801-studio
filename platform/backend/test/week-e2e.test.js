@@ -74,7 +74,7 @@ const boot = (html) => JSON.parse(/window\.CAI_BOOT=(.*?);<\/script>/.exec(html)
 const subIds = (snap) => snap.subs.map((s) => s.id).sort();
 
 test('setup: faculty, two sections, a TA for each, a student in each', async () => {
-  const r = await prof.post('/api/c/setup', { setupToken: SETUP, name: 'Dr. Ada Quinn', email: 'quinn@example.edu', password: PW, termStart, sections: '001, 002' });
+  const r = await prof.post('/api/c/setup', { setupToken: SETUP, name: 'Dr. Ada Quinn', email: 'quinn@example.edu', password: PW, termStart, sections: '001, 002', features: { aiSource: 'usf' } });
   assert.equal(r.status, 201);
   assert.equal(weekOf(termStart), 12);
   P.code = r.data.class.joinCode;

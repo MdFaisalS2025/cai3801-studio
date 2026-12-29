@@ -22,9 +22,15 @@ export function connectSrc(cls, cookie) {
   return ["'self'", ...AI_HOSTS, ...(custom && !AI_HOSTS.includes(custom) ? [custom] : [])].join(' ');
 }
 
-/** May this class use the open relay (POST /ai)? Only when it chose the course AI. A class from before this
- *  setting existed made no choice, so it keeps what it had (the route still needs a model on the server). */
-export const relayOpen = (cls) => { const s = cls?.features?.aiSource; return s === undefined || s === 'usf'; };
+/** Did faculty choose the course's own AI? It opens the named tasks (ai-gateway.js). */
+export const aiChosen = (cls) => cls?.features?.aiSource === 'usf';
+
+/** The open relay (POST /ai): only for a class from before this setting existed. It made no choice, so it keeps
+ *  what it had. A class that has chosen any source, the course AI included, never uses it. */
+export const relayOpen = (cls) => cls?.features?.aiSource === undefined;
+
+/** May this class use the server's model at all? */
+export const aiOpen = (cls) => aiChosen(cls) || relayOpen(cls);
 
 /** May the server's model write a first pass on submitted work? */
-export const firstPassOpen = (cls) => { const s = settingsOf(cls); return s.aiGrading && s.aiSource !== 'off'; };
+export const firstPassOpen = (cls) => settingsOf(cls).aiGrading && aiOpen(cls);

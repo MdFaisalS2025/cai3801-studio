@@ -27,6 +27,7 @@ export function faultyStore(inner = createMemoryDocStore()) {
 
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-hard-'));
 fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head></head><body>studio</body></html>');
+fs.writeFileSync(path.join(site, 'ai-course.json'), JSON.stringify({ parts: {}, prompts: [], facts: [], projects: [], weeks: [] }));
 fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
 export const PW = 'fictional pass phrase 1';
 

@@ -13,6 +13,7 @@ const C = createRequire(import.meta.url)('../../../core/case-core.js');
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-site-'));
 fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head><title>S</title></head><body>studio</body></html>');
 fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
+fs.writeFileSync(path.join(site, 'ai-course.json'), JSON.stringify({ parts: {}, prompts: [], facts: [], projects: [], weeks: [] }));
 
 const fakeLLM = {
   id: 'fake', next: null, // next: the first pass the model gives next time
@@ -74,7 +75,7 @@ test('setup needs the setup code, then creates faculty and class', async () => {
   assert.equal((await anon.get('/api/c/setup')).data.needsSetup, true);
   const badTok = await fac.post('/api/c/setup', { setupToken: 'nope', name: 'Dr. U', email: 'prof@example.edu', password: 'a long enough password' });
   assert.equal(badTok.status, 403);
-  const r = await fac.post('/api/c/setup', { setupToken: SETUP, name: 'Dr. U', email: 'prof@example.edu', password: 'a long enough password', termStart: '2026-08-24' });
+  const r = await fac.post('/api/c/setup', { setupToken: SETUP, name: 'Dr. U', email: 'prof@example.edu', password: 'a long enough password', termStart: '2026-08-24', features: { aiSource: 'usf' } });
   assert.equal(r.status, 201);
   assert.equal(r.data.user.role, 'faculty');
   joinCode = r.data.class.joinCode;
@@ -271,9 +272,10 @@ test('AI proxy works and enforces the daily limit', async () => {
   const s = client();
   await s.post('/api/c/login', { email: 'ben@example.edu', password: 'another long password' });
   assert.equal((await fac.post('/api/c/class/features', { aiSource: 'usf' })).status, 200);
-  assert.equal((await s.post('/api/c/ai', { messages: [{ role: 'user', content: 'hi' }] })).data.text, 'hello from the model');
+  const ask = () => s.post('/api/c/ai/task', { task: 'general', fields: { question: 'What is a pivot table?' } });
+  assert.equal((await ask()).data.text, 'hello from the model');
   await fac.post('/api/c/class/settings', { aiDailyLimit: 1 });
-  assert.equal((await s.post('/api/c/ai', { messages: [{ role: 'user', content: 'hi again' }] })).status, 429);
+  assert.equal((await ask()).status, 429);
 });
 
 test('faculty can turn a student off; their session ends', async () => {

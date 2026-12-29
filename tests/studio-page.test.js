@@ -260,3 +260,18 @@ test("Account and Help sit under the student's name, and the phone bar's More op
   p.click(".phmore"); assert.equal(p.$(".phmore").getAttribute("aria-expanded"), "true"); p.click(".ux-close"); assert.ok(p.doc.activeElement === p.$(".phmore"));
   const f = open({ persona: "faculty" }); await f.settle(); assert.equal(f.$("#phonebar").hidden, true); assert.ok(!f.$(".subnav"));
 });
+
+test("the first visit asks for one call, once, and it changes no XP, badge, streak or record", async () => {
+  const count = 'JSON.stringify([myXP(),BADGES.map(b=>!!b.test()),weekStreak(),(ST.events||[]).length,ST.quiz,ST.done,ST.ls||null])';
+  const p = open({ boot: boot("student"), api: queueApi([]) }); await p.settle();
+  const was = p.run(count), sent = p.calls.length; assert.ok(p.$(".ux-first")); p.click('[data-firstpick="0"]');
+  assert.match(p.$(".ux-first").textContent, /An AI chose/); assert.equal(p.doc.activeElement.id, "uxFcr"); assert.equal(p.run("ST.seenStart"), true);
+  assert.equal(p.run(count), was); p.click('.ux-first [data-act="hidestart"]'); assert.ok(!p.$(".ux-first")); assert.equal(p.doc.activeElement.id, "uxToday"); await p.settle();
+  assert.equal(p.calls.slice(sent).some((c) => /events|answers/.test(JSON.stringify(c))), false);
+  const skip = open({ persona: "student" }); await skip.settle(); skip.click('.ux-first [data-act="hidestart"]'); skip.run('go("week")'); skip.run('go("home")'); assert.ok(!skip.$(".ux-first"));
+  const b = boot("student", { state: { studio: { homeSeen: true } } }), again = open({ boot: b, api: queueApi([]) }); await again.settle(); assert.ok(!again.$(".ux-first"), "a returning student never sees it");
+});
+test("Home has a line with all 14 weeks, and each opens its week", async () => {
+  const p = open({ persona: "student" }); await p.settle(); const w = p.$$(".ux-line button"); assert.equal(w.length, 14);
+  assert.equal(p.$$('.ux-line [aria-current="date"]').length, 1); assert.match(w[13].getAttribute("aria-label"), /^Week 14: .+, coming up$/); p.click(w[2]); assert.equal(p.run("ST.view+ST.week"), "week3");
+});

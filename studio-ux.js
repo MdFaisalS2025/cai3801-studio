@@ -161,7 +161,7 @@ function vHome(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(
       :`<p>${waiting?`${waiting} submission${waiting>1?"s":""} waiting for review. Feedback shows up here when it's released.`:"No feedback yet. It shows up here when your TA releases it."}</p>`)
     :`<p>Scores and TA comments for weeks you submitted.</p>`;
   return `<div class="page ux-home">
-   <h2 class="sr-only">Home</h2>
+   <h2 class="sr-only">Home</h2>${firstCall()}
    <section class="ux-today" aria-labelledby="uxToday">
     <p class="ux-k">${UX.first?"Welcome":"Welcome back"}, ${esc(PERSONAS[ST.persona].name.split(/\s+/)[0])} · CAI 3801 · ${esc(termName())}</p>
     <h3 id="uxToday">Week ${NOW} of 14: ${esc(l.t)}</h3>
@@ -170,6 +170,7 @@ function vHome(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(
     ${nextHTML}
     <button class="link ux-open-week" data-go='{"view":"week","week":${NOW}}'>View Week ${NOW}</button>
    </section>
+   ${weekLine()}
    <div class="ux-two">
     <section class="card" aria-labelledby="uxFb"><h3 id="uxFb">Grades &amp; feedback</h3>${fb}<button class="btn sm ${rel.length||!UX.live()?"":"alt"}" data-v="grades">${rel.length?"Read your feedback":"Open grades & feedback"}</button></section>
     ${missed.length?`<section class="card" aria-labelledby="uxMiss"><h3 id="uxMiss">Catch up</h3><p class="small soft">Earlier weeks with steps left. Each opens at the step you stopped on.</p>
@@ -183,12 +184,23 @@ function uxProgress(){const xp=myXP(),lv=level(xp),earned=BADGES.filter(b=>b.tes
    <section class="card"><div class="hd"><h3>Practice XP: level ${lv.n}</h3><span class="small soft">${lv.into} / 500</span></div><div class="xpbar"><i style="width:${lv.into/5}%"></i></div>
     <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span>Practice XP</span><b>${xp}</b></div><div class="stat"><span>Week streak</span><b>${weekStreak()}</b></div><div class="stat"><span>Badges</span><b>${earned.length}/${BADGES.length}</b></div></div>
     <p class="tiny soft">Three different things: <b>grades</b> come from your TA, <b>participation points</b> from reading and checks, and <b>practice XP</b> is only for practice. Only you see your XP.</p></section></div>`;}
+/* the first visit: one real decision before anything else. Shown once, can be skipped, and never counted: no XP, no event, no answer on record. */
+const FIRST_CALL="w12-vp-said-yes";
+function firstCall(){if(UX.firstPick==null&&(ST.seenStart||(UX.live()&&!UX.first)))return "";
+  const it=typeof LSETS!=="undefined"&&(LSETS[12]||[]).find(x=>x.id===FIRST_CALL);if(!it||!it.ai||!it.o)return "";const p=UX.firstPick,ok=p===it.a;
+  return `<section class="card ux-first" aria-labelledby="uxFc"><h3 id="uxFc">Make one call</h3>${p==null
+    ?`<p>${esc(it.case)}</p><p><b>What do you do?</b></p><div class="opts">${it.o.map((o,i)=>`<button data-firstpick="${i}">${esc(o)}</button>`).join("")}</div><p class="small soft">Just to see what this course is about. Nothing here is recorded.</p><div class="row"><button class="btn alt" data-act="hidestart">Skip</button></div>`
+    :`<p id="uxFcr" tabindex="-1">You chose <b>${esc(it.o[p])}</b>. An AI chose <b>${esc(it.o[it.ai.pick])}</b> and said: “${esc(it.ai.say)}”</p><p><b>${ok?"Good call.":"The better call: "+esc(it.o[it.a])+"."}</b> ${esc(it.w)}</p><p>That's the course: AI gives an answer, and you decide if it holds up.</p><div class="row"><button class="btn" data-act="hidestart">Go to Week ${NOW}</button></div>`}</section>`;}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-firstpick]");if(!b)return;UX.firstPick=+b.dataset.firstpick;ST.seenStart=true;save();render();const r=document.getElementById("uxFcr");if(r)r.focus();});
+/* the whole course on one line: a step for each week, with its state in words for screen readers */
+function weekLine(){return `<section class="ux-line" aria-labelledby="uxLine"><h3 id="uxLine">Your 14 weeks</h3><ol>${LESSONS.map(x=>{const s=weekState(x.w),now=x.w===NOW,c=s.done?"done":s.n?"part":x.w<NOW?"todo":"later",t=s.done?"done":s.n?s.n+" of "+s.of+" steps done":x.w<NOW?"not started":now?"this week":"coming up";
+  return `<li><button class="${c}${now?" now":""}" data-go='{"view":"week","week":${x.w}}' aria-label="Week ${x.w}: ${esc(x.t)}, ${t}" title="Week ${x.w}: ${esc(x.t)}, ${t}" ${now?'aria-current="date"':""}><i aria-hidden="true">${s.done?"✓":""}</i>${x.w}</button></li>`;}).join("")}</ol></section>`;}
 /* the course map: four stages, each week's state, the lab and the final demo marked */
-function courseMap(){return `<section class="ux-map" aria-labelledby="uxMap"><h3 id="uxMap">How the course builds</h3>
+function courseMap(){return `<details class="ux-map fold"><summary><h3 id="uxMap">How the course builds</h3></summary>
   <p class="small soft">Each stage uses the one before it. Week 12's Discount Desk lab and the Week 14 final demo put it all together.</p>
   <ol class="ux-phases">${PHASES.map(ph=>`<li class="ux-phase"><h4>${esc(ph.n)} <span class="soft small">· weeks ${ph.w[0]}–${ph.w[ph.w.length-1]}</span></h4><p class="small soft">${esc(ph.d)}</p>
    <ul>${ph.w.map(w=>{const x=LV(w),s=weekState(w),tag=w===12?"Lab":w===14?"Final":"";const st=s.done?["done","Done"]:w===NOW?["now","This week"]:s.n?["draft",s.n+" of 4"]:w<NOW?["todo","Not started"]:["later","Coming up"];
-     return `<li><button class="ux-wk ${w===NOW?"now":""}" data-go='{"view":"week","week":${w}}' ${w===NOW?'aria-current="date"':""}><span class="ux-wn">Week ${w}${tag?` <b class="ux-tag">${tag}</b>`:""}</span><span class="ux-wt">${esc(x.t)}</span>${stateChip(st)}</button></li>`;}).join("")}</ul></li>`).join("")}</ol></section>`;}
+     return `<li><button class="ux-wk ${w===NOW?"now":""}" data-go='{"view":"week","week":${w}}' ${w===NOW?'aria-current="date"':""}><span class="ux-wn">Week ${w}${tag?` <b class="ux-tag">${tag}</b>`:""}</span><span class="ux-wt">${esc(x.t)}</span>${stateChip(st)}</button></li>`;}).join("")}</ul></li>`).join("")}</ol></details>`;}
 
 /* =================== the week page: objective, work, rule, deliverable and state at a glance =================== */
 function vWeek(){const w=ST.week||NOW,l=LV(w),nx=nextStep(w),ws=weekState(w),due=dueText(w),apply=l.acts[2],ar=actRule(apply[0],apply[1]);

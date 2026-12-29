@@ -260,13 +260,16 @@ export function register(api, ctx) {
 
   /* ---------- the week 14 screen ---------- */
   // Worked out once a day, so nobody can watch the total move when one person answers.
-  const days = new Map();
+  const days = new Map(); // class -> { day, total }, a promise, so a class that opens the page together shares one count
   /** The one class total of week 14: final calls on an AI's answer, rounded, or null. Class activities show the same one. */
   ctx.classTotal = async (cls) => {
     if (!marked(cls)) return null;
-    const min = minOf(cls), day = `${ctx.today()}|${min}`, hit = days.get(cls.id);
-    if (hit?.day !== day) days.set(cls.id, { day, total: callTotal(await progressIn(cls.id, new Set((await people(cls.id)).map((u) => u.id))), min) });
-    return days.get(cls.id).total;
+    const min = minOf(cls), day = `${ctx.today()}|${min}`; let hit = days.get(cls.id);
+    if (hit?.day !== day) {
+      const mine = hit = { day, total: (async () => callTotal(await progressIn(cls.id, new Set((await people(cls.id)).map((u) => u.id))), min))() };
+      days.set(cls.id, mine); mine.total.catch(() => { if (days.get(cls.id) === mine) days.delete(cls.id); });
+    }
+    return hit.total;
   };
   api.get('/me/closing', ctx.auth('student'), async (req, res) => {
     const cls = await classOf(req.user);

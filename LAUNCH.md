@@ -2,6 +2,51 @@
 
 Share the hosted classroom URL in Canvas. Students sign in to the classroom server, which stores their submissions and progress. For a rehearsal on one laptop, follow [TESTING.md](TESTING.md) and use fictional accounts. A static site preview is suitable for exploring the lessons.
 
+## Everything a person must do before January 11, 2027
+
+The software can't do these. Give each line a name and a date. The screens are described in the [faculty guide](docs/FACULTY-GUIDE.md) and the [TA guide](docs/TA-GUIDE.md).
+
+**Approvals and hosting**
+
+- [ ] Get USF's approval for the host, the database, what student data is kept, and for how long. The `/privacy` page lists what the software keeps. It doesn't show that any law or policy is met; that is for USF to decide.
+- [ ] Name who runs the server, who may open its console, and who is called when it is down.
+- [ ] Set the server settings in the table under "Deploy over HTTPS". Every one marked required must be there.
+- [ ] Run **one server process**: maximum instances 1, one container, no second copy. Turns, limits and locks are kept in that process's memory, so two copies could save over each other.
+- [ ] Turn on database backups. Make a restore into a second database, sign in there and check one student's work. Write down how long it took and who can do it.
+- [ ] Run `node platform/backend/scripts/smoke.mjs https://YOUR-SERVICE`.
+
+**AI**
+
+- [ ] Choose: each student's own key, the course's own AI, or none. The course works without any.
+- [ ] For the course's own AI, get USF's approval of the model first. Then set the provider and both limits, `AI_CLASS_DAILY_TOKENS` and `AI_CLASS_TOTAL_TOKENS`. The AI stays off until both are set. For the term limit, divide your dollar limit by the price of a token. Set a budget alert with the provider too. Details: "The course's own AI" in [BACKEND.md](BACKEND.md).
+- [ ] Set how many requests each student may send in a day. A new class allows 150.
+- [ ] Call the phone numbers in the safety message (`core/safety.js`) and check that they are right.
+
+**Canvas**
+
+- [ ] In a Canvas **test course**, import the practice columns, the outcomes, the rubrics and one practice credit file. Check two students with similar names by their ID. No real Canvas course has been tried yet.
+- [ ] Attach the outcomes to the rubrics by hand. Canvas can't do this from a file.
+- [ ] Agree on weights, letter scale and missing work for all sections.
+- [ ] Make the week 1 test from your private quiz file with `platform/backend/scripts/make-canvas-quizzes.mjs`, import it and take it once as a student. It can't be collected later in the term.
+
+**Class set-up in the Studio**
+
+- [ ] Create the course at `/setup`, with the first day of week 1 and spring break.
+- [ ] Invite the TAs, then record each TA's FERPA training date.
+- [ ] Import the roster from the Canvas gradebook export, once for each Canvas course.
+- [ ] Draw the TA groups, fix them, then turn on **TA groups decide who a TA can see** in **Class settings**. Sign in as a TA and check that only that group shows.
+- [ ] Make the students' personal links, send them, then delete the file.
+- [ ] Set the due dates in **Course plan**. Without them no week closes, so there is no practice credit and there are no class totals.
+- [ ] Upload the **private question bank** in **Class activities**, **Private files**: `week-01.json` to `week-14.json`. These files are not in this repository and must never be added to it. Open each week and check that nothing says "Not ready for students yet".
+- [ ] Leave **Check my file, week 5 lab** off until staff have compared its results with 30 real files.
+
+**Rehearsal**
+
+- [ ] Go through one week with fictional accounts: a student, a TA and faculty, on the real server.
+- [ ] Have all TAs mark the same two sample labs and talk about where they differ.
+- [ ] Have someone who uses a screen reader, and someone on a phone, finish one week.
+- [ ] Decide go or no-go. If the Studio isn't ready, start in Canvas and set **First week in the Studio** to the week it opens. Change over on a Monday, never in the middle of a week.
+
 ## Prepare the pilot
 
 1. Confirm the institution's approved hosting, data retention and support arrangements with the instructor before collecting student records. Review the app's privacy page at `/privacy` and [backend overview](BACKEND.md).
@@ -30,15 +75,16 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 | Setting | Pilot value |
 |---|---|
 | Public access | Allow requests to reach the login and join pages. Classroom accounts control access to student records. |
-| CLASS_STORE | libsql |
-| TURSO_DATABASE_URL | Hosted database URL |
-| TURSO_AUTH_TOKEN, SETUP_TOKEN | Bind each variable to a Secret Manager secret version. Give the service identity access to those secrets. |
-| COOKIE_SECURE | on |
+| CLASS_STORE (required) | libsql |
+| TURSO_DATABASE_URL (required) | Hosted database URL |
+| TURSO_AUTH_TOKEN, SETUP_TOKEN (required) | Bind each variable to a Secret Manager secret version. Give the service identity access to those secrets. |
+| COOKIE_SECURE (required) | on |
 | LLM_PROVIDER | none |
-| PUBLIC_URL | The service's public HTTPS origin. Once the URL is assigned, update the revision before copying invitation links. |
-| STUDENT_EMAIL_DOMAIN | usf.edu. Students must join with that email, so the Canvas export matches the roster. |
+| PUBLIC_URL (required) | The service's public HTTPS origin. Once the URL is assigned, update the revision before copying invitation links. |
+| STUDENT_EMAIL_DOMAIN (required) | usf.edu. Students must join with that email, so the Canvas export matches the roster. |
 | COURSE_TZ | Optional. The course time zone for weeks, due dates, reminders, daily AI limits and export file names. Defaults to America/New_York. |
-| AI_TIMEOUT_MS | Optional. How long the server waits for the AI first pass, in milliseconds. Defaults to 60000 (one minute). Only used with a shared AI provider. |
+| AI_CLASS_DAILY_TOKENS, AI_CLASS_TOTAL_TOKENS | Required for the course's own AI, and only then. Without both it stays off. |
+| AI_TIMEOUT_MS | Optional. How long the server waits for the course's own AI, in milliseconds. Defaults to 20000. The App Builder and first passes get three times as long. |
 
 Google documents deployment permissions, Dockerfile detection and secret binding. [Source deployments](https://cloud.google.com/run/docs/deploying-source-code) · [Cloud Run secrets](https://cloud.google.com/run/docs/configuring/services/secrets)
 
@@ -46,11 +92,11 @@ Google documents deployment permissions, Dockerfile detection and secret binding
 
 ## Verify the hosted pilot
 
-Run `node platform/backend/scripts/smoke.mjs https://YOUR-SERVICE` from the repository root. Check that health reports libSQL. This read-only check covers routing, health and basic access controls. Exercise the following with fictional accounts on the pilot service before inviting a section.
+Run `node platform/backend/scripts/smoke.mjs https://YOUR-SERVICE` from the repository root. Check that health reports libSQL. This read-only check covers routing, health and basic access controls. Exercise the following with fictional accounts on the pilot service before inviting a section. A new class hands in and grades work in Canvas, so there the submit, grade and route steps below happen in Canvas, not in the Studio.
 
 | Person | Walkthrough |
 |---|---|
-| Professor | Open `/setup` with the setup token, create the instructor account and enter the course name, term and start date. Save the section list under **Roster & invitations**. Choose each TA's sections (or All sections), create one invite per person and deliver it privately. Check each TA's row after they register. |
+| Professor | Open `/setup` with the setup token, create the instructor account and enter the course name, term and start date. Save the section list under **Roster & invitations**, **Exports and settings**. Choose each TA's sections (or All sections), create one invite per person and deliver it privately. Check each TA's row after they register. |
 | Student | Open the professor's join link, create a classroom account, select a section, read a lesson and finish a check. Submit work, sign out and sign back in from another browser to verify the submission persists. |
 | TA | Use the private invite to register. Check the assigned sections, grade a sample submission and route one to the professor. Verify the student's identity through the course's support channel before issuing a private reset link. |
 | Professor and student | Review the routed work, release a grade, then sign in as the student to check what they see. Preview the Canvas CSV import and check that the roster identifiers match. |
@@ -63,4 +109,4 @@ Have one section use the pilot through a full assignment and grading cycle. Reco
 
 The class JSON export omits credentials and has no restore operation. Use the database provider's backups for disaster recovery. Before enrollment, create a restore point containing a fictional account, submission and released grade. Restore into a separate database, connect a private staging service to it and verify sign-in, submission history and the grade. Document who can perform the restore, the measured recovery time, the oldest recoverable point and where any separately retained copies are stored.
 
-Export released grades for Canvas and confirm the import against the roster. Handle class exports, remaining accounts, backups and eventual deletion according to the institution's agreed retention schedule.
+Export released grades for Canvas and confirm the import against the roster. Handle class exports, remaining accounts, backups and eventual deletion according to the institution's agreed retention schedule. The Studio doesn't delete anything by itself at the end of the term.

@@ -67,15 +67,15 @@ test('the limiter keeps hashes, forgets expired keys, and has a ceiling', () => 
   l.reset('z499'); assert.equal(l.hit('z499'), true);
 });
 
-test('sign-in: an oversized email is refused, one network can hold a whole class, a full queue says so', async () => {
-  const x = await boot();
+test('sign-in: an oversized email is refused, one network can hold a whole class, a full queue says so', async (t) => {
+  const x = await boot(); t.after(() => x.close()); // also when it fails: an open server would keep the run waiting
   const s = await x.join('Real Person');
   assert.equal((await x.client()('POST', '/api/c/login', { email: 'y'.repeat(5000) + '@example.test', password: PW })).s, 400);
   assert.equal((await x.client()('POST', '/api/c/reset-request', { email: 'y'.repeat(5000) })).s, 400);
   const max = passwordQueue.max;
   try {
     passwordQueue.max = 0;
-    const busy = Array.from({ length: 4 }, () => hashPassword(PW));
+    const busy = Array.from({ length: passwordQueue.slots }, () => hashPassword(PW));
     const r = await x.client()('POST', '/api/c/login', { email: s.email, password: PW });
     assert.equal(r.s, 503);
     assert.equal(r.d.error, 'busy');
@@ -85,7 +85,6 @@ test('sign-in: an oversized email is refused, one network can hold a whole class
   } finally { passwordQueue.max = max; }
   assert.equal((await x.client()('POST', '/api/c/login', { email: s.email, password: PW })).s, 200, 'being told to wait costs no tries');
   assert.equal((await x.client()('POST', '/api/c/login')).s, 401, 'no body at all is a failed sign-in, not a crash');
-  await x.close();
 });
 
 test('two class settings saved at once are both kept; a refused change saves nothing', async () => {
@@ -192,6 +191,8 @@ test('AI first pass: work that may mean someone is in danger goes to a person, n
   let calls = 0; const x = await boot({ llm: { id: 'f', complete: async () => { calls += 1; return { json: GOOD }; } }, setup: { features: { aiSource: 'usf' } } });
   const s = await submitted(x); await s('POST', '/api/c/me/submissions', { key: 'w1-build', text: WORK + ' I don\u2019t want to be alive.' });
   const r = await x.fac('POST', `/api/c/subs/${s.sub}/ai`, {}); assert.equal(r.s, 409); assert.equal(r.d.error, 'read_first'); assert.match(r.d.message, /read it yourself now/); assert.equal(calls, 0);
+  // the text is read only while the per-minute limit allows it
+  const more = []; for (let i = 0; i < 40; i++) more.push((await x.fac('POST', `/api/c/subs/${s.sub}/ai`, {})).d.error); assert.equal(more[0], 'read_first'); assert.equal(more.at(-1), 'slow_down');
   assert.equal((await x.db.get('subs', s.sub)).status, 'submitted'); await x.close();
 });
 

@@ -142,11 +142,13 @@ export function createScope({ api, store, clock, auth, HttpError, env = {}, logg
    *   missing  the message when that record is not there or not theirs (both answer 404, so one can't be told
    *            from the other)
    *   deny     (req) => an error or null: a further rule, checked once req.scope is known, logged when it refuses
+   *   check    async (req) => an error or null: a further rule about the record itself, asked once the student is known
+   *            to be in scope (req.student is set). When it refuses, the log says refused and no opening is logged.
    *   own      true lets a person act on their own record
    *   kind     'class' for a route about the class itself, with no student data (default: 'list')
    * The handler gets req.user, req.cls, req.scope and req.needStudent(userId), which checks and logs one student.
    */
-  function staffRoute(method, path, { action, roles = ['faculty', 'ta'], student = null, missing = 'No such student in your class.', own = false, deny = null, kind = 'list' } = {}, handler) {
+  function staffRoute(method, path, { action, roles = ['faculty', 'ta'], student = null, missing = 'No such student in your class.', own = false, deny = null, check = null, kind = 'list' } = {}, handler) {
     if (!action || typeof handler !== 'function') throw new Error(`staffRoute ${path} needs an action and a handler`);
     const param = typeof student === 'string' ? student : !student && (/:(uid|userId)\b/.exec(path) || [])[1];
     const who = param ? (req) => req.params[param] : student;
@@ -157,25 +159,27 @@ export function createScope({ api, store, clock, auth, HttpError, env = {}, logg
       req.cls = await store.get('classes', req.user.classId);
       req.scope = await scopeFor(req.user, req.cls);
       if (req.scope.basis === 'training') await refuse('training', DENY.training());
-      const one = async (id, msg = missing) => {
+      const one = async (id, msg = missing, rule = null) => {
         const s = id ? await store.get('users', String(id)) : null;
         const here = !!s && s.classId === req.user.classId;
         const ok = here && (s.id === req.user.id ? own || req.user.role === 'faculty' : s.role === 'student' ? req.scope.has(s.id) : req.user.role === 'faculty');
         const extra = { kind: 'student', studentId: here ? s.id : null };
         if (!ok) await refuse(here ? 'scope' : 'missing', new HttpError(404, 'not_found', msg), extra);
+        if (rule) { req.student = s; const no = await rule(req); if (no) await refuse('rule', no, extra); }
         await mustLog(req.user, req.scope, { ...base, allowed: true, ...extra });
         return s;
       };
       const no = deny && deny(req);
       if (no) await refuse('rule', no);
-      req.needStudent = one;
+      req.needStudent = (id, msg) => one(id, msg);
       const about = who ? await who(req) : null;
       // Someone on the roster who has no account yet is known by login only: same rule, same log.
       if (about && typeof about === 'object' && !about.userId) {
         const extra = { kind: 'student', studentId: null, noAccount: true };
         if (!req.scope.all && !req.scope.logins.has(about.login)) await refuse('scope', new HttpError(404, 'not_found', missing), extra);
+        const stop = check && await check(req); if (stop) await refuse('rule', stop, extra);
         await mustLog(req.user, req.scope, { ...base, allowed: true, ...extra });
-      } else if (who) req.student = await one(about && typeof about === 'object' ? about.userId : about);
+      } else if (who) req.student = await one(about && typeof about === 'object' ? about.userId : about, missing, check);
       else await mustLog(req.user, req.scope, { ...base, allowed: true, kind, count: kind === 'list' ? await sizeOf(req.scope, req.user.classId) : null });
       return handler(req, res);
     };

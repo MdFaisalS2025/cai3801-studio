@@ -2,7 +2,8 @@
 // staff pages can be measured and tested with a realistic amount of data.
 //
 //   node scripts/seed-term.mjs --fresh --db data-scale/scale.db [--students 600] [--sections 6]
-//                              [--tas 3] [--week 14] [--screenshots 13,14] [--seed 7]
+//                              [--tas 3] [--week 14] [--screenshots 13,14] [--seed 7] [--groups]
+// --groups adds what a class on TA groups has: a roster, one group per TA, progress records and activity logs.
 //
 // Then start a server on that file (CLASS_STORE=sqlite CLASS_DB=data-scale/scale.db node classroom/server.js)
 // and sign in with the fictional accounts printed at the end.
@@ -127,6 +128,22 @@ export async function seedTerm(store, opts = {}) {
       await store.create('emails', u.email, { userId: u.id, at: u.createdAt });
     }
 
+    // TA groups: one per TA, students dealt out in turn. A few people on the roster have no account yet.
+    if (opts.groups) {
+      const gids = tas.map((t, i) => 'grp_seed' + (i + 1));
+      for (const [i, t] of tas.entries()) {
+        await store.put('users', t.id, { ...t, ferpaTrainedAt: iso(termStartMs - 5 * DAY).slice(0, 10) });
+        await put('tagroups', gids[i], { id: gids[i], classId: cls.id, name: `Group ${i + 1}`, ownerTaId: t.id, cover: null, rev: 1 });
+      }
+      for (let i = 0; i < N + 5; i++) {
+        const u = students[i]?.u, login = u ? u.email.split('@')[0] : 'noaccount' + i;
+        if (u) { u.sisLoginId = login; await store.put('users', u.id, u); }
+        await put('roster', `${cls.id}:${login}`, { classId: cls.id, sisLoginId: login, name: u?.name || `New Student ${i}`, section: u?.section || sections[0], status: 'active', userId: u?.id || null });
+        await put('tamembers', `${cls.id}:${login}`, { classId: cls.id, sisLoginId: login, groupId: gids[i % NTA], active: true, userId: u?.id || null, comfort: null });
+      }
+      await store.put('classes', cls.id, { ...cls, groupsState: { status: 'fixed' }, features: { groups: true, serverMarking: true } });
+    }
+
     let subsN = 0;
     const statusFor = (w) => {
       const r = rand();
@@ -219,6 +236,16 @@ export async function seedTerm(store, opts = {}) {
         }
       }
       await put('stats', u.id, stat);
+      if (opts.groups) {
+        const weeks = {}, items = {};
+        for (const [w, l] of Object.entries(stat.weeks)) {
+          const n = Math.min(4, l.length), at = iso(weekStart(+w) + 3 * DAY);
+          weeks[w] = { startedAt: at, judge: n > 0, design: n > 1, say: n > 2, stretch: n > 3, credited: n === 4, at: n === 4 ? at : null };
+          for (let k = 0; k < 9; k++) items[`w${w.padStart(2, '0')}-item${k}`] = { week: +w, move: 'judge', before: 0, tries: 1, at, done: true, first: chance(0.7) ? 1 : 0, wk: +w };
+          for (let k = 0; k < 3; k++) await put('evlog', id('evl'), { userId: u.id, classId: cls.id, ts: at, events: l.map((o) => ({ verb: 'completed', object: o, week: +w, ts: at })), bid: null });
+        }
+        await put('progress', u.id, { userId: u.id, classId: cls.id, seq: 1, items, weeks });
+      }
       await put('state', `${u.id}:studio`, { userId: u.id, classId: cls.id, app: 'studio', rev: nowWeek, updatedAt: stat.lastTs || u.createdAt,
         data: { view: 'home', week: nowWeek, done: Object.fromEntries(Object.values(stat.weeks).flat().map((k) => [k, true])), quiz: {}, reflect: Object.fromEntries(Object.keys(stat.weeks).map((w) => [`w${w}-reflect`, memo(3)])), events: [], plog } });
     }
@@ -262,7 +289,7 @@ async function main() {
   const num = (v, d) => { const n = Number(v); if (v === undefined) return d; if (!Number.isSafeInteger(n) || n < 1 || n > 5000) throw new Error('Counts must be whole numbers from 1 to 5000.'); return n; };
   const t0 = performance.now();
   const r = await seedTerm(store, {
-    week: Math.min(14, num(opt('week'), 14)), students: num(opt('students'), 600), sections: num(opt('sections'), 6), tas: num(opt('tas'), 3), seed: num(opt('seed'), 7),
+    week: Math.min(14, num(opt('week'), 14)), students: num(opt('students'), 600), sections: num(opt('sections'), 6), tas: num(opt('tas'), 3), seed: num(opt('seed'), 7), groups: flag('groups'),
     screenshots: String(opt('screenshots', '13,14')).split(',').map(Number).filter(Boolean),
   });
   await store.close();

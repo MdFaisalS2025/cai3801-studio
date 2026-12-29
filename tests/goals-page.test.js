@@ -17,7 +17,7 @@ test("the goal is read out in words, with the same steps the picture shows", asy
   const bars = p.$$("#gweek .gmb");
   assert.deepEqual(bars.map((b) => b.getAttribute("aria-label")), ["Your TA group: under 10% finished this week. The goal is 80%.", "The whole course: 60% finished this week. The goal is 80%."]);
   assert.deepEqual(bars.map((b) => b.querySelectorAll(".on").length), [0, 6]);
-  assert.match(p.$("#gweek").textContent, /Nobody sees who has or hasn't finished\. It never affects your credit\./);
+  assert.match(p.$("#gweek").textContent, /This figure doesn't show who has or hasn't finished\. It never affects your credit\./);
   assert.equal(p.$(".gcase"), null);
 });
 test("nothing is drawn when the server sends no figure, in another week, for staff, or in an older class", async () => {

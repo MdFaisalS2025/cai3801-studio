@@ -10,6 +10,8 @@
 //                                     disk once. false, with nothing written, when a create finds its id taken.
 //   putIf(coll, id, doc, rev) -> true | false   saves only if the stored rev is still `rev` (a missing doc or
 //                                     a doc without one counts as 0), and stores rev + 1, in one step
+//   pages(coll, classId, size)        optional (memory, sqlite, libsql): a class's docs, a page at a time, letting other
+//                                     requests in between. For exports; everything else uses find
 //   putMany(coll, docs)               saves many docs (each with its id) in as few trips as the backend allows
 //
 // CLASS_STORE=sqlite (default, a single file, good for one server or a small VM)
@@ -23,6 +25,8 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
+// opts.prefix: only records whose id starts with it. The databases read those by the id they are already sorted on.
+const inPrefix = (d, p) => !p || String(d.id).startsWith(p);
 function matches(doc, where) {
   for (const [k, v] of Object.entries(where)) if (doc[k] !== v) return false;
   return true;
@@ -50,7 +54,8 @@ export function createMemoryDocStore() {
     async putIf(coll, id, doc, rev) { if ((c(coll).get(id)?.rev || 0) !== rev) return false; c(coll).delete(id); c(coll).set(id, clone({ ...doc, id, rev: rev + 1 })); return true; },
     async putMany(coll, docs) { for (const d of docs) { c(coll).delete(d.id); c(coll).set(d.id, clone(d)); } },
     async del(coll, id) { c(coll).delete(id); },
-    async find(coll, where = {}, opts = {}) { let a = [...c(coll).values()].filter((d) => matches(d, where)); if (opts.newest) a = a.slice(-opts.newest); return a.map(clone); },
+    async find(coll, where = {}, opts = {}) { let a = [...c(coll).values()].filter((d) => inPrefix(d, opts.prefix) && matches(d, where)); if (opts.newest) a = a.slice(-opts.newest); return a.map(clone); },
+    async *pages(coll, classId, size = 500) { const all = [...c(coll).values()].filter((d) => d.classId === classId); for (let i = 0; i < all.length; i += size) { yield all.slice(i, i + size).map(clone); await breathe(); } },
     async batch(fn) { return fn(); },
     async close() {},
   };
@@ -77,8 +82,10 @@ const SQL = {
 };
 const putArgs = (coll, d) => [coll, d.id, d.classId ?? null, d.userId ?? null, JSON.stringify(d), nextSeq()];
 const putIfArgs = (coll, d, rev) => [d.classId ?? null, d.userId ?? null, JSON.stringify(d), nextSeq(), coll, d.id, rev];
-function selectFor(coll, where, opts) {
+export function selectFor(coll, where, opts) {
   let sql = 'SELECT data FROM docs WHERE coll = ?'; const args = [coll];
+  // With a prefix the id range is the only condition, or the planner would take the class index and read the whole class.
+  if (opts.prefix) { sql += ' AND id >= ? AND id < ?'; args.push(opts.prefix, opts.prefix.slice(0, -1) + String.fromCharCode(opts.prefix.charCodeAt(opts.prefix.length - 1) + 1)); return { sql, args }; }
   if (where.userId) { sql += ' AND user_id = ?'; args.push(where.userId); }
   else if (where.classId) { sql += ' AND class_id = ?'; args.push(where.classId); }
   const extra = extraOf(coll, where);
@@ -104,13 +111,26 @@ function selectFor(coll, where, opts) {
   }
   return { sql, args };
 }
+// Forced onto docs_class, whose entries are in rowid order: each page reads only its own rows, and a doc that is
+// updated in the meantime keeps its place.
+const PAGE = 'SELECT rowid AS n, data FROM docs INDEXED BY docs_class WHERE coll = ? AND class_id = ? AND rowid > ? ORDER BY rowid LIMIT ?';
+const breathe = () => new Promise((r) => setImmediate(r));
+async function* pagesOf(read, coll, classId, size) {
+  for (let after = 0; ;) {
+    const rows = await read([coll, classId, after, size]);
+    if (rows.length) yield rows.map((r) => JSON.parse(r.data));
+    if (rows.length < size) return;
+    after = Number(rows.at(-1).n); await breathe();
+  }
+}
 function finish(rows, where, opts) {
   let out = rows.map((r) => JSON.parse(r.data)).filter((d) => matches(d, where));
   if (opts.newest) out = out.slice(0, opts.newest).reverse();
   return out;
 }
 
-export async function createSqliteDocStore(file) {
+/** onRead(coll, rows) hears how many rows each read went through, for scripts/load-class.mjs. */
+export async function createSqliteDocStore(file, { onRead } = {}) {
   const { DatabaseSync } = await import('node:sqlite');
   if (file !== ':memory:') fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
   const db = new DatabaseSync(file);
@@ -120,14 +140,15 @@ export async function createSqliteDocStore(file) {
   const qGet = db.prepare(SQL.get), qPut = db.prepare(SQL.put), qNew = db.prepare(SQL.create), qDel = db.prepare(SQL.del), qIf = db.prepare(SQL.putIf);
   return {
     kind: 'sqlite',
-    async get(coll, id) { const r = qGet.get(coll, id); return r ? JSON.parse(r.data) : null; },
+    async get(coll, id) { const r = qGet.get(coll, id); onRead?.(coll, 1); return r ? JSON.parse(r.data) : null; },
     async put(coll, id, doc) { const d = { ...doc, id }; qPut.run(...putArgs(coll, d)); return d; },
     async create(coll, id, doc) { return qNew.run(...putArgs(coll, { ...doc, id })).changes === 1; },
     async putIf(coll, id, doc, rev) { const d = { ...doc, id, rev: rev + 1 }; return qIf.run(...putIfArgs(coll, d, rev)).changes === 1 || (rev === 0 && qNew.run(...putArgs(coll, d)).changes === 1); },
     // No await inside, so no other request can land in the middle of the transaction.
     async putMany(coll, docs) { const own = !db.isTransaction; if (own) db.exec('BEGIN'); try { for (const d of docs) qPut.run(...putArgs(coll, d)); if (own) db.exec('COMMIT'); } catch (e) { if (own) db.exec('ROLLBACK'); throw e; } },
     async del(coll, id) { qDel.run(coll, id); },
-    async find(coll, where = {}, opts = {}) { const { sql, args } = selectFor(coll, where, opts); return finish(db.prepare(sql).all(...args), where, opts); },
+    async find(coll, where = {}, opts = {}) { const { sql, args } = selectFor(coll, where, opts); const rows = db.prepare(sql).all(...args); onRead?.(coll, Math.max(1, rows.length)); return finish(rows, where, opts); },
+    pages: (coll, classId, size = 500) => pagesOf((args) => { const rows = db.prepare(PAGE).all(...args); onRead?.(coll, Math.max(1, rows.length)); return rows; }, coll, classId, size),
     // No await between BEGIN and COMMIT, so nothing else can join this one.
     async writeAll(list) {
       const own = !db.isTransaction; if (own) db.exec('BEGIN IMMEDIATE');
@@ -177,6 +198,7 @@ export async function createLibsqlDocStore(env) {
     async putMany(coll, docs) { for (let i = 0; i < docs.length; i += 100) await db.batch(docs.slice(i, i + 100).map((d) => ({ sql: SQL.put, args: putArgs(coll, d) })), 'write'); },
     async del(coll, id) { await db.execute({ sql: SQL.del, args: [coll, id] }); },
     async find(coll, where = {}, opts = {}) { const r = await db.execute(selectFor(coll, where, opts)); return finish(r.rows, where, opts); },
+    pages: (coll, classId, size = 500) => pagesOf(async (args) => (await db.execute({ sql: PAGE, args })).rows, coll, classId, size),
     async close() { db.close(); },
   };
 }
@@ -201,7 +223,7 @@ export async function createFirestoreDocStore(env) {
       let q = col(coll);
       for (const [k, v] of Object.entries(where)) q = q.where(k, '==', v);
       const snap = await q.get();
-      const all = snap.docs.map((d) => d.data());
+      const all = snap.docs.map((d) => d.data()).filter((d) => inPrefix(d, opts.prefix));
       return opts.newest ? all.sort((a, b) => (a._seq || 0) - (b._seq || 0)).slice(-opts.newest) : all;
     },
     async close() {},

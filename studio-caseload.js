@@ -194,7 +194,7 @@
     asked:n=>`Hi ${n}, I'm your TA for CAI 3801. You asked in the Studio for me to get in touch. What would help most right now? You can reply here or come to my office hours.`,
     any:n=>`Hi ${n}, I'm your TA for CAI 3801. I wanted to check in and see how the course is going for you. Is anything getting in your way, or is there something I can help with? You can reply here or come to my office hours.`};
   const textFor=r=>(TEMPLATES[r.code]||TEMPLATES.any)(String(r.name).trim().split(/\s+/)[0]||"there");
-  const SENT="In Account, students read that their TA may contact them and why. They never see this list or your notes.";
+  const SENT="In Account, students read that their TA may contact them and why. The Studio doesn't show them this list or your notes.";
 
   async function load(){const q=C.group?"?group="+encodeURIComponent(C.group):"";
     const [d,o]=await Promise.all([CLS.get("/class/contacts"+q),FAC?CLS.get("/class/contacts/overview"):null]);
@@ -207,7 +207,7 @@
   const said=(f,v)=>f==="repliedAt"?(v?"replied":"no reply"):f==="removed"?(v?`removed (${v.reason})`:"on the list"):f==="snoozeUntil"?(v?`snoozed until ${day(v)}`:"not snoozed"):v||"empty";
   const FIELD={repliedAt:"Reply",outcome:"Outcome",note:"Note",how:"How",removed:"Place on the list",snoozeUntil:"Snooze"};
   const edits=x=>!x.edits.length?"":`<details data-d="ed-${esc(x.id||x.login)}"><summary class="small">Changed by ${esc([...new Set(x.edits.map(e=>e.by))].join(", "))}</summary><ul class="tiny" style="padding-left:18px;overflow-wrap:anywhere">${x.edits.map(e=>`<li>${FIELD[e.field]||"Record"}, by ${esc(e.by)}, ${esc(day(e.at))}. Before: ${esc(said(e.field,e.from))}</li>`).join("")}${x.originalNote!=null?`<li>Original note by ${esc(x.by)}: ${esc(x.originalNote||"empty")}</li>`:""}</ul></details>`;
-  function past(c){return `<li>${esc(day(c.at))}: ${esc(c.how)}, by ${esc(c.by)}.${c.repliedAt?` Replied ${esc(day(c.repliedAt))}.`:""}${c.outcome?` ${esc(c.outcome)}.`:""}${c.note?` <span class="soft">${esc(c.note)}</span>`:""}${edits(c)}</li>`;}
+  function past(c){return `<li>${esc(day(c.at))}: ${esc(c.how)}, by ${esc(c.by)}.${c.repliedAt?` Replied ${esc(day(c.repliedAt))}.`:""}${c.outcome?` ${esc(c.outcome)}.`:""}${c.note?` <span class="soft">${esc(c.note)}</span>`:""}${c.withdrawn?` Withdrawn by ${esc(c.withdrawn.by)}, ${esc(day(c.withdrawn.at))}.`:""}${edits(c)}</li>`;}
   const logger=(r,D,k,label)=>`<label class="small"><span class="sr-only">How you contacted ${esc(r.name)}</span><select data-how="${k}">${opts(D.how)}</select></label><button class="btn sm${label?" alt":""}" data-log="${k}" data-k="lg-${k}" aria-label="${label||"I contacted"} ${esc(r.name)}">${label?"Record it":"I contacted them"}</button>`;
   function vRow(r,D){const now=r.contacts.filter(c=>c.week===D.week),c=now.find(x=>x.mine)||now[0],old=r.contacts.filter(x=>x!==c),off=r.removed||r.snoozeUntil,k=esc(r.login);
     return `<li class="ctrow" style="border-top:1px solid var(--line);padding:16px 0;display:flex;flex-direction:column;gap:8px;min-width:0"><div class="hd" style="flex-wrap:wrap;gap:6px"><h4 style="margin:0;font-size:17px">${esc(r.name)}</h4>${c?`<span class="pill g">${c.repliedAt?"Replied":"Contacted"}</span>`:""}</div>
@@ -222,7 +222,7 @@
       `<div class="row"><button class="btn sm alt" data-copy="${k}" data-k="cp-${k}" aria-label="Copy a message for ${esc(r.name)}">Copy a message</button>${logger(r,D,k,"")}</div>
         <details data-d="msg-${k}"><summary class="small">See the message</summary><textarea readonly rows="5" data-msg="${k}" class="small" aria-label="Message for ${esc(r.name)}" style="width:100%;margin-top:8px">${esc(textFor(r))}</textarea></details>
         <details data-d="off-${k}"><summary class="small">Not this week</summary><div class="row" style="margin-top:8px"><label class="small">Snooze for <select data-weeks="${k}"><option value="1">1 week</option><option value="2">2 weeks</option><option value="3">3 weeks</option><option value="4">4 weeks</option></select></label><button class="btn sm alt" data-row="snooze" data-l="${k}">Snooze</button></div><div class="row" style="margin-top:8px"><label class="small">Remove because <select data-reason="${k}" style="max-width:100%">${opts(D.removeReasons)}</select></label><button class="btn sm alt" data-row="remove" data-l="${k}">Remove</button></div></details>`}
-      ${edits(r)}${old.length?`<details data-d="old-${k}"><summary class="small">Earlier contacts (${old.length}${r.contacts.length===5?" most recent":""})</summary><ul class="small" style="padding-left:18px">${old.map(past).join("")}</ul></details>`:""}</li>`;}
+      ${edits(r)}${r.withdrawn.length?`<details data-d="wd-${k}"><summary class="small">Withdrawn (${r.withdrawn.length})</summary><p class="tiny soft" style="margin:6px 0">Kept as a record and not counted. Only the author and the instructor see it.</p><ul class="small" style="padding-left:18px;overflow-wrap:anywhere">${r.withdrawn.map(past).join("")}</ul></details>`:""}${old.length?`<details data-d="old-${k}"><summary class="small">Earlier contacts (${old.length}${r.contacts.length===5?" most recent":""})</summary><ul class="small" style="padding-left:18px">${old.map(past).join("")}</ul></details>`:""}</li>`;}
 
   function vList(D){const on=D.list.filter(r=>!r.removed&&!r.snoozeUntil),off=D.list.filter(r=>r.removed||r.snoozeUntil),g=D.groups.find(x=>x.id===D.group);
     if(!D.group)return '<section class="card"><p>You have no group yet. Your instructor assigns one.</p></section>';
@@ -277,5 +277,5 @@
 /* Student: one plain sentence in Account. */
 (function(){
   if(!window.CLS||CLS.role!=="student")return;
-  addSlot({view:"aikey",role:"student",html:()=>CLS.features.groups?'<section class="card"><h3>Your TA may contact you</h3><p class="small">Each week your TA gets a short list of students who may want a hand, based on things like unfinished weekly steps, missing work or a request for help, and being on it never affects your grade.</p></section>':""});
+  addSlot({view:"aikey",role:"student",html:()=>CLS.features.groups?'<section class="card"><h3>Your TA may contact you</h3><p class="small">Each week your TA gets a short list of students who may want a hand, based on things like unfinished weekly steps, missing work or a request for help, and being on it never affects your grade. Your TA may keep a short note about each contact. These are staff records, so they are not in your download, but you can ask the university to see them.</p></section>':""});
 })();

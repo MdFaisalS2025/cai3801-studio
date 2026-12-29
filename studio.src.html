@@ -1,4 +1,4 @@
-<title>CAI 3801 Studio</title>
+<html lang="en"><title>CAI 3801 Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23006747'/%3E%3Cpath d='M9 22l7-12 7 12z' fill='%23CFC493'/%3E%3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -997,7 +997,7 @@ function askDialog(o){return new Promise(res=>{const opener=document.activeEleme
   d.querySelector("form").addEventListener("submit",e=>{e.preventDefault();ok();});
   d.addEventListener("cancel",e=>{e.preventDefault();fin(null);});d.addEventListener("close",()=>fin(null));d.showModal();(plain?d.querySelector("[data-askno]"):$("#askT")).focus();});}
 const confirmDialog=o=>askDialog(Object.assign({ask:false},o));
-function toast(t){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}el.innerHTML=dotSVG(/not|n.t |try again|offline|error|couldn/i.test(t)?"meh":"happy")+"<span>"+esc(t)+"</span>";if(/\+\d+ XP|All tests pass|Correct|well done|explained/i.test(t))burst();clearTimeout(toast.t);toast.t=setTimeout(()=>el.remove(),Math.max(2400,t.length*55));}
+function toast(t){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");($("#content")||document.body).appendChild(el);}el.innerHTML=dotSVG(/not|n.t |try again|offline|error|couldn/i.test(t)?"meh":"happy")+"<span>"+esc(t)+"</span>";if(/\+\d+ XP|All tests pass|Correct|well done|explained/i.test(t))burst();clearTimeout(toast.t);toast.t=setTimeout(()=>el.remove(),Math.max(2400,t.length*55));}
 const ICON={
  discuss:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 5h12v8H8l-5 4z"/><path d="M15 9h6v8l-4-3h-6v-1"/></svg>',
  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',

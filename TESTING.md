@@ -121,6 +121,17 @@ To repeat, start a fresh local classroom with a disposable SQLite file and a set
 
 For answers marked on the server, run `node scripts/loadtest-answers.mjs` from `platform/backend`. It starts its own server with a throwaway database and takes under a minute. December 28, 2026: 650 students at the pace of finishing a week in 3 minutes, half of the answers got a reply within 6 ms and 95% within 22 ms, with no errors.
 
+For a whole class session at full size, from `platform/backend`:
+
+```
+node scripts/seed-term.mjs --fresh --groups --students 650 --tas 5 --db <new file>
+node scripts/load-class.mjs --db <that file>
+```
+
+It copies the file, starts its own server and takes about a minute: 650 page loads and 260 sign-ins in 25 seconds, then answers, saves and submissions while five TAs and faculty work. It prints times, errors, memory, and database calls and rows per request. It refuses any host but this computer. `test/scale.test.js` checks the same things by counting reads, so it doesn't depend on speed.
+
+December 28, 2026, on a shared, busy 16-thread computer, two runs each. Before: answers took 2.5 s at the median and 12.3 s at the 95th percentile, and up to 9% of requests failed. After: 12 to 14 ms and 76 to 93 ms, no errors, and at most 400 MB of memory. Most of the gain came from no longer reading the whole class again after every answer, and no longer compressing the whole page for every visit. Sign-in is still limited by password hashing, about 0.3 s of processor time each. This does not replace the test on the real host.
+
 ## Local redeploy and restore rehearsal
 
 `cd platform/backend && node scripts/restore-rehearsal.mjs` runs the Week 12 rehearsal on a new

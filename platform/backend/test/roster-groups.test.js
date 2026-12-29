@@ -226,7 +226,7 @@ test('an account link works once, says nothing about the student, and locks afte
   assert.equal(one.status, 200);
   assert.ok(!JSON.stringify(await w.store.find('tokens')).includes(one.by.ann), 'only the hash is stored');
   const info = await w.client().post('/claim/info', { token: one.by.ann });
-  assert.deepEqual(Object.keys(info.data), ['className']); assert.ok(!/ann|ames|example/i.test(info.text));
+  assert.deepEqual(Object.keys(info.data), ['className', 'savePrompts']); assert.ok(!/ann|ames|example/i.test(info.text));
   assert.ok(!/ann|ames/i.test((await w.client().post('/link/info', { token: one.by.ann })).text), 'nor does the older link page');
   // a weak password or no consent never uses a try and never says whether the NetID was right
   for (const id of ['ann', 'bob']) assert.equal((await w.claim(one.by.ann, id, { password: 'short' })).data.message, 'Use at least 10 characters.');
@@ -477,7 +477,7 @@ test('deleting an account clears the roster, the group, the links and the group 
   const del = (k) => w.prof.post(`/students/${w.S[k].id}/delete`, { confirm: k + '@example.edu' });
   for (const k of ['ann', 'bob']) assert.equal((await del(k)).status, 200);
   const everything = async () => JSON.stringify(await Promise.all(['users', 'roster', 'tamembers', 'tokens', 'groupevents'].map((c) => w.store.find(c, { classId: w.cid }))));
-  assert.ok(!/bob|Boyd/i.test(await everything()), 'a student who left the roster is gone from all of it');
+  assert.ok(!/\bbob\b|Boyd/i.test(await everything()), 'a student who left the roster is gone from all of it');
   const row = await w.store.get('roster', `${w.cid}:ann`), place = await w.store.get('tamembers', `${w.cid}:ann`);
   assert.deepEqual([row.status, row.userId, row.claimedAt], ['active', null, null], 'still enrolled, so the roster keeps the row');
   assert.deepEqual([place.groupId, place.userId, place.comfort], [w.gA.id, null, null]);

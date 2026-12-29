@@ -18,12 +18,21 @@ const HELP = {
 };
 const HELP_TEXT = [HELP.lead, ...HELP.lines.map((l) => l.text), "Nobody was told about this message, and no AI got it."].join(" ");
 
+/* Every step below takes time in proportion to the length of the text, whatever the text is (tests/safety.test.js). This
+   runs on a server that everyone shares, so no pattern here may try many ways to match the same characters. */
+const TRICK = { 0: "o", 1: "i", "!": "i", 3: "e", 4: "a", "@": "a", 5: "s", $: "s" };
+/** k1ll, su1c1de: digits and signs between the first and the last letter of a run become letters. "20" and "$5" stay. */
+function untrick(run) {
+  let a = 0, b = run.length - 1;
+  while (a < b && !(run[a] >= "a" && run[a] <= "z")) a += 1;
+  while (b > a && !(run[b] >= "a" && run[b] <= "z")) b -= 1;
+  return a < b ? run.slice(0, a) + run.slice(a, b).replace(/[01345@$!]/g, (c) => TRICK[c]) + run.slice(b) : run;
+}
 /** Lowercase words with single spaces: no accents, apostrophes, punctuation, invisible characters or letter tricks. */
 function plainWords(value) {
-  let s = String(value == null ? "" : value).normalize("NFKD").toLowerCase()
-    .replace(/[\u0300-\u036f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "").replace(/['\u2018\u2019\u02bc\u00b4`]/g, "");
-  // k1ll, su1c1de: digits and signs between letters
-  s = s.replace(/[a-z][a-z0-9@$!]*[0-9@$!][a-z0-9@$!]*[a-z]/g, (w) => w.replace(/[1!]/g, "i").replace(/0/g, "o").replace(/3/g, "e").replace(/[@4]/g, "a").replace(/[$5]/g, "s"));
+  let s = String(value == null ? "" : value).replace(/\p{M}+/gu, "")// first: normalize() is very slow on a long run of accents
+    .normalize("NFKD").toLowerCase().replace(/[\p{M}\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu, "").replace(/['\u2018\u2019\u02bc\u00b4`]/g, "");
+  s = s.replace(/[a-z0-9@$!]+/g, untrick);
   s = s.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   // "k i l l m y s e l f": four or more single letters in a row become one word
   return s.replace(/(?<![\p{L}\p{N}])[a-z](?: [a-z]){3,}(?![\p{L}\p{N}])/gu, (w) => w.replace(/ /g, ""));

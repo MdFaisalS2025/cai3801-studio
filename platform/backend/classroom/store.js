@@ -107,7 +107,8 @@ function finish(rows, where, opts) {
   return out;
 }
 
-export async function createSqliteDocStore(file) {
+/** onRead(coll, rows) hears how many rows each read went through, for scripts/load-class.mjs. */
+export async function createSqliteDocStore(file, { onRead } = {}) {
   const { DatabaseSync } = await import('node:sqlite');
   if (file !== ':memory:') fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
   const db = new DatabaseSync(file);
@@ -117,14 +118,14 @@ export async function createSqliteDocStore(file) {
   const qGet = db.prepare(SQL.get), qPut = db.prepare(SQL.put), qNew = db.prepare(SQL.create), qDel = db.prepare(SQL.del), qIf = db.prepare(SQL.putIf);
   return {
     kind: 'sqlite',
-    async get(coll, id) { const r = qGet.get(coll, id); return r ? JSON.parse(r.data) : null; },
+    async get(coll, id) { const r = qGet.get(coll, id); onRead?.(coll, 1); return r ? JSON.parse(r.data) : null; },
     async put(coll, id, doc) { const d = { ...doc, id }; qPut.run(...putArgs(coll, d)); return d; },
     async create(coll, id, doc) { return qNew.run(...putArgs(coll, { ...doc, id })).changes === 1; },
     async putIf(coll, id, doc, rev) { const d = { ...doc, id, rev: rev + 1 }; return qIf.run(...putIfArgs(coll, d, rev)).changes === 1 || (rev === 0 && qNew.run(...putArgs(coll, d)).changes === 1); },
     // No await inside, so no other request can land in the middle of the transaction.
     async putMany(coll, docs) { const own = !db.isTransaction; if (own) db.exec('BEGIN'); try { for (const d of docs) qPut.run(...putArgs(coll, d)); if (own) db.exec('COMMIT'); } catch (e) { if (own) db.exec('ROLLBACK'); throw e; } },
     async del(coll, id) { qDel.run(coll, id); },
-    async find(coll, where = {}, opts = {}) { const { sql, args } = selectFor(coll, where, opts); return finish(db.prepare(sql).all(...args), where, opts); },
+    async find(coll, where = {}, opts = {}) { const { sql, args } = selectFor(coll, where, opts); const rows = db.prepare(sql).all(...args); onRead?.(coll, Math.max(1, rows.length)); return finish(rows, where, opts); },
     // Many writes in one transaction, for scripts that load a lot of records (scripts/seed-term.mjs).
     // Only for a script with the database to itself: other requests in the meantime would join the transaction.
     async batch(fn) { db.exec('BEGIN'); try { const out = await fn(); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } },

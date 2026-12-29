@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boot, WORK, PW } from './helpers.mjs';
-import { agreement, callTotal, classLines, fromSnapshots, fromSubs, safeAgreement, split, step, studentLines, tens, termReport, withoutName } from '../classroom/evidence-math.js';
+import { agreement, moveShares, callTotal, classLines, fromSnapshots, fromSubs, safeAgreement, split, step, studentLines, tens, termReport, withoutName } from '../classroom/evidence-math.js';
 
 const COMPS = [{ id: 'a', name: 'Skill A' }, { id: 'b', name: 'Skill B' }];
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -75,6 +75,15 @@ test('the class total of calls is rounded and hidden for a small class', () => {
   assert.equal(callTotal(range(9).map(() => p(5)), 10), null);
   assert.equal(callTotal([...range(9).map(() => p(5)), p(0)], 10), null, 'someone with no calls does not count');
   assert.equal(callTotal(range(12).map(() => p(7)), 10), 80); assert.equal(callTotal(range(300).map(() => p(13)), 10), 3900);
+});
+test('four moves on time, weeks 4 and 5 against 6 to 8: whole class, rounded, and nothing under the limit', () => {
+  const wk = (ok, late = false) => ({ judge: true, design: true, say: true, stretch: ok, late }), weeks = (early, late) => ({ 4: wk(early), 5: wk(early), 6: wk(late), 7: wk(late), 8: wk(late) });
+  // Of 40 people, 10 finish the early weeks and 26 the later ones. Someone with no record counts as not finished.
+  const list = [...range(39).map((i) => ({ weeks: weeks(i < 10, i < 26) })), null];
+  assert.deepEqual(moveShares(list, 10), { people: 40, before: { v: 0.25, text: 'about 25%' }, after: { v: 0.65, text: 'about 65%' } });
+  assert.equal(moveShares(list.slice(0, 9), 10), null); assert.equal(moveShares(list, 41), null);
+  const late = range(20).map(() => ({ weeks: { ...weeks(true, true), 8: wk(true, true) } })); assert.equal(moveShares(late, 10).after.text, 'about 65%', 'late work is not on time');
+  assert.equal(moveShares(range(20).map((i) => ({ weeks: { ...weeks(false, false), 4: wk(i < 10) } })), 10).before.text, 'about 25%', 'one of the two weeks is half');
 });
 test('names and logins come out of the text', () => {
   const who = { name: "Zoë O'Neil", email: 'zoneil@example.edu', logins: ['zon3'] };
@@ -259,6 +268,25 @@ test('the report, one change made, and the week 1 and 14 totals keep no names, i
   const kept = JSON.stringify(await x.db.find('changes')); assert.ok(!/person-|"s\d|student,item/.test(kept), 'only totals are stored');
   await x.ok(x.fac, 'POST', '/class/features', { minCell: 40 }); assert.equal((await x.ok(x.fac, 'GET', '/class/evidence/report')).tests, null, 'made with a smaller limit, so not shown');
   assert.equal((await x.ok(x.fac, 'GET', '/class/evidence/report')).lines[2].change, 'Added a second source check in week 6.');
+});
+
+test('the four-move comparison: after week 8, faculty only, worked out once, and not from people who joined later', async (t) => {
+  const x = await room(t), tia = await x.ta('Tia One', ['001']), moves = async () => (await x.ok(x.fac, 'GET', '/class/evidence/report')).moves;
+  const wk = (ok) => ({ judge: true, design: true, say: true, stretch: ok, late: false }), add = async (i, early, late, createdAt = '2027-01-10T00:00:00Z') => { const id = 'usr_mv' + i; await x.db.put('users', id, { id, classId: x.cid, role: 'student', name: 'Fake ' + i, email: `m${i}@example.test`, section: '001', createdAt }); await x.db.put('progress', id, { userId: id, classId: x.cid, items: {}, weeks: { 4: wk(early), 5: wk(early), 6: wk(late), 7: wk(late), 8: wk(late) } }); };
+  for (const i of range(9)) await add(i, false, true);
+  assert.deepEqual(await moves(), { shown: false, why: 'wait' });
+  x.at('2027-03-07T15:00:00Z'); assert.equal((await moves()).why, 'wait', 'week 8 is due that night');
+  x.at('2027-03-08T15:00:00Z'); assert.deepEqual(await moves(), { shown: false, why: 'few' }); assert.equal((await x.db.find('changes')).length, 0, 'too few is not stored');
+  await add(9, true, true); for (const i of range(10)) await add('late' + i, true, false, '2027-02-20T00:00:00Z');
+  const r = await moves(); assert.deepEqual([r.shown, r.people, r.before.text, r.after.text, r.marksFrom], [true, 10, 'about 10%', '90% or more', 6]);
+  for (const i of range(10)) await add(i, true, false);
+  assert.deepEqual(await moves(), r, 'worked out once'); assert.ok(!/usr_|Fake/.test(JSON.stringify(await x.db.find('changes'))));
+  assert.equal((await tia('GET', '/api/c/class/evidence/report')).s, 403);
+  // The weekly summary lists what staff changed week by week. Stored totals are not among them.
+  assert.deepEqual((await x.ok(x.fac, 'GET', '/class/weekly/8')).changes, []);
+  await x.ok(x.fac, 'POST', '/class/features', { minCell: 40 }); assert.equal((await moves()).why, 'few', 'made with a smaller limit, so not shown');
+  await x.ok(x.fac, 'POST', '/class/features', { firstWeek: 6 }); assert.equal((await moves()).why, 'start');
+  await x.ok(x.fac, 'POST', '/class/features', { serverMarking: false }); assert.equal(await moves(), null);
 });
 
 test('the week 14 total: shown from week 14, once a day, and only in a class with server marking', async (t) => {

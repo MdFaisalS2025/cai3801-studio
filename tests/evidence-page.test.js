@@ -120,3 +120,11 @@ test("the rule that sends work to faculty is written where they sign off, and in
   p.run('ST.qf={sec:"all",ta:"all",sort:"conf",q:"",todo:false,status:"faculty"};go("queue")'); await p.settle(); assert.match(p.text(), /when 2 or more rows differ/);
   assert.match(read("studio-settings.js"), /differs from it on 2 or more of the four lines/);
 });
+test("the term report compares four finished moves, and says it is not a cause", async () => {
+  const p = await demo("faculty"); p.run('go("termevidence")'); await p.settle(); p.click('[data-evtab="report"]'); await p.settle();
+  assert.match(p.text(), /weeks 4 and 5, students finished all four moves on time about 55% of the time\. In weeks 6 to 8, it was about 65%/); assert.match(p.text(), /a pattern, not a cause/);
+  const file = (moves) => p.run(`EVD.reportFile(${JSON.stringify({ className: "CAI 3801", term: "", min: 10, source: "studio", lines: [], tests: null, moves })},"May 1, 2027")`), st = (text, v) => ({ v, text });
+  assert.match(file({ shown: true, people: 240, before: st("about 55%", 0.55), after: st("about 65%", 0.65), marksFrom: 6 }), /it was about 65%[\s\S]*a pattern, not a cause/);
+  assert.doesNotMatch(file({ shown: false, why: "wait" }), /four moves/);
+  assert.match(p.run('EVD.moveWords({shown:false,why:"wait"})'), /once week 8 is over/); assert.doesNotMatch(p.run('EVD.moveWords({shown:false,why:"few"})'), /\d/);
+});

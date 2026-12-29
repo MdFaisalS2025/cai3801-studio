@@ -8,8 +8,9 @@
 import { randomInt } from 'node:crypto';
 import { competencies } from './canvas-files.js';
 import { rubricFor, rubricStamp } from './rubrics.js';
+import { GRACE_MS } from './credit.js';
 import { analyze, readResults } from './test-results.js';
-import { termReport, fromSnapshots, fromSubs, studentLines, classLines, callTotal, ownCalls, pairsBy, safeAgreement, withoutName } from './evidence-math.js';
+import { termReport, fromSnapshots, fromSubs, studentLines, classLines, moveShares, callTotal, ownCalls, pairsBy, safeAgreement, withoutName } from './evidence-math.js';
 
 const MAX_DRAW = 20, CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -52,7 +53,24 @@ export function register(api, ctx) {
   });
 
   /* ---------- term report ---------- */
-  const noteId = (cid) => cid + ':report', testsId = (cid) => cid + ':tests';
+  const noteId = (cid) => cid + ':report', testsId = (cid) => cid + ':tests', movesId = (cid) => cid + ':moves';
+  /** Four moves on time, weeks 4 and 5 against 6 to 8. Worked out once, after week 8 is due, so nobody can watch it move. */
+  async function moveLine(cls, users) {
+    const cid = cls.id, S = settingsOf(cls), no = (why) => ({ shown: false, why });
+    if (!S.serverMarking) return null;
+    if (S.firstWeek > 4) return no('start');
+    const due = [4, 5, 6, 7, 8].map((w) => ctx.dueAt(cls, w));
+    if (due.some((d) => d === null) || clock() <= Math.max(...due) + GRACE_MS) return no('wait');
+    let d = await store.get('changes', movesId(cid));
+    if (!d) {
+      const here = users.filter((u) => !(Date.parse(u.createdAt) > due[0])), of = new Map((await store.find('progress', { classId: cid })).map((p) => [p.userId || p.id, p]));
+      const got = moveShares(here.map((u) => of.get(u.id) || null), S.minCell);
+      if (!got) return no('few');
+      d = { classId: cid, kind: 'moves', min: S.minCell, ...got, at: now() };
+      if (!await store.create('changes', movesId(cid), d)) d = await store.get('changes', movesId(cid)); // two people opened it at once
+    }
+    return d.min >= S.minCell ? { shown: true, people: d.people, before: d.before, after: d.after, at: d.at, marksFrom: S.caughtItWeek } : no('few');
+  }
   staffRoute('get', '/class/evidence/report', { action: 'term report', ...faculty }, async (req, res) => {
     const cid = req.cls.id, copies = await snaps(cid), min = minOf(req.cls);
     const [subs, users, pieces, notes, tests] = await Promise.all([copies.length ? [] : store.find('subs', { classId: cid }), people(cid), piecesOf(cid), store.get('changes', noteId(cid)), store.get('changes', testsId(cid))]);
@@ -61,6 +79,7 @@ export function register(api, ctx) {
     res.json({
       at: now(), className: req.cls.name, term: req.cls.term || '', min, source: copies.length ? 'canvas' : 'studio', weeks: [...new Set(results.map((r) => r.week))].sort((a, b) => a - b),
       lines: termReport({ comps: COMPS, results, sectionOf: (who) => section.get(who) || null, pieces, notes: notes?.notes || {}, min }),
+      moves: await moveLine(req.cls, users),
       // A stored result made with a smaller limit than today's is not shown.
       tests: tests && tests.min >= min ? { at: tests.at, ...tests.result } : null,
     });

@@ -128,6 +128,16 @@ export function classLines(comps, list, labs, min) {
   });
 }
 
+/** Finishing all four moves on time: weeks 4 and 5 against weeks 6 to 8, for the same people. list: one progress record per
+ *  person, or null for someone who has none. Null under min people. */
+export const MOVE_WEEKS = [[4, 5], [6, 7, 8]];
+export function moveShares(list, min) {
+  if (list.length < min) return null;
+  const done = (p, w) => { const x = p?.weeks?.[w]; return !!(x && x.judge && x.design && x.say && x.stretch && !x.late); };
+  const [before, after] = MOVE_WEEKS.map((ws) => step(mean(list.flatMap((p) => ws.map((w) => +done(p, w))))));
+  return { people: tens(list.length, min), before, after };
+}
+
 /** The class total on the week 14 screen: decisions about an AI's answer. Rounded, and null under min people. */
 export function callTotal(list, min) {
   const each = list.map((p) => Object.values(p?.items || {}).filter((x) => x.ai).length).filter(Boolean);

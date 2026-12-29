@@ -194,7 +194,7 @@
     asked:n=>`Hi ${n}, I'm your TA for CAI 3801. You asked in the Studio for me to get in touch. What would help most right now? You can reply here or come to my office hours.`,
     any:n=>`Hi ${n}, I'm your TA for CAI 3801. I wanted to check in and see how the course is going for you. Is anything getting in your way, or is there something I can help with? You can reply here or come to my office hours.`};
   const textFor=r=>(TEMPLATES[r.code]||TEMPLATES.any)(String(r.name).trim().split(/\s+/)[0]||"there");
-  const SENT="In Account, students read that their TA may contact them and why. They never see this list or your notes.";
+  const SENT="In Account, students read that their TA may contact them and why. The Studio doesn't show them this list or your notes.";
 
   async function load(){const q=C.group?"?group="+encodeURIComponent(C.group):"";
     const [d,o]=await Promise.all([CLS.get("/class/contacts"+q),FAC?CLS.get("/class/contacts/overview"):null]);
@@ -277,5 +277,5 @@
 /* Student: one plain sentence in Account. */
 (function(){
   if(!window.CLS||CLS.role!=="student")return;
-  addSlot({view:"aikey",role:"student",html:()=>CLS.features.groups?'<section class="card"><h3>Your TA may contact you</h3><p class="small">Each week your TA gets a short list of students who may want a hand, based on things like unfinished weekly steps, missing work or a request for help, and being on it never affects your grade.</p></section>':""});
+  addSlot({view:"aikey",role:"student",html:()=>CLS.features.groups?'<section class="card"><h3>Your TA may contact you</h3><p class="small">Each week your TA gets a short list of students who may want a hand, based on things like unfinished weekly steps, missing work or a request for help, and being on it never affects your grade. Your TA may keep a short note about each contact. These are staff records, so they are not in your download, but you can ask the university to see them.</p></section>':""});
 })();

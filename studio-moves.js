@@ -182,11 +182,13 @@ function markStep(w){const d=WK[w],id=`w${w}-practice`;if(!d||!d.moves||!d.moves
 if(window.CLS&&CLS.boot.practice)for(const [w,p] of Object.entries(CLS.boot.practice))if(p&&p.done){ST.done[`w${w}-practice`]=true;ST.quiz["w"+w]={ok:p.score>=.6,score:p.score,tries:1,set:true};}
 
 /* ---- sending: one answer at a time per item, the same sendId until it lands ---- */
+/* the words in an answer, so a refused one can still be copied */
+const typed=r=>r.fields?MV.FIELDS.map(([k,l])=>`${l}: ${r.fields[k]||""}`).join("\n"):r.text||r.own||r.why||"";
 async function send(w,id,stage,response,after){const s=DRAFT.get(id);if(BUSY[id])return false;
   if(!s.send)s.send={stage,response,sendId:newId()};delete s.err;delete s.fail;DRAFT.put(id);BUSY[id]=true;draw();
   let ok=false;
   try{const r=await API.answer(Object.assign({itemId:id},s.send));put(w,r);DRAFT.drop(id);ok=true;}
-  catch(e){if(e.retry){s.fail=e.message;}else{delete s.send;if(e.view){put(w,{view:e.view});DRAFT.drop(id);DRAFT.get(id).err=e.message;}else s.err=e.message;}DRAFT.put(id);}
+  catch(e){if(e.retry){s.fail=e.message;}else{const mine=typed(s.send.response);delete s.send;if(e.view){put(w,{view:e.view});DRAFT.drop(id);Object.assign(DRAFT.get(id),{err:e.message},mine?{kept:mine}:{});}else s.err=e.message;}DRAFT.put(id);}
   delete BUSY[id];redraw(w);
   if(ST.view==="moves"&&cur().w===w)focusOn(ok?(after||"#mvfb"):"#mverr");
   return ok;}
@@ -208,9 +210,10 @@ const openMoves=d=>d.required.filter(k=>!d.moves[k].done);
 function countsLine(d){const left=openMoves(d),n=d.required.length;
   if(d.ended)return "The class has ended, so this is read only.";
   if(!n)return "These moves are practice this week. They don't count for credit.";
+  const undated=!API.local&&!d.dueAt,noDate="Your instructor hasn't set the class dates yet, so there is no due date and no credit so far. Your work is saved.";
   const j=d.moves.judge,name=k=>NAME[k]+(k==="judge"&&j.have?` (${j.need-j.have} left)`:"");
-  if(!left.length)return `<b>All ${n===4?"four":n} moves done.</b> ${d.credited?`Week ${d.week} counts.`:"They were finished after the due date, so ask your instructor about credit."}`;
-  return `<b>${n-left.length} of ${n} done.</b> Still to do: ${list(left.map(name))}. ${d.late?`This week was due ${dueText(d)}. You can still do the work, but credit for it is up to your instructor.`:`Due ${dueText(d)}${timeLeft(d)}.`}`;}
+  if(!left.length)return `<b>All ${n===4?"four":n} moves done.</b> ${d.credited?`Week ${d.week} counts.`:undated?noDate:"They were finished after the due date, so ask your instructor about credit."}`;
+  return `<b>${n-left.length} of ${n} done.</b> Still to do: ${list(left.map(name))}. ${undated?noDate:d.late?`This week was due ${dueText(d)}. You can still do the work, but credit for it is up to your instructor.`:`Due ${dueText(d)}${timeLeft(d)}.`}`;}
 const fair='You get credit for doing the work, not for being right.';
 
 /* ---- the card on the week page ---- */
@@ -232,7 +235,7 @@ function pageHTML(){const {w,m}=cur(),d=ensure(w);
   if(!d||!d.open)return `${crumb}<h2 id="mvh" tabindex="-1">${NAME[m]}</h2>${boardHTML(w).replace(/<h3[^>]*>[^<]*<\/h3>/,"")}`;
   const n=MV.ALL.indexOf(m)+1;
   return `${crumb}${trackHTML(w,d,m)}
-   <div class="mvhead"><h2 id="mvh" tabindex="-1">${NAME[m]}</h2><p class="mvmeta">Move ${n} of 4${d.late||d.ended?"":` · due ${dueText(d)}${timeLeft(d)}`}</p></div>
+   <div class="mvhead"><h2 id="mvh" tabindex="-1">${NAME[m]}</h2><p class="mvmeta">Move ${n} of 4${d.late||d.ended||!dueText(d)?"":` · due ${dueText(d)}${timeLeft(d)}`}</p></div>
    ${d.late||d.ended?`<p class="note">${countsLine(d)}</p>`:""}
    ${m==="judge"?judgeHTML(w,d):m==="design"?designHTML(w,d):m==="say"?sayHTML(w,d):stretchHTML(w,d)}`;}
 addView({id:"moves",title:"This week's moves",roles:["student"],nav:false,html:()=>`<div class="page mv" id="mvroot">${pageHTML()}</div>`,bind:bindCounts});
@@ -250,10 +253,11 @@ const lockSVG='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true
 function noteHTML(id){const s=DRAFT.get(id);
   if(BUSY[id])return '<p class="mvst" role="status">Saving…</p>';
   if(s.fail)return `<div class="mverr" id="mverr" tabindex="-1" role="alert"><p><b>Not sent yet.</b> ${esc(s.fail)} Your answer is kept on this device.</p><button class="btn sm" data-mvx="retry|${id}">Try again</button></div>`;
-  if(s.err)return `<div class="mverr" id="mverr" tabindex="-1" role="alert"><p>${esc(s.err)}</p></div>`;
+  if(s.err)return `<div class="mverr" id="mverr" tabindex="-1" role="alert"><p>${esc(s.err)}</p>${s.kept?`<details><summary>What you typed, not saved</summary><p class="mvtext">${esc(s.kept)}</p></details>`:""}</div>`;
   return "";}
-function goBtn(id,label,act){const b=BUSY[id],s=DRAFT.get(id);return s.fail?"":`<button class="btn" data-mvx="${act}|${id}" ${b?'aria-disabled="true"':""}>${b?"Saving…":label}</button>`;}
-const frozen=id=>!!DRAFT.get(id).send;
+function goBtn(id,label,act){const b=BUSY[id],s=DRAFT.get(id);return s.fail||over()?"":`<button class="btn" data-mvx="${act}|${id}" ${b?'aria-disabled="true"':""}>${b?"Saving…":label}</button>`;}
+const over=()=>!!(WK[cur().w]||{}).ended;// the class has ended: everything is read only
+const frozen=id=>!!DRAFT.get(id).send||over();
 /* one choice out of several, as radio buttons; the button below it commits */
 function pickHTML(id,name,opts,val,o){o=o||{};const off=frozen(id);return `<fieldset class="mvopts"><legend class="${o.quiet?"sr-only":""}">${esc(o.legend||"Your answer")}</legend>${opts.map((x,i)=>{const no=(o.tried||[]).includes(x.id);return `<label class="${no?"no":""}"><input type="radio" id="mvo-${name}-${i}" name="mv-${name}" data-mvf="${id}|${name}" value="${esc(x.id)}" ${val===x.id?"checked":""} ${off||no?"disabled":""}><span>${esc(x.t)}${no?' <em>You tried this</em>':""}</span></label>`;}).join("")}</fieldset>`;}
 /* the finished version of a choice: words mark the right one and the student's own, not only color */
@@ -353,7 +357,7 @@ const useBtn=v=>`${(ST.mvnote||{})[v.id]?`<p class="mvquote"><b>You wrote:</b> $
 function checksHTML(v,s,boxes){return `<fieldset class="mvself"><legend>Check it yourself</legend>${v.item.checks.map((c,i)=>`<label><input type="checkbox" id="mvk-${i}" data-mvk="${v.id}|${i}" ${boxes[i]?"checked":""} ${frozen(v.id)?"disabled":""}><span>${esc(c)}</span></label>`).join("")}<p class="tiny soft">For you only. An open box doesn't stop you.</p></fieldset>`;}
 function twoHTML(a,b){return `<div class="mvtwo"><section aria-label="Yours"><h3>Yours</h3>${a}</section><section aria-label="A staff example"><h3>A staff example</h3><p class="tiny soft">On a different problem. Look at how it's built, not what it says.</p>${b}</section></div>`;}
 const cardHTML=f=>`<dl class="mvdl">${MV.FIELDS.map(([k,l])=>`<div><dt>${l}</dt><dd>${esc((f||{})[k])}</dd></div>`).join("")}</dl>`;
-function doneBar(w,d,m,v,key){const a=own(v),late=d.late||d.ended;return `<p class="mvsaved" id="mvfb" tabindex="-1"><span class="ux-state done">${savedAt(a)}</span> ${d.moves[m].done?"This move is done.":"This doesn't count yet."}</p>`;}
+function doneBar(w,d,m,v,key){const a=own(v),late=d.late||d.ended;return `<p class="mvsaved" id="mvfb" tabindex="-1"><span class="ux-state done">${savedAt(a)}</span> ${d.moves[m].done?"This move is done.":"This doesn't count yet."}</p>${noteHTML(v.id)}`;}
 function reviseBtn(d,v,key){return d.ended||d.late?"":`<button class="btn sm alt" data-mvx="edit|${v.id}|${key}">Revise mine</button>`;}
 function designHTML(w,d){const v=d.written.design,s=S(v.id),it=v.item;
   if(v.done&&!s.edit)return `<p class="mvtask">${esc(it.task)}</p>${doneBar(w,d,"design",v)}${twoHTML(cardHTML(own(v).response.fields)+reviseBtn(d,v,"user"),cardHTML((v.reveal||{}).example))}${finishHTML(w,d,"design")}`;
@@ -396,7 +400,7 @@ function stretchHTML(w,d){const v=d.written.stretch,s=S(v.id),it=v.item,b=before
   const ai=v.ai&&v.ai.idea,alike=ai?MV.overlap(b.response.own,ai):null;
   const duel=`<div class="mvduel" ${v.done?"":'id="mvfb" tabindex="-1"'}><div><p class="mvk2">${lockSVG} Your idea${b.at?`, ${time(b.at)}`:""}</p><p>${esc(b.response.own)}</p></div><div class="ai"><p class="mvk2">The AI's idea, prepared for this course</p><p>${ai?esc(ai):"There is no AI idea for this week yet. Your own idea is enough."}</p></div></div>${alike?`<p class="small soft">On wording alone, your idea uses ${alike==="many"?"many":alike==="some"?"some":"few"} of the same words as the AI's. That says nothing about which is better.</p>`:""}`;
   if(!ai)return `${head}${duel}${finishHTML(w,d,"stretch")}`;
-  if(v.done)return `${head}${duel}<p class="mvsaved" id="mvfb" tabindex="-1"><span class="ux-state done">${savedAt(f)}</span> You chose: <b>${CHOICE.find(x=>x[0]===f.response.ai)[1]}</b>.</p><p class="mvquote">${esc(f.response.why)}</p>${finishHTML(w,d,"stretch")}`;
+  if(v.done)return `${head}${duel}<p class="mvsaved" id="mvfb" tabindex="-1"><span class="ux-state done">${savedAt(f)}</span> You chose: <b>${CHOICE.find(x=>x[0]===f.response.ai)[1]}</b>.</p><p class="mvquote">${esc(f.response.why)}</p>${noteHTML(v.id)}${finishHTML(w,d,"stretch")}`;
   return `${head}${duel}<div class="mvform">${pickHTML(v.id,"ai",CHOICE.map(([id,t,x])=>({id,t:t+". "+x})),s.d.ai,{legend:"What would you do with the AI's idea?"})}${areaHTML(v.id,"why","Why?",{rows:3,count:"why",help:"One reason that Dana could argue with."})}<div class="row">${goBtn(v.id,"Save my choice","after")}</div>${noteHTML(v.id)}</div>`;}
 
 /* ---- a calm end to each move ---- */
@@ -490,7 +494,7 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
 .mvt .mvpt{position:absolute;left:50%;height:0;width:0}.mvt i{position:absolute;left:-16px;top:-16px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:700 15px/1 var(--h);background:var(--paper);border:2.5px solid var(--muted);color:var(--ink)}
 .mvt .done i{background:var(--usf);border-color:var(--usf);color:#fff}.mvt [aria-current] i{background:var(--lime);border-color:var(--ink);color:#1d2100}.mvt button:hover i{box-shadow:0 0 0 5px color-mix(in srgb,var(--lime) 45%,transparent)}
 .mvt .mvdot{position:absolute;left:-19px;top:-52px}.mvt .mvdot svg{position:static;width:38px;height:38px}.mvn{font:700 16px/1.2 var(--h)}.mvt [aria-current] .mvn{text-decoration:underline;text-decoration-color:var(--lime);text-decoration-thickness:4px;text-underline-offset:3px}.mvt small{color:var(--muted);font-size:13px;line-height:18px}
-.page.mv{max-width:820px;gap:18px}.mvhead{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap}.mvhead h2{font-size:clamp(28px,3.4vw,36px);font-weight:800;line-height:1.05}.mvmeta{color:var(--muted)}
+.page.mv{max-width:820px;gap:18px}#mvroot :is([tabindex],button,input,textarea,select){scroll-margin:calc(var(--barh,60px) + 12px) 0 96px}.mvhead{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap}.mvhead h2{font-size:clamp(28px,3.4vw,36px);font-weight:800;line-height:1.05}.mvmeta{color:var(--muted)}
 .mv h3,.mv h2,.mv [id=mvfb],.mv [id=mverr]{scroll-margin-top:calc(var(--barh) + 12px)}
 .mvqs{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px}.mvqs button{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:var(--sheet);display:grid;place-items:center;font-weight:700;font-size:14px}.mvqs .part{border-style:dashed;border-color:var(--ink)}.mvqs .done{background:color-mix(in srgb,var(--usf) 14%,var(--sheet));border-color:var(--link);color:var(--link)}.mvqs [aria-current]{background:var(--lime);border-color:var(--ink);border-style:solid;color:#1d2100}
 .mvcard,.mvform{background:var(--sheet);border:1.5px solid var(--line);border-radius:14px;padding:clamp(14px,3vw,24px);display:flex;flex-direction:column;gap:16px;min-width:0}.mvcard>.btn,.mvform>.btn{align-self:flex-start}

@@ -152,6 +152,36 @@ test('missing private files: faculty are told which weeks, on Class settings and
   await K.db.put('classes', K.cid, cls);
 });
 
+test('the deadline passes while a student changes a saved brief: they are told why, and can copy what they typed', async () => {
+  const cls = await K.db.get('classes', K.cid), start = (n) => K.db.put('classes', K.cid, { ...cls, breakStart: '', termStart: new Date(Date.now() - n * 86400000).toISOString().slice(0, 10) });
+  await start(37); // week 6, which has no client meeting
+  const d = (await stu('GET', '/')).text, page = STUDIO.open({ boot: JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(d)[1]), html: d.slice(d.indexOf('<body>') + 6), api: async (m, p, b) => { const r = await stu(m, '/api/c' + p, b); return r.s < 400 ? r.d : undefined; } });
+  const wait = async () => { for (let i = 0; i < 6; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await page.settle(); } };
+  // The page's own stand-in for fetch can't pass on a refusal's words, so this one does.
+  const plainFetch = page.win.fetch; page.win.fetch = async (u, x) => { if (!String(u).endsWith('/me/answers')) return plainFetch(u, x); const r = await stu('POST', String(u), JSON.parse(x.body)); return { ok: r.s < 400, status: r.s, json: async () => JSON.parse(r.text) }; };
+  const words = 'The store manager compares both totals, checks the policy date, then asks finance before changing any price because one wrong discount cost real money last spring.';
+  await wait(); page.run('ST.week=6;ST.mv={w:6,m:"say",i:null};go("moves")'); await wait();
+  if (page.$('[data-mvx="edit|w06-say|text"]')) assert.fail('week 6 should be new here');
+  page.type('#mvt-text', words); page.$('[data-mvx="only|w06-say"]').click(); await wait(); assert.match(page.text(), /A staff example/);
+  page.$('[data-mvx="edit|w06-say|text"]').click(); await wait(); page.type('#mvt-text', words + ' MY SECOND VERSION.'); await start(60);
+  page.$('[data-mvx="only|w06-say"]').click(); await wait();
+  assert.match(page.$('#mverr').textContent, /deadline has passed.*MY SECOND VERSION/s); assert.equal(page.doc.activeElement.id, 'mverr');
+  assert.ok(!page.$('.mvtwo').textContent.includes('SECOND'), 'the saved version is the first'); await K.db.put('classes', K.cid, cls);
+});
+
+test('no start date: no broken due date, and work is not called late; after the class ends nothing can be sent', async () => {
+  const cls = await K.db.get('classes', K.cid);
+  const open = async () => { const d = (await stu('GET', '/')).text, page = STUDIO.open({ boot: JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(d)[1]), html: d.slice(d.indexOf('<body>') + 6), api: async (m, p, b) => { const r = await stu(m, '/api/c' + p, b); return r.s < 400 ? r.d : undefined; } }); page.wait = async () => { for (let i = 0; i < 6; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await page.settle(); } }; await page.wait(); return page; };
+  await K.db.put('classes', K.cid, { ...cls, termStart: '', breakStart: '' });
+  let page = await open(); page.run('go("week",{week:1})'); await page.wait();
+  const board = page.$('#mvBoard').textContent; assert.match(board, /hasn't set the class dates yet/); assert.ok(!/Due|due \.|after the due date/.test(board.replace('no due date', '')), board);
+  page.run('ST.mv={w:1,m:"design",i:null};go("moves")'); await page.wait(); assert.ok(!/· due/.test(page.text()));
+  await K.db.put('classes', K.cid, { ...cls, breakStart: '', termStart: new Date(Date.now() - 140 * 86400000).toISOString().slice(0, 10) });
+  page = await open();
+  for (const m of ['judge', 'design', 'say', 'stretch']) { page.run(`ST.mv={w:12,m:"${m}",i:null};go("moves")`); await page.wait(); assert.match(page.text(), /class has ended/); assert.equal(page.$$('#mvroot .btn').filter((b) => /^(only|before|after|edit)\|/.test(b.dataset.mvx || '')).length, 0, m); }
+  await K.db.put('classes', K.cid, cls);
+});
+
 test('faculty can correct one student\'s credit on the Canvas files page, with a reason', async () => {
   const d = (await K.fac('GET', '/')).text, sent = [];
   const page = STUDIO.open({ boot: JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(d)[1]), html: d.slice(d.indexOf('<body>') + 6), api: async (m, p, b) => { const r = await K.fac(m, '/api/c' + p, b); if (m === 'POST' && /credit$/.test(p)) sent.push(b); return r.s < 400 ? r.d : undefined; } });

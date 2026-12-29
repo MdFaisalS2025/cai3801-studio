@@ -687,7 +687,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       await store.put('subs', id, next);
       return next;
     }));
-    dropSnap(req.user.classId);
+    patchSnap(req.user.classId, { sub: { ...sub, id } });
     res.status(201).json({ ok: true, submittedAt: sub.submittedAt, status: sub.status, version: sub.version, checks: sub.checks ? { objective: sub.checks.objective } : null });
   });
   const MAX_APPEALS = 2;
@@ -727,7 +727,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       return s;
     }));
     for (const f of (await store.find('users', { classId: sub.classId })).filter((u) => u.role === 'faculty')) await notes.event(f, 'staff', 'appeal', { from: req.user.name, week: sub.week, about: req.user.id }, { view: 'calib' });
-    dropSnap(sub.classId);
+    patchSnap(sub.classId, { sub });
     res.json({ ok: true });
   });
   /** What a download may hold, given the class's settings: { skip: collections left out, view: changes one record }.
@@ -874,21 +874,32 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // multiply database reads. Any grading action clears it.
   // dropSnap(classId) goes AFTER the write. It also starts a new generation, so a build that read the old
   // records and finishes later is not kept. People who ask while a build is running share it.
+  // One student's answer or submission doesn't need a new build: patchSnap(classId, { progress } or { sub }) puts just
+  // that row in, also AFTER the write. A build that is running gets it too, so nothing is missed.
   const generation = new Map();
   function perClass(build) {
     const cache = new Map(), running = new Map();
     return {
       drop: (cid) => cache.delete(cid),
+      /** change(data) gives the new data, or null when the row can't be placed, and then everything is read again. */
+      patch(cid, change) {
+        const hit = cache.get(cid), now = running.get(cid);
+        if (now) now.changes.push(change);
+        if (!hit) return;
+        const data = change(hit.data);
+        if (data) hit.data = data; else dropSnap(cid);
+      },
       async get(cid) {
         const hit = cache.get(cid);
         if (hit && Date.now() - hit.at < 60_000) return hit.data;
         const gen = generation.get(cid) || 0, now = running.get(cid);
         if (now && now.gen === gen) return now.promise;
-        const mine = { gen, promise: null };
+        const mine = { gen, promise: null, changes: [] };
         mine.promise = (async () => {
           try {
-            const data = await build(cid);
-            if ((generation.get(cid) || 0) === gen) cache.set(cid, { at: Date.now(), data });
+            let data = await build(cid), whole = true;
+            for (const change of mine.changes) { const next = change(data); if (next) data = next; else whole = false; }
+            if (whole && (generation.get(cid) || 0) === gen) cache.set(cid, { at: Date.now(), data });
             return data;
           } finally { if (running.get(cid) === mine) running.delete(cid); }
         })();
@@ -899,6 +910,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   }
   const snaps = perClass(buildSnapshot);
   const dropSnap = (cid) => { generation.set(cid, (generation.get(cid) || 0) + 1); snaps.drop(cid); dropSizes(cid); };
+  const patchSnap = (cid, { progress, sub }) => snaps.patch(cid, (data) => (sub ? data.rows.withSub(data, sub) : data.rows.withProgress(data, progress)));
   // ?view=lite leaves out the submission list (the staff pages page through it with /class/queue).
   staffRoute('get', '/class/snapshot', { action: 'class list' }, async (req, res) => { const snap = await snapshot(req.user); await sendJson(req, res, req.query.view === 'lite' ? liteSnapshot(snap) : snap); });
   // The grading queue, a page at a time: ?section=&week=&status=all|todo|faculty|released|appeal&q=&ta=&sort=conf|date|name&limit=&cursor=
@@ -930,22 +942,21 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     return { ...base, reports, resets, students: mine(base.students, 'id'), subs: mine(base.subs, 'userId'), prompts: mine(base.prompts, 'userId'), ...(scope.basis === 'groups' ? { groups: scope.groups } : {}) };
   }
   async function buildSnapshot(cid) {
-    const [users, stats, prompts, subs, cls, resets, reports] = await Promise.all([
-      store.find('users', { classId: cid }), store.find('stats', { classId: cid }), store.find('prompts', { classId: cid }, { newest: 2000 }),
-      store.find('subs', { classId: cid }), store.get('classes', cid), store.find('resetreq', { classId: cid }), store.find('reports', { classId: cid }, { newest: 200 }),
+    const cls = await store.get('classes', cid), named = !settingsOf(cls).serverMarking; // no named prompts with server marking, so they are not read
+    const [users, stats, prompts, subs, resets, reports] = await Promise.all([
+      store.find('users', { classId: cid }), store.find('stats', { classId: cid }), named ? store.find('prompts', { classId: cid }, { newest: 2000 }) : [],
+      store.find('subs', { classId: cid }), store.find('resetreq', { classId: cid }), store.find('reports', { classId: cid }, { newest: 200 }),
     ]);
     const now = weekOf(cls);
     const P = cls.participation || PART_DEFAULT;
-    const byUser = new Map(stats.map((x) => [x.userId, x]));
-    if (settingsOf(cls).serverMarking) {
-      const progress = new Map((await store.find('progress', { classId: cid })).map((x) => [x.userId, x]));
-      for (const u of users) byUser.set(u.id, withPractice(byUser.get(u.id), progress.get(u.id)));
-    }
+    const statOf = new Map(stats.map((x) => [x.userId, x]));
+    const progressOf = new Map(named ? [] : (await store.find('progress', { classId: cid })).map((x) => [x.userId, x]));
     // With TA groups on, each student and submission carries its group, so faculty can filter by TA.
     const owned = settingsOf(cls).groups ? await store.find('tagroups', { classId: cid }) : null;
     const groupOf = new Map(owned ? (await store.find('tamembers', { classId: cid })).filter((m) => m.active && m.userId).map((m) => [m.userId, m.groupId]) : []);
-    const students = users.filter((u) => u.role === 'student').map((u) => {
-      const st = byUser.get(u.id) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
+    const pupils = users.filter((u) => u.role === 'student'), place = new Map(pupils.map((u, i) => [u.id, i]));
+    const studentRow = (u, progress) => {
+      const st = (named ? statOf.get(u.id) : withPractice(statOf.get(u.id), progress)) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
       const weeks = Array.from({ length: now }, (_, i) => Math.min(4, (st.weeks[i + 1] || []).length));
       const last = [st.lastTs, u.lastSeen, u.createdAt].filter(Boolean).sort().pop();
       return {
@@ -953,25 +964,45 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
         weeks, lastActive: Math.floor((Date.now() - Date.parse(last)) / DAY), tutorQ: st.tutorQ || 0, quiz: st.quiz || {},
         part: (() => { const p = participation(st, now, P); return { weeks: p.weeks.map((x) => x.pts), readMin: p.weeks.map((x) => x.readMin), total: p.total, max: p.max }; })(),
       };
-    });
+    };
+    const students = pupils.map((u) => studentRow(u, progressOf.get(u.id)));
     const staffList = users.filter((u) => u.role !== 'student').map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, sections: u.sections || [], allSections: taAll(u, cls), ...(owned ? { groupIds: owned.filter((g) => g.ownerTaId === u.id).map((g) => g.id) } : {}), disabled: !!u.disabled }));
     const sectionOf = new Map(users.map((u) => [u.id, u.section || null]));
+    const subRow = (s) => {
+      const slim = s.status === 'released' && !(s.appeal && !s.appeal.done);
+      // The full lab case is fetched with the submission; the snapshot carries only its check totals.
+      const { case: _case, history: _h, ...rest } = s;
+      return { ...rest, text: slim ? null : s.text, textLen: (s.text || '').length, section: sectionOf.get(s.userId) || s.section || null, ...(owned ? { groupId: groupOf.get(s.userId) || null } : {}), rubric: rubricFor(s), checks: s.checks ? { objective: s.checks.objective, flags: s.checks.flags, error: s.checks.error } : null };
+    };
     const data = {
       class: publicClass(cls, true, true), oldOrder: subs.some((s) => oldTitle(s)), students, staff: staffList,
       // Prompt text is trimmed and graded work leaves out its text (fetched on demand), so the staff
       // page stays small at the end of term: 600 students x 14 weeks of work would otherwise be 20+ MB.
       // A class with server marking has no named prompts at all, including any saved before it changed.
-      prompts: settingsOf(cls).serverMarking ? [] : prompts.map((p) => (p.text && p.text.length > 1500 ? { ...p, text: p.text.slice(0, 1500) + '…' } : p)),
-      subs: subs.map((s) => {
-        const slim = s.status === 'released' && !(s.appeal && !s.appeal.done);
-        // The full lab case is fetched with the submission; the snapshot carries only its check totals.
-        const { case: _case, history: _h, ...rest } = s;
-        return { ...rest, text: slim ? null : s.text, textLen: (s.text || '').length, section: sectionOf.get(s.userId) || s.section || null, ...(owned ? { groupId: groupOf.get(s.userId) || null } : {}), rubric: rubricFor(s), checks: s.checks ? { objective: s.checks.objective, flags: s.checks.flags, error: s.checks.error } : null };
-      }),
+      prompts: prompts.map((p) => (p.text && p.text.length > 1500 ? { ...p, text: p.text.slice(0, 1500) + '…' } : p)),
+      subs: subs.map(subRow),
       resets: resets.map(({ userId, name, email, section, role, at }) => ({ userId, name, email, section, role, at })),
       reports: reports.filter((r) => !r.done).reverse(),
     };
-    return data;
+    // For patchSnap: the same row makers, so a changed row is the row a new build would give. Not enumerable, so it is
+    // never sent, and never copied into what a TA gets. A row is only replaced by the same or a newer version.
+    const keep = (d) => Object.defineProperty(d, 'rows', { value: {
+      withProgress(d0, p) {
+        const i = place.get(p.userId); if (i === undefined || named) return null;
+        if ((progressOf.get(p.userId)?.seq || 0) > (p.seq || 0)) return d0;
+        progressOf.set(p.userId, p);
+        const list = d0.students.slice(); list[i] = studentRow(pupils[i], p);
+        return keep({ ...d0, students: list });
+      },
+      withSub(d0, s) {
+        if (!place.has(s.userId)) return null;
+        const i = d0.subs.findIndex((x) => x.id === s.id), list = d0.subs.slice();
+        if (i >= 0 && (list[i].rev || 0) > (s.rev || 0)) return d0;
+        if (i >= 0) list[i] = subRow(s); else list.push(subRow(s));
+        return keep({ ...d0, subs: list, oldOrder: d0.oldOrder || !!oldTitle(s) });
+      },
+    } });
+    return keep(data);
   }
   // With TA groups on, a TA holding a student's reset link could sign in as that student, so only faculty get one.
   const groupsRule = (msg) => (req) => (req.scope.basis === 'groups' ? new HttpError(403, 'faculty_only', msg) : null);
@@ -1162,7 +1193,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (Number.isInteger(r) && r !== (s.rev || 0)) throw new HttpError(409, 'changed', 'This submission changed since you opened it. Reload it and check again.');
   };
   const record = (req, s, action) => { s.rev = (s.rev || 0) + 1; s.history = [...(s.history || []), { at: new Date().toISOString(), by: req.user.id, name: req.user.name, role: req.user.role, action, status: s.status }].slice(-40); };
-  const onSub = (fn) => async (req, res) => { await refuseInCanvasMode(req.user); const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); const r = await fn(req, s); dropSnap(s.classId); return r; }); res.json(out); };
+  const onSub = (fn) => async (req, res) => { await refuseInCanvasMode(req.user); const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); const r = await fn(req, s); patchSnap(s.classId, { sub: s }); return r; }); res.json(out); };
   staffRoute('get', '/subs/:id', { action: 'open submission', ...subOf }, async (req, res) => {
     const s = await subInClass(req);
     res.json({ sub: { ...s, rubric: rubricFor(s) } });
@@ -1205,9 +1236,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       s.ai.by = 'server';
       s.status = 'ai_suggested'; record(req, s, 'AI first pass');
       await store.put('subs', s.id, s);
+      patchSnap(s.classId, { sub: s });
       return { sub: { ...s, rubric } };
     });
-    dropSnap(opened.classId);
     res.json(out);
   });
   staffRoute('post', '/subs/:id/review', { action: 'grade', ...subOf, check: mayGrade }, onSub(async (req, s) => {
@@ -1632,7 +1663,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
 
   // Feature modules (one file each) add their routes here. bootParts lets a module add data to the page it is served with.
   const bootParts = []; app.locals.bootParts = bootParts; app.locals.onErase = onErase;
-  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks: onErase };
+  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, patchSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks: onErase };
   registerModules(api, ctx);
   app.locals.api = api; // for the test that walks every route
   app.use('/api/c', api);
@@ -1658,6 +1689,27 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.type(type); res.vary('Accept-Encoding');
     if (wantsGzip(req)) { res.set('Content-Encoding', 'gzip'); return res.send(gz || zlib.gzipSync(body, { level: 6 })); }
     res.send(body);
+  }
+  // The Studio page is about 1.2 MB and the same for everyone except the person's own data near the top. Compressing all
+  // of it on every load would hold up everyone else, so the two shared parts are compressed once per file and only the
+  // person's part is compressed for them. Joined, the three are one ordinary gzip stream. Only shared text is kept.
+  const deflate = (buf, last) => new Promise((ok, no) => { zlib.deflateRaw(buf, { level: 6, finishFlush: last ? zlib.constants.Z_FINISH : zlib.constants.Z_FULL_FLUSH }, (e, out) => (e ? no(e) : ok(out))); });
+  const shells = new WeakMap(); // by file entry, so a changed file starts again
+  function shellOf(html, entry, kind) {
+    const both = shells.get(entry) || {}; shells.set(entry, both);
+    return (both[kind] ??= (async () => {
+      const at = html.indexOf('<head>') + 6; if (at < 6) throw new Error('studio.html has no <head>');
+      const top = Buffer.from(html.slice(0, at)), rest = Buffer.from(html.slice(at));
+      return { top, rest, topZ: await deflate(top), restZ: await deflate(rest, true) };
+    })().catch((e) => { delete both[kind]; throw e; }));
+  }
+  async function sendPage(req, res, shell, script) {
+    const mine = Buffer.from(script); res.type('html').vary('Accept-Encoding');
+    if (!wantsGzip(req)) return res.send(Buffer.concat([shell.top, mine, shell.rest]));
+    const mid = await deflate(mine), end = Buffer.alloc(8);
+    end.writeUInt32LE(zlib.crc32(shell.rest, zlib.crc32(mine, zlib.crc32(shell.top))), 0);
+    end.writeUInt32LE((shell.top.length + mine.length + shell.rest.length) >>> 0, 4);
+    res.set('Content-Encoding', 'gzip').send(Buffer.concat([Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255]), shell.topZ, mid, shell.restZ, end]));
   }
   const loginPage = (req, res) => { res.set('Cache-Control', 'no-store'); const e = cached('login.html'); sendBody(req, res, 'html', e.raw, e.gz); };
   for (const p of ['/login', '/setup', '/join', '/join/:code', '/reset', '/invite', '/reset/:t', '/invite/:t', '/claim', '/forgot', '/privacy']) app.get(p, loginPage);
@@ -1685,9 +1737,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     }
     const LSEP = String.fromCharCode(0x2028), PSEP = String.fromCharCode(0x2029);
     const json = JSON.stringify(boot).split('<').join('\\u003c').split(LSEP).join('\\u2028').split(PSEP).join('\\u2029');
-    const html = (!isStaff && settingsOf(c).serverMarking ? studentHtml() : read('studio.html')).replace('<head>', () => `<head><script>window.CAI_BOOT=${json};</script>`);
+    const noKeys = !isStaff && settingsOf(c).serverMarking, html = noKeys ? studentHtml() : read('studio.html'), shell = await shellOf(html, cached('studio.html'), noKeys ? 'student' : 'full');
     res.set({ 'Cache-Control': 'no-store', 'Content-Security-Policy': `${CSP}; connect-src ${connectSrc(c, parseCookies(req.headers.cookie)[AI_HOST_COOKIE])}` });
-    sendBody(req, res, 'html', Buffer.from(html));
+    await sendPage(req, res, shell, `<script>window.CAI_BOOT=${json};</script>`);
   }
   // The static site's demo pages (the Canvas mock-up and the design blueprint) are not part of the live classroom.
   // studio.html on disk holds the practice keys, so it only goes out through studio() above. The name must match a file

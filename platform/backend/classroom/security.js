@@ -4,19 +4,24 @@
 // cookies, Secure when served over HTTPS.
 
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { promisify } from 'node:util';
 
 const scrypt = promisify(crypto.scrypt);
 // OWASP lists N=2^15, r=8, p=3 as equal in strength to N=2^17, r=8, p=1, and it needs 32 MiB
 // instead of 128 MiB per hash. That matters on a small free-tier server when a class signs in at once.
 const SCRYPT = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
+/** Passwords hashed at once. Node has four worker threads, shared with compression and file reads, so one always stays
+ *  free. On a small server one processor also has to be left for answering everyone else. Speed per sign-in is the same. */
+export const hashSlots = (cores) => Math.max(1, Math.min(3, cores - 1));
+const SLOTS = hashSlots(os.availableParallelism());
 let running = 0; const waiting = [];
-/** How many sign-ins may wait for the four hashing slots. Past this, waiting would take longer than a person will. */
-export const passwordQueue = { max: 200, full: () => running >= 4 && waiting.length >= passwordQueue.max };
+/** How many sign-ins may wait for a hashing slot. Past this, waiting would take longer than a person will. */
+export const passwordQueue = { max: 200, full: () => running >= SLOTS && waiting.length >= passwordQueue.max };
 export class BusyError extends Error { constructor() { super('The password queue is full.'); this.code = 'busy'; } }
 async function gate(fn) {
   if (passwordQueue.full()) throw new BusyError();
-  if (running >= 4) await new Promise((r) => waiting.push(r));
+  if (running >= SLOTS) await new Promise((r) => waiting.push(r));
   running += 1;
   try { return await fn(); } finally { running -= 1; const next = waiting.shift(); if (next) next(); }
 }

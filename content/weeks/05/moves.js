@@ -54,7 +54,7 @@ module.exports = {
       "Close the vote, show the result, and open the notes. (3 min)",
       "Pairs rewrite the title of their own sketch so it says what the chart found. (4 min)"
     ],
-    online: "Open for 5 days. Sketch your own version first and keep it. Vote for A or B, read the notes, then rewrite your sketch's title in one line.",
+    online: "Open for 5 days. Sketch your own version first and keep it. Vote for A or B, then rewrite your sketch's title in one line. The notes open when the vote closes.",
     backup: "Draw both makeovers on the board or print them. Vote by moving to the left or right side of the room.",
     data: {
       title: "Which makeover should Dana get?",

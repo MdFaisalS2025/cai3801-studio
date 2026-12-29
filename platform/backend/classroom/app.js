@@ -26,6 +26,7 @@ import { weekOf as weekIn, dueAt as dueIn, defaultBreak, calendarWarnings } from
 import { courseZone, localDate, realDate, validZone } from './courseTime.js';
 import { READING, cleanEvent } from './events.js';
 import { eraseRecords, studentRecords, streamClassExport } from './people-data.js';
+import { cleanEntry } from './moments.js';
 import { rubricFor, oldTitle, RUBRIC_VERSION, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
 import { createNotifier, pushEndpointOk, KINDS as NOTE_KINDS } from './notify.js';
 import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
@@ -739,7 +740,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const { pods, serverMarking } = settingsOf(cls);
     return {
       skip: new Set([...(pods ? [] : ['posts', 'podevents']), ...(serverMarking && !own ? ['prompts'] : [])]),
-      view: (coll, d) => (coll === 'state' ? { ...d, data: stripAIText(d.app, d.data) } : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
+      view: (coll, d) => (coll === 'state' ? { ...d, data: stripAIText(d.app, d.data) } : coll === 'momententries' ? cleanEntry(d) : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
     };
   };
   api.get('/me/export', auth(), async (req, res) => {

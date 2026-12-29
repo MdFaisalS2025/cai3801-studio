@@ -53,7 +53,7 @@
     const st=remote()?srv[w].state:null,shut=st&&st.status==="closed";
     return `${st&&st.status==="online"?`<div class="note">Online version. Open until ${esc(localDay(st.until))}.</div>`:""}${shut?`<div class="note">This activity is closed.${st.released?" You can still read it.":" The answers aren't out yet."}</div>`:""}
       <div class="mo-body">${BODY[a.type](w,a)}</div>${w===14&&(isDone(w)||shut)?closing():""}
-      ${more("How this runs in class",`<ol class="mo-list">${a.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>${a.online?`<h4>Online version</h4><p>${esc(a.online)}</p>`:""}`)}`;
+      ${more("How this runs in class",`<ol class="mo-list">${a.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>${a.online?`<h4>Online version</h4><p>${esc(a.online)}</p>`:""}${!remote()&&["vote","flaws","contest"].includes(a.type)?`<p class="small muted">In this practice version nobody has to close anything. The answers show as soon as you finish.</p>`:""}`)}`;
   }
   function closing(){
     if(!live())return "";const s=S(14),out=((states[14]||{}).released===true);
@@ -101,20 +101,20 @@
     /* ----- planted errors ----- */
     flaws(w,a){
       const {none,cur,tabs}=pick(w,a,"flaws");if(none)return NOTYET();
-      const key=cur.practice,d=key||cur,f=flawState(w,cur.id),mine=key?f.done:cur.mine,can=!mine&&open(w),k=key&&mine?C.scoreFlaws(key.segments,mine.tags):null;
-      const r=!mine?null:k?{found:k.hits.length,of:k.total,alarms:k.falseAlarms.length,...k}:mine,tags=mine?new Set(mine.tags.map(t=>t.id)):new Set(Object.keys(f.tags)),alarms=key?(k?k.falseAlarms.length:0):r?r.alarms:0;
+      const key=cur.practice,d=key||cur,f=flawState(w,cur.id),mine=key?f.done:cur.mine,can=!mine&&open(w),k=key&&mine?C.scoreFlaws(key.segments,mine.tags):null,out=!key&&!!cur.reasons,res=!key&&cur.result&&cur.result.ready?cur.result:null;
+      const r=!mine?null:k?{found:k.hits.length,of:k.total,alarms:k.falseAlarms.length,...k}:mine.hits?mine:null,tags=mine?new Set(mine.tags.map(t=>t.id)):new Set(Object.keys(f.tags)),alarms=key?(k?k.falseAlarms.length:0):r?r.alarms:0;
       const seg=(x,i)=>{
-        const on=tags.has(x.id),t=mine&&mine.tags.find(y=>y.id===x.id),has=l=>!!r&&(r[l]||[]).includes(x.id),state=has("hits")?"hit":has("missed")?"miss":has("falseAlarms")?"alarm":"";
+        const on=tags.has(x.id),fl=key?mine&&x.flaw:out&&cur.reasons[x.id],t=mine&&mine.tags.find(y=>y.id===x.id),has=l=>!!r&&(r[l]||[]).includes(x.id),state=has("hits")?"hit":has("missed")?"miss":has("falseAlarms")?"alarm":"";
         const word={hit:"Found",miss:"Missed",alarm:"This was fine"}[state]||(on?"Flagged":can?"Flag":"");
         return `<li class="mo-seg ${on?"on":""} ${state}"><button type="button" data-m="tag" data-v2="${esc(x.id)}" aria-pressed="${on}" ${can?"":"disabled"}><i>${i+1}</i><span>${esc(x.text)}</span><em>${word}</em></button>
           ${on&&can?`<div class="mo-why">${[["why","What is wrong?"],["fix","How would you fix it?"]].map(([n,l])=>`<label><span>${l}</span><input data-tag="${esc(x.id)}" data-k="${n}" maxlength="500" value="${esc(f.tags[x.id][n])}"></label>`).join("")}</div>`:""}
-          ${t?`<p class="small mo-mine"><b>You:</b> ${esc(t.why)} <b>Fix:</b> ${esc(t.fix)}</p>`:""}${mine&&key&&x.flaw?`<p class="small mo-key"><b>Why:</b> ${esc(x.flaw.why)} <b>Fix:</b> ${esc(x.flaw.fix)}</p>`:""}</li>`;};
+          ${t?`<p class="small mo-mine"><b>You:</b> ${esc(t.why)} <b>Fix:</b> ${esc(t.fix)}</p>`:""}${fl?`<p class="small mo-key"><b>${mine?"Why:":"Error:"}</b> ${esc(fl.why)} <b>Fix:</b> ${esc(fl.fix)}</p>`:""}${res&&res.tagged[x.id]?`<p class="tiny muted">Flagged by ${esc(res.tagged[x.id].label)}</p>`:""}</li>`;};
       return `${tabs}${tag(d.label)}${d.title&&d.title!==a.title?`<h3>${esc(d.title)}</h3>`:""}${d.intro?lines(d.intro):""}
         <div class="mo-two"><div class="card mo-src"><span class="mo-tag">Source</span>${lines(d.source)}${C.textList(d.checklist||[]).length?`<h4>Check</h4>${list(C.textList(d.checklist))}`:""}</div>
         <div><ol class="mo-segs">${d.segments.map(seg).join("")}</ol>
         ${can?`<label class="mo-check"><input type="checkbox" data-m="clean" ${f.clean?"checked":""} ${tags.size?"disabled":""}> <span>Nothing is wrong here</span></label>${f.clean&&!tags.size?area("clean:"+cur.id,"How do you know? Name what you checked.",{rows:2,max:500}):""}
           <p class="tiny muted">Some texts have no errors. A right answer finds more than half of the errors with at most one false alarm.</p>${btn("flawsSend",tags.size?`Send ${tags.size} flag${tags.size>1?"s":""}`:"Send",{d:!tags.size&&!f.clean})}`:""}
-        ${r?dot(r.right?"happy":"meh",`<b>${r.clean?(r.right?"Right. This one was clean.":"This one was clean."):`You found ${r.found} of ${r.of}.`}</b> ${alarms?`${alarms} false alarm${alarms>1?"s":""}. `:""}${key?"":r.hits?"The marks show which lines. Your class goes over the reasons.":"You'll see which lines once your instructor closes this and releases the answers."}`):""}</div></div>`;
+        ${r?dot(r.right?"happy":"meh",`<b>${r.clean?(r.right?"Right. This one was clean.":"This one was clean."):`You found ${r.found} of ${r.of}.`}</b> ${alarms?`${alarms} false alarm${alarms>1?"s":""}. `:""}`):mine?dot("happy","<b>Your flags are in.</b> You see how you did, with the reasons, when your instructor closes this and releases the answers."):!key&&remote()&&srv[w].state.released&&!can?`<p class="note">${out?"Your instructor is showing the answers to everyone.":`You didn't send flags for this one, so you see the text${res?" and what the class flagged.":" only. Too few people took part to show a class result."}`}</p>`:""}</div></div>`;
     },
     /* ----- blind vote ----- */
     vote(w,a){
@@ -134,8 +134,8 @@
         ${more("See the numbers",`<div class="tw mo-tall" tabindex="0"><table class="t"><thead><tr><th>Period</th><th>${esc(d.unit||"Value")}</th></tr></thead><tbody>${d.train.map(p=>`<tr><td>${esc(p.period)}</td><td>${num(p.value)}</td></tr>`).join("")}</tbody></table></div>${btn("copyTrain","Copy for a spreadsheet",{c:"alt sm"})}`)}
         ${can?`<h3>Your forecast</h3><div class="mo-nums">${d.periods.map((p,i)=>`<label><span>${esc(p)}</span><input inputmode="decimal" autocomplete="off" data-num="${i}" value="${esc(c.vals[i]||"")}"></label>`).join("")}</div><p class="tiny muted">You can paste a whole row or column into the first box.</p>
           ${area("cwhy:"+cur.id,"How did you make it? At least 10 words.",{rows:3,max:1000})}${btn("contestSend","Enter this forecast")} <span class="small muted">${left} of ${d.tries} ${d.tries===1?"try":"tries"} left</span>`:""}
-        ${mine?`<div class="mo-score"><div><small>Your best average miss</small><b>${num(mine.error)}</b></div><div><small>Simple guess${d.baselineName?`: ${esc(d.baselineName.toLowerCase())}`:""}</small><b>${num(mine.baseline)}</b></div></div>${dot(/ahead/i.test(mine.band)?"happy":"meh",`<b>${esc(mine.band)}.</b> ${last&&last.error>mine.error?`Your last try missed by ${num(last.error)}, so your earlier one still counts.`:"Your best try counts."}`)}`:""}
-        ${P&&mine&&!c.shown?btn("contestEnd","I'm done. Show the hidden periods",{c:"alt"}):""}${deb&&deb.length?dot("wow",paras(deb)):!P&&mine?`<p class="small muted">The debrief comes after entries close.</p>`:""}
+        ${mine&&mine.error===undefined?dot(/ahead/i.test(mine.band)?"happy":"meh",`<b>Best so far: ${esc(mine.band.toLowerCase())}.</b> ${last&&last.band!==mine.band?`Your last try: ${esc(last.band.toLowerCase())}. `:""}Your average miss shows when your instructor closes this and releases the answers.`):mine?`<div class="mo-score"><div><small>Your best average miss</small><b>${num(mine.error)}</b></div><div><small>Simple guess${d.baselineName?`: ${esc(d.baselineName.toLowerCase())}`:""}</small><b>${num(mine.baseline)}</b></div></div>${dot(/ahead/i.test(mine.band)?"happy":"meh",`<b>${esc(mine.band)}.</b> ${last&&last.error>mine.error?`Your last try missed by ${num(last.error)}, so your earlier one still counts.`:"Your best try counts."}`)}`:""}
+        ${P&&mine&&!c.shown?btn("contestEnd","I'm done. Show the hidden periods",{c:"alt"}):""}${deb&&deb.length?dot("wow",paras(deb)):!P&&mine?`<p class="small muted">The debrief comes out then too.</p>`:""}
         ${more("How the score works","<p>For each period we take the distance between your number and the real one, ignoring plus and minus. The score is the average of those misses, in the same unit as the data. A percent score would let one quiet month decide everything.</p>")}`;
     },
     /* ----- bargaining agents ----- */
@@ -209,7 +209,7 @@
   }
   function agentCard(ag){
     const r=ag.result,run=ag.running?`<p class="note" role="status">The tournament is running. Your result will show up here.</p>`:"";if(!r)return run;
-    return `${run}<div class="card"><span class="mo-tag">Your tournament result. Only you see this.</span><h3>${esc(r.band)}</h3><div class="mo-score"><div><small>Deals</small><b>${r.deals} of ${r.matches}</b></div><div><small>Average deal</small><b>${money(r.avgDeal)}</b></div></div><p>${esc(r.note)}</p>${r.fails.length?`<h4>Why some matches had no deal</h4><ul class="mo-list">${r.fails.map(f=>`<li><b>${f.n}</b> ${esc(f.text)} <span class="muted">${esc(f.tip)}</span></li>`).join("")}</ul>`:""}</div>`;
+    return `${run}<div class="card"><span class="mo-tag">Your tournament result. Your classmates never see it.</span><h3>${esc(r.band)}</h3><div class="mo-score"><div><small>Deals</small><b>${r.deals} of ${r.matches}</b></div><div><small>Average deal</small><b>${money(r.avgDeal)}</b></div></div><p>${esc(r.note)}</p>${r.fails.length?`<h4>Why some matches had no deal</h4><ul class="mo-list">${r.fails.map(f=>`<li><b>${f.n}</b> ${esc(f.text)} <span class="muted">${esc(f.tip)}</span></li>`).join("")}</ul>`:""}</div>`;
   }
   function chart(d,vals,ans){
     const k=d.train.length,n=k+d.periods.length,all=d.train.map(p=>p.value).concat(vals.filter(Number.isFinite),ans?ans.answers.concat(ans.baseline):[]),lo=Math.min(...all),hi=Math.max(...all),pad=(hi-lo||1)*.12,y0=lo-pad,y1=hi+pad;
@@ -225,8 +225,8 @@
   const released=d=>!!(d&&d.state.released);
   function staffPage(w,a){
     const d=stf[w],st=d?d.state.status:"locked",on=st==="open"||st==="online",run=d&&d.canRun,fac=role()==="faculty";
-    const buttons=confirmFor?`<div class="note"><p>Close it now? Students can't send anything after this. ${fac?"Everyone sees the results and the debrief.":"If enough people took part, everyone sees the results and the debrief."} A vote is counted once.</p><div class="mo-row">${btn("state","Yes, close it",{v:"close"})}${btn("noConfirm","Cancel",{c:"alt"})}</div></div>`
-      :`<div class="mo-row">${on?btn("ask","Close it",{v:"close"}):btn("state","Open in class",{v:"open"})}${st!=="online"?btn("state","Open online for 5 days",{c:"alt",v:"online"}):""}${fac&&st==="closed"&&!released(d)?btn("state","Release the answers",{v:"release"}):""}${on&&!released(d)?btn("state","Hide it again",{c:"alt",v:"lock"}):""}</div>`;
+    const buttons=confirmFor==="everyone"?`<div class="note"><p>Show every error and its reason to all students, also those who didn't send flags? After this, the activity can't open again.</p><div class="mo-row">${btn("state","Yes, show everyone",{v:"everyone"})}${btn("noConfirm","Cancel",{c:"alt"})}</div></div>`:confirmFor?`<div class="note"><p>Close it now? Students can't send anything after this. ${fac?"Everyone sees the results and the debrief.":"If enough people took part, everyone sees the results and the debrief."} A vote is counted once.</p><div class="mo-row">${btn("state","Yes, close it",{v:"close"})}${btn("noConfirm","Cancel",{c:"alt"})}</div></div>`
+      :`<div class="mo-row">${on?btn("ask","Close it",{v:"close"}):btn("state","Open in class",{v:"open"})}${st!=="online"?btn("state","Open online for 5 days",{c:"alt",v:"online"}):""}${fac&&st==="closed"&&!released(d)?btn("state","Release the answers",{v:"release"}):""}${fac&&st==="closed"&&released(d)&&d.flaws.length&&!d.everyone?btn("ask","Show answers to everyone",{c:"alt",v:"everyone"}):""}${on&&!released(d)?btn("state","Hide it again",{c:"alt",v:"lock"}):""}</div>`;
     const ctl=!live()?`<div class="note">In a signed-in class you open and close the activity here and see how many took part.</div>`:!d?`<p class="muted" role="status">Loading…</p>`:`<div class="card"><div class="mo-row"><b>Status</b>${pill(w)}${d.state.until?`<span class="small muted">until ${esc(localDay(d.state.until))}</span>`:""}</div>
       ${d.note?`<p class="note">${fac?"Closed. Students can't see the answers yet, because few people took part.":esc(d.note)}</p>`:""}${run?buttons:`<p class="small muted">Your instructor opens and closes this week.${d.key?"":" You see the answers after the class has done it."}</p>`}
       ${d.missing.length?`<div class="note"><b>Not ready for students yet</b>${list(d.missing)}</div>`:""}${staffNumbers(w,d)}
@@ -351,7 +351,7 @@
       const w=W(),{cur}=pick(w,act(w),"flaws"),f=curFlaw(),body={tags:Object.entries(f.tags).map(([id,t])=>({id,...t})),clean:f.clean,why:S(w)["clean:"+cur.id]||""},r=C.cleanTags((cur.practice||cur).segments,body);
       if(r.error)return notYet(r.error);
       if(cur.practice){f.done=r;finished(w);}else if(!took(w,await sendW(w,"flaws",{id:cur.id,...body})))return;
-      paint();const now=pick(w,act(w),"flaws").cur;if(now.practice?C.scoreFlaws(now.practice.segments,r.tags).right:now.mine&&now.mine.right)burst();say("Sent. Your result is showing.");},
+      paint();const now=pick(w,act(w),"flaws").cur;if(now.practice?C.scoreFlaws(now.practice.segments,r.tags).right:now.mine&&now.mine.right)burst();say(now.practice||now.reasons?"Sent. Your result is showing.":"Your flags are in.");},
     vote(v){const w=W();voteState(w,pick(w,act(w),"vote").cur.id).pick=v;paint();},
     async voteSend(){const w=W(),{cur}=pick(w,act(w),"vote"),v=voteState(w,cur.id);if(!v.pick)return;if(cur.practice){v.sent=v.pick;finished(w);}else if(!took(w,await sendW(w,"vote",{id:cur.id,option:v.pick})))return;paint();say("Your vote is in.");},
     copyTrain(){const w=W(),{cur}=pick(w,act(w),"contest");navigator.clipboard.writeText(contestPub(cur).train.map(p=>p.period+"\t"+p.value).join("\n")).then(()=>toast("Copied."),()=>toast("Your browser didn't allow copying. Select the table instead."));},
@@ -379,7 +379,7 @@
       if(r.error)return notYet(r.error);if(!await keepText(w,"portfolio",r.text))return;paint();toast("Saved.");},
     timer(){S(13).end=Date.now()+90000;clearInterval(tickT);const run=()=>{const el=$("#moTimer"),left=Math.ceil((S(13).end-Date.now())/1000);if(!el||left<=0){clearInterval(tickT);if(el){el.textContent="Time. Now the question.";say(el.textContent);}return;}el.textContent=left+" s";};run();tickT=setInterval(run,250);},
     ask(v){confirmFor=v;paint('[data-m="state"]');},noConfirm(){confirmFor="";paint('[data-m="ask"]');},
-    async state(v){const w=W();confirmFor="";const r=await sendW(w,"state",{action:v});if(r){states[w]=r.state;await load();toast(v==="release"||(v==="close"&&r.state.released)?"The results are out.":v==="close"?"Closed. Faculty can release the answers.":v==="lock"?"Hidden from students.":"Students can start.");}paint();},
+    async state(v){const w=W();confirmFor="";const r=await sendW(w,"state",{action:v});if(r){states[w]=r.state;await load();toast(v==="everyone"?"Everyone sees the answers now.":v==="release"||(v==="close"&&r.state.released)?"The results are out.":v==="close"?"Closed. Faculty can release the answers.":v==="lock"?"Hidden from students.":"Students can start.");}paint();},
     async runT(){const r=await CLS.post("/moments/10/tournament");if(r){toast("The tournament is running.");await load();setTimeout(load,1500);}},
     bankAsk(v){S(0).rm=v;paint('[data-m="bankRm"]');},
     async bankRm(v){const r=await CLS.post("/bank/remove",{id:v});S(0).rm=null;if(r){bank=r;S(0).fileMsg="Removed.";}paint();},

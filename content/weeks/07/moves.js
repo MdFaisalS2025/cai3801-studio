@@ -54,7 +54,7 @@ module.exports = {
       "Submit, then go through the key. Spend the most time on the lines people flagged that were fine. (6 min)",
       "Rewrite the worst line so it's honest and still useful to Dana. Read two aloud. (4 min)"
     ],
-    online: "Open for 5 days. Flag, explain and fix on your own, then submit. You see the key and your false alarms at the end. Rewrite one line for Dana.",
+    online: "Open for 5 days. Flag, explain and fix on your own, then submit. Rewrite one line for Dana. You see the key and your false alarms when the class activity closes.",
     backup: "One printed page, with the table on top and the numbered memo below. Students mark it in pen, and swap papers for the key.",
     data: {
       title: "Why do Tables lose money?",

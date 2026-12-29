@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createMemoryDocStore } from '../classroom/store.js';
+import { createMemoryDocStore, createSqliteDocStore, selectFor } from '../classroom/store.js';
 import { createClassroomApp } from '../classroom/app.js';
 import { register } from '../classroom/moments.js';
 import { COLLECTIONS } from '../classroom/collections.js';
@@ -281,6 +281,70 @@ test('contest: limited tries, best kept, words not ranks, no debrief until it cl
   assert.deepEqual((await stu[0].get(m(8))).data.contest.debrief, ['CANARY-contest-debrief', 'CANARY-contest-twist']);
   clean('CANARY-contest-debrief', 'CANARY-contest-twist');
   for (const x of ['open', 'online', 'lock']) assert.equal((await state(8, x)).status, 409, x);
+});
+
+test('vote again: one more vote each, the first is kept, and nobody sees a count before release', async () => {
+  const s2 = await boot({ CLASS_BANK_DIR: fixtures }, createMemoryDocStore()), at = `http://127.0.0.1:${s2.address().port}`, f = client(), t = client(), kids = Array.from({ length: 30 }, () => client());
+  try {
+    const s = await f.post('/api/c/setup', { setupToken: SETUP, email: 'p6@example.edu', name: 'Prof Six', password: PW }, at);
+    await Promise.all(kids.map((c, i) => c.post('/api/c/join', { code: s.data.class.joinCode, email: `v${i}@example.edu`, name: `Voter ${i}`, password: PW, consent: true }, at)));
+    const inv = await f.post('/api/c/class/ta-invite', { all: true }, at), made = await t.post('/api/c/link/use', { token: inv.data.link.split('#')[1], email: 't6@example.edu', name: 'Tee Six', password: PW }, at);
+    const act = (who, w, action) => who.post(m(w, '/state'), { action }, at), vote = (i, option, round) => kids[i].post(m(3, '/vote'), { id: 'w03-vote', option, ...(round ? { round } : {}) }, at);
+    const quiet = async (when) => { for (const [who, ps] of [[kids[0], [m(3), '/api/c/me/moments', '/api/c/me/export', '/']], [kids[29], [m(3)]], [t, [m(3, '/staff'), '/']]]) for (const p of ps) { const text = JSON.stringify((await who.get(p, at)).data).replace('"answers":[]', ''); assert.ok(!LEAK.test(text) && !/"rounds"|"pct"|"rows"/.test(text), `${when} ${p}: ${LEAK.exec(text)?.[0]}`); } };
+    assert.equal((await act(f, 3, 'again')).status, 409, 'not open yet');
+    await act(f, 7, 'open'); assert.equal((await act(f, 7, 'again')).status, 400, 'only the weeks with two votes');
+    await f.post(m(3, '/tas'), { ids: [made.data.user.id] }, at); assert.equal((await act(t, 3, 'open')).status, 200);
+    assert.equal((await kids[0].get(m(3), at)).data.state.round, 1);
+    for (let i = 0; i < 28; i++) assert.equal((await vote(i, i < 20 ? 'a' : 'b', 1)).status, 200);
+    assert.equal((await vote(0, 'b')).status, 409); await quiet('first vote');
+    assert.equal((await act(kids[0], 3, 'again')).status, 403); await f.post(m(3, '/tas'), { ids: [] }, at); assert.equal((await act(t, 3, 'again')).status, 403, 'a TA who is not named');
+    await f.post(m(3, '/tas'), { ids: [made.data.user.id] }, at); assert.equal((await t.get(m(3, '/staff'), at)).data.canVoteAgain, true);
+    assert.equal((await act(t, 3, 'again')).data.state.round, 2); assert.equal((await act(f, 3, 'again')).status, 409, 'once');
+    await quiet('second vote open');
+    assert.equal((await vote(28, 'a', 1)).status, 409, 'a first vote that arrives late is not taken as the second');
+    for (let i = 0; i < 28; i++) assert.equal((await vote(i, i < 8 ? 'a' : 'b', 2)).status, 200);
+    assert.equal((await vote(28, 'b', 2)).status, 200, 'missed the first, votes in the second'); assert.equal((await vote(5, 'c', 2)).status, 409, 'one second vote');
+    const own = (await kids[8].get(m(3), at)).data.votes[0]; assert.deepEqual([own.mine, own.again], ['a', 'b'], 'the first vote did not change');
+    const missed = (await kids[28].get(m(3), at)).data.votes[0]; assert.deepEqual([missed.mine, missed.again], [null, 'b']);
+    await quiet('both votes in'); const live = (await f.get(m(3, '/staff'), at)).data.votes[0]; assert.equal(live.result, null, 'faculty see how many voted, not how');
+    assert.equal((await act(t, 3, 'close')).data.state.released, true); const end = (await f.get(m(3, '/staff'), at)).data.votes[0]; assert.deepEqual([end.taken, end.again], [{ n: 28 }, { n: 29 }]);
+    const out = (await kids[8].get(m(3), at)).data.votes[0]; assert.deepEqual([out.mine, out.again], ['a', 'b']);
+    assert.deepEqual(out.result.rounds.map((r) => r.rows.find((x) => x.id === 'a').label), ['about 70%', 'about 30%']); assert.match(out.result.changed, /about/); assert.equal(JSON.stringify(out.result).includes('"n"'), false);
+    // Later online days: one vote, never added.
+    await act(f, 3, 'online'); assert.equal((await kids[29].get(m(3), at)).data.state.round, 1); assert.equal((await kids[29].get(m(3), at)).data.votes[0].result, undefined);
+    assert.equal((await vote(29, 'c')).status, 200); assert.equal((await vote(29, 'c')).status, 409); assert.equal((await vote(28, 'c')).status, 409); assert.deepEqual((await kids[29].get(m(3), at)).data.votes[0].result, out.result);
+    assert.equal((await act(f, 3, 'again')).status, 409, 'not in the online version');
+  } finally { s2.close(); }
+});
+
+test('vote again: a TA closing with too few people shows neither vote until faculty release it', async () => {
+  const s2 = await boot({ CLASS_BANK_DIR: fixtures }, createMemoryDocStore()), at = `http://127.0.0.1:${s2.address().port}`, f = client(), t = client(), c = client();
+  try {
+    const s = await f.post('/api/c/setup', { setupToken: SETUP, email: 'p7@example.edu', name: 'Prof Seven', password: PW }, at); await c.post('/api/c/join', { code: s.data.class.joinCode, email: 's7@example.edu', name: 'Solo Seven', password: PW, consent: true }, at);
+    const inv = await f.post('/api/c/class/ta-invite', { all: true }, at), made = await t.post('/api/c/link/use', { token: inv.data.link.split('#')[1], email: 't7@example.edu', name: 'Tee Seven', password: PW }, at);
+    await f.post(m(3, '/tas'), { ids: [made.data.user.id] }, at); await t.post(m(3, '/state'), { action: 'open' }, at); await c.post(m(3, '/vote'), { id: 'w03-vote', option: 'a' }, at);
+    await t.post(m(3, '/state'), { action: 'again' }, at); await c.post(m(3, '/vote'), { id: 'w03-vote', option: 'b' }, at); assert.equal((await t.post(m(3, '/state'), { action: 'close' }, at)).data.state.released, false);
+    for (const [who, p] of [[c, m(3)], [c, '/api/c/me/export'], [c, '/'], [t, m(3, '/staff')]]) { const text = JSON.stringify((await who.get(p, at)).data).replace('"answers":[]', ''); assert.ok(!LEAK.test(text) && !/"rounds"|"pct"/.test(text), p); }
+    await f.post(m(3, '/state'), { action: 'release' }, at);
+    const v = (await c.get(m(3), at)).data.votes[0]; assert.equal(v.debrief, 'CANARY-vote-debrief'); assert.deepEqual([v.mine, v.again, v.result.ready], ['a', 'b', false]); assert.ok(!/"pct"/.test(JSON.stringify(v)), 'and no numbers from one person');
+  } finally { s2.close(); }
+});
+
+test('a staff refresh reads the open week only: 650 students, a full term, SQLite', async () => {
+  const raw = await createSqliteDocStore(':memory:'), read = {}, st = new Proxy(raw, { get(o, k) { if (k !== 'find') return typeof o[k] === 'function' ? o[k].bind(o) : o[k]; return async (coll, ...a) => { const r = await o.find(coll, ...a); read[coll] = (read[coll] || 0) + r.length; return r; }; } });
+  const s2 = await boot({ CLASS_BANK_DIR: fixtures }, st), at = `http://127.0.0.1:${s2.address().port}`, f = client();
+  try {
+    const cid = (await f.post('/api/c/setup', { setupToken: SETUP, email: 'p8@example.edu', name: 'Prof Eight', password: PW }, at)).data.class.id;
+    const rows = []; for (const [c, n] of [[cid, 650], ['cls_other', 40]]) for (let w = 1; w <= 14; w++) for (let i = 0; i < n; i++) rows.push({ id: `w${String(w).padStart(2, '0')}:${c}-${i}`, classId: c, userId: `${c}-${i}`, week: w, votes: { 'w03-vote': { option: 'a', round: 'open' } } });
+    await raw.putMany('momententries', rows);
+    for (const w of [1, 3, 14]) {
+      read.momententries = 0; const r = await f.get(m(w, '/staff'), at); assert.deepEqual(r.data.taken, { n: 650 }, `week ${w}`); assert.equal(read.momententries, 650, 'this week, this class, once');
+    }
+    // What the database itself goes through: a range of ids in the primary key, so one week and no class scan.
+    const { sql, args } = selectFor('momententries', { classId: cid, week: 3 }, { prefix: 'w03:' }), { DatabaseSync } = await import('node:sqlite'), db = new DatabaseSync(':memory:');
+    db.exec('CREATE TABLE docs (coll TEXT NOT NULL, id TEXT NOT NULL, class_id TEXT, user_id TEXT, data TEXT NOT NULL, seq INTEGER, PRIMARY KEY (coll, id)); CREATE INDEX docs_class ON docs (coll, class_id)');
+    assert.match(db.prepare('EXPLAIN QUERY PLAN ' + sql).all(...args)[0].detail, /coll=\? AND id>\? AND id<\?/); db.close();
+  } finally { s2.close(); }
 });
 
 test('texts stay with their writer', async () => {

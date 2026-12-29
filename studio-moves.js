@@ -285,7 +285,7 @@ function judgeHTML(w,d){const v=curItem(d),n=d.items.length,left=n-goes(d);
    ${d.ended||BUSY[v.id]||frozen(v.id)||DRAFT.get(v.id).err?noteHTML(v.id):""}
    ${v.done?`<div class="row mvnext">${nextBtn(d,v)}</div>`:""}</section>`;}
 function nextBtn(d,v){const i=d.items.indexOf(v),nx=[...d.items.slice(i+1),...d.items.slice(0,i)].find(x=>!x.done);return nx?`<button class="btn" data-mvx="item|${nx.id}">Next check</button>`:`<button class="btn" data-mvx="item|end">Finish Judge it</button>`;}
-function judgeRecap(d){const m=d.items.filter(v=>v.item.measured&&v.item.k!=="pack"),a=m.filter(v=>v.done&&v.attempts[0]&&v.attempts[0].correct).length;return m.length?`You did ${d.items.length} checks and got ${a} right on the first try. Only you see that number, and it doesn't change your credit.`:"";}
+function judgeRecap(d){const m=d.items.filter(v=>v.item.measured&&v.item.k!=="pack"),a=m.filter(v=>v.done&&v.attempts[0]&&v.attempts[0].correct).length;return m.length?`You did ${d.items.length} checks and got ${a} right on the first try. It doesn't change your credit.`:"";}
 /* wrong tries leave the options they ruled out */
 const tried=v=>v.attempts.filter(a=>a.correct===false&&a.response).map(a=>a.response.pick);
 function tryAgain(v){if(v.done||!v.attempts.length||v.locked)return "";const n=v.left;return `<div class="mvhint" id="mvfb" tabindex="-1"><p><b>Not that one.</b> ${n===1?"One try left.":n+" tries left."}</p>${v.hint?`<p><b>Hint:</b> ${esc(v.hint)}</p>`:""}</div>`;}

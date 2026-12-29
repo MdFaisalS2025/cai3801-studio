@@ -289,7 +289,7 @@ export function register(api, ctx) {
         if (typeof own === 'boolean') before.correct = own;
         // Insert only: if another server saved this attempt first, start again from what is there.
         if (!await saveAnswer(id(stage, attempt), rec, { ...next, userId: user.id, classId: cls.id }, typeof own === 'boolean' ? before : null)) { if (round) throw refuse(409, 'busy', 'Another tab is saving the same question. Try again.'); p = await rebuildLocked(user.id, cls) || p; continue; }
-        ctx.dropSnap(cls.id);
+        ctx.patchSnap(cls.id, { progress: { ...next, userId: user.id, classId: cls.id } }); // one row, not the whole class again
         return reply([...recs, rec], rec, next);
       }
     }));

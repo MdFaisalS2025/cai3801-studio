@@ -219,6 +219,31 @@ test('after a group move the author is out of scope and the new TA is not the au
   assert.equal((await w.up(w.c.c, { note: 'Changed' })).status, 403); assert.equal((await w.up(w.c.c, { outcome: 'Has a plan' })).status, 200);
   assert.equal((await w.saved()).note, 'Wrote on Monday.');
 });
+test('faculty undoing a contact keeps it as withdrawn: out of the counts, seen by its author and faculty only', async () => {
+  const w = await covered(), undo = (who, id = w.id) => who.post(`/class/contacts/${id}/undo`), row = async (who) => (await w.list(who, w.a.gid)).list.find((x) => x.login === 's1x0');
+  assert.equal((await undo(w.prof)).status, 200); assert.equal((await undo(w.prof)).status, 200, 'safe to repeat');
+  const s = await w.saved(); assert.deepEqual([s.note, s.withdrawn.by, !!s.withdrawn.at], ['Wrote on Monday.', s.updatedBy, true]);
+  assert.deepEqual((await w.list(w.a.c, w.a.gid)).counts, { students: 2, listed: 1, contacted: 0, replied: 0 }); assert.equal((await w.prof.get('/class/contacts/overview')).data.groups[0].contacted, 0);
+  for (const who of [w.a.c, w.prof]) { const r = await row(who); assert.equal(r.contacts.length, 0); assert.deepEqual(r.withdrawn.map((x) => [x.note, x.withdrawn.by]), [['Wrote on Monday.', 'Prof Contact']]); }
+  const cover = await row(w.b.c); assert.deepEqual([cover.contacts, cover.withdrawn], [[], []]);
+  assert.equal((await w.up(w.b.c, { outcome: 'Has a plan' })).status, 404, 'not there for anyone else'); assert.equal((await w.up(w.a.c, { note: 'Again' })).status, 409);
+  assert.equal((await w.prof.get('/class/export.json')).data.contacts[0].note, 'Wrote on Monday.');
+  const again = await w.a.c.post('/class/contacts/log', { login: 's1x0', how: 'Email' }); assert.notEqual(again.data.id, w.id, 'a withdrawn contact is not the same contact');
+  time += 7 * DAY; assert.ok((await w.list(w.a.c, w.a.gid)).list.length); // still builds
+  assert.equal((await w.prof.post('/students/usr_s1x0/delete', { confirm: 's1x0@example.edu' })).status, 200); assert.equal((await w.store.find('contacts')).length, 0);
+});
+test('a TA deletes their own contact while it is fresh and nobody else has touched it; later it is withdrawn', async () => {
+  const w = await covered(), undo = () => w.a.c.post(`/class/contacts/${w.id}/undo`);
+  assert.equal((await undo()).status, 200); assert.equal(await w.saved(), null);
+  const v = await covered(); await v.up(v.b.c, { replied: true }); await v.a.c.post(`/class/contacts/${v.id}/undo`); assert.ok((await v.saved()).withdrawn, 'someone else recorded the reply on it');
+  const x = await covered(); time += 2 * DAY; await x.a.c.post(`/class/contacts/${x.id}/undo`); assert.ok((await x.saved()).withdrawn, 'two days old');
+});
+test('a refused change to someone else\'s contact is logged as refused, never as an opening', async () => {
+  const w = await covered(), log = async (action) => (await w.store.find('accesslog')).filter((r) => r.action === action).map((r) => [r.staffId, r.allowed, r.why ?? null, r.studentId]);
+  await w.up(w.b.c, { note: 'x' }); await w.b.c.post(`/class/contacts/${w.id}/undo`);
+  assert.deepEqual(await log('update contact'), [[w.b.id, false, 'rule', 'usr_s1x0']]); assert.deepEqual(await log('undo contact'), [[w.b.id, false, 'rule', 'usr_s1x0']]);
+  await w.up(w.b.c, { outcome: 'Has a plan' }); assert.deepEqual((await log('update contact'))[1], [w.b.id, true, null, 'usr_s1x0']);
+});
 test('a list row is shared by the group\'s TAs, so each change keeps who made it and what was there before', async () => {
   const w = await covered(), change = (who, b) => who.post('/class/contacts/row', { login: 's1x0', ...b }), row = async () => (await w.list()).list.find((x) => x.login === 's1x0');
   await change(w.a.c, { do: 'remove', reason: 'Already in touch' });

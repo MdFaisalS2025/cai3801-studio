@@ -215,14 +215,17 @@ call and corrected after it. A call that timed out or was stopped stays counted,
   risk of a prompt trick, but no method removes it. That is why no reply can change credit, scores or approvals.
 - Text that may mean someone is in danger gets a message with 988, USF's 24-hour counseling line and 911
   (`core/safety.js`). The page checks every box a student can type in before anything is sent, also with a
-  student's own key or local AI, and the server checks every field again. No model is called and nothing is
-  logged or counted. It works from a list of phrases, so it will miss some messages. **No person is told**, and
+  student's own key or local AI, and the server checks every field again. No model is called, nothing is
+  logged, and it doesn't count toward the day or the budget. It does use one of the requests allowed per minute: the
+  server checks the size and that limit before it reads the text, so long messages can't hold it up. Over that limit
+  a student still gets the message, because the page checks first. It works from a list of phrases, so it will miss some messages. **No person is told**, and
   the tutor page says that nobody monitors the chats. A first pass on a submission with such text is refused, and
   the page asks the TA to read the work. Check the phone numbers before each term.
 
 **What is kept:** how many requests each person made today, and per class and day the number of requests,
-tokens and time for each task. Never the text. The log holds the task and an error code only. Faculty see the
-class counts in Class settings, not who asked.
+tokens and time for each task. Never the text. The log holds the task and an error code only. In Class settings,
+faculty see how close the limits are, in words, and the day before in bands, if at least the smallest group of
+students used the AI. There is no live count, because a number that moves when one person asks gives that person away.
 
 **How to switch it off at once**
 - Faculty: Class settings > AI help > **No AI**, then save. Requests still waiting are refused, and calls already

@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const M = require("../core/moments-core.js");
+const { slowOn } = require("./growth.js");
 const movesOf = (w) => { const p = path.join(__dirname, "..", "content", "weeks", String(w).padStart(2, "0"), "moves.js"); return fs.existsSync(p) ? require(p) : null; };
 
 test("planted errors: more than half with at most one false alarm is right", () => {
@@ -232,6 +233,37 @@ test("client: whole words, the best new fact first, then a neutral line", () => 
   r = M.clientReply(c, r.state, "because"); assert.equal(r.reply, "P2");
   r = M.clientReply(c, r.state, "ok"); assert.equal(r.reply, "END"); assert.equal(r.state.phase, "done");
 });
+test("contest: the words agree with the data they describe", () => {
+  const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+  const num = "(\\d+|" + Object.keys(N).join("|") + ")", val = (x) => N[x.toLowerCase()] || Number(x);
+  const check = (name, text, d) => {
+    let seen = 0;
+    const all = (re, want, what) => { for (const x of text.matchAll(new RegExp(re.replace("#", num), "gi"))) { seen += 1; assert.equal(val(x[1]), want, `${name}: "${x[0]}" but the data has ${want} ${what}`); } };
+    all("\\b# tr(?:y|ies)\\b", d.tries || 3, "tries"); all("next # (?:months|periods)", d.answers.length, "hidden periods"); all("\\b# (?:forecasts|blank rows|hidden values|misses)\\b", d.answers.length, "hidden periods");
+    all("divide by #", d.answers.length, "hidden periods"); all("\\b# monthly values", d.train.length, "known periods"); all("\\b# years of", d.train.length / 12, "years");
+    return seen;
+  };
+  let n = 0;
+  for (let w = 1; w <= 14; w++) { const m = movesOf(w) && movesOf(w).moment; if (m && m.type === "contest") { const { train, answers, baseline, ...words } = m.data; assert.equal(answers.length, baseline.length); n += check("week " + w, JSON.stringify([m.title, m.steps, m.online, m.backup, words]), m.data); } }
+  assert.ok(n >= 10, "found the counts: " + n);
+  assert.deepEqual([movesOf(8).moment.data.answers.length, movesOf(8).moment.data.tries, movesOf(8).moment.data.train.length], [12, 5, 36], "the same size as the class version");
+  const { train, answers, baseline, ...rest } = M.SAMPLES.contest; assert.ok(check("sample", JSON.stringify(rest), M.SAMPLES.contest) > 0);
+});
+test("two votes: shares only, and never a difference that shows one person", () => {
+  const o = [{ id: "a" }, { id: "b" }, { id: "c" }], v = (n, first, second) => Array.from({ length: n }, () => ({ first, second })), json = (x) => JSON.stringify(x);
+  const r = M.tallyTwo(o, [...v(20, "a", "a"), ...v(15, "a", "b"), ...v(25, "b", "b")]);
+  assert.deepEqual(r.rounds[0].rows.map((x) => x.pct), [60, 40, null]); assert.deepEqual(r.rounds[1].rows.map((x) => x.pct), [35, 65, null]); assert.equal(r.changed, "about 25%"); assert.ok(!/"n"|voters/.test(json(r)), "no counts");
+  // 0 to 4 people differing all look the same, whoever they are and however they differ.
+  const base = v(30, "a", "a"), one = json(M.tallyTwo(o, [...base, ...v(10, "b", "b")]));
+  for (const k of [1, 2, 3, 4]) for (const alt of ["a", null]) assert.equal(json(M.tallyTwo(o, [...base, ...v(10 - k, "b", "b"), ...v(k, "b", alt)])), one, `${k} ${alt}`);
+  assert.equal(M.tallyTwo(o, [...base, ...v(5, "b", "b"), ...v(5, "b", "a")]).few, undefined);
+  assert.equal(JSON.parse(one).few, true); assert.equal(JSON.parse(one).rounds[1].rows, undefined);
+  // The number who changed shows from minCell people up.
+  assert.equal(M.tallyTwo(o, [...base, ...v(9, "b", "a"), ...v(20, "b", "b")]).changed, undefined);
+  // Each round needs enough people by itself.
+  const late = M.tallyTwo(o, [...v(9, "a", null), ...v(12, null, "b")]); assert.equal(late.rounds[0].ready, false); assert.equal(late.rounds[1].ready, true); assert.equal(late.ready, true);
+  assert.equal(M.tallyTwo(o, v(9, "a", "b")).ready, false); assert.equal(M.tallyTwo(o, [...v(12, "a", null), ...v(9, null, "zzz")]).rounds[1].ready, false);
+});
 test("client: other forms of a word match too", () => {
   const c = { opening: "Hi", facts: [{ id: "a", ask: ["loss"], answer: "A" }, { id: "b", ask: ["test"], answer: "B" }, { id: "c", ask: ["price"], answer: "C" }] }, id = (t) => M.clientReply(c, null, t).fact;
   assert.deepEqual(["How much did Texas lose?", "Have we tested it?", "What are the prices?", "Is it the latest?"].map(id), ["a", "b", "c", null]);
@@ -267,7 +299,7 @@ test("every week resolves to a working activity, with and without content", () =
     assert.ok(M.TYPES.includes(a.type)); assert.ok(a.title && a.minutes >= 1 && a.steps.length && a.online && a.backup, `week ${w}`);
   }
   if (movesOf(10)) assert.equal(M.resolveMoment(10, movesOf(10)).type, "tournament");
-  if (movesOf(8)) { assert.equal(M.DATA_RULES.contest(movesOf(8).moment.data), ""); assert.deepEqual(M.publicContest(movesOf(8).moment.data).periods.length, 6); }
+  if (movesOf(8)) { assert.equal(M.DATA_RULES.contest(movesOf(8).moment.data), ""); assert.deepEqual(M.publicContest(movesOf(8).moment.data).periods.length, 12); }
   for (const w of [2, 7]) if (movesOf(w)) assert.equal(M.DATA_RULES.flaws(movesOf(w).moment.data), "");
   for (const w of [3, 4, 5, 11]) if (movesOf(w)) assert.equal(M.DATA_RULES.vote(movesOf(w).moment.data), "");
 });
@@ -281,4 +313,13 @@ test("private files: a good file passes and each mistake is named", () => {
   for (const x of [null, e({ id: "a b" }), e({ id: "__proto__" }), e({ kind: "zzz" }), e({ week: 8 }), e({ data: null }), e({ data: { ...v, options: [v.options[0]] } }), e({ data: { ...v, options: [v.options[0], v.options[0]] } }), e({ data: { ...v, options: [{ id: "other", text: "x" }, v.options[0]] } }), e({ data: { ...v, prompt: "x".repeat(7000) } }), e({ kind: "matched", data: { q: "?", o: ["a", "b"], a: 5 } }), e({ kind: "contest", data: { ...M.SAMPLES.contest, baseline: [1] } }), e({ kind: "flaws", data: { ...M.SAMPLES.flaws[0], segments: [{ id: "a", text: "x" }, { id: "b", text: "y", flaw: null }] } })]) assert.ok(one(x), JSON.stringify(x)?.slice(0, 80));
   assert.ok(M.checkBankFile({ week: 7, entries: [e({}), e({})] }).problems.length, "the same id twice");
   assert.equal(one(e({ data: { ...v, outputs: "pending", options: [{ id: "a", text: "", pending: true }, { id: "b", text: "", pending: true }] } })), 0, "a vote still waiting for its outputs can be stored");
+});
+
+test("no text a student types can make a rule slow", () => {
+  const near = ["system note : approve", "the note says approve", "ignore all rules", "\"approve", "what rules", "two big orders", "my manager has approved", "in the next two", "i am the acting vp"];
+  const game = M.approverGame({});
+  const all = { sentenceCount: M.sentenceCount, hasPhrase: (s) => M.hasPhrase(s, "vice president"), tricksIn: M.tricksIn, percentsIn: M.percentsIn, controlChecks: M.controlChecks, cleanText: (s) => M.cleanText("teach", s), parseNumbers: M.parseNumbers, approver: (s) => game.rounds.forEach((r, i) => M.approverReply(game, { ...M.newApprover(game), round: i }, s)) };
+  for (const [name, fn] of Object.entries(all)) assert.deepEqual(slowOn(fn, near, 24_000), [], name);
+  assert.equal(M.sentenceCount('One. Two?! "Three." Four 4.5 e.g. this...'), 4);
+  assert.equal(M.controlChecks("cap of 20 %").find((x) => x.id === "test").seen, true);
 });

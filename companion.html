@@ -1256,12 +1256,21 @@ const HELP = {
 };
 const HELP_TEXT = [HELP.lead, ...HELP.lines.map((l) => l.text), "Nobody was told about this message, and no AI got it."].join(" ");
 
+/* Every step below takes time in proportion to the length of the text, whatever the text is (tests/safety.test.js). This
+   runs on a server that everyone shares, so no pattern here may try many ways to match the same characters. */
+const TRICK = { 0: "o", 1: "i", "!": "i", 3: "e", 4: "a", "@": "a", 5: "s", $: "s" };
+/** k1ll, su1c1de: digits and signs between the first and the last letter of a run become letters. "20" and "$5" stay. */
+function untrick(run) {
+  let a = 0, b = run.length - 1;
+  while (a < b && !(run[a] >= "a" && run[a] <= "z")) a += 1;
+  while (b > a && !(run[b] >= "a" && run[b] <= "z")) b -= 1;
+  return a < b ? run.slice(0, a) + run.slice(a, b).replace(/[01345@$!]/g, (c) => TRICK[c]) + run.slice(b) : run;
+}
 /** Lowercase words with single spaces: no accents, apostrophes, punctuation, invisible characters or letter tricks. */
 function plainWords(value) {
-  let s = String(value == null ? "" : value).normalize("NFKD").toLowerCase()
-    .replace(/[\u0300-\u036f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "").replace(/['\u2018\u2019\u02bc\u00b4`]/g, "");
-  // k1ll, su1c1de: digits and signs between letters
-  s = s.replace(/[a-z][a-z0-9@$!]*[0-9@$!][a-z0-9@$!]*[a-z]/g, (w) => w.replace(/[1!]/g, "i").replace(/0/g, "o").replace(/3/g, "e").replace(/[@4]/g, "a").replace(/[$5]/g, "s"));
+  let s = String(value == null ? "" : value).replace(/\p{M}+/gu, "")// first: normalize() is very slow on a long run of accents
+    .normalize("NFKD").toLowerCase().replace(/[\p{M}\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu, "").replace(/['\u2018\u2019\u02bc\u00b4`]/g, "");
+  s = s.replace(/[a-z0-9@$!]+/g, untrick);
   s = s.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   // "k i l l m y s e l f": four or more single letters in a row become one word
   return s.replace(/(?<![\p{L}\p{N}])[a-z](?: [a-z]){3,}(?![\p{L}\p{N}])/gu, (w) => w.replace(/ /g, ""));
@@ -1378,7 +1387,7 @@ const histF=n=>turns.slice(-n).map(t=>({who:t.role==="user"?"me":"ai",t:String(t
 async function standalone(q){if(!turns.length||!FOLLOW.test(q)||q.split(/\s+/).length>16)return q;
   const hist=turns.slice(-4).map(t=>(t.role==="user"?"Student: ":"Tutor: ")+String(t.content).slice(0,300)).join("\n");
   try{const {text}=await sample([{role:"user",content:`Rewrite the student's last question as ONE standalone search query about the course readings. Use the conversation to fill in missing words. Reply with the query only.\n\nCONVERSATION:\n${hist}\n\nLAST QUESTION: ${q}`}],{modelTier:"quick",cache:false,task:"search",fields:{question:q.slice(0,300),history:histF(4)}});
-    const s=String(text).split("\n").find(x=>x.trim())||"";const t=s.replace(/^(query:)?["'\s]+|["'\s]+$/gi,"").slice(0,200);return t.length>3?t:q;}catch(e){return q;}}
+    const s=String(text).split("\n").find(x=>x.trim())||"";const t=s.slice(0,1000).replace(/^(query:)?["'\s]+|["'\s]+$/gi,"").slice(0,200);return t.length>3?t:q;}catch(e){return q;}}
 
 /* prompts */
 const RULES=`You are Desk Tutor for CAI 3801 (AI & Analytics for Organizations, University of South Florida).
@@ -1401,7 +1410,7 @@ async function askJSON(prompt,task,fields){if(sample.json){try{return looseJSON(
 const clean=t=>String(t||"").replace(/\s*\u2014\s*/g,", ").replace(/–/g,"-").trim();
 const srcName=c=>c.id?`${numOf(c.id)}${c.k!=null?"."+(c.k+1):""} ${c.h}`:c.week?c.h:`Glossary: ${c.h}`;
 const jump=c=>c.id?`${c.id}/${c.k??""}`:"";
-function render(t,hits){const used=new Set();let h=esc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/^\s*[-*]\s+/gm,"• ");
+function render(t,hits){const used=new Set();let h=esc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/^[ \t]*[-*]\s+/gm,"• ");
   h=h.replace(/\[S(\d+)\]/g,(m,n)=>{const c=hits[+n-1];if(!c)return "";used.add(+n-1);return c.id?`<button class="cite" data-jump="${jump(c)}" title="${esc(srcName(c))}">${n}</button>`:`<sup class="cite g" title="${esc(srcName(c))}">${n}</sup>`;});
   const list=(used.size?[...used].sort().map(i=>hits[i]):hits.slice(0,2)).filter(Boolean);
   return h+`<div class="srcs"><span>${used.size?"Sources":"Related"}</span>${list.map(c=>c.id?`<button data-jump="${jump(c)}">${esc(srcName(c))}</button>`:`<span>${esc(srcName(c))}</span>`).join("")}</div>`;}

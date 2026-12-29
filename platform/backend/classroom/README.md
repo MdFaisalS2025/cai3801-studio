@@ -75,7 +75,7 @@ gcloud run deploy cai3801 --source . --region us-central1 --max-instances 1 \
 Things to tell students, also shown on the Account page:
 - Connecting a key is optional, and no credit depends on it.
 - The AI company sees what you type. Free plans may use it to improve their products, so don't type names, grades or private data.
-- What you type and the answers stay in your browser and are cleared when you sign out.
+- The course doesn't save what you type or the answers. Your browser keeps them until you sign out.
 - Google's own age and region rules apply to AI Studio. Anyone who can't or won't make a key still
   has everything except the AI features, and the practice tools fall back to built-in examples.
 - If a key hits its provider's limit, AI pauses until that limit resets (midnight Pacific time for Gemini).
@@ -88,7 +88,6 @@ Things to tell students, also shown on the Account page:
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | | For `libsql`. Without a URL it uses a local file. |
 | `TURSO_CONCURRENCY` | 20 | Most database calls at once, for `libsql` |
 | `COURSE_TZ` | `America/New_York` | Time zone for weeks, due dates and reminders |
-| `AI_TIMEOUT_MS` | `60000` | How long the server waits for the AI first pass on a submission before it says "The AI did not answer". In milliseconds |
 | `CLASS_DB` | `./data/classroom.db` | SQLite or local libSQL file. Back it up. |
 | `CLASS_BANK_DIR` | off | Local use only: a folder of private week files (`week-01.json` to `week-14.json`), read at startup. Uploads in Class activities win over it |
 | `SITE_DIR` | `../../site` | Built site (`node build-site.js`) |

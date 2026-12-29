@@ -30,7 +30,7 @@ function goalHTML(){const G=D.goal;if(!G||!G.figures.length)return "";const met=
   return `<section class="gcard" aria-labelledby="gH"><h3 id="gH">This week's goal${met?' <span class="ux-state done">Met</span>':""}</h3>
    <p>${met?"Enough people have finished this week's moves. An extra case is open.":`When ${GOALS.goalLabel(G.target)} of ${G.figures[0].who==="group"?"your group":"the course"} has finished this week's moves, an extra case opens.`}</p>
    ${G.figures.map(f=>meter(f,G.target)).join("")}
-   <p class="small soft">Updated at most once a day, in steps of 10, and only after several people's work has changed. Nobody sees who has or hasn't finished. It never affects your credit.</p></section>`;}
+   <p class="small soft">Updated at most once a day, in steps of 10, and only after several people's work has changed. This figure doesn't show who has or hasn't finished. It never affects your credit.</p></section>`;}
 function casesHTML(){const C=D.goal?D.goal.cases:[];if(!C.length)return "";
   return `<section class="gcard" aria-labelledby="gC"><h3 id="gC">Extra cases</h3><p class="small soft">For practice only. They aren't graded and nothing you think here is saved.</p>${C.map((c,i)=>`<details class="gcase" ${i?"":"open"}><summary>Week ${c.week}: ${esc(c.title)}</summary><p>${esc(c.case)}</p><p><b>${esc(c.ask)}</b></p><details><summary>See how a strong answer reads</summary><p>${esc(c.answer)}</p></details></details>`).join("")}</section>`;}
 
@@ -71,7 +71,7 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
 /* ---- "Caught it" marks, on My progress ---- */
 const HOW={overruled:["You overruled a wrong AI","×"],kept:["You kept a right AI","✓"],found:["You found the line that was wrong","!"]};
 function marksHTML(){const M=D.marks;if(!M||!M.shown)return "";const n=M.marks.length;
-  return `<section class="card" aria-labelledby="gM"><h3 id="gM">Caught it</h3><p class="small soft">One mark each time your final call on an AI's answer was right. Only you see them. They earn no XP and no grade.</p>
+  return `<section class="card" aria-labelledby="gM"><h3 id="gM">Caught it</h3><p class="small soft">One mark each time your final call on an AI's answer was right. This list is shown only to you. It earns no XP and no grade.</p>
    ${n?`<ul class="gmarks">${M.marks.slice().reverse().map(m=>`<li><span class="gstamp ${m.how}" aria-hidden="true">${HOW[m.how][1]}</span><span><b>${HOW[m.how][0]}</b><br><span class="small">Week ${m.week}: ${esc(m.q)}</span></span></li>`).join("")}</ul>`:`<p>No marks yet. They start with the week ${F.caughtItWeek} questions.</p>`}</section>`;}
 if(F.serverMarking)addSlot({view:"progress",role:"student",html(){
   if(live)need("marks","/me/marks",d=>{D.marks=d;});

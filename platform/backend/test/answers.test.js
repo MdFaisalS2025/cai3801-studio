@@ -26,7 +26,7 @@ async function engine({ store = createMemoryDocStore(), bank = {}, features = NE
   E.user = async (id, role = 'student') => { const u = { id, role, classId: 'c1', name: 'Name ' + id }; await store.put('users', id, u); return u; };
   const api = Object.fromEntries(['get', 'post'].map((m) => [m, (p, ...h) => { E.routes[`${m} ${p}`] = h; }]));
   E.ctx = { store, env: {}, clock: () => E.now, auth: () => () => {}, HttpError, bad: (m) => new HttpError(400, 'bad_request', m), str: (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : ''), withLock, rateLimiter, newId,
-    classOf: (u) => store.get('classes', u.classId), sameClass: async () => null, settingsOf, weekOf, logger: { error() {} }, dropSnap() {}, zone: 'America/New_York', dueAt: (c, w) => dueAt(c, w, 'America/New_York'), whileActive: async (id, fn) => fn(await store.get('users', id)), bootParts: [], bankItem: async (_c, id) => (E.bank[id] ? { id, v: 1, week: +id.slice(1, 3), ...E.bank[id] } : null) };
+    classOf: (u) => store.get('classes', u.classId), sameClass: async () => null, settingsOf, weekOf, logger: { error() {} }, dropSnap() {}, patchSnap() {}, zone: 'America/New_York', dueAt: (c, w) => dueAt(c, w, 'America/New_York'), whileActive: async (id, fn) => fn(await store.get('users', id)), bootParts: [], bankItem: async (_c, id) => (E.bank[id] ? { id, v: 1, week: +id.slice(1, 3), ...E.bank[id] } : null) };
   register(api, E.ctx);
   E.send = (u, itemId, stage, r, sendId = sid()) => E.ctx.recordAnswer(u, { itemId, stage, response: r, sendId });
   E.view = (u, w) => E.ctx.weekView(u, w);

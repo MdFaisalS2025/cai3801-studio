@@ -156,16 +156,20 @@ export function register(api, ctx) {
     if (!shown(s)) return res.json({ ready: false, note: LOCKED });
     let hit = totals.get(classId);
     if (!hit || Date.now() - hit.at > 10 * 60_000) {
-      const people = new Set(), minCell = settingsOf(await classOf(req.user)).minCell; let n = 0;
-      for (const e of await store.find('momententries', { classId })) { people.add(e.userId); n += 1; }
-      for (const p of await store.find('progress', { classId })) {
-        const k = Object.values(p.weeks || {}).reduce((a, w) => a + ['judge', 'design', 'say', 'stretch'].filter((m) => w?.[m]).length, 0);
-        if (k) { people.add(p.userId || p.id); n += k; }
-      }
-      hit = { at: Date.now(), out: people.size >= minCell ? { ready: true, total: Math.floor(n / 10) * 10 } : { ready: false, need: minCell } };
-      totals.set(classId, hit);
+      const count = async () => {
+        const people = new Set(), minCell = settingsOf(await classOf(req.user)).minCell; let n = 0;
+        for (const e of await store.find('momententries', { classId })) { people.add(e.userId); n += 1; }
+        for (const p of await store.find('progress', { classId })) {
+          const k = Object.values(p.weeks || {}).reduce((a, w) => a + ['judge', 'design', 'say', 'stretch'].filter((m) => w?.[m]).length, 0);
+          if (k) { people.add(p.userId || p.id); n += k; }
+        }
+        return people.size >= minCell ? { ready: true, total: Math.floor(n / 10) * 10 } : { ready: false, need: minCell };
+      };
+      // Kept as a promise: a class that opens the slide together shares one count.
+      const mine = hit = { at: Date.now(), out: count() };
+      totals.set(classId, mine); mine.out.catch(() => { if (totals.get(classId) === mine) totals.delete(classId); });
     }
-    return res.json(hit.out);
+    return res.json(await hit.out);
   });
   api.get('/me/moments/:week', student, async (req, res) => { res.json(await studentWeek(req.user, weekIn(req))); });
 

@@ -19,7 +19,7 @@ function page(body) {
   return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' +
     '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon.svg"><meta name="theme-color" content="#006747">\n' +
-    '<script src="config.js"></script>\n<script src="ollama-shim.js"></script>\n</head>\n<body>\n' + body + "\n</body>\n</html>\n";
+    '<script src="config.js"></script>\n<script src="ollama-shim.js"></script>\n</head>\n<body>\n' + body.replace(/^<html lang="en">/, "") + "\n</body>\n</html>\n";
 }
 // Every AI feature on the local site runs on Ollama (Llama on this laptop) when it is running.
 fs.copyFileSync(path.join(dir, "ollama-shim.js"), path.join(out, "ollama-shim.js"));

@@ -28,7 +28,7 @@ check AI-suggested scores before anything reaches a student.
   after the first professor account exists.
 
 The step-by-step test plan is in `TESTING.md`, and a printable version is
-`CAI3801-Studio-Testing-Guide.docx`. The [class launch guide](LAUNCH.md) covers hosting, section setup and a pilot before opening enrollment. What the server uses, how it stores data and what to choose next is in `BACKEND.md`.
+`CAI3801-Studio-Testing-Guide.docx`. The [class launch guide](LAUNCH.md) covers hosting, section setup and a pilot before opening enrollment. The [faculty guide](docs/FACULTY-GUIDE.md) and the [TA guide](docs/TA-GUIDE.md) say what to do week by week. What the server uses, how it stores data and what to choose next is in `BACKEND.md`.
 
 ## A week in the classroom
 

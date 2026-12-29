@@ -66,3 +66,11 @@ test("class settings name what the course AI still needs", async () => {
   const p = open({ boot: b, api: () => ({}) }); await p.settle(); p.run('go("classset")'); await p.settle();
   assert.match(p.text(), /Not set up on this server.*AI_CLASS_TOTAL_TOKENS/); assert.ok(!p.calls.some((c) => c[1] === "/class/ai-use"));
 });
+
+test("class settings show the course AI's limits in words and yesterday in bands, never a live count", async () => {
+  const b = boot("faculty"); b.class.features = { ...b.class.features, aiSource: "usf" };
+  const show = async (use) => { const p = open({ boot: b, api: (m, path) => (path === "/class/ai-use" ? use : {}) }); await p.settle(); p.run('go("classset")'); await p.settle(); return p.$("#csUse").textContent; };
+  const base = { on: true, missing: [], today: "low", term: "high", perStudent: 150 };
+  assert.match(await show({ ...base, last: { day: "2027-02-10", requests: "10 to 19", answered: "almost all" } }), /Term limit: More than 80% is used\..*On February 10, students sent 10 to 19 requests, and almost all got an answer\./);
+  assert.match(await show({ ...base, last: { day: "2027-02-10", few: true } }), /too few students used it to show a number/);
+});

@@ -10,6 +10,7 @@
 
 import { sha256, newToken } from './security.js';
 import { inChunks } from './groups.js';
+import { settingsOf } from './settings.js';
 
 export const CLAIM_DAYS = 7, CLAIM_TRIES = 5;
 
@@ -307,7 +308,8 @@ export function register(api, ctx) {
   api.post('/claim/info', async (req, res) => {
     slow(req);
     const { t } = await openClaim(sha256(str(req.body?.token, 200)));
-    res.json({ className: (await store.get('classes', t.classId))?.name || '' });
+    const cls = await store.get('classes', t.classId);
+    res.json({ className: cls?.name || '', savePrompts: !settingsOf(cls).serverMarking });
   });
   api.post('/claim/use', async (req, res) => {
     slow(req);

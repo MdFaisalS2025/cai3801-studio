@@ -36,7 +36,8 @@ import { browserEvents, withPractice } from './credit.js';
 import { studentPage, studentCompanion } from './student-page.js';
 import { createScope, taAll } from './scope.js';
 import { stripAIText } from './ai-text.js';
-import { AI_HOST_COOKIE, connectSrc, relayOpen, firstPassOpen } from './ai-source.js';
+import { AI_HOST_COOKIE, connectSrc, aiOpen, firstPassOpen } from './ai-source.js';
+import { scrub } from './ai-tasks.js';
 import { isOpen } from './canvas-files.js';
 
 // The Discount Desk's scoring code (core/case-core.js) is the same file the lab page and the bulk grader
@@ -843,32 +844,6 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ ok: true });
   });
 
-  // ---------- AI (the key stays on the server) ----------
-  const usage = new Map(); let usageDay = '';
-  api.post('/ai', auth(), async (req, res) => {
-    const c = await classOf(req.user);
-    if (!relayOpen(c)) throw new HttpError(403, 'ai_off', 'This class does not use the course AI.');
-    if (!llm) throw new HttpError(503, 'no_ai', 'AI is not set up on this server.');
-    const limit = req.user.role === 'student' ? (c?.aiDailyLimit ?? 150) : 2000;
-    if (usageDay !== today()) { usage.clear(); usageDay = today(); }
-    const key = req.user.id;
-    const n = (usage.get(key) || 0) + 1;
-    if (n > limit) throw new HttpError(429, 'ai_limit', `You have used today's ${limit} AI requests. It resets tomorrow.`);
-    usage.set(key, n);
-    const raw = Array.isArray(req.body?.messages) ? req.body.messages : [];
-    const messages = raw.slice(-24).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content ?? '').slice(0, 30000) })).filter((m) => m.content);
-    if (!messages.length) throw bad('No message.');
-    const total = messages.reduce((a, m) => a + m.content.length, 0);
-    if (total > 120000) throw new HttpError(413, 'too_big', 'That request is too long.');
-    try {
-      const out = await llm.complete({ messages, json: !!req.body.json });
-      res.json(req.body.json ? { json: out.json ?? null, text: out.text } : { text: out.text });
-    } catch (err) {
-      logger.error('ai error', err?.message || err);
-      throw new HttpError(502, 'ai_error', 'The AI did not answer. Try again in a moment.');
-    }
-  });
-
   // ---------- staff ----------
   // Staff pages share one snapshot per class for up to 60 seconds, so ten TAs refreshing don't
   // multiply database reads. Any grading action clears it.
@@ -1207,7 +1182,6 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   };
   // The model can take a minute, so it is asked before the submission is locked. If the work changed meanwhile, the
   // answer is about the older version and is not saved.
-  const AI_WAIT_MS = Number(env.AI_TIMEOUT_MS) || 60_000;
   staffRoute('post', '/subs/:id/ai', { action: 'AI first pass', ...subOf, check: mayGrade }, async (req, res) => {
     await refuseInCanvasMode(req.user);
     const opened = await subInClass(req);
@@ -1218,10 +1192,14 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const rubric = rubricFor(opened);
     let json;
     if (!llm) throw new HttpError(503, 'no_ai', 'This server has no AI. Score this one yourself.');
-    let t; const slow = new Promise((_, no) => { t = setTimeout(() => no(new Error('timed out')), AI_WAIT_MS); });
-    try { json = (await Promise.race([llm.complete({ messages: [{ role: 'user', content: firstPassPrompt(rubric, opened.text) }], json: true }), slow]))?.json; }
-    catch (err) { logger.error('first pass', err?.message || err); throw new HttpError(502, 'ai_error', 'The AI did not answer. Try again.'); }
-    finally { clearTimeout(t); }
+    // Inside the same limits as every other AI request, and without the student's name (ai-gateway.js).
+    try {
+      const by = await store.get('users', opened.userId);
+      json = (await ctx.aiRun({ user: req.user, cls: await classOf(req.user), task: 'firstpass', messages: [{ role: 'user', content: firstPassPrompt(rubric, scrub(opened.text, by || {})) }], json: true, maxTokens: 4000, slow: true, allowed: async () => firstPassOpen(await classOf(req.user)) })).json;
+    } catch (err) {
+      if (['ai_limit', 'slow_down', 'ai_budget'].includes(err?.code)) throw err;
+      throw new HttpError(502, 'ai_error', 'The AI did not answer. Score this one yourself, or try again.');
+    }
     // An answer with no usable score would otherwise show up as a row of made-up threes. A flag on its own is kept:
     // flagged work goes to faculty.
     const scored = (Array.isArray(json?.criteria) ? json.criteria : []).some((x) => x && x.score != null && x.score !== '' && Number.isFinite(+x.score) && rubric.some((c) => c.id === x.id));
@@ -1663,7 +1641,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
 
   // Feature modules (one file each) add their routes here. bootParts lets a module add data to the page it is served with.
   const bootParts = []; app.locals.bootParts = bootParts; app.locals.onErase = onErase;
-  const ctx = { store, env, llm, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, patchSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks: onErase };
+  const ctx = { store, env, llm, caseCore: CASE, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, patchSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks: onErase };
   registerModules(api, ctx);
   app.locals.api = api; // for the test that walks every route
   app.use('/api/c', api);
@@ -1728,7 +1706,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
       podXp: isStaff ? 0 : await podXpOf(u.id),
       // ai: the course AI answers in the page. aiGrade: it may also write a first pass on submitted work.
-      ai: !!llm && relayOpen(c), aiGrade: isStaff && !!llm && firstPassOpen(c), aiServer: isStaff && !!llm,
+      ai: !!llm && aiOpen(c), aiGrade: isStaff && !!llm && firstPassOpen(c), aiServer: isStaff && !!llm,
     };
     // One feature failing must not keep a person out of the course. The page hides what is named in bootErrors.
     for (const [i, part] of bootParts.entries()) {

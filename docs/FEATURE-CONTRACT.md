@@ -49,8 +49,9 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `bank` | `{classId}:{itemId}` | v, kind, week, data |
 | `contactlists` | `{groupId}:w{n}` | groupId, week, list `[{sisLoginId, userId, reasons: [{code, text}], order, added, removed: {reason, at}, snoozeUntil}]`, waiting `[{sisLoginId, userId}]` (qualified but did not fit). `userId` is null for a student with no account |
 | `contacts` | id | sisLoginId, userId, groupId, taId, week, contactedAt, how, repliedAt, outcome, note, originalNote. Contacts and list rows also keep updatedBy, updatedAt and changes `[{field, from, by, at}]` |
-| `pulse` | `{userId}:w{n}` | clear, explain (staff see totals only, so the class export leaves this collection out) and help. `help: true` means the student asked for contact: the contact list reads it with the name |
-| `goals` | `{classId}:w{n}` | day, course `{n, band}`, groups `{groupId: {n, band}}`, opened. Worked out once a day |
+| `pulse` | `{userId}:w{n}` and `{userId}:w{n}:contact` | Two kinds of record that never mix. The first holds the check-in answers (clear, explain): no staff page, list or export may show one, only the closed week's total. The second is `{ classId, userId, week, help: true }`, the student asking their TA to contact them, which the contact list shows with their name |
+| `weektotals` | `{classId}:w{n}:{kind}` | A closed week's totals in bands (`week-totals.js`). Written once and never worked out again, so nobody can compare before and after one person's answer |
+| `goals` | `{classId}:w{n}` | day, course and groups `{n, band, base}`, opened. Worked out once a day; a band moves only when at least 3 people's work has changed. Not in any export |
 | `momententries` | `{momentId}:{userId}` | week, data |
 | `canvasdata` | `{classId}:{kind}` | imported column IDs, missing work, lab outcomes |
 | `packs`, `changes`, `doublemarks` | id | |
@@ -69,6 +70,9 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 - A new `logEvent` object or verb in the page goes in `classroom/events.js`, or the server drops it.
 - `ctx.bankItem(classId, id)` returns a private item or null. `ctx.bankList(classId, { week, kind })` returns a list.
 - `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited: `{ credited }` at least.
+- `ctx.sweeps.push(async function name(cls) {})` runs once an hour for each class.
+- Totals about people that anyone may look at twice go through `weekTotals(ctx)` in `week-totals.js`.
+- `ctx.marksOf(userId, cls)` returns the student's "Caught it" marks, worked out from `progress`. Nothing else is stored.
 - `ctx.missingWork(classId)` returns `{ at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }` from the latest missing-work file. `userId` is null for a student who has not joined. Added by `canvas-files.js`.
 - `ctx.outcomeSnapshots(classId)` returns `[{ week, at, rows }]`, one saved copy of Learning Mastery for each week. Added by `canvas-files.js`.
 - Class activities (`moments.js`, rules in `core/moments-core.js`). `momentstate` `{classId}:wNN` holds `{ week, status, until, released, tas, results }`. One flag, `released`, decides whether any view may show an answer, reveal, debrief or class result. `ctx.momentPieces(userId)` returns what one student wrote in activities, `[{ week, kind, text, at }]`, for that student's own portfolio. `CLASS_BANK_DIR` names a folder of `week-NN.json` private files for local use.

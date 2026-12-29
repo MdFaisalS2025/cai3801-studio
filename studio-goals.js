@@ -30,7 +30,7 @@ function goalHTML(){const G=D.goal;if(!G||!G.figures.length)return "";const met=
   return `<section class="gcard" aria-labelledby="gH"><h3 id="gH">This week's goal${met?' <span class="ux-state done">Met</span>':""}</h3>
    <p>${met?"Enough people have finished this week's moves. An extra case is open.":`When ${GOALS.goalLabel(G.target)} of ${G.figures[0].who==="group"?"your group":"the course"} has finished this week's moves, an extra case opens.`}</p>
    ${G.figures.map(f=>meter(f,G.target)).join("")}
-   <p class="small soft">Updated once a day, in steps of 10. Nobody sees who has or hasn't finished. It never affects your credit.</p></section>`;}
+   <p class="small soft">Updated at most once a day, in steps of 10, and only after several people's work has changed. Nobody sees who has or hasn't finished. It never affects your credit.</p></section>`;}
 function casesHTML(){const C=D.goal?D.goal.cases:[];if(!C.length)return "";
   return `<section class="gcard" aria-labelledby="gC"><h3 id="gC">Extra cases</h3><p class="small soft">For practice only. They aren't graded and nothing you think here is saved.</p>${C.map((c,i)=>`<details class="gcase" ${i?"":"open"}><summary>Week ${c.week}: ${esc(c.title)}</summary><p>${esc(c.case)}</p><p><b>${esc(c.ask)}</b></p><details><summary>See how a strong answer reads</summary><p>${esc(c.answer)}</p></details></details>`).join("")}</section>`;}
 
@@ -38,17 +38,17 @@ function casesHTML(){const C=D.goal?D.goal.cases:[];if(!C.length)return "";
 const Q=[["clear","How clear was this week?",[["clear","Clear"],["mostly","Mostly clear"],["unclear","Not clear"]]],
   ["explain","Can you say what you judged, designed, communicated and stretched?",[["yes","Yes"],["partly","Partly"],["no","Not yet"]]]];
 let edit=false,msg="";
-const pulseOf=w=>live?D.pulse[w]:{answer:(ST.pulse||{})[w]||null,help:!!(ST.helpAsk||{})[w]};
+const pulseOf=w=>live?D.pulse[w]:{open:true,answer:(ST.pulse||{})[w]||null,help:!!(ST.helpAsk||{})[w]};
 const allDone=w=>{const d=MVS&&MVS.WK[w];return !!d&&MV.ALL.every(k=>d.moves[k].done);};
-function pulseHTML(w){const P=pulseOf(w);if(!P||!F.serverMarking||!allDone(w))return "";
+function pulseHTML(w){const P=pulseOf(w);if(!P||!F.serverMarking||!P.open||!allDone(w))return "";
   if(P.answer&&!edit)return `<section class="gcard" aria-labelledby="gP"><h3 id="gP">Thanks for telling us</h3><p>${esc(Q[0][2].find(x=>x[0]===P.answer.clear)[1])}, and ${esc({yes:"you can explain it",partly:"you can partly explain it",no:"you can't explain it yet"}[P.answer.explain])}. <button class="link" data-gedit>Change my answers</button></p></section>`;
   const a=P.answer||{};
-  return `<section class="gcard" aria-labelledby="gP"><h3 id="gP">Two quick questions</h3><p class="small">Optional. It never changes your credit. Your teaching team sees totals only, once 10 or more people have answered, and never your name.</p>
+  return `<section class="gcard" aria-labelledby="gP"><h3 id="gP">Two quick questions</h3><p class="small">Optional. It never changes your credit. Your teaching team never sees your answers or your name with them. After the week closes they see rounded totals for the whole class, and only if enough people answered.</p>
    <form data-gpulse="${w}">${Q.map(([k,t,o])=>`<fieldset class="gq"><legend>${esc(t)}</legend>${o.map(([v,l])=>`<label><input type="radio" name="g-${k}" value="${v}" ${a[k]===v?"checked":""}> ${esc(l)}</label>`).join("")}</fieldset>`).join("")}
    <p role="alert" class="gerr">${esc(msg)}</p><button class="btn sm">Send</button></form></section>`;}
 function helpHTML(w){if(!F.groups||w!==NOW)return "";const P=pulseOf(w);if(!P)return "";
-  return P.help?`<p class="ghelp" role="status"><b>Your TA will see that you asked for help.</b> You're on their next weekly list. <button class="link" data-ghelp="off">I don't need it any more</button></p>`
-    :`<p class="ghelp">Stuck this week? <button class="link" data-ghelp="on">Ask my TA to contact me</button><span class="small soft">Your TA sees your name on their next weekly list. If it can't wait, go to office hours.</span></p>`;}
+  return P.help?`<p class="ghelp" role="status"><b>You asked your TA to contact you.</b> They'll see your name when their next weekly list is made. <button class="link" data-ghelp="off">Take it back</button></p>`
+    :`<p class="ghelp">Stuck this week? <button class="link" data-ghelp="on">I'd like my TA to contact me</button><span class="small soft">This is optional. Your TA will see your name when their next weekly list is made. If it can't wait, go to office hours.</span></p>`;}
 
 /* ---- drawn on the week page ---- */
 function weekHTML(w){return pulseHTML(w)+(w===NOW?goalHTML()+casesHTML():"")+helpHTML(w);}
@@ -58,7 +58,7 @@ addSlot({view:"week",role:"student",after:"#mvBoard",html(){const w=ST.week||NOW
   if(!live){D.goal={target:80,figures:[{who:"group",band:80,label:"80%",met:true},{who:"course",band:60,label:"60%",met:false}],cases:[CASE_SAMPLE]};}
   else{if(w===NOW&&(F.groupGoal||F.courseGoal)&&F.serverMarking)need("goal","/me/goal",d=>{D.goal=d;});if(w<=NOW)need("pulse"+w,"/me/pulse/"+w,d=>{D.pulse[w]=d;});}
   return `<div id="gweek">${weekHTML(w)}</div>`;}});
-async function save(w,body,then){if(live){const r=await CLS.post("/me/pulse",Object.assign({week:w},body));if(!r)return;D.pulse[w]=r;D.at["pulse"+w]=Date.now();}
+async function save(w,body,then){if(live){const r=await CLS.post("help" in body?"/me/contact-me":"/me/pulse",Object.assign({week:w},body));if(!r)return;D.pulse[w]=r;D.at["pulse"+w]=Date.now();}
   else{if("help" in body)(ST.helpAsk=ST.helpAsk||{})[w]=body.help;else(ST.pulse=ST.pulse||{})[w]=body;window.save();}then();}
 document.addEventListener("submit",e=>{const f=e.target.closest&&e.target.closest("[data-gpulse]");if(!f)return;e.preventDefault();
   const v=k=>{const i=f.querySelector(`input[name="g-${k}"]:checked`);return i?i.value:"";},body={clear:v("clear"),explain:v("explain")};

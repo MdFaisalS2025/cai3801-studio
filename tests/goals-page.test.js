@@ -7,7 +7,7 @@ const GOAL = { week: 12, target: 80, figures: [{ who: "group", band: 0, label: "
 const MARKS = { shown: true, marks: [{ itemId: "w07-x", week: 7, how: "overruled", q: "A made-up <b>question</b>" }] };
 async function cls(features, api, role = "student") {
   const b = boot(role); b.class.features = Object.assign({}, b.class.features, { serverMarking: true, groups: true, groupGoal: true, courseGoal: true, caughtItWeek: 6 }, features);
-  const p = open({ boot: b, persona: role, api: (m, path, body) => (api && api(m, path, body)) || (path === "/me/goal" ? GOAL : path === "/me/marks" ? MARKS : path.startsWith("/me/pulse") ? { answer: null, help: false } : undefined) });
+  const p = open({ boot: b, persona: role, api: (m, path, body) => (api && api(m, path, body)) || (path === "/me/goal" ? GOAL : path === "/me/marks" ? MARKS : path.startsWith("/me/pulse") ? { answer: null, open: true, help: false } : undefined) });
   await p.settle(); return p;
 }
 const week = async (p, w = 12) => { p.run(`go("week",{week:${w}})`); await p.settle(); };
@@ -34,9 +34,9 @@ test("an open case shows the story and keeps the strong answer behind a click", 
   assert.match(p.$(".gcase").textContent, /212/); assert.equal(p.$(".gcase details").open, false);
 });
 test("asking the TA for help says who sees it, and can be taken back", async () => {
-  let help = false; const p = await cls({}, (m, x, b) => (x === "/me/pulse" ? { answer: null, help: (help = b.help) } : null)); await week(p);
-  assert.match(p.$(".ghelp").textContent, /Your TA sees your name/);
-  p.click('[data-ghelp="on"]'); await p.settle(); assert.equal(help, true); assert.match(p.$(".ghelp").textContent, /will see that you asked/);
+  let help = false; const p = await cls({}, (m, x, b) => (x === "/me/contact-me" ? { answer: null, open: true, help: (help = b.help) } : null)); await week(p);
+  assert.match(p.$(".ghelp").textContent, /Your TA will see your name/);
+  p.click('[data-ghelp="on"]'); await p.settle(); assert.equal(help, true); assert.match(p.$(".ghelp").textContent, /You asked your TA to contact you/);
   assert.equal(p.doc.activeElement, p.$(".ghelp"), "focus stays with what changed");
   p.click('[data-ghelp="off"]'); await p.settle(); assert.equal(help, false);
   const no = await cls({ groups: false }); await week(no); assert.equal(no.$(".ghelp"), null);
@@ -45,7 +45,7 @@ test("the two questions wait for the four moves, can be skipped, and say they ne
   const p = open({ persona: "student" }); await p.settle(); await week(p, 12); assert.equal(p.$("[data-gpulse]"), null);
   p.run("{const real=MVS.API.week;MVS.API.week=w=>{const d=real(w);for(const k of MV.ALL)d.moves[k].done=true;return d;};}");
   await week(p, 5);
-  assert.match(p.$("#gweek").textContent, /Optional\. It never changes your credit\.[^]*never your name/);
+  assert.match(p.$("#gweek").textContent, /Optional\. It never changes your credit\.[^]*never sees your answers or your name with them[^]*After the week closes/);
   const send = () => { p.$("[data-gpulse]").dispatchEvent(new Ev("submit")); return p.settle(); };
   await send(); assert.match(p.$(".gerr").textContent, /Answer both questions/);
   for (const s of ['[name="g-clear"][value="mostly"]', '[name="g-explain"][value="yes"]']) p.$("[data-gpulse] input" + s).click();

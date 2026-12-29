@@ -32,6 +32,8 @@ import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
 import { PART_DEFAULT, cleanParticipation, participation, cleanActivities, partMax, answerOK, studentActs, canvasUrlOk } from './participation.js';
 import { LEGACY, cleanSettings, settingsOf } from './settings.js';
 import { registerModules } from './modules.js';
+import { browserEvents, withPractice } from './credit.js';
+import { studentPage, studentCompanion } from './student-page.js';
 import { createScope, taAll } from './scope.js';
 import { stripAIText } from './ai-text.js';
 import { AI_HOST_COOKIE, connectSrc, aiOpen, firstPassOpen } from './ai-source.js';
@@ -207,7 +209,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const publicClass = (c, staff, code = false) => c && ({
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, ...(c.breakStart === undefined ? {} : { breakStart: c.breakStart }), now: weekOf(c),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
-    acts: staff ? (c.acts || {}) : studentActs(c.acts), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
+    acts: staff ? (c.acts || {}) : studentActs(c.acts, settingsOf(c).serverMarking), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
     ...(staff ? { rosterOnly: !!c.rosterOnly, warnings: calendarWarnings(c) } : {}),
     ...(code ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
   });
@@ -567,7 +569,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.post('/me/events', auth(), async (req, res) => {
     if (!eventLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many updates. Wait a few minutes.');
     const ts = new Date().toISOString();
-    const list = (Array.isArray(req.body?.events) ? req.body.events.slice(0, 50) : []).map((e) => cleanEvent(e, ts)).filter(Boolean);
+    let list = (Array.isArray(req.body?.events) ? req.body.events.slice(0, 50) : []).map((e) => cleanEvent(e, ts)).filter(Boolean);
+    // With server marking, practice counts from the saved answers (credit.js), so the browser can't report it.
+    if (settingsOf(await classOf(req.user)).serverMarking) list = browserEvents(list);
     if (!list.length) return res.json({ ok: true, n: 0 });
     // bid: the browser's id for this batch. It resends the same batch, with the same id, until it gets an
     // answer, so a batch that arrived but whose answer was lost is not counted twice.
@@ -907,6 +911,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const now = weekOf(cls);
     const P = cls.participation || PART_DEFAULT;
     const byUser = new Map(stats.map((x) => [x.userId, x]));
+    if (settingsOf(cls).serverMarking) {
+      const progress = new Map((await store.find('progress', { classId: cid })).map((x) => [x.userId, x]));
+      for (const u of users) byUser.set(u.id, withPractice(byUser.get(u.id), progress.get(u.id)));
+    }
     // With TA groups on, each student and submission carries its group, so faculty can filter by TA.
     const owned = settingsOf(cls).groups ? await store.find('tagroups', { classId: cid }) : null;
     const groupOf = new Map(owned ? (await store.find('tamembers', { classId: cid })).filter((m) => m.active && m.userId).map((m) => [m.userId, m.groupId]) : []);
@@ -1225,7 +1233,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/me/participation', auth('student'), async (req, res) => {
     const cls = await classOf(req.user);
     const P = cls.participation || PART_DEFAULT;
-    const mine = participation(await store.get('stats', req.user.id), weekOf(cls), P);
+    let stats = await store.get('stats', req.user.id);
+    if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', req.user.id));
+    const mine = participation(stats, weekOf(cls), P);
     res.json({ ...mine, rules: P, perWeek: partMax(P) });
   });
   // Checks a lab answer without sending the expected answer to the browser.
@@ -1627,6 +1637,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   }
   const loginPage = (req, res) => { res.set('Cache-Control', 'no-store'); const e = cached('login.html'); sendBody(req, res, 'html', e.raw, e.gz); };
   for (const p of ['/login', '/setup', '/join', '/join/:code', '/reset', '/invite', '/reset/:t', '/invite/:t', '/claim', '/forgot', '/privacy']) app.get(p, loginPage);
+  const studentHtml = () => { const text = read('studio.html'), e = cached('studio.html'); return (e.student ??= studentPage(text)); }; // student-page.js
   async function studio(req, res) {
     const u = await whoIs(req);
     if (!u) return res.redirect(302, '/login');
@@ -1650,23 +1661,32 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     }
     const LSEP = String.fromCharCode(0x2028), PSEP = String.fromCharCode(0x2029);
     const json = JSON.stringify(boot).split('<').join('\\u003c').split(LSEP).join('\\u2028').split(PSEP).join('\\u2029');
-    const html = read('studio.html').replace('<head>', () => `<head><script>window.CAI_BOOT=${json};</script>`);
+    const html = (!isStaff && settingsOf(c).serverMarking ? studentHtml() : read('studio.html')).replace('<head>', () => `<head><script>window.CAI_BOOT=${json};</script>`);
     res.set({ 'Cache-Control': 'no-store', 'Content-Security-Policy': `${CSP}; connect-src ${connectSrc(c, parseCookies(req.headers.cookie)[AI_HOST_COOKIE])}` });
     sendBody(req, res, 'html', Buffer.from(html));
   }
   // The static site's demo pages (the Canvas mock-up and the design blueprint) are not part of the live classroom.
+  // studio.html on disk holds the practice keys, so it only goes out through studio() above. The name must match a file
+  // exactly: Windows also opens "STUDIO.HTML", "studio.html." and "studio.html::$DATA".
+  const NOT_FILES = ['studio.html', 'index.html', 'blueprint.html'];
+  const siteFile = (req) => {
+    let rel; try { rel = decodeURIComponent(req.path).replace(/^\/+/, ''); } catch { return null; }
+    if (NOT_FILES.includes(rel.toLowerCase())) return null;
+    try { return fs.readdirSync(siteDir).includes(rel) ? rel : null; } catch { return null; }
+  };
   for (const p of ['/index.html', '/blueprint.html']) app.get(p, (req, res) => res.redirect(302, '/'));
   studio.staffAction = 'open page'; // staffPage above checks the scope and writes the log
   app.get('/', studio);
   app.get('/studio.html', studio);
   app.get(/\.(html|js|css|json)$/, (req, res, next) => {
-    let rel; try { rel = decodeURIComponent(req.path).replace(/^\/+/, ''); } catch { return next(); }
-    if (rel.includes('..') || /[\u0000-\u001f\\]/.test(rel)) return next();
-    const e = cached(rel); if (!e) return next();
+    const rel = siteFile(req), e = rel && cached(rel); if (!e) return next();
     res.set('Cache-Control', 'public, max-age=600');
+    // Anyone can open this file, so it is always the students' copy.
+    if (rel === 'companion.html') { e.student ??= Buffer.from(studentCompanion(read(rel))); return sendBody(req, res, 'html', e.student, (e.studentGz ??= zlib.gzipSync(e.student, { level: 6 }))); }
     sendBody(req, res, path.extname(rel), e.raw, e.gz);
   });
-  app.use(express.static(siteDir, { index: false, maxAge: '10m' }));
+  const files = express.static(siteDir, { index: false, maxAge: '10m' });
+  app.use((req, res, next) => (siteFile(req) ? files(req, res, next) : next()));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found', message: 'No such API route.' }));
   app.use((req, res) => res.status(404).type('html').send(NOT_FOUND));

@@ -42,6 +42,8 @@ export const COLLECTIONS = Object.freeze([
   { name: 'accessrepeats', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'answers', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'progress', owner: 'user', student: true, klass: true, erase: 'delete' },
+  // Credit given or taken away by hand, with the reason. Add only.
+  { name: 'creditfixes', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'marks', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'pulse', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'momententries', owner: 'user', student: true, klass: true, erase: 'delete' },

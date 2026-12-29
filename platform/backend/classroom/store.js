@@ -6,6 +6,8 @@
 //   create(coll, id, doc) -> true | false   inserts only if the id is free, in one step. Used for
 //                                     anything that must happen once: one account per email, one use
 //                                     per one-time link, one count per activity batch.
+//   writeAll([{ coll, id, doc, create }]) -> true | false   optional (sqlite, libsql): all of the writes or none, saved to
+//                                     disk once. false, with nothing written, when a create finds its id taken.
 //   putIf(coll, id, doc, rev) -> true | false   saves only if the stored rev is still `rev` (a missing doc or
 //                                     a doc without one counts as 0), and stores rev + 1, in one step
 //   putMany(coll, docs)               saves many docs (each with its id) in as few trips as the backend allows
@@ -69,6 +71,7 @@ const SQL = {
   get: 'SELECT data FROM docs WHERE coll = ? AND id = ?',
   put: 'INSERT INTO docs (coll, id, class_id, user_id, data, seq) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (coll, id) DO UPDATE SET class_id = excluded.class_id, user_id = excluded.user_id, data = excluded.data, seq = excluded.seq',
   create: 'INSERT INTO docs (coll, id, class_id, user_id, data, seq) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (coll, id) DO NOTHING',
+  insert: 'INSERT INTO docs (coll, id, class_id, user_id, data, seq) VALUES (?, ?, ?, ?, ?, ?)',
   putIf: "UPDATE docs SET class_id = ?, user_id = ?, data = ?, seq = ? WHERE coll = ? AND id = ? AND COALESCE(json_extract(data, '$.rev'), 0) = ?",
   del: 'DELETE FROM docs WHERE coll = ? AND id = ?',
 };
@@ -125,6 +128,14 @@ export async function createSqliteDocStore(file) {
     async putMany(coll, docs) { const own = !db.isTransaction; if (own) db.exec('BEGIN'); try { for (const d of docs) qPut.run(...putArgs(coll, d)); if (own) db.exec('COMMIT'); } catch (e) { if (own) db.exec('ROLLBACK'); throw e; } },
     async del(coll, id) { qDel.run(coll, id); },
     async find(coll, where = {}, opts = {}) { const { sql, args } = selectFor(coll, where, opts); return finish(db.prepare(sql).all(...args), where, opts); },
+    // No await between BEGIN and COMMIT, so nothing else can join this one.
+    async writeAll(list) {
+      const own = !db.isTransaction; if (own) db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const { coll, id, doc, create } of list) if ((create ? qNew : qPut).run(...putArgs(coll, { ...doc, id })).changes !== 1) { if (own) db.exec('ROLLBACK'); return false; }
+        if (own) db.exec('COMMIT'); return true;
+      } catch (e) { if (own) db.exec('ROLLBACK'); throw e; }
+    },
     // Many writes in one transaction, for scripts that load a lot of records (scripts/seed-term.mjs).
     // Only for a script with the database to itself: other requests in the meantime would join the transaction.
     async batch(fn) { db.exec('BEGIN'); try { const out = await fn(); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } },
@@ -152,6 +163,12 @@ export async function createLibsqlDocStore(env) {
     async get(coll, id) { const r = await db.execute({ sql: SQL.get, args: [coll, id] }); return r.rows[0] ? JSON.parse(r.rows[0].data) : null; },
     async put(coll, id, doc) { const d = { ...doc, id }; await db.execute({ sql: SQL.put, args: putArgs(coll, d) }); return d; },
     async create(coll, id, doc) { const r = await db.execute({ sql: SQL.create, args: putArgs(coll, { ...doc, id }) }); return r.rowsAffected === 1; },
+    async writeAll(list) {
+      try { await db.batch(list.map(({ coll, id, doc, create }) => ({ sql: create ? SQL.insert : SQL.put, args: putArgs(coll, { ...doc, id }) })), 'write'); return true; } catch (e) {
+        if (/constraint/i.test(`${e?.code} ${e?.message}`)) return false; // an id was taken: the whole batch was undone
+        throw e;
+      }
+    },
     async putIf(coll, id, doc, rev) {
       const d = { ...doc, id, rev: rev + 1 };
       if ((await db.execute({ sql: SQL.putIf, args: putIfArgs(coll, d, rev) })).rowsAffected === 1) return true;

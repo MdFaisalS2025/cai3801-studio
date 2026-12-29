@@ -1,7 +1,7 @@
 // Runs the built Studio page in Node with a small stand-in for the browser, so tests can draw every page,
 // click, type and check where focus went. No packages needed. Used by studio-page.test.js.
 const fs = require("fs"), path = require("path"), vm = require("vm");
-const HTML = fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8");
+const STUDIO = fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8");
 const VOID = new Set("area,base,br,col,hr,img,input,link,meta,source,track,wbr".split(","));
 const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: "\u00a0" };
 const unesc = (s) => s.replace(/&(#\d+|\w+);/g, (m, e) => (e[0] === "#" ? String.fromCodePoint(+e.slice(1)) : ENT[e] || m));
@@ -89,8 +89,8 @@ function simple(el, s) { const tag = /^[\w*-]+/.exec(s); if (tag && tag[0] !== "
   return true; }
 function matches(el, sel) { return compile(sel).some((seq) => { const go = (n, i) => { if (!(n instanceof El) || !simple(n, seq[i].s)) return false; if (!i) return true; if (seq[i].comb === ">") return go(n.parentNode, i - 1); if (seq[i].comb === "+") { const k = n.parentNode.children; return go(k[k.indexOf(n) - 1], i - 1); } for (let p = n.parentNode; p; p = p.parentNode) if (go(p, i - 1)) return true; return false; }; return go(el, seq.length - 1); }); }
 
-/* open({boot, persona, state, api}) draws the page. boot makes it a real class; api(method, path, body) answers the server. */
-function open(o) { o = o || {}; const timers = []; let tid = 0;
+/* open({boot, persona, state, api, html}) draws the page. html: the page as a server sent it, instead of studio.html. boot makes it a real class; api(method, path, body) answers the server. */
+function open(o) { o = o || {}; const timers = [], HTML = o.html || STUDIO; let tid = 0;
   const store = (d) => { const s = Object.assign({}, d), hide = (k, f) => Object.defineProperty(s, k, { value: f }); hide("getItem", (k) => (Object.hasOwn(s, k) ? s[k] : null)); hide("setItem", (k, v) => { s[k] = String(v); }); hide("removeItem", (k) => { delete s[k]; }); return s; };
   const doc = new Target(); doc.documentElement = new El(doc, "html"); doc.head = new El(doc, "head"); doc.body = new El(doc, "body"); doc.documentElement._add([doc.head, doc.body]); doc.activeElement = doc.body; doc.visibilityState = "visible"; doc.title = ""; doc.cookie = "";
   doc.createElement = (t) => new El(doc, t.toLowerCase()); doc.getElementById = (id) => doc.documentElement.querySelectorAll("*").find((e) => e.id === id) || null; doc.querySelector = (s) => doc.documentElement.querySelector(s); doc.querySelectorAll = (s) => doc.documentElement.querySelectorAll(s); doc.dispatchEvent = (e) => doc._run(e, null);

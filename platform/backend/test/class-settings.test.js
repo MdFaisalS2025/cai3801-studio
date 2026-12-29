@@ -167,9 +167,9 @@ test('a TA\'s own AI key is never used on student work: a result made in the bro
 test('no class standing anywhere: only the student\'s own points', async () => {
   const K = await klass();
   for (let i = 0; i < 6; i++) await K.join('Extra Person' + 'abcdef'[i], '001');
-  await K.stu.post('/me/events', { events: [{ verb: 'completed', object: 'w1-practice', week: 1 }] });
+  await K.stu.post('/me/events', { events: [{ verb: 'completed', object: 'w1-reflect', week: 1 }] });
   const r = await K.stu.get('/me/participation');
-  assert.equal(r.data.standing, undefined); assert.equal(r.data.weeks[0].checked, true);
+  assert.equal(r.data.standing, undefined); assert.equal(r.data.weeks[0].reflected, true);
   assert.ok(!/Top |Bottom|half|pct|band/.test(r.text), r.text);
 });
 

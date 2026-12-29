@@ -192,3 +192,8 @@ test("field, right and wrong borders stand out in light and dark", () => {
   assert.ok(!/border(-color)?:[^;}]*#b3261e/.test(css), "one fixed red can't work on both backgrounds");
   for (const s of [/\.right::after\{content:"✓ [A-Z]/, /\.wrong::after\{content:"✗ [A-Z]/]) assert.match(css, s);
 });
+test("a message on screen is inside the main landmark, and the page names its language", async () => {
+  const p = open({ persona: "student" }); await p.settle(); p.run('toast("Saved")');
+  assert.ok(p.$("#content").contains(p.$(".toast"))); assert.match(p.$(".toast").textContent, /Saved/);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8"), /^<html lang="en">/);
+});

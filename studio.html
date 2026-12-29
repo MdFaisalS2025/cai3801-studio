@@ -7447,7 +7447,7 @@ const readLink=id=>`<button class="link" data-preads="${esc(id)}">${esc(read(id)
 
 /* ---- a small made-up class for the open demo. It lives in this page only ---- */
 const mem={packs:{},changes:{}};
-function demo(method,path,body){const w=+path.split("/")[3],kind=path.split("/")[2],qs=LSETS[w].map(i=>({id:i.id,q:i.q||i.case}));
+function demo(method,path,body){const w=+path.split("/")[3],kind=path.split("/")[2],qs=(LSETS[w]||[]).map(i=>({id:i.id,q:i.q||i.case}));
   if(kind==="weekly")return {week:w,now:NOW,open:w>=NOW,smallest:10,missed:w>=NOW?[]:qs.slice(1,4).map((x,i)=>({...x,tried:"40 to 49",missed:["50%","40%","20%"][i]})),topics:w>=NOW?[]:[{topic:LV(w).acts[0][4].read,students:"20 to 29"}],questions:qs,pack:mem.packs[w]||null,change:mem.changes[w]||null,changes:Object.entries(mem.changes).map(([k,c])=>({week:+k,text:c.text}))};
   if(kind==="pulse")return {smallest:10,weeks:Array.from({length:NOW},(_,i)=>i+1===NOW?{week:NOW,open:true}:{week:i+1,answers:"40 to 49",clear:{clear:"50%",mostly:"40%",unclear:"almost no one"},explain:{yes:"60%",partly:"30%",no:"almost no one"}})};
   const by=PERSONAS[ST.persona].name;
@@ -7549,22 +7549,22 @@ const usd=n=>"$"+Math.round(n).toLocaleString("en-US"),many=(n,o)=>`${n} ${o}${n
 const SECRET=/\b(sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abp]-[A-Za-z0-9-]{10,})/;
 /* bytes, state -> [{id, t, is:"ok"|"look"|"unsure", say}] */
 function check(bytes,state){const [sales,,lines]=LABCORE.D[state].tot,out=[],add=(id,t,is,say)=>out.push({id,t,is,say});
-  if(bytes[0]===0x50&&bytes[1]===0x4b){add("table","The file opens as a table","look","This is an Excel workbook. In Excel or Sheets, save it as a CSV file and choose it again.");return out;}
+  if(bytes[0]===0x50&&bytes[1]===0x4b){add("table","The table","look","This is an Excel workbook. In Excel or Sheets, save it as a CSV file and choose it again.");return out;}
   const text=decode(bytes),R=table(text);
-  if(R.length<2||R[0].length<2){add("table","The file opens as a table","look","This isn't a table with a heading row. In Tableau, use Worksheet, Export, Crosstab, or Data.");return out;}
-  const head=R[0].map(h=>h.toLowerCase()),body=R.slice(1);add("table","The file opens as a table","ok",`${many(body.length,"row")} under a heading row with ${many(head.length,"column")}.`);
-  const secret=()=>SECRET.test(text)?add("secret","No password or key in the file","look","Something here looks like an AI key or a password. Take it out before you share the file, and make a new key."):add("secret","No password or key in the file","ok","Nothing here looks like a key.");
+  if(R.length<2||R[0].length<2){add("table","The table","look","This isn't a table with a heading row. In Tableau, use Worksheet, Export, Crosstab, or Data.");return out;}
+  const head=R[0].map(h=>h.toLowerCase()),body=R.slice(1);add("table","The table","ok",`${many(body.length,"row")} under a heading row with ${many(head.length,"column")}.`);
+  const secret=()=>SECRET.test(text)?add("secret","Passwords and keys","look","Something here looks like an AI key or a password. Take it out before you share the file, and make a new key."):add("secret","Passwords and keys","ok","Nothing here looks like a key.");
   const cols=head.map((h,i)=>/^(sum\(|sum of )?sales\)?$/.test(h)?i:-1).filter(i=>i>=0),isTotal=r=>r.some(c=>/^(grand |sub ?)?total$/i.test(c)),T=body.filter(isTotal);
-  if(T.length)add("totals","No total rows mixed in","look",`${many(T.length,"row")} ${T.length===1?"is a total":"are totals"}. Added with the rest, ${T.length===1?"it counts":"they count"} the same sales twice.`);
-  else add("totals","No total rows mixed in","ok","No row is called Total.");
+  if(T.length)add("totals","Total rows","look",`${many(T.length,"row")} ${T.length===1?"is a total":"are totals"}. Added with the rest, ${T.length===1?"it counts":"they count"} the same sales twice.`);
+  else add("totals","Total rows","ok","No row is called Total.");
   const seen=new Set();let twice=0;for(const r of body){const k=r.join("\u0001");if(seen.has(k))twice++;seen.add(k);}
-  if(twice)add("twice","No row is there twice","look",`${many(twice,"row")} ${twice===1?"is an exact copy":"are exact copies"} of another. Find out if that is right.`);else add("twice","No row is there twice","ok","Every row is different.");
+  if(twice)add("twice","Repeated rows","look",`${many(twice,"row")} ${twice===1?"is an exact copy":"are exact copies"} of another. Find out if that is right.`);else add("twice","Repeated rows","ok","Every row is different.");
   const line=head.some(h=>h==="row id")||head.some(h=>h==="order id")&&head.some(h=>h==="product id"||h==="product name");
   if(line){const n=body.length-T.length;add("rows","The number of rows",n===lines?"ok":"look",n===lines?`${n} order lines, the number ${state} has.`:`${n} order lines. ${state} has ${lines}. Look at your filters.`);}
   else add("rows","The number of rows","unsure","Your file is a summary, so this check can't tell if a row is missing. Count the rows in your Tableau view and compare.");
-  if(cols.length!==1){const why=cols.length?"There is more than one Sales column.":"No column is called Sales.";add("sales","One Sales column","unsure",why+" The checks on the total need exactly one.");add("total",`Sales for ${state}`,"unsure","Add up the sales yourself and compare with SUM(Sales) in Tableau.");secret();return out;}
-  const c=cols[0],vals=body.map(r=>num(r[c]===undefined?"":r[c])),bad=vals.filter(v=>v===null).length;add("sales","One Sales column","ok",`Column ${c+1}, "${R[0][c]}".`);
-  if(bad)add("blank","Every sales cell is a number","look",`${many(bad,"cell")} ${bad===1?"is":"are"} empty or not a number.`);else add("blank","Every sales cell is a number","ok","No blanks and no text.");
+  if(cols.length!==1){const why=cols.length?"There is more than one Sales column.":"No column is called Sales.";add("sales","The Sales column","unsure",why+" The checks on the total need exactly one.");add("total",`Sales for ${state}`,"unsure","Add up the sales yourself and compare with SUM(Sales) in Tableau.");secret();return out;}
+  const c=cols[0],vals=body.map(r=>num(r[c]===undefined?"":r[c])),bad=vals.filter(v=>v===null).length;add("sales","The Sales column","ok",`Column ${c+1}, "${R[0][c]}".`);
+  if(bad)add("blank","Blank or text cells in Sales","look",`${many(bad,"cell")} ${bad===1?"is":"are"} empty or not a number.`);else add("blank","Blank or text cells in Sales","ok","No blanks and no text.");
   const sum=l=>l.reduce((a,b)=>a+(b||0),0),all=sum(vals),less=sum(vals.filter((v,i)=>!isTotal(body[i]))),near=x=>Math.abs(x-sales)<=Math.max(1,body.length*0.5);
   add("total",`Sales for ${state}`,near(all)?"ok":"look",near(all)?`Your rows add up to ${usd(all)}, the total for ${state}.`:`Your rows add up to ${usd(all)}. The total for ${state} is ${usd(sales)}. ${T.length&&near(less)?"They match without the total row.":Math.abs(all-2*sales)<=Math.max(2,body.length)?"Yours is twice as big, so something is counted twice.":"Check the state filter, the dates and any missing rows."}`);
   secret();return out;}
@@ -7586,7 +7586,7 @@ function bind(d){const i=d.querySelector("#fcIn");if(!i)return;d.querySelector("
 const here=v=>v==="labs"?ST.labw===FILECHECK.WEEK:(ST.week||NOW)===FILECHECK.WEEK;
 addSlot({view:"labs",role:CLS.role,after:"#lab",html:()=>here("labs")?html():"",bind});
 if(!staff)addSlot({view:"week",role:"student",after:"#lab",html:()=>here("week")&&!document.getElementById("fc")?html():"",bind});
-document.head.appendChild(Object.assign(document.createElement("style"),{textContent:`.fcl{list-style:none;margin:8px 0;padding:0}.fcl li{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.fcm{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;border:2px solid var(--muted)}.fcm.look{background:var(--ink);color:var(--sheet);border-color:var(--ink)}.fcm.ok{border-color:var(--link);color:var(--link)}#fc input[type=file]{max-width:100%}#fcOut h4{margin-top:12px;overflow-wrap:anywhere}`}));
+document.head.appendChild(Object.assign(document.createElement("style"),{textContent:`.fcl{list-style:none;margin:8px 0;padding:0}.fcl li{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.fcm{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;border:2px solid var(--muted)}.fcm.look{background:var(--ink);color:var(--sheet);border-color:var(--ink)}.fcm.ok{border-color:var(--link);color:var(--link)}#fc label{min-width:0;max-width:100%}#fc input[type=file]{display:block;width:100%;min-width:0;max-width:100%}#fcOut h4{margin-top:12px;overflow-wrap:anywhere}`}));
 })();
 
 /* Staff: roster import, TA groups, contact list, access log, cross-group view, class settings.

@@ -7,7 +7,7 @@ const readLink=id=>`<button class="link" data-preads="${esc(id)}">${esc(read(id)
 
 /* ---- a small made-up class for the open demo. It lives in this page only ---- */
 const mem={packs:{},changes:{}};
-function demo(method,path,body){const w=+path.split("/")[3],kind=path.split("/")[2],qs=LSETS[w].map(i=>({id:i.id,q:i.q||i.case}));
+function demo(method,path,body){const w=+path.split("/")[3],kind=path.split("/")[2],qs=(LSETS[w]||[]).map(i=>({id:i.id,q:i.q||i.case}));
   if(kind==="weekly")return {week:w,now:NOW,open:w>=NOW,smallest:10,missed:w>=NOW?[]:qs.slice(1,4).map((x,i)=>({...x,tried:"40 to 49",missed:["50%","40%","20%"][i]})),topics:w>=NOW?[]:[{topic:LV(w).acts[0][4].read,students:"20 to 29"}],questions:qs,pack:mem.packs[w]||null,change:mem.changes[w]||null,changes:Object.entries(mem.changes).map(([k,c])=>({week:+k,text:c.text}))};
   if(kind==="pulse")return {smallest:10,weeks:Array.from({length:NOW},(_,i)=>i+1===NOW?{week:NOW,open:true}:{week:i+1,answers:"40 to 49",clear:{clear:"50%",mostly:"40%",unclear:"almost no one"},explain:{yes:"60%",partly:"30%",no:"almost no one"}})};
   const by=PERSONAS[ST.persona].name;

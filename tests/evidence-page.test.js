@@ -128,3 +128,32 @@ test("the term report compares four finished moves, and says it is not a cause",
   assert.doesNotMatch(file({ shown: false, why: "wait" }), /four moves/);
   assert.match(p.run('EVD.moveWords({shown:false,why:"wait"})'), /once week 8 is over/); assert.doesNotMatch(p.run('EVD.moveWords({shown:false,why:"few"})'), /\d/);
 });
+test("a queue row already open closes up when this person becomes its second marker, and opens again once they mark it", async () => {
+  const LINE = "You are the second marker for this piece", RUB4 = CELLS.map((c) => ({ ...c, min: 0, scale: "met" }));
+  const seen = { id: "a", userId: "s1", name: "Riley Morgan", section: "001", key: "w3-build", week: 3, text: "The work itself.", submittedAt: "2027-01-28T12:00:00Z", status: "released", rubric: RUB4, ai: null, ta: { s1: 1, s2: 0 }, comment: "FIRST-FEEDBACK", rev: 2, version: 1 };
+  let row = seen; const b = boot("ta"); b.class.features = { gradebook: "studio", metRubric: true };
+  const item = { id: "d1", code: "K7QM", week: 3, source: "studio", rubric: RUB4, mine: null, first: null, note: "", settled: null };
+  const p = open({ boot: b, api: (m, u, x) => { if (m === "POST" && /mark$/.test(u)) { row = seen; Object.assign(item, { mine: x.marks, first: seen.ta }); return { piece: item }; } if (u.startsWith("/class/snapshot")) return boot("ta").snapshot; return u.startsWith("/class/queue") ? { items: [row], rubrics: {}, total: 1, cursor: 0, nextCursor: null, prevCursor: null, counts: { scope: { total: 1, reviewed: 1 }, status: {}, section: {}, week: {} } } : /^\/subs\//.test(u) ? { sub: row } : u === "/class/doublemarks" ? { canvas: false, mine: [item] } : u === "/class/doublemarks/d1" ? { piece: { ...item, text: "x" } } : undefined; } });
+  const look = async () => { p.run('go("queue")'); await p.settle(); await p.settle(); return p.html() + p.run("JSON.stringify(ST.queue)"); };
+  await p.settle(); assert.match(await look(), /FIRST-FEEDBACK/);
+  row = { ...seen, ta: null, comment: "", blind: LINE }; p.run("CLS.refresh()"); await p.settle(); const shut = await look(); assert.match(shut, new RegExp(LINE)); assert.doesNotMatch(shut, /FIRST-FEEDBACK/);
+  p.click("[data-evmark]"); await p.settle(); await p.settle(); p.click('[data-evopen="d1"]'); await p.settle();
+  for (const c of ["s1", "s2"]) p.$$(`input[data-evm="${c}"]`)[0].checked = true;
+  p.click("[data-evsave]"); await p.settle(); await p.settle(); assert.equal(p.doc.activeElement.id, "evP", "focus stays on the piece");
+  assert.match(await look(), /FIRST-FEEDBACK/);
+});
+test("the Canvas import file is offered only when no grade is hidden from the person making it", async () => {
+  for (const n of [0, 2]) { const b = boot("faculty"); b.class.features = { gradebook: "studio" }; if (n) b.snapshot.secondMarks = n; const p = open({ boot: b, api: () => undefined }); await p.settle(); p.run('ST.rtab="data";go("roster")'); await p.settle(); assert.equal(/export-canvas/.test(p.html()), !n); assert.equal(/2 second marks to give/.test(p.text()), !!n); }
+});
+test("a student page says which week's results are left out for the second marker", async () => {
+  const b = boot("ta"); b.snapshot.students = [{ id: "s1", name: "Riley Morgan", weeks: [], quiz: {} }];
+  const p = open({ boot: b, api: (m, u) => (u === "/students/s1/competencies" ? { name: "Riley Morgan", blind: [3], lines: [] } : u.startsWith("/class/evidence") ? { min: 10, marked: true, all: false, lines: [] } : undefined) });
+  await p.settle(); p.run('go("termevidence")'); await p.settle(); pick(p, "#ev-who", "s1"); const e = p.$("#ev-who"); e.value = "s1"; p.run("document.getElementById('evroot').onchange({target:document.getElementById('ev-who')})"); await p.settle();
+  assert.match(p.text(), /second marker for this student's week 3 work/);
+});
+test("a student's class activity does not ask for the total a second time", async () => {
+  const b = boot("student"); b.class.now = 14; b.class.features = { serverMarking: true }; b.moments = {};
+  const p = open({ boot: b, api: (m, u) => (u === "/me/moments" ? { weeks: { 14: { status: "closed", released: true } }, done: [14] } : u === "/me/moments/14" ? { week: 14, state: { status: "closed", released: true }, texts: {}, votes: [], flaws: [], contest: null } : u === "/me/moments/closing" ? { ready: true, total: 80 } : undefined) });
+  await p.settle(); p.run('ST.mweek=14;go("moments")'); await p.settle(); await p.settle(); assert.match(p.text(), /This activity is closed/);
+  assert.ok(!p.calls.some((c) => c[1] === "/me/moments/closing")); assert.doesNotMatch(p.text(), /Look what this class did/);
+});

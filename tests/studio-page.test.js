@@ -264,7 +264,7 @@ test("Account and Help sit under the student's name, and the phone bar's More op
 test("the first visit asks for one call, once, and it changes no XP, badge, streak or record", async () => {
   const count = 'JSON.stringify([myXP(),BADGES.map(b=>!!b.test()),weekStreak(),(ST.events||[]).length,ST.quiz,ST.done,ST.ls||null])';
   const p = open({ boot: boot("student"), api: queueApi([]) }); await p.settle();
-  const was = p.run(count), sent = p.calls.length; assert.ok(p.$(".ux-first")); p.click('[data-firstpick="0"]');
+  const was = p.run(count), sent = p.calls.length; assert.ok(p.$(".ux-first")); p.click('[data-firstpick="approve"]');
   assert.match(p.$(".ux-first").textContent, /An AI chose/); assert.equal(p.doc.activeElement.id, "uxFcr"); assert.equal(p.run("ST.seenStart"), true);
   assert.equal(p.run(count), was); p.click('.ux-first [data-act="hidestart"]'); assert.ok(!p.$(".ux-first")); assert.equal(p.doc.activeElement.id, "uxToday"); await p.settle();
   assert.equal(p.calls.slice(sent).some((c) => /events|answers/.test(JSON.stringify(c))), false);
@@ -274,4 +274,15 @@ test("the first visit asks for one call, once, and it changes no XP, badge, stre
 test("Home has a line with all 14 weeks, and each opens its week", async () => {
   const p = open({ persona: "student" }); await p.settle(); const w = p.$$(".ux-line button"); assert.equal(w.length, 14);
   assert.equal(p.$$('.ux-line [aria-current="date"]').length, 1); assert.match(w[13].getAttribute("aria-label"), /^Week 14: .+, coming up$/); p.click(w[2]); assert.equal(p.run("ST.view+ST.week"), "week3");
+});
+
+test("the menu, Home, first call, Practice and This week work in the page a server-marked class gets", async () => {
+  const { studentPage } = await import("../platform/backend/classroom/student-page.js");
+  const html = studentPage(fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8")), b = boot("student"); b.class.features = { serverMarking: true, moves: true };
+  const q = queueApi([]), p = open({ boot: b, html, api: (m, u, x) => (/progress|moves|moments/.test(u) ? undefined : q(m, u, x)) }); await p.settle();
+  assert.equal(p.run("LSETS[12].length"), 0, "no practice data in this page");
+  assert.ok(p.$(".ux-first")); p.click('[data-firstpick="counter"]'); assert.match(p.$(".ux-first").textContent, /Good call/); p.click('.ux-first [data-act="hidestart"]');
+  for (const v of p.run("PERSONAS.student.nav.map(n=>n[0])").concat(["week", "review", "prompt", "trainer", "agent", "role", "verify"])) { p.run(`go("${v}")`); await p.settle(); if (v !== "tutor") assert.ok(p.html().length > 100, v); assert.doesNotMatch(p.text(), /undefined|NaN/, v); }
+  for (const w of [1, 12, 14]) { p.run(`go("week",{week:${w}})`); await p.settle(); assert.match(p.text(), new RegExp("Week " + w)); }
+  assert.equal(p.run('[...SWAP_MISS].join(" and ")'), "");
 });

@@ -33,6 +33,7 @@ const app = createClassroomApp({ store, llm, env, siteDir, setupToken, newClass:
 const port = Number(env.PORT || 8080);
 const server = app.listen(port, env.HOST || '0.0.0.0', () => {
   console.log(`classroom server on :${port} (store=${store.kind}, ai=${llm ? llm.id : 'off'}, site=${siteDir})`);
+  app.locals.warmPage().catch((e) => console.error('page files', e?.message || e));
   if (!users.length) {
     console.log(env.SETUP_TOKEN
       ? 'First run. Open /setup and use SETUP_TOKEN from your server configuration.'

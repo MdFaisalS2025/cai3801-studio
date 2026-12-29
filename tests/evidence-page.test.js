@@ -98,3 +98,8 @@ test("met or not met rubric: lines before handing in, choices in the queue, and 
   assert.match(p.text(), /1 of 2 met/); assert.match(p.text(), /Not met/); assert.match(p.text(), /80\/100/);
   p.run('go("week",{week:5,opened:{5:"w5-build"}})'); await p.settle(); assert.match(p.text(), /each one is marked met or not met/); assert.doesNotMatch(p.text(), /graded on these three|uses the first three/);
 });
+
+test("tabbing never leaves a control under the sticky top bar", () => {
+  assert.match(read("studio.src.html"), /html\{scroll-padding-top:calc\(var\(--barh\) \+ 12px\)\}/);
+  assert.doesNotMatch(read("studio-moves.js"), /scroll-margin-top:calc\(var\(--barh\)/, "the two would add up");
+});

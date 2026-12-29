@@ -49,6 +49,8 @@ body.out .side{display:none}
 .ws{display:inline-block;font-size:13px;font-weight:700;line-height:1;padding:3px 7px;border-radius:999px;background:var(--soft,#eef2ef);color:var(--ink)}
 .ws.done{background:var(--usf);color:#fff}.ws.now{background:var(--lime);color:var(--usf-dd)}.ws.inprog{background:color-mix(in srgb,var(--lime) 45%,#fff);color:var(--usf-dd)}.ws.todo,.ws.later{background:rgba(127,127,127,.16);color:inherit}
 .side .ws.todo,.side .ws.later{background:rgba(255,255,255,.16);color:#fff}
+/* the top bar is sticky, so a control reached with Tab or Shift+Tab stops below it */
+html{scroll-padding-top:calc(var(--barh) + 12px)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .labev{border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;display:flex;flex-direction:column;gap:8px;background:var(--sheet)}.labev h4{margin:0;font-size:16px}.labev td.ok{color:var(--link)}.labev td.bad{color:var(--loss)}.labev td.warn{color:#8a5a00}
 .stalebar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:95;display:flex;gap:12px;align-items:center;max-width:min(680px,calc(100% - 24px));background:var(--ink);color:var(--sheet);padding:12px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3)}

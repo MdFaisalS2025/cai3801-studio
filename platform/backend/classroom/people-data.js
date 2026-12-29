@@ -114,9 +114,13 @@ export async function streamClassExport(res, store, classId, head, filter = EVER
   const write = async (text) => { if (res.destroyed) throw new Error('the download was closed'); if (!res.write(text)) await new Promise((ok) => { const go = () => { res.off('drain', go); res.off('close', go); ok(); }; res.on('drain', go); res.on('close', go); }); };
   await write(JSON.stringify(head).slice(0, -1));
   for (const c of COLLECTIONS.filter((x) => x.klass && !filter.skip.has(x.name))) {
-    const list = (await store.find(c.name, { classId })).map((d) => filter.view(c.name, d)).filter(Boolean);
     await write(`,${JSON.stringify(c.name)}:[`);
-    for (let i = 0; i < list.length; i += 100) await write((i ? ',' : '') + list.slice(i, i + 100).map(({ pw, ...d }) => JSON.stringify(d)).join(','));
+    let some = false;
+    // A page at a time, so a full term's export doesn't hold up the class.
+    for await (const page of store.pages ? store.pages(c.name, classId) : [await store.find(c.name, { classId })]) {
+      const list = page.map((d) => filter.view(c.name, d)).filter(Boolean);
+      for (let i = 0; i < list.length; i += 100) { await write((some ? ',' : '') + list.slice(i, i + 100).map(({ pw, ...d }) => JSON.stringify(d)).join(',')); some = true; }
+    }
     await write(']');
   }
   res.end('}');

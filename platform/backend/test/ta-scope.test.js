@@ -113,3 +113,25 @@ test('STUDENT_EMAIL_DOMAIN keeps joins on the school email', async () => {
   assert.equal((await post('/api/c/join', { code, email: 'pat@example.edu', name: 'Pat Person', password: PW, consent: true })).status, 201);
   srv.close();
 });
+
+test('a rule that stops a TA after the scope check is logged as refused, not as an opening', async () => {
+  const [ta0] = (await store.find('users')).filter((u) => u.role === 'ta'), cid = ta0.classId, stu = (await store.find('users')).find((u) => u.role === 'student' && u.section === '002');
+  const ta = client(), inv = await prof.post('/api/c/class/ta-invite', { sections: ['002'] });
+  const id = (await ta.post('/api/c/link/use', { token: inv.data.link.split('#')[1], name: 'Rae Refused', email: 'rae@example.edu', password: PW })).data.user.id;
+  const sub = { userId: stu.id, classId: cid, name: stu.name, key: 'w1-build', week: 1, section: '002', text: 'x'.repeat(80), rev: 0, submittedAt: '2026-01-20T00:00:00Z' };
+  await store.put('subs', 'sub_f', { ...sub, status: 'faculty' }); await store.put('subs', 'sub_r', { ...sub, status: 'released' });
+  const tries = [
+    ['change section', `/api/c/students/${stu.id}/section`, { section: '001' }, 403, stu.id],
+    ['change section', `/api/c/students/${id}/section`, { all: true }, 403, id],
+    ['grade', '/api/c/subs/sub_f/review', { scores: {} }, 409, stu.id], ['grade', '/api/c/subs/sub_r/review', { scores: {} }, 409, stu.id],
+    ['AI first pass', '/api/c/subs/sub_f/ai', {}, 409, stu.id],
+    ['announce', '/api/c/class/announce', { text: 'Hello class', section: '001' }, 400, undefined],
+  ];
+  for (const [action, p, body, status, about] of tries) {
+    const before = new Set((await store.find('accesslog')).map((r) => r.id));
+    assert.equal((await ta.post(p, body)).status, status, p);
+    const rows = (await store.find('accesslog')).filter((r) => !before.has(r.id));
+    assert.deepEqual(rows.map((r) => [r.action, r.staffId, r.allowed, r.why, r.studentId]), [[action, id, false, 'rule', about]], p);
+  }
+  assert.equal((await store.get('users', id)).allSections, false);
+});

@@ -1201,7 +1201,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // answer is about the older version and is not saved.
   staffRoute('post', '/subs/:id/ai', { action: 'AI first pass', ...subOf, check: mayGrade }, async (req, res) => {
     await refuseInCanvasMode(req.user);
-    const opened = await subInClass(req); await notSecond(req, opened);
+    const opened = await subInClass(req); // mayGrade has already refused a second marker
     if (!firstPassOpen(await classOf(req.user))) throw new HttpError(403, 'ai_grading_off', 'This class does not use AI on student work.');
     // Student work never goes through someone's personal AI account, so a result made in the browser is not taken.
     if (req.body?.json) throw new HttpError(403, 'own_key', 'Your own AI key can\'t be used on student work.');

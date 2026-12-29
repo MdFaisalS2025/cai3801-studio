@@ -341,6 +341,9 @@ export function register(api, ctx) {
       if (it.kind === 'flaws') out.flaws.push({ id: it.id, title: d.title, taken: people(entries.filter((e) => e.flaws?.[it.id]).length), segments: d.segments.map((x) => ({ id: x.id, text: x.text, ...(key ? { flaw: x.flaw } : {}) })), result: shown(s) ? s.results?.flaws?.[it.id] || null : null });
       if (it.kind === 'contest') out.contest = { id: it.id, ...M.publicContest(d), taken: people(entries.filter((e) => e.contest?.[it.id]).length), ...(key ? { ...M.contestAnswer(d), baselineError: M.scoreContest(d, d.baseline).baseline } : {}), result: shown(s) ? s.results?.contest?.[it.id] || null : null };
     }
+    // No private file, or an unfinished one: students are told the activity isn't ready.
+    const gap = (await ctx.bankGaps(cls)).find((g) => g.week === week);
+    if (gap?.activity) { out.notReady = true; if (!out.missing.length) out.missing.push(`This week's private file is missing${faculty ? '. Add it under Class activities, Private files' : '. Ask your instructor to add it'}.`); }
     if (week === 10 || week === 11) {
       const ten = await entriesOf(classId, 10), tenShown = faculty || shown(week === 10 ? s : await stateOf(classId, 10));
       out.tournament = { opponents: M.OPPONENTS, groups: [], summary: tenShown ? summary(ten, minCell) : { ready: false, need: minCell } };

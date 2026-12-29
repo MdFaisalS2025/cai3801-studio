@@ -209,8 +209,8 @@ function countsLine(d){const left=openMoves(d),n=d.required.length;
   if(d.ended)return "The class has ended, so this is read only.";
   if(!n)return "These moves are practice this week. They don't count for credit.";
   const j=d.moves.judge,name=k=>NAME[k]+(k==="judge"&&j.have?` (${j.need-j.have} left)`:"");
-  if(!left.length)return `<b>All ${n===4?"four":n} moves done.</b> ${d.credited?`Week ${d.week} counts.`:"They were finished after the due date, so ask your TA about credit."}`;
-  return `<b>${n-left.length} of ${n} done.</b> Still to do: ${list(left.map(name))}. ${d.late?`This week was due ${dueText(d)}. You can still do the work, but credit for it is up to your TA.`:`Due ${dueText(d)}${timeLeft(d)}.`}`;}
+  if(!left.length)return `<b>All ${n===4?"four":n} moves done.</b> ${d.credited?`Week ${d.week} counts.`:"They were finished after the due date, so ask your instructor about credit."}`;
+  return `<b>${n-left.length} of ${n} done.</b> Still to do: ${list(left.map(name))}. ${d.late?`This week was due ${dueText(d)}. You can still do the work, but credit for it is up to your instructor.`:`Due ${dueText(d)}${timeLeft(d)}.`}`;}
 const fair='You get credit for doing the work, not for being right.';
 
 /* ---- the card on the week page ---- */
@@ -221,7 +221,7 @@ function boardHTML(w){const d=WK[w];
   return `<div class="mvbh"><h3 id="mvBh">This week's four moves</h3>${d.credited?'<span class="ux-state done">Counts</span>':""}</div>${trackHTML(w,d,k)}
    <p class="mvline">${countsLine(d)}</p>
    <div class="row">${k&&!d.ended?`<button class="btn" data-mvx="open|${k}">${busy?"Go on with":"Start"} ${NAME[k]}</button><span class="small soft mvwhat">${WHAT[k]}</span>`:`<button class="btn alt" data-mvx="open|judge">Look back at your moves</button>`}</div>
-   <p class="small soft">${fair}${API.local&&w<NOW?" In the sample history Maya has already finished this week. Try its moves yourself.":""}</p>${d.corrected?'<p class="small">Your TA corrected the credit for this week.</p>':""}`;}
+   <p class="small soft">${fair}${API.local&&w<NOW?" In the sample history Maya has already finished this week. Try its moves yourself.":""}</p>${d.corrected?'<p class="small">Your instructor corrected the credit for this week.</p>':""}`;}
 addSlot({view:"week",role:"student",after:".ux-factrow",html(){const w=ST.week||NOW;ensure(w,true);return `<section id="mvBoard" class="mvboard" aria-labelledby="mvBh">${boardHTML(w)}</section>`;}});
 
 /* ---- the open move ---- */

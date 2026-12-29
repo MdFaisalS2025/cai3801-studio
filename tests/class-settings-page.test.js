@@ -42,6 +42,10 @@ test("the page asks first when a change hides something students use, and not ot
   assert.equal(ask({ groups: false }, { groups: true }), 1); assert.equal(ask({ firstWeek: 1 }, { firstWeek: 4 }), 1);
   assert.equal(ask({ pods: false }, { pods: true }), 0); assert.equal(ask({ goalTarget: 80 }, { goalTarget: 85 }), 0); assert.equal(ask({ firstWeek: 4 }, { firstWeek: 1 }), 0);
 });
+test("turning server marking on says first that old practice doesn't count", async () => {
+  const S = await server(), p = page(); p.ctx.A = { ...S.LEGACY }; p.ctx.B = { serverMarking: true };
+  assert.match(plain(p.run("settingWarnings(A,B)")).join(" "), /already finished doesn't count/); assert.match(p.views[0].html(), /doesn't count toward weekly credit/);
+});
 test("the page warns about groups, and shows what it would send in full", () => {
   const p = page(), h = p.views[0].html();
   assert.match(h, /only after the roster is imported and the groups are set up/i);

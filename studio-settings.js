@@ -7,8 +7,8 @@ const CLASS_SETTINGS=[
     {k:"gradebook",name:"Submissions and grades",does:"Decides where students hand in assignments and see their grades.",note:"Release or close open submissions before you switch to Canvas. You can close them on the Canvas files page.",
       opts:[["studio","In the Studio","Students submit here, and TAs grade in the grading queue."],["canvas","In Canvas","Students submit in Canvas, and the Studio shows no grades."]],
       warn:(a,b)=>b==="canvas"?"Submitting, the grading queue and grades in the Studio close. Students use Canvas for both.":""},
-    {k:"serverMarking",name:"Mark practice answers on the server",does:"The server checks practice answers, and weekly credit and progress come from that record.",
-      warn:(a,b)=>b?"Copies of prompts that students chose to share are no longer collected or shown to your teaching team.":"Progress and weekly credit that come from marked answers are no longer shown."},
+    {k:"serverMarking",name:"Mark practice answers on the server",does:"The server checks practice answers, and weekly credit and progress come from that record.",note:"Practice finished while this is off doesn't count toward weekly credit or progress. The private week files must be added too, or some questions and activities stay closed.",
+      warn:(a,b)=>b?"Practice that students have already finished doesn't count toward weekly credit or progress. They start from zero. Copies of prompts that students chose to share are no longer collected or shown to your teaching team.":"Progress and weekly credit that come from marked answers are no longer shown."},
     {k:"firstWeek",name:"First week in the Studio",does:"Students do earlier weeks in Canvas and start here from this week.",range:[1,14],
       warn:(a,b)=>b>a?`Weeks before week ${b} are treated as done in Canvas, even if students started them here.`:""}]},
   {title:"Tutor and AI",note:"No credit depends on AI.",items:[
@@ -43,10 +43,13 @@ if(window.CLS&&CLS.role==="faculty")(function(){
     if(s.range)return `<div class="csrow"><div class="cshd"><label for="${id}"><b>${esc(s.name)}</b></label> ${now}</div>${hint}<p class="small"><input type="number" id="${id}" data-cs="${s.k}" min="${s.range[0]}" max="${s.range[1]}" step="1" value="${esc(v===undefined?"":v)}" aria-describedby="${id}-d ${id}-r"> <span id="${id}-r">${s.unit?esc(s.unit)+", ":""}${s.range[0]} to ${s.range[1]}</span></p></div>`;
     return `<div class="csrow"><div class="cshd"><label for="${id}"><input type="checkbox" id="${id}" data-cs="${s.k}" ${v?"checked":""} aria-describedby="${id}-d"> <b>${esc(s.name)}</b></label> ${now}</div>${hint}</div>`;}
   function html(){return `<div class="page"><h2>Class settings</h2><p class="soft lede">What this class uses, and what students see. Sections, dates and invitations are in Roster &amp; invitations.</p>
-    ${saved?'<p class="note" id="csSaved" role="status" tabindex="-1">Saved. Students get the change the next time they open the page.</p>':""}
+    ${saved?'<p class="note" id="csSaved" role="status" tabindex="-1">Saved. Students get the change the next time they open the page.</p>':""}${gaps()}
     <form id="csForm" novalidate>${CLASS_SETTINGS.map(g=>`<section class="card"><h3>${esc(g.title)}</h3>${g.note?`<p class="small"><b>${esc(g.note)}</b></p>`:""}${g.items.map(field).join("")}</section>`).join("")}
     <div class="note bad" id="csErr" role="alert" tabindex="-1" hidden></div>
     <div class="row"><button class="btn" id="csSave">Save changes</button><button type="button" class="btn alt" id="csUndo">Undo my changes</button><span class="small soft" id="csCount" aria-live="polite">${count()}</span></div></form></div>`;}
+  /* Weeks whose private files are missing. The list comes with the page, for a class that marks on the server. */
+  function gaps(){const g=cur.serverMarking&&CLS.boot.bankGaps||[];if(!g.length)return "";
+    return `<div class="note bad" id="csGaps"><b>Private week files are missing</b><p class="small">Students can't get these parts yet. Add the files under <button type="button" class="link" data-go='{"view":"moments"}'>Class activities</button>, in Private files.</p><ul class="small">${g.map(x=>`<li>Week ${x.week}: ${esc(x.missing.join(", "))}</li>`).join("")}</ul></div>`;}
   const changed=()=>ITEMS.filter(s=>s.k in draft&&draft[s.k]!==cur[s.k]);
   function count(){const n=changed().length;return n?`${n} change${n===1?"":"s"} not saved`:"No changes to save";}
   function bind(v){const err=v.querySelector("#csErr"),btn=v.querySelector("#csSave");btn.disabled=busy;

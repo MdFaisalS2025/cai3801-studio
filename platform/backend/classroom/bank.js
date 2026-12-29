@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { M } from './moments-core.js';
+import { WEEK_MOVES } from './core-files.js';
 
 const MAX_PER_CLASS = 1500, MAX_FILES = 20, MAX_DIR_FILE = 2_000_000;
 
@@ -47,12 +48,34 @@ export function register(api, ctx) {
     return [...all].filter(([, e]) => (week === undefined || e.week === week) && (kind === undefined || e.kind === kind)).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([id, e]) => shape(e, id));
   };
 
+  /** What the private files still lack for a class with server marking: [{ week, missing: [words], activity }], for the
+   *  weeks the class runs here. activity: true when the week's class activity can't run. Empty for other classes. */
+  ctx.bankGaps = async (cls) => {
+    const set = ctx.settingsOf(cls);
+    if (!set.serverMarking) return [];
+    const list = await ctx.bankList(cls.id), out = [];
+    for (let week = set.firstWeek; week <= 14; week += 1) {
+      const w = `w${String(week).padStart(2, '0')}`, mine = list.filter((e) => e.week === week), of = (kind) => mine.filter((e) => e.kind === kind), missing = [];
+      const usable = (e, id) => !!e && (!ctx.usableItem || ctx.usableItem(e, id, week));
+      if (!usable(mine.find((e) => e.id === `${w}-creative`), `${w}-creative`)) missing.push('the week\'s private question');
+      if (WEEK_MOVES[week]?.matched && !usable(mine.find((e) => e.id === `${w}-matched`) || of('matched')[0], `${w}-matched`)) missing.push('the question without AI');
+      if (!of('stretch').some((e) => String(e.data.idea || '').trim())) missing.push('the AI idea for "Stretch it"');
+      const type = M.resolveMoment(week, WEEK_MOVES[week]).type, need = { vote: 'the class vote', flaws: 'the errors to find', contest: 'the forecast contest' }[type];
+      const activity = !!need && !of(type).some((e) => type !== 'vote' || !M.voteMissing(e.data).length);
+      if (activity) missing.push(need);
+      if (missing.length) out.push({ week, missing, activity });
+    }
+    return out;
+  };
+  // Class settings and the activity pages warn faculty from this.
+  ctx.bootParts.push(async function bankGaps(user, cls) { return user.role === 'faculty' && cls ? { bankGaps: await ctx.bankGaps(cls) } : {}; });
+
   const add = (method, p, action, h) => ctx.staffRoute(method, p, { action, roles: ['faculty'], kind: 'class' }, h);
   async function listing(classId) {
     const mine = await uploaded(classId), items = await ctx.bankList(classId);
     return {
       items: items.map((e) => ({ id: e.id, v: e.v, kind: e.kind, week: e.week, title: String(e.data.title || '').slice(0, 120), source: mine.has(e.id) ? 'uploaded' : 'folder', missing: e.kind === 'vote' ? M.voteMissing(e.data) : [], size: e.kind === 'flaws' ? e.data.segments.length : e.kind === 'vote' ? e.data.options.length : 1 })),
-      total: items.length,
+      total: items.length, gaps: await ctx.bankGaps(await store.get('classes', classId)),
     };
   }
   add('get', '/bank', 'list private files', async (req, res) => { res.json(await listing(req.user.classId)); });

@@ -6931,8 +6931,8 @@ function countsLine(d){const left=openMoves(d),n=d.required.length;
   if(d.ended)return "The class has ended, so this is read only.";
   if(!n)return "These moves are practice this week. They don't count for credit.";
   const j=d.moves.judge,name=k=>NAME[k]+(k==="judge"&&j.have?` (${j.need-j.have} left)`:"");
-  if(!left.length)return `<b>All ${n===4?"four":n} moves done.</b> ${d.credited?`Week ${d.week} counts.`:"They were finished after the due date, so ask your TA about credit."}`;
-  return `<b>${n-left.length} of ${n} done.</b> Still to do: ${list(left.map(name))}. ${d.late?`This week was due ${dueText(d)}. You can still do the work, but credit for it is up to your TA.`:`Due ${dueText(d)}${timeLeft(d)}.`}`;}
+  if(!left.length)return `<b>All ${n===4?"four":n} moves done.</b> ${d.credited?`Week ${d.week} counts.`:"They were finished after the due date, so ask your instructor about credit."}`;
+  return `<b>${n-left.length} of ${n} done.</b> Still to do: ${list(left.map(name))}. ${d.late?`This week was due ${dueText(d)}. You can still do the work, but credit for it is up to your instructor.`:`Due ${dueText(d)}${timeLeft(d)}.`}`;}
 const fair='You get credit for doing the work, not for being right.';
 
 /* ---- the card on the week page ---- */
@@ -6943,7 +6943,7 @@ function boardHTML(w){const d=WK[w];
   return `<div class="mvbh"><h3 id="mvBh">This week's four moves</h3>${d.credited?'<span class="ux-state done">Counts</span>':""}</div>${trackHTML(w,d,k)}
    <p class="mvline">${countsLine(d)}</p>
    <div class="row">${k&&!d.ended?`<button class="btn" data-mvx="open|${k}">${busy?"Go on with":"Start"} ${NAME[k]}</button><span class="small soft mvwhat">${WHAT[k]}</span>`:`<button class="btn alt" data-mvx="open|judge">Look back at your moves</button>`}</div>
-   <p class="small soft">${fair}${API.local&&w<NOW?" In the sample history Maya has already finished this week. Try its moves yourself.":""}</p>${d.corrected?'<p class="small">Your TA corrected the credit for this week.</p>':""}`;}
+   <p class="small soft">${fair}${API.local&&w<NOW?" In the sample history Maya has already finished this week. Try its moves yourself.":""}</p>${d.corrected?'<p class="small">Your instructor corrected the credit for this week.</p>':""}`;}
 addSlot({view:"week",role:"student",after:".ux-factrow",html(){const w=ST.week||NOW;ensure(w,true);return `<section id="mvBoard" class="mvboard" aria-labelledby="mvBh">${boardHTML(w)}</section>`;}});
 
 /* ---- the open move ---- */
@@ -7657,6 +7657,7 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
   const PILL={locked:["Not open yet",""],open:["Open now","on"],online:["Open online","on"],closed:["Closed","done"]};
   const pill=w=>{const s=(states[w]||{}).status||"locked";return live()?`<span class="mo-pill ${PILL[s][1]}">${PILL[s][0]}</span>`:"";};
   const NOTYET=()=>emptyHTML("Your instructor hasn't opened this yet.","happy");
+  const NOTREADY=()=>emptyHTML("This activity isn't ready yet.","happy");
 
   /* ---------- the list of 14 ---------- */
   function vList(){
@@ -7728,7 +7729,7 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
     },
     /* ----- planted errors ----- */
     flaws(w,a){
-      const {none,cur,tabs}=pick(w,a,"flaws");if(none)return NOTYET();
+      const {none,cur,tabs}=pick(w,a,"flaws");if(none)return NOTREADY();
       const key=cur.practice,d=key||cur,f=flawState(w,cur.id),mine=key?f.done:cur.mine,can=!mine&&open(w),k=key&&mine?C.scoreFlaws(key.segments,mine.tags):null;
       const r=!mine?null:k?{found:k.hits.length,of:k.total,alarms:k.falseAlarms.length,...k}:mine,tags=mine?new Set(mine.tags.map(t=>t.id)):new Set(Object.keys(f.tags)),alarms=key?(k?k.falseAlarms.length:0):r?r.alarms:0;
       const seg=(x,i)=>{
@@ -7746,7 +7747,7 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
     },
     /* ----- blind vote ----- */
     vote(w,a){
-      const {none,cur,tabs}=pick(w,a,"vote");if(none)return NOTYET();
+      const {none,cur,tabs}=pick(w,a,"vote");if(none)return NOTREADY();
       const d=cur.practice||cur,v=voteState(w,cur.id),mine=cur.practice?v.sent:cur.mine,sel=mine||v.pick,can=!mine&&open(w),out=cur.practice?!!mine:d.options.some(o=>"reveal" in o);
       return `${tabs}${tag(d.label)}${d.title&&d.title!==a.title?`<h3>${esc(d.title)}</h3>`:""}<div class="mo-prompt">${lines(d.prompt)}</div>
         <div class="mo-cards" role="group" aria-label="Options">${d.options.map((o,i)=>`<div class="mo-card ${sel===o.id?"on":""}"><button type="button" data-m="vote" data-v2="${esc(o.id)}" aria-pressed="${sel===o.id}" ${can?"":"disabled"}><i>${AZ[i]}</i><span class="mo-pre">${esc(o.text)}</span></button>${out&&o.reveal?`<div class="board mo-reveal mo-pre" style="animation-delay:${i*.2}s">${esc(o.reveal)}</div>`:""}</div>`).join("")}</div>
@@ -7755,7 +7756,7 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
     },
     /* ----- forecast contest ----- */
     contest(w,a){
-      const {none,cur,tabs}=pick(w,a,"contest");if(none)return NOTYET();
+      const {none,cur,tabs}=pick(w,a,"contest");if(none)return NOTREADY();
       const P=cur.practice,d=contestPub(cur),c=contestState(w,cur.id,d.periods.length),left=P?d.tries-c.used:cur.left,mine=P?c.best:cur.mine,last=P?c.last:mine&&mine.last,can=open(w)&&left>0&&!c.shown,ans=P&&c.shown?C.contestAnswer(P):null,deb=ans?ans.debrief:cur.debrief;
       return `${tabs}${tag(d.label)}${d.title&&d.title!==a.title?`<h3>${esc(d.title)}</h3>`:""}${lines(d.intro)}${d.rules?`<div class="small">${lines(d.rules)}</div>`:""}
         <div class="card" id="moChart">${chart(d,c.vals.map(x=>C.parseNumbers(x)[0]),ans)}</div>
@@ -7857,7 +7858,7 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
       :`<div class="mo-row">${on?btn("ask","Close it",{v:"close"}):btn("state","Open in class",{v:"open"})}${st!=="online"?btn("state","Open online for 5 days",{c:"alt",v:"online"}):""}${fac&&st==="closed"&&!released(d)?btn("state","Release the answers",{v:"release"}):""}${on&&!released(d)?btn("state","Hide it again",{c:"alt",v:"lock"}):""}</div>`;
     const ctl=!live()?`<div class="note">In a signed-in class you open and close the activity here and see how many took part.</div>`:!d?`<p class="muted" role="status">Loading…</p>`:`<div class="card"><div class="mo-row"><b>Status</b>${pill(w)}${d.state.until?`<span class="small muted">until ${esc(localDay(d.state.until))}</span>`:""}</div>
       ${d.note?`<p class="note">${fac?"Closed. Students can't see the answers yet, because few people took part.":esc(d.note)}</p>`:""}${run?buttons:`<p class="small muted">Your instructor opens and closes this week.${d.key?"":" You see the answers after the class has done it."}</p>`}
-      ${d.missing.length?`<div class="note"><b>Not ready for students yet</b>${list(d.missing)}</div>`:""}${staffNumbers(w,d)}
+      ${d.missing.length?`<div class="note${d.notReady?" bad":""}"><b>${d.notReady?"Students see that this activity isn't ready":"Not ready for students yet"}</b>${list(d.missing)}</div>`:""}${staffNumbers(w,d)}
       ${d.tas&&d.tas.length?more("Teaching assistants who may run this week",`<div>${d.tas.map(t=>`<label class="mo-check"><input type="checkbox" data-ta="${esc(t.id)}" ${t.on?"checked":""}> <span>${esc(t.name)}</span></label>`).join("")}</div><p class="tiny muted">They can open and close this week only. They see the answers when students do.</p>`):""}</div>`;
     return `${ctl}<div class="mo-row">${!live()||run?btn("project","Show on the big screen"):""}${btn("preview","Try it as a student",{c:"alt"})}</div>
       <div class="card"><h3>Run it</h3><ol class="mo-list">${a.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>
@@ -7915,12 +7916,13 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
   }
 
   /* ---------- private files (faculty) ---------- */
+  const gapsHTML=g=>g&&g.length?`<div class="note bad"><b>Still missing</b><ul class="mo-list">${g.map(x=>`<li>Week ${x.week}: ${esc(x.missing.join(", "))}</li>`).join("")}</ul></div>`:"";
   function bankCard(){
     if(!bank)return `<div class="card"><h3>Private files</h3><p class="muted" role="status">Loading…</p></div>`;
     const by={},s=S(0);bank.items.forEach(i=>(by[i.week]=by[i.week]||[]).push(i));
     return `<div class="card"><h3>Private files</h3><p>Questions, answer keys and class examples that students never download. Choose the week files, week-01.json to week-14.json. An entry with the same id is replaced.</p>
       <label class="mo-field"><span>Add files</span><input type="file" id="moFiles" accept=".json,application/json" multiple></label><p class="small" role="status">${esc(s.fileMsg||"")}</p>
-      ${bank.total?Object.keys(by).map(w=>more(`Week ${w}: ${by[w].length} ${by[w].length===1?"entry":"entries"}${by[w].some(i=>i.missing.length)?", something is missing":""}`,`<ul class="mo-list">${by[w].map(i=>`<li>${esc(i.id)} <span class="small muted">${esc(i.kind)}, version ${esc(String(i.v))}${i.source==="folder"?", from the server folder":""}</span> ${i.source!=="uploaded"?"":s.rm===i.id?btn("bankRm","Yes, remove it",{c:"alt sm",v:i.id}):btn("bankAsk","Remove",{c:"alt sm",v:i.id})}${list(i.missing)}</li>`).join("")}</ul>`)).join(""):`<p class="muted">Nothing here yet. Until you add files, students get the practice versions.</p>`}</div>`;
+      ${bank.total?Object.keys(by).map(w=>more(`Week ${w}: ${by[w].length} ${by[w].length===1?"entry":"entries"}${by[w].some(i=>i.missing.length)?", something is missing":""}`,`<ul class="mo-list">${by[w].map(i=>`<li>${esc(i.id)} <span class="small muted">${esc(i.kind)}, version ${esc(String(i.v))}${i.source==="folder"?", from the server folder":""}</span> ${i.source!=="uploaded"?"":s.rm===i.id?btn("bankRm","Yes, remove it",{c:"alt sm",v:i.id}):btn("bankAsk","Remove",{c:"alt sm",v:i.id})}${list(i.missing)}</li>`).join("")}</ul>`)).join(""):`<p class="muted">Nothing here yet.${CLS.features.serverMarking?"":" Until you add files, students get the practice versions."}</p>`}${gapsHTML(bank.gaps)}</div>`;
   }
   async function upload(files){
     const out=[],s=S(0);
@@ -8190,8 +8192,8 @@ const CLASS_SETTINGS=[
     {k:"gradebook",name:"Submissions and grades",does:"Decides where students hand in assignments and see their grades.",note:"Release or close open submissions before you switch to Canvas. You can close them on the Canvas files page.",
       opts:[["studio","In the Studio","Students submit here, and TAs grade in the grading queue."],["canvas","In Canvas","Students submit in Canvas, and the Studio shows no grades."]],
       warn:(a,b)=>b==="canvas"?"Submitting, the grading queue and grades in the Studio close. Students use Canvas for both.":""},
-    {k:"serverMarking",name:"Mark practice answers on the server",does:"The server checks practice answers, and weekly credit and progress come from that record.",
-      warn:(a,b)=>b?"Copies of prompts that students chose to share are no longer collected or shown to your teaching team.":"Progress and weekly credit that come from marked answers are no longer shown."},
+    {k:"serverMarking",name:"Mark practice answers on the server",does:"The server checks practice answers, and weekly credit and progress come from that record.",note:"Practice finished while this is off doesn't count toward weekly credit or progress. The private week files must be added too, or some questions and activities stay closed.",
+      warn:(a,b)=>b?"Practice that students have already finished doesn't count toward weekly credit or progress. They start from zero. Copies of prompts that students chose to share are no longer collected or shown to your teaching team.":"Progress and weekly credit that come from marked answers are no longer shown."},
     {k:"firstWeek",name:"First week in the Studio",does:"Students do earlier weeks in Canvas and start here from this week.",range:[1,14],
       warn:(a,b)=>b>a?`Weeks before week ${b} are treated as done in Canvas, even if students started them here.`:""}]},
   {title:"Tutor and AI",note:"No credit depends on AI.",items:[
@@ -8226,10 +8228,13 @@ if(window.CLS&&CLS.role==="faculty")(function(){
     if(s.range)return `<div class="csrow"><div class="cshd"><label for="${id}"><b>${esc(s.name)}</b></label> ${now}</div>${hint}<p class="small"><input type="number" id="${id}" data-cs="${s.k}" min="${s.range[0]}" max="${s.range[1]}" step="1" value="${esc(v===undefined?"":v)}" aria-describedby="${id}-d ${id}-r"> <span id="${id}-r">${s.unit?esc(s.unit)+", ":""}${s.range[0]} to ${s.range[1]}</span></p></div>`;
     return `<div class="csrow"><div class="cshd"><label for="${id}"><input type="checkbox" id="${id}" data-cs="${s.k}" ${v?"checked":""} aria-describedby="${id}-d"> <b>${esc(s.name)}</b></label> ${now}</div>${hint}</div>`;}
   function html(){return `<div class="page"><h2>Class settings</h2><p class="soft lede">What this class uses, and what students see. Sections, dates and invitations are in Roster &amp; invitations.</p>
-    ${saved?'<p class="note" id="csSaved" role="status" tabindex="-1">Saved. Students get the change the next time they open the page.</p>':""}
+    ${saved?'<p class="note" id="csSaved" role="status" tabindex="-1">Saved. Students get the change the next time they open the page.</p>':""}${gaps()}
     <form id="csForm" novalidate>${CLASS_SETTINGS.map(g=>`<section class="card"><h3>${esc(g.title)}</h3>${g.note?`<p class="small"><b>${esc(g.note)}</b></p>`:""}${g.items.map(field).join("")}</section>`).join("")}
     <div class="note bad" id="csErr" role="alert" tabindex="-1" hidden></div>
     <div class="row"><button class="btn" id="csSave">Save changes</button><button type="button" class="btn alt" id="csUndo">Undo my changes</button><span class="small soft" id="csCount" aria-live="polite">${count()}</span></div></form></div>`;}
+  /* Weeks whose private files are missing. The list comes with the page, for a class that marks on the server. */
+  function gaps(){const g=cur.serverMarking&&CLS.boot.bankGaps||[];if(!g.length)return "";
+    return `<div class="note bad" id="csGaps"><b>Private week files are missing</b><p class="small">Students can't get these parts yet. Add the files under <button type="button" class="link" data-go='{"view":"moments"}'>Class activities</button>, in Private files.</p><ul class="small">${g.map(x=>`<li>Week ${x.week}: ${esc(x.missing.join(", "))}</li>`).join("")}</ul></div>`;}
   const changed=()=>ITEMS.filter(s=>s.k in draft&&draft[s.k]!==cur[s.k]);
   function count(){const n=changed().length;return n?`${n} change${n===1?"":"s"} not saved`:"No changes to save";}
   function bind(v){const err=v.querySelector("#csErr"),btn=v.querySelector("#csSave");btn.disabled=busy;

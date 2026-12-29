@@ -123,6 +123,35 @@ test('the page works without them: a student opens every week, its moves, activi
   assert.deepEqual(failed, []);
 });
 
+test('only the five ungraded activities keep their script in the page, and no marked item is part of one', async () => {
+  const M = constant((await stu('GET', '/')).text, 'MOVES'), kept = Object.entries(M).filter(([, m]) => Object.keys(m.moment.data).length).map(([w, m]) => `${w} ${m.moment.type}`);
+  // Adding a line here lets an answer into the students' page. See docs/FEATURE-CONTRACT.md, "Answers API".
+  assert.deepEqual(kept, ['1 call', '6 teach', '10 tournament', '12 bot', '13 portfolio']);
+  const script = plain(JSON.stringify(Object.values(M).map((m) => m.moment.data)));
+  for (const { week, items } of WEEKS) for (const it of items) for (const s of strings(it)) if (plain(s).length >= 25) assert.ok(!script.includes(plain(s)), `week ${week} ${it.id}: ${s}`);
+});
+
+test('missing private files: faculty are told which weeks, on Class settings and on the activity; students see that it isn\'t ready', async () => {
+  const cls = await K.db.get('classes', K.cid), open = (d, api) => STUDIO.open({ boot: JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(d)[1]), api, html: d.slice(d.indexOf('<body>') + 6) });
+  const via = (who) => async (m, p, b) => { const r = await who(m, '/api/c' + p, b); return r.s < 400 ? r.d : undefined; }, wait = async (p) => { for (let i = 0; i < 6; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await p.settle(); } };
+  const gaps = async () => (await K.fac('GET', '/api/c/bank')).d.gaps;
+  const all = await gaps(); assert.deepEqual(all.map((g) => g.week), Array.from({ length: 14 }, (_, i) => i + 1)); assert.deepEqual(all.filter((g) => g.activity).map((g) => g.week), [2, 3, 4, 5, 7, 8, 11]);
+  assert.equal(all[8].missing.length, 2); assert.equal(all[4].missing.length, 4);
+  const page = open((await K.fac('GET', '/')).text, via(K.fac)); await wait(page);
+  page.run('go("classset")'); await wait(page); assert.match(page.text(), /Private week files are missing/); assert.match(page.text(), /Week 3: .*the class vote/);
+  page.run('ST.mweek=3;go("moments")'); await wait(page); assert.match(page.text(), /Students see that this activity isn't ready/); assert.match(page.text(), /private file is missing/);
+  await K.db.put('classes', K.cid, { ...cls, termStart: new Date(Date.now() - 100 * 86400000).toISOString().slice(0, 10), breakStart: '' });
+  for (const w of [2, 3, 8]) assert.equal((await K.fac('POST', `/api/c/moments/${w}/state`, { action: 'open' })).s, 200);
+  const mine = open((await stu('GET', '/')).text, via(stu)); await wait(mine);
+  for (const w of [2, 3, 8]) { mine.run(`ST.mweek=${w};go("moments")`); await wait(mine); assert.match(mine.text(), /This activity isn't ready yet/, `week ${w}`); }
+  // One upload closes that week's gap.
+  const up = await K.fac('POST', '/api/c/bank', { week: 3, entries: [{ id: 'w03-vote', v: 1, kind: 'vote', data: { title: 'Which prompt?', prompt: 'Pick the one you would send.', options: [{ id: 'a', text: 'Prompt one', reveal: 'Short' }, { id: 'b', text: 'Prompt two', reveal: 'Long' }] } }] });
+  assert.equal(up.s, 201, up.text); assert.equal((await gaps()).find((g) => g.week === 3).activity, false);
+  await K.db.put('classes', K.cid, { ...cls, features: { ...cls.features, firstWeek: 5 } }); assert.equal((await gaps())[0].week, 5, 'weeks before the first Studio week are not needed');
+  await K.db.put('classes', K.cid, { ...cls, features: { ...LEGACY } }); assert.deepEqual(await gaps(), []);
+  await K.db.put('classes', K.cid, cls);
+});
+
 test('a page laid out differently is refused, not sent with its keys', () => {
   assert.throws(() => studentPage('<script>const LSETS = {1:[]};\nconst MOVES={}\n</script>'), /build-site/);
   assert.throws(() => studentCompanion('<script>const R={}; let x'), /companion/);

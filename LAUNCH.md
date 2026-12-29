@@ -25,7 +25,7 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 
 ## Deploy over HTTPS
 
-**Cloud Run.** Deploy the repository root as a source deployment using the included Dockerfile. Select a region near the database, configure billing alerts and start with a maximum of one instance because some server coordination is process-local. The service can scale to zero between requests. Its local filesystem is disposable. Set the following on the service revision. [Cloud Run overview](https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run)
+**Cloud Run.** Deploy the repository root as a source deployment using the included Dockerfile. Select a region near the database, configure billing alerts and **run exactly one server process: set the maximum number of instances to 1** (`--max-instances 1`) and leave it there. Two at once could save the same student's work in the wrong order, because the locks live in the server's memory. The service can scale to zero between requests. Its local filesystem is disposable. Set the following on the service revision. [Cloud Run overview](https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run)
 
 | Setting | Pilot value |
 |---|---|
@@ -41,7 +41,7 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 
 Google documents deployment permissions, Dockerfile detection and secret binding. [Source deployments](https://cloud.google.com/run/docs/deploying-source-code) · [Cloud Run secrets](https://cloud.google.com/run/docs/configuring/services/secrets)
 
-**Render.** Import the repository using `render.yaml`, select the pilot branch you tested and fill in the same database, setup and public URL settings. Check the selected plan's sleep behavior and resource limits before scheduling class.
+**Render.** Keep it at one instance, for the same reason. Import the repository using `render.yaml`, select the pilot branch you tested and fill in the same database, setup and public URL settings. Check the selected plan's sleep behavior and resource limits before scheduling class.
 
 ## Verify the hosted pilot
 

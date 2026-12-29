@@ -78,6 +78,7 @@ Code: `classroom/notify.js` (server) and `studio-notify.js` (the bell in the Stu
 | `VAPID_SUBJECT` | Contact for the push services: a `mailto:` or `https:` URL. Defaults to `PUBLIC_URL`. |
 | `CRON_TOKEN` | Turns on `POST /api/c/cron/nudges` (header `x-cron-token`). Unset means the route is a 404. |
 | `NUDGES=off` | Stops the hourly reminder job. |
+| `STUDIO_FILES=off` | Sends the Studio as one large page on every visit, as before. Use it only if the separate files cause trouble. |
 
 The reminder job (push only: "Week N is due tomorrow", "your planned practice day") runs every hour
 on an always-on server. **Cloud Run sleeps when idle**, so there add a Cloud Scheduler job that calls

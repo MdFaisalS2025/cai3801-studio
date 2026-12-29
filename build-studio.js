@@ -44,7 +44,7 @@ for (const id of Object.keys(R)) { const e = (R[id].ex || [])[0]; if (e) practic
 const practiceStr = "const PRACTICE=" + JSON.stringify(practice).replace(/<\//g, "<\\/") + ";";
 const compStr = "const COMP_HTML=" + JSON.stringify(comp).replace(/<\//g, "<\\/") + ";";
 
-const aitextJs = read(path.join(dir, "core", "ai-text.js"));
+const aitextJs = "const SAFETY=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "safety.js")) + "\nreturn module.exports;})();\n" + read(path.join(dir, "core", "ai-text.js"));
 must(!/<\/script/i.test(aitextJs), "ai-text js contains a closing script tag");
 // competencies, week skills and marking, then the week data written in content/weeks
 const skillsJs = read(path.join(dir, "core", "competencies.js")) + "\n" + read(path.join(dir, "core", "week-skills.js")) +

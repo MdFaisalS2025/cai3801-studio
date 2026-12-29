@@ -33,7 +33,7 @@ const CLASS_SETTINGS=[
 function settingWarnings(cur,change){return CLASS_SETTINGS.flatMap(g=>g.items).filter(s=>s.k in change&&s.warn&&change[s.k]!==cur[s.k]).map(s=>s.warn(cur[s.k],change[s.k])).filter(Boolean);}
 
 if(window.CLS&&CLS.role==="faculty")(function(){
-  const ITEMS=CLASS_SETTINGS.flatMap(g=>g.items),NOTE="cai-settings-saved",cur=CLS.features;
+  const ITEMS=CLASS_SETTINGS.flatMap(g=>g.items),NOTE="cai-settings-saved",cur=CLS.features,aiMissing=CLS.boot.aiMissing||[];
   let draft={},busy=false,saved=false,told=false,looked=false;// edits not saved yet: another part of the page may redraw this view
   try{saved=sessionStorage.getItem(NOTE)==="1";sessionStorage.removeItem(NOTE);}catch(e){}
   const val=s=>s.k in draft?draft[s.k]:cur[s.k];
@@ -42,7 +42,7 @@ if(window.CLS&&CLS.role==="faculty")(function(){
   let groupsWhy=cur.groups?"":"Checking the TA groups…",use=null;
   const locked=s=>s.k==="groups"&&!cur.groups&&!!groupsWhy;
   function field(s){const v=val(s),id="cs-"+s.k,hint=`<p class="small soft" id="${id}-d">${esc(s.does)}${s.note?" "+esc(s.note):""}</p>`,now=`<span class="pill g">Now: ${esc(say(s,cur[s.k]))}</span>`;
-    if(s.opts)return `<fieldset class="pcset csrow" aria-describedby="${id}-d"><legend><b>${esc(s.name)}</b> ${now}</legend>${hint}${s.opts.map(([o,n,d])=>`<label><input type="radio" name="${id}" value="${o}" data-cs="${s.k}" ${o===v?"checked":""}> <b>${esc(n)}</b><br><span class="small soft">${esc(d)}${o==="usf"&&!CLS.boot.aiServer?" No model is set up on this server yet, so students would see the no-AI version.":""}</span></label>`).join("")}</fieldset>`;
+    if(s.opts)return `<fieldset class="pcset csrow" aria-describedby="${id}-d"><legend><b>${esc(s.name)}</b> ${now}</legend>${hint}${s.opts.map(([o,n,d])=>`<label><input type="radio" name="${id}" value="${o}" data-cs="${s.k}" ${o===v?"checked":""}> <b>${esc(n)}</b><br><span class="small soft">${esc(d)}${o==="usf"&&aiMissing.length?` <b>Not set up on this server, so students see the version without AI.</b> The person who runs the server needs to set: ${esc(aiMissing.join(", "))}.`:""}</span></label>`).join("")}</fieldset>`;
     if(s.range)return `<div class="csrow"><div class="cshd"><label for="${id}"><b>${esc(s.name)}</b></label> ${now}</div>${hint}<p class="small"><input type="number" id="${id}" data-cs="${s.k}" min="${s.range[0]}" max="${s.range[1]}" step="1" value="${esc(v===undefined?"":v)}" aria-describedby="${id}-d ${id}-r"> <span id="${id}-r">${s.unit?esc(s.unit)+", ":""}${s.range[0]} to ${s.range[1]}</span></p></div>`;
     return `<div class="csrow"><div class="cshd"><label for="${id}"><input type="checkbox" id="${id}" data-cs="${s.k}" ${v&&!locked(s)?"checked":""} ${locked(s)?"disabled":""} aria-describedby="${id}-d${locked(s)?` ${id}-w`:""}"> <b>${esc(s.name)}</b></label> ${now}</div>${hint}${locked(s)?`<p class="small" id="${id}-w"><b>Not available yet.</b> ${esc(groupsWhy)}</p>`:""}</div>`;}
   /* today's use of the course's own AI, in counts */
@@ -50,7 +50,7 @@ if(window.CLS&&CLS.role==="faculty")(function(){
     return `<h4 style="margin:0">The course's own AI today</h4><p class="small">${use.requests?`<b>${n(use.requests)} request${use.requests===1?"":"s"}</b>, ${n(use.answered)} answered and ${n(use.failed)} not answered.`:"No requests yet."} ${pct}% of the class's daily limit is used.${b.total!=null?` ${b.total?Math.min(100,Math.round(100*b.totalUsed/b.total)):100}% of the term limit is used.`:""} Each student may ask ${n(use.perStudent)} times a day.</p>${use.tasks.length?`<ul class="small" style="padding-left:18px">${use.tasks.map(t=>`<li>${esc(t.task)}: ${n(t.n)}</li>`).join("")}</ul>`:""}<p class="tiny soft">Counts only. This page can't show who asked, and what they asked is never saved. To stop it at once, choose No AI and save.</p>`;}
   async function look(){const get=p=>fetch("/api/c"+p).then(async r=>({s:r.status,j:await r.json().catch(()=>null)||{}})).catch(()=>({s:0,j:{}}));
     if(!cur.groups)get("/class/groups").then(({s,j})=>{groupsWhy=s===200?(j.state==="fixed"?"":"TA groups are not ready. Draw them and fix them on the Roster and groups page first."):s===404?"This server doesn't have TA groups yet.":"The page couldn't check the TA groups. Reload to try again.";if(groupsWhy)delete draft.groups;swap("groups");});
-    if(cur.aiSource==="usf"&&CLS.boot.aiServer)get("/class/ai-use").then(({s,j})=>{use=s===200?j:null;const b=$("#csUse");if(b){b.innerHTML=useHTML();b.hidden=!use;}});}
+    if(cur.aiSource==="usf"&&!aiMissing.length)get("/class/ai-use").then(({s,j})=>{use=s===200?j:null;const b=$("#csUse");if(b){b.innerHTML=useHTML();b.hidden=!use;}});}
   /* redraws one setting, so nothing typed elsewhere on the page is lost */
   function swap(k){const i=$("#cs-"+k),row=i&&i.closest(".csrow");if(!row)return;const had=document.activeElement===i;row.outerHTML=field(ITEMS.find(s=>s.k===k));const v=$("#view"),x=$("#cs-"+k);if(x){watch(x,v);if(had&&!x.disabled)x.focus();}const c=$("#csCount");if(c)c.textContent=count();}
   function watch(i,v){i.addEventListener(i.type==="number"?"input":"change",()=>{saved=false;const s=ITEMS.find(x=>x.k===i.dataset.cs);

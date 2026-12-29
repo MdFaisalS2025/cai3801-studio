@@ -54,7 +54,7 @@ function vPrompt(){const P=ST.prompt||(ST.prompt={});const t=PROMPT_TASKS.find(x
     <button class="btn alt" id="pdone" ${s.done?"disabled":""}>${s.done?"Done ✓":"Finish (+30 XP)"}</button>${s.done?upNext("prompt",t.week):""}`:`<p class="soft">Run your prompt to see the answer here.</p><ul class="small soft"><li>AI can sound sure and still be wrong.</li><li>Check every number against the data.</li><li>Check it follows the rules.</li></ul>`}</section></div></div>`;}
 function bindPrompt(){const ta=$("#ptext");if(!ta)return;const P=ST.prompt,t=PROMPT_TASKS.find(x=>x.id===(P.cur||"caption"));const s=P[t.id];
   ta.oninput=()=>{s.text=ta.value;save();$("#ingr").innerHTML=promptScore(s.text).map(i=>`<span class="${i.ok?"on":""}">${i.ok?"✓":"○"} ${i.n}</span>`).join("");$("#prun").disabled=s.text.trim().length<20;};
-  $("#prun").onclick=async()=>{const b=$("#prun");b.disabled=true;$("#pmsg").textContent=sampleOK?"Asking "+AI.label+"…":"Showing an example answer.";
+  $("#prun").onclick=async()=>{if(helpFirst(s.text))return;const b=$("#prun");b.disabled=true;$("#pmsg").textContent=sampleOK?"Asking "+AI.label+"…":"Showing an example answer.";
     logPrompt("promptlab",s.text,{key:t.id});if(sampleOK){try{const sm=await getSample();const r=await sm(s.text,{modelTier:"quick",cache:false,task:"promptlab",fields:{exercise:t.id,text:s.text.trim().slice(0,1500)}});s.out=String(r.text||"").slice(0,1500);s.source="ai";}catch(e){s.out=t.example;s.source="example";$("#pmsg").textContent="The AI didn't answer, so here's an example.";}}
     else{s.out=t.example;s.source="example";}
     logEvent("practiced","prompt-"+t.id,t.week);save();render();};
@@ -149,7 +149,7 @@ function vRole(){const R=ST.role||(ST.role={msgs:[],brief:"",done:false});const 
     <button class="btn alt" id="rdone" ${R.done?"disabled":""}>${R.done?"Done ✓":"Finish meeting (+30 XP)"}</button>
     ${R.done?`<div class="debrief"><b>Debrief</b><ol class="small"><li>What did you find out? ${found.size} of 5.</li><li>Which question got the most?</li><li>What would you ask first next time?</li></ol></div>${upNext("role",8)}`:""}</section></div></div>`;}
 function bindRole(){const f=$("#askvp");const R=ST.role;if(!R)return;const c=$("#chat");if(c)c.scrollTop=c.scrollHeight;
-  if(f)f.onsubmit=async e=>{e.preventDefault();const q=$("#vpq").value.trim();if(q.length<3)return;logPrompt("meeting",q,{key:"vp"});R.msgs.push({who:"me",t:q});
+  if(f)f.onsubmit=async e=>{e.preventDefault();const q=$("#vpq").value.trim();if(q.length<3||helpFirst(q))return;logPrompt("meeting",q,{key:"vp"});R.msgs.push({who:"me",t:q});
     R.found=[...new Set([...(R.found||[]),...VP_FACTS.filter(x=>x[2].test(q)).map(x=>x[0])])];save();render();
     let a=vpScripted(q);
     if(sampleOK){try{const sm=await getSample();const hist=R.msgs.map(m=>({role:m.who==="me"?"user":"assistant",content:m.t}));

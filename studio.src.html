@@ -1605,7 +1605,7 @@ document.addEventListener("click",e=>{
   const tu=e.target.closest("[data-tour]");if(tu){const [p,v]=TOUR[+tu.dataset.tour];$("#tourDlg").close();ST.persona=p;if(v==="tutor"){ST.view="home";openReading("r-7b");return;}if(v==="lab"){openLab();return;}go(v,v==="week"?{week:NOW}:{});return;}
   const hi=e.target.closest("[data-hint]");if(hi){const w=+hi.dataset.hint;openReading("r-"+LV(w).acts[1][4].practice);toast("Ask the tutor: “Give me a hint about this week's idea.”");return;}
   const stt=e.target.closest("[data-starter]");if(stt){const ta=$("#txt");if(ta){ta.value=(ta.value.trim()?ta.value.trim()+" ":"")+stt.dataset.starter.replace(/…$/,"").trim()+" ";ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);ta.dispatchEvent(new Event("input"));}return;}
-  const wf=e.target.closest("[data-wfb]");if(wf){const k=wf.dataset.wfb;const txt=($("#txt")||{}).value||"";const out=$("#wfb");if(words(txt)<8){out.textContent="Write a sentence or two first.";return;}wf.disabled=true;out.textContent="Reading your reflection…";
+  const wf=e.target.closest("[data-wfb]");if(wf){const k=wf.dataset.wfb;const txt=($("#txt")||{}).value||"";const out=$("#wfb");if(helpFirst(txt))return;if(words(txt)<8){out.textContent="Write a sentence or two first.";return;}wf.disabled=true;out.textContent="Reading your reflection…";
     const w=+k.split("-")[0].slice(1);const l=LV(w);
     getSample().then(s=>s(`A student in a business analytics course wrote this reflection for the question "${l.acts[3][2]}" (week topic: ${l.t}).
 REFLECTION: """${txt}"""

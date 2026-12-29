@@ -24,22 +24,23 @@ export async function create(env = process.env, deps = {}) {
   return {
     id: 'vertex-claude',
     model,
-    async complete({ system, messages = [], json = false } = {}) {
+    async complete({ system, messages = [], json = false, maxTokens, signal } = {}) {
       const sys = system && json ? `${system}\nReply with one JSON object only.` : system;
       const res = await doFetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${await getToken()}` },
         body: JSON.stringify({
           anthropic_version: 'vertex-2023-10-16',
-          max_tokens: Number(env.LLM_MAX_TOKENS || 1024),
+          max_tokens: maxTokens || Number(env.LLM_MAX_TOKENS || 1024),
           ...(sys ? { system: sys } : {}),
           messages: messages.map((m) => ({ role: m.role, content: m.content })),
         }),
+        signal,
       });
-      if (!res.ok) throw new Error(`vertex-claude request failed: HTTP ${res.status}`);
+      if (!res.ok) throw Object.assign(new Error(`vertex-claude request failed: HTTP ${res.status}`), { status: res.status });
       const data = await res.json();
       const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-      return { text, json: json ? parseJson(text) : null, model, provider: 'vertex-claude' };
+      return { text, json: json ? parseJson(text) : null, model, provider: 'vertex-claude', tokens: (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0) };
     },
   };
 }

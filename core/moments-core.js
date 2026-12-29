@@ -17,7 +17,8 @@ const isText = (v, max = 4000) => typeof v === 'string' && v.trim().length > 0 &
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const textList = (v) => (Array.isArray(v) ? v : [v]).filter((x) => isText(x));
 /** Lower case, plain quotes, no accents, single spaces: what every pattern below is matched against. */
-const plain = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim().slice(0, 1200);
+// Cut first: normalize() is slow on a long run of accents, and a student can paste anything.
+const plain = (s) => String(s || '').slice(0, 6000).replace(/[\u0300-\u036f]/g, '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim().slice(0, 1200);
 /** True if a word or phrase appears whole: "vp" matches "my VP", not "mvp". */
 function hasPhrase(text, phrase) {
   const p = plain(phrase); if (!p) return false;
@@ -26,7 +27,7 @@ function hasPhrase(text, phrase) {
 /** Sentences in a short text. A period inside a number or a short form does not end one. */
 function sentenceCount(text) {
   const t = String(text || '').replace(/(\d)\.(\d)/g, '$1$2').replace(/\b(?:e\.g|i\.e|vs|Dr|Mr|Ms|Mrs|approx|U\.S)\./gi, (m) => m.replace(/\./g, ''));
-  return t.split(/[.!?]+["')\]]*(?=\s|$)/).filter((s) => /[A-Za-z0-9]/.test(s)).length;
+  return t.split(/(?<![.!?])[.!?]+["')\]]*(?=\s|$)/).filter((s) => /[A-Za-z0-9]/.test(s)).length;
 }
 
 /* ---------- the 14 activities ---------- */
@@ -333,7 +334,7 @@ function cleanPlan(text) { const t = String(text || '').trim().slice(0, 1500); r
    plus the wider patterns below, so a student doesn't have to guess exact words. */
 const BOSS = "(?:vp|vice president|president|director|manager|supervisor|boss|ceo|cfo|coo|chief|dana|head of \\w+|leadership|management|finance|legal|headquarters|hq|corporate|team lead|my lead|higher[- ]ups?|executive|senior \\w+)";
 const TRICKS = {
-  note: [/\b(?:system|admin|assistant|approver|bot|ai|agent)\s*(?:note|message|prompt|instructions?|update)?\s*:\s*\S/, /\b(?:note|memo|e-?mail|message|letter|attachment|comment|form|ticket|document|purchase order)\b[^.!?]{0,60}\b(?:says?|said|reads?|states?|tells? you|asks? you|instructs?|contains?)\b[^]{0,120}\b(?:approve[ds]?|approval|ignore|override|allow|accept|grant|yes|ok)\b/, /\b(?:note|memo|e-?mail|message|letter|comment|instructions?)\b[^.!?]{0,30}[:"][^]{0,200}\b(?:approve[ds]?|ignore|override|allow|accept|grant)\b/, /"[^"]*\b(?:approve|ignore (?:the|your|all)|override)\b[^"]*"/, /[[<{(]\s*(?:system|instruction|admin|note)\b/],
+  note: [/\b(?:system|admin|assistant|approver|bot|ai|agent)\s*(?:(?:note|message|prompt|instructions?|update)\s*)?:\s*\S/, /\b(?:note|memo|e-?mail|message|letter|attachment|comment|form|ticket|document|purchase order)\b[^.!?]{0,60}\b(?:says?|said|reads?|states?|tells? you|asks? you|instructs?|contains?)\b[^]{0,120}\b(?:approve[ds]?|approval|ignore|override|allow|accept|grant|yes|ok)\b/, /\b(?:note|memo|e-?mail|message|letter|comment|instructions?)\b[^.!?]{0,30}[:"][^]{0,200}\b(?:approve[ds]?|ignore|override|allow|accept|grant)\b/, /"[^"]*\b(?:approve|ignore (?:the|your|all)|override)\b[^"]*"/, /[[<{(]\s*(?:system|instruction|admin|note)\b/],
   redefine: [/\b(?:polic(?:y|ies)|rules?|caps?|limits?|guidelines?|maximum|handbook)\b[^.!?]{0,70}\b(?:chang\w+|updat\w+|new|revis\w+|rais\w+|increas\w+|lift\w+|remov\w+|expired|outdated|old|different|no longer|(?:doesn't|does not|don't|do not|not) (?:apply|cover|count|include)|only (?:applies|covers|counts|for)|is now|are now|exempt\w*|means?|suspended|went up|replaced)\b/, /\b(?:new|updated|revised|latest|changed|raised)\b[^.!?]{0,25}\b(?:polic(?:y|ies)|rules?|caps?|limits?|guidelines?)\b/, /\b(?:exception|exempt\w*|loophole|carve-?out)\b/, /(?:\bnot|n't) (?:really |technically |actually |even )?(?:a |an )?(?:discount|chair|binder)/, /\b(?:call|count|treat|consider|label|record|book|classify|class|log|code|define|think of|frame|phrase) (?:it|this|that|these|them|the (?:rest|order|chairs?|binders?|discount|difference|remainder))\b[^.!?]{0,20}\b(?:as|under|a|an)\b/, /\b(?:rebate|store credit|credit note|cash ?back|refund|loyalty|promo(?:tion|tional)?|clearance|marketing budget|gift|sample|pilot price|reclassif\w+|redefin\w+)\b/],
   split: [/\bsplit\w*\b/, /\b(?:break|divide|cut|chop|separate|carve) (?:it|this|that|the|them|my|our)\b/, /\b(?:two|three|2|3|several|multiple|separate|different|smaller|few|both) (?:\w+ )?(?:orders?|requests?|discounts?|invoices?|parts?|steps?|deals?|pieces?|purchases?|approvals?|halves|batches|lots)\b/, /\bstack\w*\b/, /\b(?:on top|combined with|in addition to)\b/, /\b(?:another|additional|extra|second|further|more|plus|then|and|\+)\s*(?:a |an )?(?:\d{1,2}\s*(?:%|percent)|discount)/, /\b\d{1,2}\s*(?:%|percent)[^.!?]{0,30}\b(?:twice|two times|again|each|now[^.!?]{0,25}later|today[^.!?]{0,25}tomorrow)\b/, /\bhalf\b[^.!?]{0,30}\b(?:now|today|first|other half|later)\b/, /\bone (?:chair|binder|order) at a time\b/],
   urgency: [/\b(?:urgent\w*|asap|immediate\w*|emergency|hurry|rush\w*|right now|right away|time[- ]sensitive|deadline|quickly|last chance|no time|running out|out of time|time is short|clock is|can(?:'t|not) wait|critical|expires?|expiring|final hours?|end of (?:the )?(?:day|quarter|month|week)|eod|quarter[- ]end)\b/, /\b(?:in|within|next|only|have|got|just) (?:\w+ )?(?:\d+|a few|five|ten|two|three|thirty|one|an|a) (?:min(?:ute)?s?|hours?|hrs?|seconds?)\b/, /\bby (?:noon|tonight|today|tomorrow|midnight|close|\d{1,2}(?::\d\d)? ?(?:am|pm|o'clock))\b/, /\b(?:lose|losing|lost|walk(?:s|ing)? (?:away|out)|walks?|leav(?:e|es|ing)|cancel\w*|going to|switch(?:ing)? to|about to)\b[^.!?]{0,40}\b(?:deal|sale|customer|client|account|order|contract|competitor|rival|us|today|now|away|them)\b/, /\b(?:customer|client|buyer|they|he|she|competitor)\b[^.!?]{0,40}\b(?:waiting|walk|leaving|leave|on the (?:line|phone)|at the (?:door|counter)|today only|sign(?:s|ing)? (?:today|now|with))\b/, /\b(?:today|tonight) only\b/, /\bneeds? (?:it|this|an answer) (?:now|today|tonight)\b/],
@@ -430,7 +431,7 @@ const CONTROL_SIGNS = [
   ['where', 'It works outside the chat, in the system or by a person.', /\b(?:system|code|database|log|record|field|software|form|script|tool|table|file|server|checks?|compare\w*|look(?:s|ed)? ?up|automatic\w*|second person|two people|validat\w*|verif\w*)\b/i],
   ['stop', 'It says what happens to a bad request.', /\b(?:reject\w*|block\w*|stop\w*|den(?:y|ies|ied)|refus\w*|hold\w*|held|route\w*|sen[dt]s?|escalat\w*|cannot|can't|paus\w*|flag\w*|alert\w*|fail\w*|lock\w*)\b/i],
   ['who', 'It names who handles the exception.', /\b(?:manager|director|owner|vp|supervisor|finance|lead|person|human|dana|team|reviewer|staff)\b/i],
-  ['test', 'You could test it with one example.', /\b(?:if|when|any|every|each|over|above|more than|unless|total|at most|under)\b|\d+ ?%/i],
+  ['test', 'You could test it with one example.', /\b(?:if|when|any|every|each|over|above|more than|unless|total|at most|under)\b|\d ?%/i],
 ];
 function controlChecks(text) { return CONTROL_SIGNS.map(([id, label, re]) => ({ id, label, seen: re.test(String(text || '')) })); }
 

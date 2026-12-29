@@ -2,7 +2,7 @@
 export function parseJson(text) {
   if (typeof text !== 'string') return null;
   let t = text.trim();
-  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const fence = t.match(/```(?:json)?([\s\S]*?)```/i);
   if (fence) t = fence[1].trim();
   try {
     return JSON.parse(t);

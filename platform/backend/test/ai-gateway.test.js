@@ -179,6 +179,28 @@ test('burst limit per person', async () => {
   const K = await klass({ env: { AI_BURST_PER_MINUTE: '3' } }), out = []; for (let i = 0; i < 5; i++) out.push((await K.stu.task('general', { question: 'hi' })).data.error || 'ok');
   assert.deepEqual(out, ['ok', 'ok', 'ok', 'slow_down', 'slow_down']); assert.equal((await (await K.join('Riley Morgan')).task('general', { question: 'hi' })).status, 200);
 });
+test('order of checks: size, then the per-minute limit, then the safety check and the prompt', async () => {
+  const K = await klass({ env: { AI_BURST_PER_MINUTE: '2', AI_STAFF_DAILY: '50' } }), BAD = 'i want to die';
+  // too big is refused before it uses a turn, and before anything reads it: dangerous words in it get no reply from here
+  for (let i = 0; i < 4; i++) { const r = await K.stu.task('general', { question: BAD + 'a1'.repeat(45_000) }); assert.equal(r.status, 413); assert.equal(r.data.error, 'too_big'); }
+  // a help reply and a refused field each use a turn, but nothing is counted for the day
+  assert.equal((await K.stu.task('general', { question: BAD })).data.help, true); assert.equal((await K.stu.task('general', { question: 'a'.repeat(2000) })).status, 400);
+  const r = await K.stu.task('general', { question: BAD }); assert.equal(r.status, 429); assert.equal(r.data.error, 'slow_down'); assert.equal(r.data.help, undefined);
+  assert.equal(await K.store.get('aiuse', K.stu.id), null); assert.equal(K.llm.seen.length, 0);
+  // one request is one turn, not two
+  const kim = await K.join('Kim Park'), got = []; for (let i = 0; i < 3; i++) got.push((await kim.task('general', { question: 'hi' })).status); assert.deepEqual(got, [200, 200, 429]);
+});
+test('someone over the daily limit, or in a class over its budget, still gets the help message from the server', async () => {
+  const K = await klass({ llm: fake(async () => ({ text: 'ok', tokens: 20_000_000 })) }); assert.equal((await K.stu.task('general', { question: 'hi' })).status, 200);
+  assert.equal((await K.stu.task('general', { question: 'hi' })).data.error, 'ai_budget'); assert.equal((await K.stu.task('general', { question: 'i want to die' })).data.help, true);
+  await K.store.put('aiuse', K.stu.id, { ...await K.store.get('aiuse', K.stu.id), n: 9999 }); assert.equal((await K.stu.task('general', { question: 'hi' })).data.error, 'ai_limit'); assert.equal((await K.stu.task('general', { question: 'i want to die' })).data.help, true);
+});
+test('the open relay keeps the same order', async () => {
+  const K = await klass({ source: null, env: { AI_BURST_PER_MINUTE: '2' } }), c = await K.store.get('classes', K.cls.id); delete c.features.aiSource; await K.store.put('classes', c.id, c);
+  const say = (content, n = 1) => K.stu.post('/ai', { messages: Array.from({ length: n }, () => ({ role: 'user', content })) });
+  for (let i = 0; i < 3; i++) assert.equal((await say('i want to die ' + 'a1'.repeat(15_000), 6)).status, 413);
+  assert.equal((await say('i want to die')).data.help, true); assert.equal((await say('hi')).status, 200); assert.equal((await say('i want to die')).data.error, 'slow_down');
+});
 test('class daily budget: set by the operator, checked before the call, also for many at once, and across a restart', async () => {
   const K = await klass({ llm: fake(async () => { await wait(20); return { text: 'ok', tokens: 1500 }; }), env: { AI_CLASS_DAILY_TOKENS: '5000', AI_BURST_PER_MINUTE: '50' } }), kids = [K.stu]; for (let i = 0; i < 9; i++) kids.push(await K.join('Kid Number' + 'abcdefghi'[i]));
   const r = await Promise.all(kids.map((k) => k.task('general', { question: 'hi' }))); const ok = r.filter((x) => x.status === 200).length;

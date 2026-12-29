@@ -7,7 +7,7 @@
 const lbUsd=n=>(n<0?"−$":"$")+Math.abs(Math.round(n)).toLocaleString("en-US");
 const lbCents=n=>(n<0?"−$":"$")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const lbPct=(n,d)=>(n<0?"−":"")+Math.abs(n).toFixed(d==null?1:d)+"%";
-const lbNum=x=>{const t=String(x==null?"":x).replace(/[$,%\s]/g,"").replace("−","-");return /^-?\d*\.?\d+$/.test(t)?parseFloat(t):null;};
+const lbNum=x=>{const t=String(x==null?"":x).replace(/[$,%\s]/g,"").replace("−","-");return /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(t)?parseFloat(t):null;};
 const lbWords=t=>(String(t||"").trim().match(/\S+/g)||[]).length;
 const lbE=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 

@@ -80,8 +80,8 @@ const keepOwn = (d, ...keys) => ({ ...scrub(d), ...Object.fromEntries(keys.filte
 const objective = (checks) => (checks ? { objective: checks.objective } : null);
 
 const SHAPE = {
-  // Everything they sent in class activities, with their reasons. cleanEntry leaves out scores that would give answers away.
-  momententries: (d) => cleanEntry(d),
+  // What they sent in class activities, with their reasons. cleanEntry leaves out scores that would give answers away.
+  momententries: (d) => keepOwn(cleanEntry(d), 'votes', 'flaws', 'contest', 'texts', 'agent'),
   // Their own words, and how they did with the AI. The words staff-only fields use (why, ai) mean something else here.
   answers: (d) => keepOwn(d, 'response', 'ai'), progress: (d) => keepOwn(d, 'items'),
   state: (d) => keepOwn(d, 'data'),

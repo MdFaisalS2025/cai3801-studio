@@ -232,10 +232,15 @@ export function register(api, ctx) {
     const name = new Map(groups.map((g) => [g.id, g.name])), at = new Map(members.filter((m) => m.userId && m.active !== false && m.groupId).map((m) => [m.userId, m.groupId]));
     return (u) => (at.has(u.id) ? { key: at.get(u.id), name: name.get(at.get(u.id)) || 'Group' } : { key: `sec-${u.section || 'none'}`, name: u.section ? `Section ${u.section}` : 'No group' });
   }
+  /** One student's own group. Their page asks every 15 seconds, so this reads their row only, not the class list. */
+  async function groupKeyOf(user) {
+    const m = (await store.find('tamembers', { userId: user.id })).find((x) => x.classId === user.classId && x.active !== false && x.groupId);
+    return m ? m.groupId : `sec-${user.section || 'none'}`;
+  }
   async function agentView(user) {
     const e = await store.get('momententries', entryKey(10, user.id));
     if (!e?.agent) return null;
-    const job = await store.get('momentjobs', jobKey(user.classId, (await groupsOf(user.classId))(user).key));
+    const job = await store.get('momentjobs', jobKey(user.classId, await groupKeyOf(user)));
     if (job && job.status !== 'done') drive(job.id);
     return { settings: e.agent.s, plan: e.agent.plan, at: e.agent.at, result: e.agent.result || null, running: !!job && job.status !== 'done' };
   }

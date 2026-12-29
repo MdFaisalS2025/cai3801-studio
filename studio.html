@@ -2216,7 +2216,7 @@ const ACT_DEFAULT={
  "w5-build":{evidence:true},"w10-build":{evidence:true},"w13-build":{evidence:true}};
 /* who can see a student's prompts, in plain words; follows the student's own choice in a real class */
 function promptVisibility(){const saved=LS.promptsSaved();
-  if(saved===false||saved==="never")return (saved===false?"You chose not to share your prompts, so your":"Your")+" instructor and TAs can't see your prompts. They stay in this browser and are cleared when you sign out. "+aiGoes();
+  if(saved===false||saved==="never")return (saved===false?"You chose not to share your prompts, so your":"Your")+" instructor and TAs can't see your prompts. The course doesn't save them. This browser keeps them until you sign out. "+aiGoes();
   const team="Your instructor and TAs can see the prompts you write in the Studio, so they can coach the class."+(saved===null?"":" You can change this on your Account page. This list is kept in this browser and cleared when you sign out.");
   return team+" "+(saved===null?"Separately, each prompt goes to the AI you connected, to get an answer.":aiGoes());}
 /* the week's quick check: the instructor's own question if set in Course plan, otherwise the reading's */
@@ -3075,7 +3075,7 @@ function aiSource(){const f=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_
 const noticeSlot=()=>"cai-ai-notice:"+uidPart();
 function keyNoticeOK(){try{return localStorage.getItem(noticeSlot())==="1";}catch(e){return false;}}
 function setKeyNotice(on){try{if(on)localStorage.setItem(noticeSlot(),"1");else localStorage.removeItem(noticeSlot());}catch(e){}}
-function aiGoes(){return AI.provider==="byok"?"Each prompt goes from this browser to "+aiDestination()+", to get an answer.":AI.provider==="server"?"Each prompt goes to the course's own AI, to get an answer. It isn't saved.":"";}
+function aiGoes(){return AI.provider==="byok"?"Each prompt goes from this browser to "+aiDestination()+", to get an answer.":AI.provider==="server"?"Each prompt goes through our server to the course's own AI, to get an answer.":AI.provider==="ollama"?"Each prompt goes to the AI on this computer, to get an answer.":aiSource()==="off"?"AI is off in this class, so nothing is sent to one.":"";}
 /* Looking for a local model that isn't there logs an error, so the page looks only after someone asks for one. */
 const onThisComputer=()=>/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const wantsLocalAI=()=>{try{return localStorage.getItem("cai-local-ai")==="on";}catch(e){return false;}};

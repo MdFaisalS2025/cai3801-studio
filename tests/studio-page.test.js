@@ -344,3 +344,13 @@ test("a class that keeps no prompts has no card about them, and TA help fits TA 
   const b = boot("faculty"); b.class.features = { serverMarking: true }; const f = open({ boot: b }); await f.settle(); f.run('go("fhome")'); assert.ok(!/How the class prompts AI/.test(f.text()));
   const t = boot("ta"); t.class.features = { groups: true, serverMarking: true }; const p = open({ boot: t }); await p.settle(); p.run('go("help")'); assert.match(p.text(), /Your instructor sends password reset links/);
 });
+test("the prompt note says who keeps prompts, and it is true for a student's own key, a local AI, the course AI and no AI", async () => {
+  const KEPT = "The course doesn't save them. This browser keeps them until you sign out.";
+  const note = async (features, ai, consent) => { const b = boot("student"); b.class.features = features; b.user.promptConsent = consent; const p = open({ boot: b, api: queueApi([]) }); await p.settle(); p.run(`Object.assign(AI,${JSON.stringify(ai)})`); return p.run("promptVisibility()"); };
+  const never = { serverMarking: true };
+  const own = await note(never, { provider: "byok", vendor: "gemini" }), local = await note(never, { provider: "ollama" }), course = await note({ ...never, aiSource: "usf" }, { provider: "server" }), off = await note({ ...never, aiSource: "off" }, { provider: null });
+  for (const t of [own, local, course, off]) { assert.ok(t.includes(KEPT), t); assert.doesNotMatch(t, /stay in this browser|isn't saved/); }
+  assert.match(own, /goes from this browser to Gemini/); assert.match(local, /AI on this computer/); assert.match(course, /through our server to the course's own AI/); assert.match(off, /AI is off in this class, so nothing is sent to one/);
+  assert.ok((await note({}, { provider: "server" }, false)).includes(KEPT));
+  const shared = await note({}, { provider: "server" }, true); assert.ok(!shared.includes("doesn't save")); assert.match(shared, /can see the prompts you write/); assert.doesNotMatch(shared, /isn't saved/);
+});

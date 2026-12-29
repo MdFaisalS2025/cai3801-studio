@@ -14,7 +14,7 @@ function aiSource(){const f=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_
 const noticeSlot=()=>"cai-ai-notice:"+uidPart();
 function keyNoticeOK(){try{return localStorage.getItem(noticeSlot())==="1";}catch(e){return false;}}
 function setKeyNotice(on){try{if(on)localStorage.setItem(noticeSlot(),"1");else localStorage.removeItem(noticeSlot());}catch(e){}}
-function aiGoes(){return AI.provider==="byok"?"Each prompt goes from this browser to "+aiDestination()+", to get an answer.":AI.provider==="server"?"Each prompt goes to the course's own AI, to get an answer. It isn't saved.":"";}
+function aiGoes(){return AI.provider==="byok"?"Each prompt goes from this browser to "+aiDestination()+", to get an answer.":AI.provider==="server"?"Each prompt goes through our server to the course's own AI, to get an answer.":AI.provider==="ollama"?"Each prompt goes to the AI on this computer, to get an answer.":aiSource()==="off"?"AI is off in this class, so nothing is sent to one.":"";}
 /* Looking for a local model that isn't there logs an error, so the page looks only after someone asks for one. */
 const onThisComputer=()=>/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const wantsLocalAI=()=>{try{return localStorage.getItem("cai-local-ai")==="on";}catch(e){return false;}};

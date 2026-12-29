@@ -226,7 +226,7 @@ test('an account link works once, says nothing about the student, and locks afte
   assert.equal(one.status, 200);
   assert.ok(!JSON.stringify(await w.store.find('tokens')).includes(one.by.ann), 'only the hash is stored');
   const info = await w.client().post('/claim/info', { token: one.by.ann });
-  assert.deepEqual(Object.keys(info.data), ['className']); assert.ok(!/ann|ames|example/i.test(info.text));
+  assert.deepEqual(Object.keys(info.data), ['className', 'savePrompts']); assert.ok(!/ann|ames|example/i.test(info.text));
   assert.ok(!/ann|ames/i.test((await w.client().post('/link/info', { token: one.by.ann })).text), 'nor does the older link page');
   // a weak password or no consent never uses a try and never says whether the NetID was right
   for (const id of ['ann', 'bob']) assert.equal((await w.claim(one.by.ann, id, { password: 'short' })).data.message, 'Use at least 10 characters.');

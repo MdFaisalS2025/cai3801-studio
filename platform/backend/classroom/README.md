@@ -88,11 +88,12 @@ Things to tell students, also shown on the Account page:
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | | For `libsql`. Without a URL it uses a local file. |
 | `TURSO_CONCURRENCY` | 20 | Most database calls at once, for `libsql` |
 | `COURSE_TZ` | `America/New_York` | Time zone for weeks, due dates and reminders |
+| `AI_TIMEOUT_MS` | `60000` | How long the server waits for the AI first pass on a submission before it says "The AI did not answer". In milliseconds |
 | `CLASS_DB` | `./data/classroom.db` | SQLite or local libSQL file. Back it up. |
 | `CLASS_BANK_DIR` | off | Local use only: a folder of private week files (`week-01.json` to `week-14.json`), read at startup. Uploads in Class activities win over it |
 | `SITE_DIR` | `../../site` | Built site (`node build-site.js`) |
 | `LLM_PROVIDER` | none | Leave unset for the free setup (everyone uses their own key). Set `vertex-gemini` only if the course pays for a shared model that USF has approved; `openai-compatible` for Ollama on a laptop. Read "The course's own AI" in `BACKEND.md` first. |
-| `AI_CLASS_DAILY_TOKENS`, `AI_CLASS_TOTAL_TOKENS`, `AI_BURST_PER_MINUTE`, `AI_STAFF_DAILY`, `AI_CONCURRENCY`, `AI_QUEUE`, `AI_TIMEOUT_MS` | see `BACKEND.md` | Limits for the course's own AI |
+| `AI_CLASS_DAILY_TOKENS`, `AI_CLASS_TOTAL_TOKENS`, `AI_BURST_PER_MINUTE`, `AI_STAFF_DAILY`, `AI_CONCURRENCY`, `AI_QUEUE`, `AI_TIMEOUT_MS` | see `BACKEND.md` | Limits for the course's own AI. The first two have no default: without both, the course AI stays off. |
 | `GEMINI_MODEL`, `GOOGLE_CLOUD_PROJECT` | | For `vertex-gemini` |
 | `SETUP_TOKEN` | random, printed once | First-run code. Only works while there are no accounts. |
 | `COOKIE_SECURE` | off locally, on in the Docker image | Must be on behind HTTPS |

@@ -5,7 +5,8 @@ const f = path.join(__dirname, "companion.html");
 const html = fs.readFileSync(f, "utf8");
 const a = html.indexOf("/* TUTOR-ENGINE:START */"), b = html.indexOf("/* TUTOR-ENGINE:END */");
 if (a < 0 || b < a) throw new Error("tutor markers missing in companion.html");
-const eng = fs.readFileSync(path.join(__dirname, "tutor-engine.js"), "utf8");
+const safety = fs.readFileSync(path.join(__dirname, "core", "safety.js"), "utf8");
+const eng = "const SAFETY=(()=>{const module={exports:{}};\n" + safety + "\nreturn module.exports;})();\n" + fs.readFileSync(path.join(__dirname, "tutor-engine.js"), "utf8");
 if (/<\/script/i.test(eng)) throw new Error("tutor-engine.js must not contain a closing script tag");
 
 const WPM = 200;

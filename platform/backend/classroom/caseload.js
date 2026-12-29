@@ -43,7 +43,7 @@ export function reasonsFor(s, { week, firstWeek = 1, now }) {
   // A drop is against their own earlier weeks: at least two steps fewer than the average of the two weeks before.
   if (!two && ran(week - 3)) { const before = (at(w2).n + at(week - 3).n) / 2; if (before - at(w1).n >= 2) add('drop', `Finished ${plural(at(w1).n, 'step')} in week ${w1}, after ${at(week - 3).n} and ${at(w2).n} in the two weeks before`); }
   if (s.missing?.length) add('canvas', `${plural(s.missing.length, 'assignment')} missing in Canvas: ${s.missing.slice(0, 3).join(', ')}${s.missing.length > 3 ? ' and more' : ''}`);
-  if (s.asked) add('asked', `Asked for help in the week ${s.asked} check-in`);
+  if (s.asked) add('asked', `Asked their TA to contact them in week ${s.asked}`);
   return out;
 }
 

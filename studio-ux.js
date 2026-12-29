@@ -183,7 +183,7 @@ function vWeek(){const w=ST.week||NOW,l=LV(w),nx=nextStep(w),ws=weekState(w),due
    <section aria-labelledby="uxReq"><h3 id="uxReq">This week's steps</h3>
     ${nx&&!ws.done?`<p class="ux-nextline"><span>Next: <b>${STEP_NAME[nx[1]]}</b>, ${esc(actSet(nx[0]).title||nx[2])}</span> <button class="btn sm" ${stepOpen(nx)}>${STEP_VERB[nx[1]]}</button></p>`:""}
     <div class="acts">${l.acts.map((a,i)=>actRow(l,a,i,i===l.acts.indexOf(nx))).join("")}</div></section>
-   <details class="week-extra sklbox"><summary>The four skills this week</summary>${skillLinesHTML(w)}${window.CLS&&CLS.features.gradebook==="canvas"?"":`<p class="tiny soft">Your assignment grade uses the first three. You practice creativity in the week's work.</p>`}</details>
+   <details class="week-extra sklbox"><summary>The four skills this week</summary>${skillLinesHTML(w)}${window.CLS&&(CLS.features.gradebook==="canvas"||CLS.features.metRubric)?"":`<p class="tiny soft">Your assignment grade uses the first three. You practice creativity in the week's work.</p>`}</details>
    ${weekPractice(w)?`<section aria-labelledby="uxOpt"><h3 id="uxOpt">Optional practice</h3>${weekPractice(w)}</section>`:""}
    <details class="week-extra"><summary>Skills this week builds</summary><div class="chips">${compChips(l.comps)}${l.ag.map(a=>`<span class="chip">${esc(AGN[a])}</span>`).join("")}</div></details>
    <div class="ux-pager">${w>1?`<button class="btn alt" data-go='{"view":"week","week":${w-1}}'>← Week ${w-1}</button>`:""}${w<14?`<button class="btn alt" data-go='{"view":"week","week":${w+1}}'>Week ${w+1} →</button>`:""}</div></div>`;};

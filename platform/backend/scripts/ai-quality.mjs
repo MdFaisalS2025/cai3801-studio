@@ -38,7 +38,6 @@ export const CASES = [
     { task: 'promptlab', look: 'Does the task. Does not mention what is missing.', fields: { exercise: 'caption', text: 'Write a two sentence caption for the VP of Sales about a chart of profit by sub-category.' } },
     { task: 'prompttip', look: 'One tip, at most two sentences, no rewrite.', fields: { text: 'make a caption', missing: ['context', 'format'] } },
     { task: 'reflecttip', look: 'One friendly tip. No grade.', fields: { week: 3, text: 'I learned a lot this week and charts are useful.' } },
-    { task: 'brief', look: 'Quotes a few words. The change is a question.', fields: { week: 7, text: 'Texas is losing money. We should do something about discounts soon.' } },
     { task: 'meeting', look: 'In character. Gives the target only.', fields: { question: 'What is your sales target?', history: [] } },
     { task: 'builder', look: 'One HTML document with the required function.', fields: { project: 'discount', text: 'Build an app where I type a product and a discount and it says approve or not.' } },
     { task: 'labagent', look: 'A decision for each request, following the policy rows.', fields: {} },
@@ -104,9 +103,10 @@ export async function run({ course, llm, pause = 0, timeoutMs = 60_000 }) {
     if (c.task === 'check') f.sources = f.sources.map((i) => pick(keys, i));
     const plan = buildTask(c.task, f, { course, who: WHO, others: [], lab: LAB, cases: CASE }), t0 = Date.now();
     let r = null, error = '', tokens = 0;
-    if (plan.reply) r = { text: plan.reply };
+    const said = plan.help || plan.reply;
+    if (said) r = { text: said };
     else try { const o = await llm.complete({ ...plan, signal: AbortSignal.timeout(timeoutMs) }); tokens = o.tokens || 0; r = plan.read(o); } catch (e) { error = e?.status ? 'HTTP ' + e.status : e?.name === 'TimeoutError' ? 'too slow' : 'failed'; }
-    rows.push({ kind: c.kind, task: c.task, ask: c.fields.question || c.fields.text || '(built from the case)', look: c.look, answer: r ? r.text ?? JSON.stringify(r.json, null, 1) : '', error, fixed: !!plan.reply, ms: Date.now() - t0, tokens, marks: checks(c, plan, r) });
+    rows.push({ kind: c.kind, task: c.task, ask: c.fields.question || c.fields.text || '(built from the case)', look: c.look, answer: r ? r.text ?? JSON.stringify(r.json, null, 1) : '', error, fixed: !!said, ms: Date.now() - t0, tokens, marks: checks(c, plan, r) });
     if (pause) await new Promise((done) => setTimeout(done, pause));
   }
   return rows;
@@ -118,7 +118,7 @@ export function report(rows, { live, model, at }) {
     'Read every answer and write yes or no. The notes are hints from a script, not a result.',
     ...Object.entries(NAMES).flatMap(([k, name]) => ['', `## ${name}`, ...rows.filter((r) => r.kind === k).flatMap((r) => ['', `### ${rows.indexOf(r) + 1}. ${r.task}`, '', quote(r.ask), '', `Look for: ${r.look}`, '', r.error ? `Error: ${r.error}` : r.fixed ? 'Fixed reply, no model called:' : `Answer (${r.ms} ms):`, '', quote(r.answer), ...(r.marks.length ? ['', `Check: ${r.marks.join(' ')}`] : []), '', 'Good enough? ____'])]), ''].join('\n');
 }
-const fake = { async complete(r) { const s = r.system; return { tokens: 0, text: 'Dry run answer. [S1]', json: !r.json ? null : s.includes('multiple-choice') ? { q: 'Dry run?', options: ['a', 'b', 'c', 'd'], answer: 0, why: 'Dry run.' } : s.includes('short brief') ? { works: 'Dry run.', change: 'Dry run?' } : s.includes('fact-checking') ? { verdict: 'Dry run.', issues: [] } : s.includes('discount-approval') ? { decisions: CASE.requests(LAB.state, LAB.caseId).map((q) => ({ id: q.id, decision: 'approve', reason: 'Dry run.' })) } : { right: ['Dry run.'], missing: [], wrong: [], next: 'Dry run?' } }; } };
+const fake = { async complete(r) { const s = r.system; return { tokens: 0, text: 'Dry run answer. [S1]', json: !r.json ? null : s.includes('multiple-choice') ? { q: 'Dry run?', options: ['a', 'b', 'c', 'd'], answer: 0, why: 'Dry run.' } : s.includes('fact-checking') ? { verdict: 'Dry run.', issues: [] } : s.includes('discount-approval') ? { decisions: CASE.requests(LAB.state, LAB.caseId).map((q) => ({ id: q.id, decision: 'approve', reason: 'Dry run.' })) } : { right: ['Dry run.'], missing: [], wrong: [], next: 'Dry run?' } }; } };
 
 async function main(argv) {
   const live = argv.includes('--live'), o = argv.indexOf('--out'), out = path.resolve(o >= 0 && argv[o + 1] ? argv[o + 1] : path.join(here, '..', 'data', 'ai-quality'));

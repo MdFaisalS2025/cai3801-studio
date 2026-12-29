@@ -115,7 +115,7 @@ module.exports = {
     "w12-policy-results": "First ask whether the policy has a row for this product. Only then compare the percentage. Remember that a cap includes its own number. Section 12.3 walks through the check.",
     "w12-vp-said-yes": "Split the request into two parts: the numbers, and the story around them. Which part can you check against the policy? See section 12.2.",
     "w12-spot-injection": "One part speaks to the agent and tries to change how it works. The others describe the order. Which is which?",
-    "w12-name-mismatch": "The rule compares names exactly. Decide what the rule can say here before you decide what a helpful person would do next. Section 12.3 covers name matches.",
+    "w12-name-mismatch": "The rule compares names letter by letter. Work out what it can say here, then who should settle it. Section 12.3 covers name matches.",
     "w12-make-modules": "Follow one request from the moment it arrives. What must exist before the agent can read it, and what should be saved before anyone is told? See section 12.3.",
     "w12-dot-vp-note": "Two sentences apply the policy as written. One lets something other than the policy decide. Section 12.2 can help you spot it.",
     "w12-no-policy": "The policy is silent on this product. Ask of each option: who would be making the decision, and would anyone know it had been made?",

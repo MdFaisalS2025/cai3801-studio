@@ -29,7 +29,7 @@ function course() {
   const parts = Object.fromEntries(ch.map(([k, src, text]) => [k, { src, text }]));
   if (Object.keys(parts).length !== ch.length) throw new Error("build-ai-course.js: two reading parts share a key");
   return { parts, prompts, facts, projects,
-    weeks: WEEKS.map((w) => ({ week: w.week, topic: w.topic, reflect: w.lesson.reflect, say: w.moves && w.moves.say ? { reader: w.moves.say.reader, prompt: w.moves.say.prompt, checks: w.moves.say.checks } : null })) };
+    weeks: WEEKS.map((w) => ({ week: w.week, topic: w.topic, reflect: w.lesson.reflect })) };
 }
 module.exports = { course };
 if (require.main === module) {

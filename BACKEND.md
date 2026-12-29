@@ -173,7 +173,9 @@ moved into the database (a revision check in the write itself) and shared rate l
 ## The course's own AI
 
 Off unless faculty choose **Class settings > AI help > The course's own AI** and the server has a model
-(`LLM_PROVIDER`). Everything works without it. It has only been tested with fake models so far.
+(`LLM_PROVIDER`) and both token limits below. If a limit is missing, zero or not a whole number, the course AI
+is off: students see the version without AI, and Class settings tells faculty which setting is missing.
+Everything works without it. It has only been tested with fake models so far.
 
 **Before anyone turns it on**
 1. Ask USF about its own Bellini AI Course Companion first. If the course can join it, this part isn't needed.
@@ -190,27 +192,33 @@ Off unless faculty choose **Class settings > AI help > The course's own AI** and
 | Name | Default | Use |
 |---|---|---|
 | `LLM_PROVIDER` | none | `vertex-gemini`, `vertex-open`, `vertex-claude` or `openai-compatible`. Model names and other settings: `platform/backend/README.md`. |
-| `AI_CLASS_DAILY_TOKENS` | 2000000 | Most tokens a class may use in a day. 0 stops all AI. |
-| `AI_CLASS_TOTAL_TOKENS` | no limit | Most tokens a class may use in all. Set this before a real class: dollar limit divided by the price of a token, using the output price to be safe. |
+| `AI_CLASS_DAILY_TOKENS` | **required** | Most tokens a class may use in a day |
+| `AI_CLASS_TOTAL_TOKENS` | **required** | Most tokens a class may use in the whole term: dollar limit divided by the price of a token, using the output price to be safe. |
 | `AI_BURST_PER_MINUTE` | 8 | Requests per person per minute (kept in memory) |
 | `AI_STAFF_DAILY` | 200 | Requests per TA or faculty member per day. The student number is in Class settings. |
 | `AI_CONCURRENCY`, `AI_QUEUE` | 8, 60 | Calls at one time, and how many may wait. People take turns; one person has at most two open. |
 | `AI_TIMEOUT_MS` | 20000 | Longest wait. The App Builder and first passes get three times as long. |
 
-A limit that isn't a whole number counts as 0, so a typing mistake stops AI instead of lifting the limit.
+The other limits may be left out, but one that is set to something unusable also turns the course AI off, so a
+typing mistake never lifts a limit. When the provider gives no token count, the whole amount set aside is counted.
 Daily counts and class budgets are in the database and survive a restart. Tokens are set aside before each
 call and corrected after it. A call that timed out or was stopped stays counted, because it may have cost money.
 
 **What is sent to the model**
-- The server's own instructions for one of 13 named tasks (`ai-tasks.js`), and only that task's fields: the
+- The server's own instructions for one of 12 named tasks (`ai-tasks.js`), and only that task's fields: the
   question or draft, up to 12 short earlier turns, and course text the server looks up itself.
 - Not sent: account names, emails, ids, sections, grades, progress, private bank items or answer keys. The student's own
   name, emails, USF ID numbers, phone numbers, stated grades and classmates' full names are taken out of
-  what they type. This can miss things: a nickname, a classmate's first name alone, or a story that points to someone.
+  what they type. The name list is read again when someone joins. This can miss things: a nickname, a classmate's
+  first name alone, or a story that points to someone. The tutor asks students not to type names.
 - Student text goes between markers with a random code, as material and not as instructions. This lowers the
   risk of a prompt trick, but no method removes it. That is why no reply can change credit, scores or approvals.
-- Text about self-harm in the tutor and the feedback tools gets a fixed message with 988. No model is called
-  and nothing is counted. It works from a short word list, so it will miss some messages. No person is told.
+- Text that may mean someone is in danger gets a message with 988, USF's 24-hour counseling line and 911
+  (`core/safety.js`). The page checks every box a student can type in before anything is sent, also with a
+  student's own key or local AI, and the server checks every field again. No model is called and nothing is
+  logged or counted. It works from a list of phrases, so it will miss some messages. **No person is told**, and
+  the tutor page says that nobody monitors the chats. A first pass on a submission with such text is refused, and
+  the page asks the TA to read the work. Check the phone numbers before each term.
 
 **What is kept:** how many requests each person made today, and per class and day the number of requests,
 tokens and time for each task. Never the text. The log holds the task and an error code only. Faculty see the
@@ -219,9 +227,9 @@ class counts in Class settings, not who asked.
 **How to switch it off at once**
 - Faculty: Class settings > AI help > **No AI**, then save. Requests still waiting are refused, and calls already
   with the model finish. Open pages lose AI on their next request.
-- Operator: set `LLM_PROVIDER=none` (or `AI_CLASS_DAILY_TOKENS=0`) and restart. Then revoke the provider's access.
+- Operator: set `LLM_PROVIDER=none` (or remove `AI_CLASS_TOTAL_TOKENS`) and restart. Then revoke the provider's access.
 
-**Quality check:** `node scripts/ai-quality.mjs` in `platform/backend` runs 41 fictional questions through the
+**Quality check:** `node scripts/ai-quality.mjs` in `platform/backend` runs 40 fictional questions through the
 real tasks with a fake model. `--live` sends them to the model you set, which costs money, so it is for the
 operator. The report is for a person to read; the script's own marks are only hints.
 

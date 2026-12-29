@@ -58,7 +58,7 @@ Anything under `sites/` on your computer is an old export and isn't part of the 
 | Folder or file | What it is |
 |---|---|
 | `studio.src.html`, `studio-*.js` | The Studio: lessons, weeks, practice, grading queue, staff pages |
-| `companion.html`, `tutor-engine.js` | Readings and the Desk Tutor |
+| `companion.html`, `tutor-engine.js` | Readings and the AI tutor |
 | `desk.src.html`, `core/` | The Discount Desk lab |
 | `login.html` | Sign-in, join with a class code, setup, password reset |
 | `platform/backend/classroom/` | The server: accounts, roles, saving work, grading, exports |

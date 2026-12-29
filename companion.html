@@ -49,6 +49,10 @@ a{color:inherit}
 .top .course b{color:#dbe442;font-weight:700}
 html.embedded .top .course{display:none}
 html.embedded .top .wk{display:none}
+/* in the Studio this bar is the only one: Back and Next come from the Studio, and points and streak wait under Progress */
+html.embedded .top :is(.stats,.pts){display:none}#hostBar{display:inline-flex;gap:8px;align-items:center;min-width:0}#hostBar:empty{display:none}
+html.embedded .top .pill{min-height:44px;height:auto}#hostBar .main{background:#dbe442;border-color:#dbe442;color:#10241c;font-weight:700}#hostBar .lim{border:0;padding:0}
+@media (max-width:640px){#hostBar .more{display:none}}
 .pill.stats .streak{display:inline-flex;align-items:center;gap:6px}
 .wkdots{display:inline-flex;gap:3px}.wkdots i{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--bar-ink) 25%,transparent)}.wkdots i.on{background:#cfc493}.wkdots i.today{outline:1.5px solid #cfc493;outline-offset:1px}
 .badges{display:inline-flex;gap:3px}.badges b{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font:700 13px/1 var(--ui);background:color-mix(in srgb,var(--bar-ink) 12%,transparent);color:color-mix(in srgb,var(--bar-ink) 45%,transparent)}.badges b.on{background:#cfc493;color:#003d2a}
@@ -341,6 +345,7 @@ mark.note{background:var(--yellow-soft);color:inherit}
 
 <div class="app">
   <header class="top">
+    <span id="hostBar"></span>
     <button class="pill navbtn" id="navBtn" aria-label="Open contents">☰ Contents</button>
     <span class="course"><b>CAI 3801</b><span class="long"> · AI &amp; Analytics for Organizations</span></span>
     <span class="hi" id="hello"></span>
@@ -357,7 +362,7 @@ mark.note{background:var(--yellow-soft);color:inherit}
     <nav class="pane nav" id="nav" aria-label="Course"></nav>
     <main class="pane main" id="main"><div class="col" id="view"></div></main>
     <aside class="pane tutor" id="tutor" aria-label="Course tutor">
-      <div class="th"><div><b>Desk Tutor</b><small id="tutorSub">Your course tutor</small></div><button id="tutorClose" aria-label="Close tutor">×</button></div>
+      <div class="th"><div><b>AI tutor</b><small id="tutorSub">Your course tutor</small></div><button id="tutorClose" aria-label="Close tutor">×</button></div>
       <div class="msgs" id="msgs" aria-live="polite"></div>
       <form id="ask"><div class="tmodes hidden" id="tmodes" role="group" aria-label="Tutor mode"><button type="button" data-mode="explain">Explain</button><button type="button" data-mode="hint">Hint</button><button type="button" data-mode="quiz">Quiz me</button><button type="button" data-mode="check">Check me</button></div><div class="chips" id="chips"></div><textarea id="q" placeholder="Ask about this reading…" aria-label="Ask the tutor"></textarea><div class="row"><span class="mode" id="tmode"></span><button class="btn" id="send" type="submit">Send ↑</button></div></form>
     </aside>
@@ -966,6 +971,7 @@ function renderTop(){const s=stats();$("#hello").textContent=ST.name?"Welcome, "
   body.classList.toggle("notutor",!ST.tutorOn);$("#tutor").classList.toggle("hidden",!ST.tutorOn&&innerWidth>1180);}
 
 function renderProg(){const el=$("#progbar");if(!el)return;el.classList.toggle("hidden",!ST.prog);if(!ST.prog)return;
+  if(EMBED)setTimeout(()=>{if(el.querySelector("[data-stats]"))return;const b=document.createElement("button");b.className="linkish";b.dataset.stats="1";b.textContent=$("#ptsPill").textContent+" · reading activity";b.onclick=activity;el.append(b);});
   const u=ST.rid?unitOf(ST.rid):UNITS.find(x=>x.sessions.flatMap(s=>s.r).some(id=>!refOK(ST.fb[id])))||UNITS[0];const ids=u.sessions.flatMap(s=>s.r);
   const rd=ids.filter(id=>refOK(ST.fb[id])).length;let cT=0,cC=0;ids.forEach(id=>{(R[id].ex||[]).forEach((e,k)=>{cT++;if(ST.ex[id+"/"+k]&&ST.ex[id+"/"+k].ok)cC++;});cT++;if(ST.ex["tc/"+id]&&ST.ex["tc/"+id].ok)cC++;});
   const pct=Math.round((rd+cC)/(ids.length+cT)*100);
@@ -1304,7 +1310,7 @@ async function standalone(q){if(!turns.length||!FOLLOW.test(q)||q.split(/\s+/).l
     const s=String(text).split("\n").find(x=>x.trim())||"";const t=s.replace(/^(query:)?["'\s]+|["'\s]+$/gi,"").slice(0,200);return t.length>3?t:q;}catch(e){return q;}}
 
 /* prompts */
-const RULES=`You are Desk Tutor for CAI 3801 (AI & Analytics for Organizations, University of South Florida).
+const RULES=`You are the AI tutor for CAI 3801 (AI & Analytics for Organizations, University of South Florida).
 Rules:
 1. Use ONLY the SOURCES. Cite each point with its tag, like [S1]. Never cite a tag that isn't listed.
 2. If the sources don't answer it, say "The readings don't cover that." and point to the closest source. No outside knowledge.
@@ -1437,8 +1443,8 @@ async function initAI(){let models=[];
   AIX.label=AIX.local?"Llama on this laptop":CLASSROOM?((()=>{try{return window.parent.CAI_AI_LABEL;}catch(e){return "";}})()||"your AI key"):"Claude";tutorMode();
   if(sample&&!document.getElementById("tryT")){const b=document.createElement("button");b.type="button";b.id="tryT";b.className="trytog";const lab=()=>{b.textContent="Try first: "+(TRY_ON()?"on":"off");b.setAttribute("aria-pressed",TRY_ON());b.title="When on, the tutor asks for your guess before explaining a why or how question.";};lab();
     b.onclick=()=>{try{localStorage.setItem("tutorTry",TRY_ON()?"off":"on");}catch(e){}lab();};const m=document.getElementById("tmodes");if(m)m.insertAdjacentElement("afterend",b);}
-  if(sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length&&/Right now I can find/.test(m.textContent))m.textContent="I'm Desk Tutor. I answer only from the CAI 3801 readings and show my sources. Pick a mode: Explain, Hint, Quiz me, or Check me.";}
-  if(!sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length){m.textContent="I'm Desk Tutor. Right now I can find where the readings cover your question. "+(CLASSROOM?(OWN_KEY()?"For full answers with Explain, Hint, Quiz and Check me, you can ":"I also give a hint to get you started."):"For full answers with Explain, Hint, Quiz and Check me, "+"sign in to Claude (on claude.ai) or run Ollama on your laptop.");
+  if(sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length&&/Right now I can find/.test(m.textContent))m.textContent="I'm the AI tutor. I answer only from the CAI 3801 readings and show my sources. Pick a mode: Explain, Hint, Quiz me, or Check me.";}
+  if(!sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length){m.textContent="I'm the AI tutor. Right now I can find where the readings cover your question. "+(CLASSROOM?(OWN_KEY()?"For full answers with Explain, Hint, Quiz and Check me, you can ":"I also give a hint to get you started."):"For full answers with Explain, Hint, Quiz and Check me, "+"sign in to Claude (on claude.ai) or run Ollama on your laptop.");
     const lp=localPick();if(lp){const b=document.createElement("button");b.type="button";b.className="linkish";b.textContent="Use Ollama on this computer";b.onclick=()=>lp();m.append(" ",b);}
     if(CLASSROOM&&OWN_KEY()){const b=document.createElement("button");b.type="button";b.className="linkish";b.textContent="connect your own AI (optional).";b.onclick=()=>{try{window.parent.LS.openAI();}catch(e){}};m.append(b);}}}
   if(AIX.embModel)buildEmb().catch(()=>{});}
@@ -1454,12 +1460,12 @@ $("#tutorClose").onclick=()=>{if(innerWidth<=1180)body.classList.remove("tutorop
 $("#navBtn").onclick=()=>body.classList.toggle("navopen");
 let toastT=null;function toast(t){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}el.textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),2200);}
 
-addMsg("bot","I'm Desk Tutor. I answer only from the CAI 3801 readings and show my sources. Pick a mode: Explain, Hint, Quiz me, or Check me.");
+addMsg("bot","I'm the AI tutor. I answer only from the CAI 3801 readings and show my sources. Pick a mode: Explain, Hint, Quiz me, or Check me.");
 function fromHash(h){const m=/^#r-([1-9][a-h])(?:-s(\d))?(?:-lab([0-6]))?$/.exec((typeof h==="string"?h:"")||location.hash||"");if(!m||!R[m[1]])return false;
   FROM_LAB=m[3]!=null?{id:m[1],stage:+m[3]}:null;go("read",m[1]);
   if(m[2]!=null)setTimeout(()=>{const el=$("#s-"+m[1]+"-"+m[2]);if(el){el.scrollIntoView({block:"start"});const h=el.querySelector("h3");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}}},60);return true;}
 addEventListener("hashchange",()=>fromHash());
-window.CompanionAPI={open:(h,opts={})=>{weeklyFocusWeek=EMBED?Math.max(0,+opts.week||0):0;if(!h){go("home");return;}fromHash("#"+h);}};
+window.CompanionAPI={bar:items=>{const h=$("#hostBar");h.textContent="";for(const x of items){const b=document.createElement(x.run?"button":"span");b.className="pill "+(x.run?(x.main?"main":""):"lim");if(x.run)b.onclick=x.run;b.append(x.t);if(x.more){const m=document.createElement("span");m.className="more";m.textContent=x.more;b.append(m);b.setAttribute("aria-label",x.t+" "+x.more);}h.append(b);}},open:(h,opts={})=>{weeklyFocusWeek=EMBED?Math.max(0,+opts.week||0):0;if(!h){go("home");return;}fromHash("#"+h);}};
 tutorMode();if(!fromHash())show();
 initAI();
 </script>

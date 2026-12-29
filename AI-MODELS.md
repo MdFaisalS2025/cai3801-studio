@@ -10,7 +10,7 @@ These classroom features expect text and sometimes JSON. For a local or open-wei
 
 | Feature | Model use | Course check |
 |---|---|---|
-| Desk Tutor | Grounds hints and explanations in retrieved readings | Reading search without a model. Check citations and hint quality with each shortlisted model. |
+| AI tutor | Grounds hints and explanations in retrieved readings | Reading search without a model. Check citations and hint quality with each shortlisted model. |
 | Prompt Lab and client meeting | Generates example responses and plays a business stakeholder | Scripted activities remain available. Students compare claims and numbers with the evidence. |
 | App Builder and agent exercises | Uses prompts to build or revise an artifact or suggest a decision | Built-in tests, evidence and guardrails let students judge the output. |
 | TA first pass | Requests tentative rubric scores and evidence when a model is available | Staff review scores and feedback before release. Test on institution-approved or fictional work. |

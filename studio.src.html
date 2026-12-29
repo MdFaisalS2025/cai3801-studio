@@ -291,9 +291,6 @@ fieldset{min-width:0}.tascope{border:0;padding:0;margin:0;display:flex;flex-wrap
 
 /* readings / lab frames */
 #compFrame{display:block;width:100%;height:calc(100vh - var(--barh) - var(--phonebar,0px));border:0;background:var(--paper)}
-.readback{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 16px;background:var(--sheet);border-bottom:1px solid var(--line);min-height:52px}
-.readback-actions{display:inline-flex;align-items:center;gap:10px}
-.readback:not(.hidden)+#compFrame{height:calc(100vh - var(--barh) - 52px - var(--phonebar,0px))}
 /* week steps */
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .act .num{font:700 16px/1 var(--h)}
@@ -335,7 +332,7 @@ pre.code{max-height:320px;overflow:auto;font-size:13px;background:var(--paper);b
 @media (max-width:640px){.pbar{grid-template-columns:84px minmax(0,1fr) 40px 34px}.bframe{height:300px}}
 .tour{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.tour li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.tour li:first-child{border-top:0}
 .start{display:flex;flex-direction:column;gap:10px}.start ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
-@media (max-width:640px){.panel.inl{padding:14px}.readback .tiny{display:none}}
+@media (max-width:640px){.panel.inl{padding:14px}}
 #deskSlot{min-height:70vh}
 
 dialog{border:0;border-radius:14px;padding:0;max-width:min(560px,calc(100% - 32px));background:var(--sheet);color:var(--ink);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
@@ -902,7 +899,7 @@ body.ux-collapsible .bar .menu.ux-menu{display:inline-flex}
     <main id="content" tabindex="-1">
     <div id="view"></div>
     <section id="labView" class="hidden" aria-label="Discount Desk lab"><div id="deskSlot"></div></section>
-    <section id="readView" class="hidden" aria-label="Readings and tutor"><div id="readBack" class="readback hidden"></div><iframe id="compFrame" title="Course companion and AI tutor"></iframe></section>
+    <section id="readView" class="hidden" aria-label="Readings and tutor"><div id="readBack" class="hidden"></div><iframe id="compFrame" title="Readings and AI tutor"></iframe></section>
     </main>
     <nav class="phonebar" id="phonebar" aria-label="Quick menu" hidden></nav>
   </div>
@@ -1158,8 +1155,8 @@ const compChips=comps=>(seesLines()?linesOf(comps):comps.map(k=>[k,competencyNam
 
 /* =================== personas & nav =================== */
 const PERSONAS={
- student:{name:"Maya Ortiz",role:"Student",ini:"MO",nav:[["home","Home","home"],["lessons","Course schedule","lessons"],["myactivity","My activity","activity"],["grades","Grades & feedback","grades"],["practice","Practice tools","practice"],["build","App Builder","build"],["myprompts","My prompting","activity"],["skills","My skills","skills"],["tutor","Readings & tutor","tutor"]]},
- ta:{name:"Alex Rivera",role:"Teaching assistant",ini:"AR",nav:[["tahome","Overview","home"],["queue","Grading queue","queue"],["activity","Class activity","activity"],["risk","Students to check on","risk"],["pinsights","Prompt insights","activity"],["tutor","Course companion","tutor"],["features","Features","skills"]]},
+ student:{name:"Maya Ortiz",role:"Student",ini:"MO",nav:[["home","Home","home"],["lessons","Schedule","lessons"],["myactivity","My activity","activity"],["grades","Grades & feedback","grades"],["practice","Practice tools","practice"],["build","App Builder","build"],["myprompts","My prompting","activity"],["skills","My skills","skills"],["tutor","Readings & tutor","tutor"]]},
+ ta:{name:"Alex Rivera",role:"Teaching assistant",ini:"AR",nav:[["tahome","Overview","home"],["queue","Grading queue","queue"],["activity","Class activity","activity"],["risk","Students to check on","risk"],["pinsights","Prompt insights","activity"],["tutor","Readings & tutor","tutor"],["features","Features","skills"]]},
  faculty:{name:"Dr. Nasir Uddin",role:"Faculty",ini:"NU",nav:[["fhome","Course overview","home"],["planner","Course plan","plan"],["calib","Grading calibration","calib"],["cohort","Cohort insights","cohort"],["pinsights","Prompt insights","activity"],["queue","Grading queue","queue"],["settings","AI & integrations","settings"],["features","Features","skills"]]}};
 /* One name per step everywhere: Read, Check, Apply, Reflect */
 const STEP_NAME={read:"Read",practice:"Check",build:"Apply",lab:"Apply",reflect:"Reflect"};
@@ -1325,7 +1322,7 @@ function weekDone(w){const l=LV(w);if(weekProgress(w)<1)return "";const n=LESSON
    <div class="row">${n?`<button class="btn sm" data-go='{"view":"week","week":${w+1}}'>Preview week ${w+1}</button>`:""}<button class="btn sm alt" data-v="skills">See my skills</button><button class="btn sm alt" data-v="practice">Practice more</button></div></div></section>`;}
 function weekPractice(w){const items=[...PROMPT_TASKS.filter(t=>t.week===w).map(t=>["prompt","Prompt Lab: "+t.title,{ptask:t.id}]),...TRAINERS.filter(t=>t.week===w).map(t=>["trainer","Tool Trainer: "+t.title,{tr:t.id}]),...(w>=10&&w<=12?[["agent","Agent Builder",{}]]:[])];
   if(!items.length)return "";return `<div class="tryit"><b>Optional practice</b>${items.map(([v,l,x])=>`<button class="link" data-try='${esc(JSON.stringify({v,...x}))}'>${esc(l)}</button>`).join("")}</div>`;}
-function vLessons(){return `<div class="page"><h2>Course schedule</h2><p class="soft lede">All 14 weeks. Each has the same four steps: Read, Check, Apply, Reflect.</p>
+function vLessons(){return `<div class="page"><h2>Schedule</h2><p class="soft lede">All 14 weeks. Each has the same four steps: Read, Check, Apply, Reflect.</p>
   <ul class="sched">${LESSONS.map(l=>{const [cls,st]=wkStatus(l.w);return `<li><button class="srow ${l.w===NOW?"now":""}" data-go='{"view":"week","week":${l.w}}' ${l.w===NOW?'aria-current="date"':""}><span class="sw">Week ${l.w}</span><span class="stt"><b>${esc(l.t)}</b><small>Apply: ${esc(actSet(l.acts[2][0]).title||l.acts[2][2])}</small></span><span class="sdue">Due ${esc(l.due)}</span><span class="ws ${cls}">${st}</span></button></li>`;}).join("")}</ul>
   <details class="oldgrid"><summary>Show as cards</summary>
   <div class="weeks">${LESSONS.map(l=>{const p=weekProgress(l.w);return `<button class="wk ${l.w===NOW?"now":""} ${p===1?"allok":""}" aria-label="Week ${l.w}: ${esc(l.t)}, ${Math.round(p*4)} of 4 done" data-go='{"view":"week","week":${l.w}}'><span class="num" aria-hidden="true">${l.w}</span><span class="body"><span class="top small soft"><span>${l.w===NOW?"This week, ":""}${Math.round(p*4)} of 4 done</span></span><h3>${esc(l.t)}</h3><span class="prog"><i style="width:${p*100}%"></i></span></span></button>`;}).join("")}</div></details></div>`;}
@@ -1494,10 +1491,16 @@ let deskAPI=null,deskStep=null;const deskAt=()=>deskAPI?deskAPI.at():null;
 function openLab(step){deskStep=step??null;const up=deskAPI;go("lab");if(up&&deskStep!=null){up.go(deskStep);deskStep=null;}}
 let compReady=false,compPending=null;
 function openReading(hash){closeMobileSidebar();if(ST.view!=="tutor")ST.readFrom=hash?{view:ST.view,week:ST.week}:null;ST.view="tutor";ST.readHash=hash||null;save();render();}
-function readBar(){const f=ST.readFrom;const b=$("#readBack");if(!b)return;if(!f||ST.persona!=="student"){b.innerHTML="";b.classList.add("hidden");return;}b.classList.remove("hidden");
-  const w=f.week||NOW,l=LV(w),ahead=f.view==="week"&&w<LESSONS.length?LV(w+1):null,nxt=f.view==="week"?l.acts.slice(1).find(a=>!ST.done[a[0]]):null;/* the reading is the page you're on, so point past it */
-  b.innerHTML=`<span class="readback-actions"><button class="btn sm alt" data-back="1">← ${f.view==="week"?"Back":`Back to ${f.view==="lab"?"the lab":esc(TITLES[f.view]||"Home")}`}</button>${ahead?`<button class="btn sm" data-ahead="${w+1}">Get Ahead · Week ${w+1} →</button>`:nxt?`<button class="btn sm" data-nextact="${nxt[0]}">Next: ${esc(nxt[2])}</button>`:""}</span><span class="tiny soft">Stuck? Ask the Desk Tutor. It cites the readings and gives hints, not answers.</span>${(()=>{const lim=promptLimit(w);return lim?`<span class="tiny"><b>Tutor prompts for this assignment: ${lim.used} of ${lim.max}</b></span>`:"";})()}`;}
-function loadComp(hash){const f=$("#compFrame");if(!f.dataset.loaded){f.dataset.loaded="1";compPending=hash;f.addEventListener("load",()=>{compReady=true;if(compPending)sendReading(compPending);compPending=null;},{once:true});f.srcdoc=COMP_HTML;}else if(compReady&&hash)sendReading(hash);else compPending=hash;}
+/* Back and Next for a reading. The hidden buttons do the work; the reader's toolbar shows them, so there is one toolbar. */
+function readBar(){const f=ST.readFrom,b=$("#readBack");if(!b)return;b.innerHTML="";const items=[];
+  if(f&&ST.persona==="student"){const w=f.week||NOW,l=LV(w),ahead=f.view==="week"&&w<LESSONS.length?LV(w+1):null,nxt=f.view==="week"?l.acts.slice(1).find(a=>!ST.done[a[0]]):null;/* the reading is the page you're on, so point past it */
+    b.innerHTML=`<button data-back="1"></button>${ahead?`<button data-ahead="${w+1}"></button>`:nxt?`<button data-nextact="${nxt[0]}"></button>`:""}`;
+    const press=n=>()=>{const t=$("#readBack").querySelectorAll("button")[n];if(t)t.click();},lim=promptLimit(w);
+    items.push({t:"← Back",more:"to "+(f.view==="week"?"Week "+w:f.view==="lab"?"the lab":TITLES[f.view]||"Home"),run:press(0)});
+    if(ahead)items.push({t:"Get ahead",more:"to Week "+(w+1),main:true,run:press(1)});else if(nxt)items.push({t:"Next",more:STEP_NAME[nxt[1]],main:true,run:press(1)});
+    if(lim)items.push({t:`${lim.used} of ${lim.max}`,more:"tutor prompts used"});}
+  try{const cw=$("#compFrame").contentWindow;if(compReady&&cw&&cw.CompanionAPI&&cw.CompanionAPI.bar)cw.CompanionAPI.bar(items);}catch(e){}}
+function loadComp(hash){const f=$("#compFrame");if(!f.dataset.loaded){f.dataset.loaded="1";compPending=hash;f.addEventListener("load",()=>{compReady=true;readBar();if(compPending)sendReading(compPending);compPending=null;},{once:true});f.srcdoc=COMP_HTML;}else if(compReady&&hash)sendReading(hash);else compPending=hash;}
 function sendReading(h){try{const cw=$("#compFrame").contentWindow,f=ST.readFrom;cw&&cw.CompanionAPI&&cw.CompanionAPI.open(h,{week:f&&f.view==="week"?f.week:0});}catch(e){}}
 async function useCap(n){try{return window.claude&&window.claude.use?await window.claude.use(n):null}catch(e){return null}}
 function getSample(){return aiReady.then(()=>makeAI());}
@@ -1525,7 +1528,7 @@ const EXTRA_VIEWS={},SLOTS=[];
 /* addView({id,title,icon,roles:["student"],html,bind,nav:true,before:"skills"}) · addSlot({view:"home",role:"student",where:"top"|"bottom",after:"css selector",html,bind}) */
 function addView(o){EXTRA_VIEWS[o.id]=o;TITLES[o.id]=o.title;for(const r of o.roles)if(PERSONAS[r]&&o.nav!==false){const n=PERSONAS[r].nav,i=n.findIndex(x=>x[0]===o.before);n.splice(i<0?n.length:i,0,[o.id,o.title,o.icon||"info"]);}if(window.CLS)CLS.allowView(o.id,o.roles);}
 function addSlot(o){SLOTS.push(o);}
-const TITLES={home:"Home",week:"This week",lessons:"Course schedule",myactivity:"My activity",labs:"Labs",library:"Prompt library",review:"Review what you missed",skills:"My skills",tutor:"AI tutor and readings",grades:"Grades & feedback",tahome:"Overview",queue:"Grading queue",activity:"Class activity",risk:"Students to check on",fhome:"Course overview",planner:"Course plan",calib:"Grading calibration",cohort:"Cohort insights",settings:"AI & integrations",lab:"Discount Desk lab",practice:"Practice",build:"App Builder",myprompts:"My prompting",pinsights:"Prompt insights",verify:"Fact-check the AI",prompt:"Prompt Lab",trainer:"Tool Trainer",agent:"Agent Builder",role:"Client meeting",features:"Features"};
+const TITLES={home:"Home",week:"This week",lessons:"Schedule",myactivity:"My activity",labs:"Labs",library:"Prompt library",review:"Review what you missed",skills:"My skills",tutor:"Readings & tutor",grades:"Grades & feedback",tahome:"Overview",queue:"Grading queue",activity:"Class activity",risk:"Students to check on",fhome:"Course overview",planner:"Course plan",calib:"Grading calibration",cohort:"Cohort insights",settings:"AI & integrations",lab:"Discount Desk lab",practice:"Practice",build:"App Builder",myprompts:"My prompting",pinsights:"Prompt insights",verify:"Fact-check the AI",prompt:"Prompt Lab",trainer:"Tool Trainer",agent:"Agent Builder",role:"Client meeting",features:"Features"};
 function render(){const out=!ST.persona;document.body.classList.toggle("student-ui",ST.persona==="student");document.body.classList.toggle("out",out);$("#signin").innerHTML=out?vSignin():"";$(".app").classList.toggle("hidden",out);if(out)return;
   $("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(ST.view==="week"?`Week ${ST.week||NOW}`:TITLES[ST.view]||"");syncSidebar();
   if(ST.view==="lab"){showPane("lab");if(deskFor!=="maya")mountDesk();return;}

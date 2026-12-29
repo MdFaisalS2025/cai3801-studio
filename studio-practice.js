@@ -269,7 +269,7 @@ let FEATURE_IDEAS=[
  ["Practice","Drag-and-drop Make builder","Assemble Make modules and fix broken Tableau fields, with instant feedback.","Student"],
  ["AI","Hint ladder","The tutor gives one step at a time, a hint before any answer.","Student"],
  ["Peers","Calibrated peer review","Grade 3 TA-scored samples first; your reviews count by how well you match.","Student, TA"],
- ["Peers","Study pods","Groups of 3–4 with a shared weekly build and pod XP.","Student"],
+ ["Peers","Study pods","Groups of 3–4 with a shared weekly assignment and pod XP.","Student"],
  ["Grading","AI vs TA gap report","Pass-rate and score gaps between AI first pass and TAs.","Faculty"]];
 function vFeatures(){const f=ST.ffilter||"All";/* "Simulated" describes the demo; in a class these pages use the class's own data */const all=FEATURES.filter(x=>!(window.CAI_BOOT&&!window.CAI_BOOT.aiGrade&&/^(AI first pass|Accept AI scores)/.test(x[1]))).map(x=>window.CAI_BOOT&&x[3]==="Simulated"?[x[0],x[1],x[2],"Live",x[4]]:x).concat(FEATURE_IDEAS.map(x=>[x[0],x[1],x[2],"Idea",x[3]]));const groups=[...new Set(all.map(x=>x[0]))];
   const st=["All","Live","Simulated","Built, not deployed","Planned","Idea"];const shown=all.filter(x=>f==="All"||x[3]===f);

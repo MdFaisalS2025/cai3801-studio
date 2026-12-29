@@ -286,3 +286,16 @@ test("the menu, Home, first call, Practice and This week work in the page a serv
   for (const w of [1, 12, 14]) { p.run(`go("week",{week:${w}})`); await p.settle(); assert.match(p.text(), new RegExp("Week " + w)); }
   assert.equal(p.run('[...SWAP_MISS].join(" and ")'), "");
 });
+
+test("a reading has one toolbar: the Studio's Back and Next go into the reader's own bar and work from there", async () => {
+  const p = open({ persona: "student", state: { view: "week", week: 11 } }); await p.settle(); const sent = [];
+  p.$("#compFrame").contentWindow = { CompanionAPI: { open() {}, bar: (x) => sent.push(x) } }; p.run("compReady=true;NOW<14");
+  p.click('[data-open="w11-read"]'); await p.settle(); const bar = sent[sent.length - 1]; assert.equal(p.run("ST.view"), "tutor");
+  assert.ok(p.$("#readBack").classList.contains("hidden")); assert.deepEqual([...bar.filter((x) => x.run).map((x) => x.t + " " + x.more)], ["← Back to Week 11", "Get ahead to Week 12"]);
+  bar[0].run(); assert.equal(p.run("ST.view+ST.week"), "week11");
+});
+test("one word per idea on student pages", async () => {
+  const p = open({ persona: "student" }); await p.settle();
+  for (const v of p.run("PERSONAS.student.nav.map(n=>n[0])").concat("week", "review")) { if (v === "tutor") continue; p.run(`go("${v}")`); await p.settle(); assert.doesNotMatch(p.text() + p.$("#side").textContent, /Course schedule|Desk Tutor|Course companion|weekly build|Practice tools/, v); }
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8"), /Desk Tutor/);
+});

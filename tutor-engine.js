@@ -68,7 +68,7 @@ async function standalone(q){if(!turns.length||!FOLLOW.test(q)||q.split(/\s+/).l
     const s=String(text).split("\n").find(x=>x.trim())||"";const t=s.replace(/^(query:)?["'\s]+|["'\s]+$/gi,"").slice(0,200);return t.length>3?t:q;}catch(e){return q;}}
 
 /* prompts */
-const RULES=`You are Desk Tutor for CAI 3801 (AI & Analytics for Organizations, University of South Florida).
+const RULES=`You are the AI tutor for CAI 3801 (AI & Analytics for Organizations, University of South Florida).
 Rules:
 1. Use ONLY the SOURCES. Cite each point with its tag, like [S1]. Never cite a tag that isn't listed.
 2. If the sources don't answer it, say "The readings don't cover that." and point to the closest source. No outside knowledge.
@@ -201,8 +201,8 @@ async function initAI(){let models=[];
   AIX.label=AIX.local?"Llama on this laptop":CLASSROOM?((()=>{try{return window.parent.CAI_AI_LABEL;}catch(e){return "";}})()||"your AI key"):"Claude";tutorMode();
   if(sample&&!document.getElementById("tryT")){const b=document.createElement("button");b.type="button";b.id="tryT";b.className="trytog";const lab=()=>{b.textContent="Try first: "+(TRY_ON()?"on":"off");b.setAttribute("aria-pressed",TRY_ON());b.title="When on, the tutor asks for your guess before explaining a why or how question.";};lab();
     b.onclick=()=>{try{localStorage.setItem("tutorTry",TRY_ON()?"off":"on");}catch(e){}lab();};const m=document.getElementById("tmodes");if(m)m.insertAdjacentElement("afterend",b);}
-  if(sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length&&/Right now I can find/.test(m.textContent))m.textContent="I'm Desk Tutor. I answer only from the CAI 3801 readings and show my sources. Pick a mode: Explain, Hint, Quiz me, or Check me.";}
-  if(!sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length){m.textContent="I'm Desk Tutor. Right now I can find where the readings cover your question. "+(CLASSROOM?(OWN_KEY()?"For full answers with Explain, Hint, Quiz and Check me, you can ":"I also give a hint to get you started."):"For full answers with Explain, Hint, Quiz and Check me, "+"sign in to Claude (on claude.ai) or run Ollama on your laptop.");
+  if(sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length&&/Right now I can find/.test(m.textContent))m.textContent="I'm the AI tutor. I answer only from the CAI 3801 readings and show my sources. Pick a mode: Explain, Hint, Quiz me, or Check me.";}
+  if(!sample){const m=document.querySelector("#msgs .msg.bot");if(m&&!turns.length){m.textContent="I'm the AI tutor. Right now I can find where the readings cover your question. "+(CLASSROOM?(OWN_KEY()?"For full answers with Explain, Hint, Quiz and Check me, you can ":"I also give a hint to get you started."):"For full answers with Explain, Hint, Quiz and Check me, "+"sign in to Claude (on claude.ai) or run Ollama on your laptop.");
     const lp=localPick();if(lp){const b=document.createElement("button");b.type="button";b.className="linkish";b.textContent="Use Ollama on this computer";b.onclick=()=>lp();m.append(" ",b);}
     if(CLASSROOM&&OWN_KEY()){const b=document.createElement("button");b.type="button";b.className="linkish";b.textContent="connect your own AI (optional).";b.onclick=()=>{try{window.parent.LS.openAI();}catch(e){}};m.append(b);}}}
   if(AIX.embModel)buildEmb().catch(()=>{});}

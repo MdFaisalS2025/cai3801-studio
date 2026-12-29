@@ -62,7 +62,7 @@ function stateChip([c,t]){return `<span class="ux-state ${c}">${esc(t)}</span>`;
    A page with no group here (addView without `menu`) gets its own line, so nothing a feature adds is lost. */
 const SMENU=[["home","Home","home",["home"]],["week","This week","week",["week","lessons","moves"]],["practice","Practice","practice",["practice","review","library","build","prompt","trainer","agent","role","verify"]],
   ["labs","Labs","lab",["labs","lab"]],["class","Class activities","discuss",["moments","discuss"]],["tutor","Readings &amp; tutor","tutor",["tutor"]],["progress","My progress","skills",["progress","skills","grades","myactivity","myprompts"]]];
-const STAB={week:"This week",lessons:"Schedule",labs:"Labs",moments:"Class activities",discuss:"Study Pod",practice:"Practice tools",review:"Review",library:"Prompt library",build:"App Builder",progress:"My progress",skills:"My skills",grades:"Grades &amp; feedback",myactivity:"My activity",myprompts:"My prompting"};
+const STAB={week:"This week",lessons:"Schedule",labs:"Labs",moments:"Class activities",discuss:"Study Pod",practice:"Practice",review:"Review what you missed",library:"Prompt library",build:"App Builder",progress:"My progress",skills:"My skills",grades:"Grades &amp; feedback",myactivity:"My activity",myprompts:"My prompting"};
 const SALWAYS=["week","review"];// pages every student has that are not in the persona's list
 const sNav=()=>PERSONAS.student.nav,sHas=id=>sNav().some(n=>n[0]===id)||SALWAYS.includes(id);
 const sGroup=v=>SMENU.find(g=>g[3].includes(v)||(EXTRA_VIEWS[v]&&EXTRA_VIEWS[v].menu===g[0]));

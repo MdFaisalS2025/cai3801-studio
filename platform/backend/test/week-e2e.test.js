@@ -38,7 +38,7 @@ const termStart = new Date(Date.now() - (11 * 7 + 2) * 86400000).toISOString().s
 let server, base;
 const llm = { id: 'fake', answer: null, async complete() { return { json: this.answer, text: '{}' }; } };
 async function start() {
-  const app = createClassroomApp({ store, llm, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
+  const app = createClassroomApp({ store, llm, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test', AI_CLASS_DAILY_TOKENS: '2000000', AI_CLASS_TOTAL_TOKENS: '9000000' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}`;
 }

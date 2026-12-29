@@ -34,7 +34,7 @@ function client(base) {
 const boot = (html) => JSON.parse(/window\.CAI_BOOT=(.*?);<\/script>/.exec(html)[1]);
 /** A class on its own server: faculty, one TA for 001, one for 002, and one student in each section. */
 async function klass({ newClass = NEW_CLASS, llm = null, store = createMemoryDocStore() } = {}) {
-  const app = createClassroomApp({ store, llm, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test' }, siteDir: site, setupToken: 'code', logger: { error() {} }, newClass });
+  const app = createClassroomApp({ store, llm, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test', AI_CLASS_DAILY_TOKENS: '2000000', AI_CLASS_TOTAL_TOKENS: '9000000' }, siteDir: site, setupToken: 'code', logger: { error() {} }, newClass });
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); }); servers.push(server);
   const K = { store, base: `http://127.0.0.1:${server.address().port}` };
   K.fac = client(K.base);

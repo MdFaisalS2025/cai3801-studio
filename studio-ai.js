@@ -194,7 +194,8 @@ let courseDown=false;
 async function aiTask(task,fields,opts){opts=opts||{};let r;
   try{r=await fetch("/api/c/ai/task",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({task,fields}),signal:opts.signal});}
   catch(e){if(e&&e.name==="AbortError")throw e;throw {code:"upstream_error",message:"AI unreachable"};}
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:j.error||(r.status===503?"no_ai":"upstream_error"),message:j.message||"The course AI didn't answer."};return j;}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:j.error||(r.status===503?"no_ai":"upstream_error"),message:j.message||"The course AI didn't answer."};
+  if(j.help){SAFETY.showHelp(document);throw {code:"help",message:j.text};}return j;}
 async function courseChat(input,opts){opts=opts||{};
   if(!opts.task)throw {code:"no_task",message:"The course AI doesn't do this."};
   try{const j=await aiTask(opts.task,opts.fields||{},opts),text=j.json!=null?JSON.stringify(j.json):String(j.text||"");
@@ -215,9 +216,15 @@ async function serverChat(input,opts){opts=opts||{};let r;
    JSON replies (grading evidence) are left exactly as the model quoted them. */
 const noDash=t=>String(t).replace(/\s*\u2014\s*/g,", ");
 function makeAI(){const f=makeAIRaw();if(!f)return f;
-  const g=async(input,opts)=>{const o=forThis(opts);const on=o.onText;if(typeof on==="function")o.onText=x=>on(Object.assign({},x,{text:noDash(x.text||""),delta:noDash(x.delta||"")}));
+  const g=async(input,opts)=>{helpCheck(opts);const o=forThis(opts);const on=o.onText;if(typeof on==="function")o.onText=x=>on(Object.assign({},x,{text:noDash(x.text||""),delta:noDash(x.delta||"")}));
     const r=await f(input,o);if(r&&typeof r.text==="string")r.text=noDash(r.text);return r;};
-  g.json=(input,opts)=>f.json(input,forThis(opts));return g;}
+  g.json=async(input,opts)=>{helpCheck(opts);return f.json(input,forThis(opts));};return g;}
+/* Text that may mean someone is in danger is never sent to an AI, whichever one answers: the course AI, your own key or
+   local AI (core/safety.js). The tools ask helpFirst() with everything the student typed, before anything is logged,
+   counted or cleared. helpCheck() catches any request that didn't. */
+function helpFirst(text){if(!SAFETY.needsHelp(text))return false;SAFETY.showHelp(document);return true;}
+function helpCheck(opts){const mine=Object.values((opts&&opts.fields)||{}).flatMap(v=>Array.isArray(v)?v.filter(x=>x&&x.who==="me").map(x=>x.t):typeof v==="string"?[v]:[]);
+  if(mine.some(t=>SAFETY.needsHelp(t))){SAFETY.showHelp(document);throw {code:"help",message:SAFETY.HELP_TEXT};}}
 /* task and fields are for the course's own AI. No other connection gets them. */
 function forThis(o){o=Object.assign({},o||{});if(AI.provider!=="server"){delete o.task;delete o.fields;}return o;}
 function makeAIRaw(){if(AI.provider==="claude")return AI.sample;

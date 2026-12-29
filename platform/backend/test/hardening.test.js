@@ -188,6 +188,13 @@ test('AI first pass: an answer without scores is an error, and a slow model give
   await x.close();
 });
 
+test('AI first pass: work that may mean someone is in danger goes to a person, not to the model', async () => {
+  let calls = 0; const x = await boot({ llm: { id: 'f', complete: async () => { calls += 1; return { json: GOOD }; } }, setup: { features: { aiSource: 'usf' } } });
+  const s = await submitted(x); await s('POST', '/api/c/me/submissions', { key: 'w1-build', text: WORK + ' I don\u2019t want to be alive.' });
+  const r = await x.fac('POST', `/api/c/subs/${s.sub}/ai`, {}); assert.equal(r.s, 409); assert.equal(r.d.error, 'read_first'); assert.match(r.d.message, /read it yourself now/); assert.equal(calls, 0);
+  assert.equal((await x.db.get('subs', s.sub)).status, 'submitted'); await x.close();
+});
+
 test('AI first pass: the student can resubmit while the model thinks, and the old answer is dropped', async () => {
   let go; const x = await boot({ llm: { id: 'f', complete: () => new Promise((r) => { go = () => r({ json: GOOD }); }) }, setup: { features: { aiSource: 'usf' } } });
   const s = await submitted(x);

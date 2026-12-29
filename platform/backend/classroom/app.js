@@ -38,6 +38,7 @@ import { createScope, taAll } from './scope.js';
 import { stripAIText } from './ai-text.js';
 import { AI_HOST_COOKIE, connectSrc, aiOpen, firstPassOpen } from './ai-source.js';
 import { scrub } from './ai-tasks.js';
+import { SAFETY } from './core-files.js';
 import { isOpen } from './canvas-files.js';
 
 // The Discount Desk's scoring code (core/case-core.js) is the same file the lab page and the bulk grader
@@ -399,7 +400,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (!u.consentAt) throw bad('Please confirm you have read how your data is used.');
     await claimEmail(email, u.id, 'That email already has an account. Sign in, or ask your TA for a reset link.');
     await store.put('users', u.id, u);
-    dropSnap(c.id);
+    dropSnap(c.id); ctx.dropNames(c.id);
     await startSession(res, req, u);
     res.status(201).json({ user: publicUser(u) });
   });
@@ -446,7 +447,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     } else throw bad('Unknown link.');
     t.used = new Date().toISOString();
     await store.put('tokens', id, t);
-    dropSnap(t.classId); // a new TA shows on the roster right away
+    dropSnap(t.classId); ctx.dropNames(t.classId); // a new TA shows on the roster right away
     await startSession(res, req, u);
     res.json({ user: publicUser(u) });
   }
@@ -1158,7 +1159,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     taMayGrade(req, opened); fresh(req, opened);
     const rubric = rubricFor(opened);
     let json;
-    if (!llm) throw new HttpError(503, 'no_ai', 'This server has no AI. Score this one yourself.');
+    if (ctx.aiMissing.length) throw new HttpError(503, 'no_ai', 'This server has no AI. Score this one yourself.');
+    // The person reading it matters more than a draft score, and the text stays on this server.
+    if (SAFETY.needsHelp(opened.text)) throw new HttpError(409, 'read_first', 'This work has words that can mean someone is in danger, so the AI did not get it. Please read it yourself now.');
     // Inside the same limits as every other AI request, and without the student's name (ai-gateway.js).
     try {
       const by = await store.get('users', opened.userId);
@@ -1652,7 +1655,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
       podXp: isStaff ? 0 : await podXpOf(u.id),
       // ai: the course AI answers in the page. aiGrade: it may also write a first pass on submitted work.
-      ai: !!llm && aiOpen(c), aiGrade: isStaff && !!llm && firstPassOpen(c), aiServer: isStaff && !!llm,
+      ai: !ctx.aiMissing.length && aiOpen(c), aiGrade: isStaff && !ctx.aiMissing.length && firstPassOpen(c),
+      ...(u.role === 'faculty' ? { aiMissing: ctx.aiMissing } : {}), // settings the course AI still needs
     };
     // One feature failing must not keep a person out of the course. The page hides what is named in bootErrors.
     for (const [i, part] of bootParts.entries()) {

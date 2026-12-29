@@ -33,7 +33,7 @@ test("progress saved without the list is left as it was", () => {
 
 function page(ST, name) {
   const ctx = vm.createContext({ ST: Object.assign({ persona: "student", week: 7 }, ST), NOW: 7, window: name ? { CAI_BOOT: { user: { name } } } : {}, document: { addEventListener() {} }, PROJECTS: [], COHORT: [], save() {}, esc: (s) => s, Intl, URL });
-  vm.runInContext(read("core/ai-text.js"), ctx); vm.runInContext(read("studio-prompts.js"), ctx);
+  vm.runInContext(read("core/ai-text.js"), ctx); vm.runInContext("const helpFirst=()=>false;", ctx); vm.runInContext(read("studio-prompts.js"), ctx);
   return { ctx, run: (s) => vm.runInContext(s, ctx) };
 }
 test("each use is added to the list as it happens, without its text", () => {

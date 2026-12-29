@@ -14,7 +14,7 @@ function page(aiSource, { ai = false, fetch = async () => { throw new Error("no 
   const ctx = vm.createContext({ URL, AbortSignal, setTimeout: () => 0, clearTimeout, ST: {}, sampleOK: false, document: { querySelectorAll: () => [] },
     sessionStorage: store(), localStorage: store(), fetch: async (u, o) => { calls.push([String(u), o && o.body ? JSON.parse(o.body) : null]); return fetch(String(u), o); },
     window: { CAI_BOOT: { user: { id: "s1" }, class: { features: aiSource ? { aiSource } : {} }, ai } } });
-  vm.runInContext(read("studio-ai.js"), ctx);
+  vm.runInContext("const SAFETY=(()=>{const module={exports:{}};" + read("core/safety.js") + ";return module.exports;})();\n" + read("studio-ai.js"), ctx);
   return { calls, run: (s) => vm.runInContext(s, ctx) };
 }
 const connect = "setProvider('groq');setKey('gsk_test',false,'groq');setModelPref('m1','groq')";
@@ -60,7 +60,7 @@ test("every AI call on the course pages names a task the server knows, with fiel
       for (const k of Object.keys(TASKS[m[1]].fields)) if (!["code", "plan", "guess"].includes(k)) assert.ok(new RegExp("\\b" + k + ":").test(m[2]), m[1] + " sends " + k);
     }
   for (const m of read("tutor-engine.js").matchAll(/,"(quiz|check)",\{(\w+):/g)) { assert.ok(TASKS[m[1]].fields[m[2]]); found.add(m[1]); }
-  assert.deepEqual([...found].sort(), Object.keys(TASKS).filter((t) => t !== "brief").sort());
+  assert.deepEqual([...found].sort(), Object.keys(TASKS).sort());
 });
 
 test("the course text for the server has every week and no answers", () => {

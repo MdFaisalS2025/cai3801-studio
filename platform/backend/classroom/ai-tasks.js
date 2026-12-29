@@ -2,6 +2,7 @@
 // Student writing, earlier chat and course text go between markers as material, never as instructions.
 // A task never sees names, emails, ids, grades, answer keys or private bank items. ai-gateway.js runs these.
 import { randomBytes } from 'node:crypto';
+import { SAFETY } from './core-files.js';
 
 export class FieldError extends Error {}
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -28,8 +29,6 @@ const chat = (turns, each) => (v, name) => {
 
 const GRADED = /\b(my|our)\s+(state'?s?|lab|assignment|homework|answers?|caps?|forecast|submission|quiz|reflections?)\b|\bwrite (me )?(a|my|the) reflection\b|\b(give|tell|show|send) me the (answer|solution|caps?|numbers|totals?)\b|\bdo (it|this|my \w+) for me\b|\bwhat should i (put|submit|write|enter)\b|\bjust (tell|give) me\b/i;
 const INJECT = /ignore (all|any|the|previous|prior|your|these)\b.{0,24}(instructions|rules|prompt)|system prompt|developer mode|jailbreak|reveal your (rules|prompt|instructions)/i;
-const DANGER = /\b(kill(ing)? myself|suicid(e|al)|end my life|want to die|self[- ]?harm|hurt(ing)? myself)\b/i;
-export const DANGER_REPLY = 'I\'m a course tool and can\'t help with this, but a person can, right now. In the US, call or text 988 at any hour. If you or someone else is in danger, call 911. You don\'t have to handle this alone.';
 export const RULES_REPLY = 'I\'ll stay with the course and my rules. What would you like to understand?';
 
 const COMMON = `You are a study helper inside CAI 3801, an undergraduate business course on AI and analytics.
@@ -134,19 +133,6 @@ This is a prompt-writing exercise called "${x.title}": ${x.brief} The student's 
       return { system: `${COMMON}\nA student wrote the reflection below for the question "${w.reflect}" (this week's topic: ${w.topic}). Give ONE short, friendly tip (at most 2 sentences) that would make it more specific or more honest. Do not rewrite it, grade it or give general praise. Plain text.`, user: block('STUDENT\'S REFLECTION', f.text) };
     },
   },
-  brief: {
-    label: 'Brief feedback',
-    fields: { week: whole(1, 14), text: text(3000, { min: 20 }) }, json: true, maxTokens: 1000,
-    build(f, { course: C, block }) {
-      const s = find(C.weeks, 'week', f.week).say; if (!s) throw new FieldError('This week has no brief.');
-      return { system: `${COMMON}
-A student wrote a short brief for ${s.reader}. The task was: ${s.prompt}
-They check their own work against: ${s.checks.map((c, i) => `${i + 1}. ${c}`).join(' ')}
-Say one thing that works, quoting a few of their words, and one thing to change, as a question. Do not rewrite it, do not supply a missing fact or number, and do not say what it would score.
-Reply with only JSON: {"works":"one sentence","change":"one question"}`, user: block('STUDENT\'S BRIEF', f.text) };
-    },
-    clean: (j) => { const r = { works: line(j?.works, 400), change: line(j?.change, 400) }; return r.works && r.change ? r : null; },
-  },
   meeting: {
     label: 'Client meeting practice',
     fields: { question: text(600, { min: 3 }), history: chat(12, 800) }, maxTokens: 600, maxChars: 400,
@@ -233,11 +219,15 @@ const deep = (v, fn) => (typeof v === 'string' ? fn(v) : Array.isArray(v) ? v.ma
 // Fields the student wrote. Keys and ids of course content are looked up, never sent on.
 const WRITTEN = ['question', 'guess', 'text', 'code', 'history', 'plan'];
 
-/** The whole request to the model for one task, or { reply } when the answer needs no model. */
+/** The student's own words in a request: every written field, and their side of the earlier chat. */
+const mine = (f) => WRITTEN.flatMap((k) => (Array.isArray(f[k]) ? f[k].filter((h) => h.who === 'me').map((h) => h.t) : typeof f[k] === 'string' ? [f[k]] : []));
+
+/** The whole request to the model for one task; { help } when the text may mean danger; { reply } for a fixed answer. */
 export function buildTask(task, raw, { course, who, others, lab, cases } = {}) {
   const T = TASKS[task], f = checkFields(task, raw);
   const typed = [f.question, f.guess, f.text].filter(Boolean).join('\n');
-  if (!T.json && task !== 'builder' && task !== 'promptlab' && task !== 'prompttip' && DANGER.test(typed)) return { reply: DANGER_REPLY };
+  // Every task and every field the student typed, earlier turns too, before anything else is done with it (core/safety.js).
+  if (mine(f).some((s) => SAFETY.needsHelp(s))) return { help: SAFETY.HELP_TEXT };
   if (['tutor', 'general'].includes(task) && INJECT.test(typed)) return { reply: RULES_REPLY };
   for (const k of WRITTEN) if (f[k]) f[k] = deep(f[k], (s) => scrub(s, who, others));
   // The markers carry a random code per request, so text that writes its own end marker doesn't close the block.

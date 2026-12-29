@@ -32,8 +32,9 @@ export function openAiChatClient({ id, url, model, getHeaders, jsonMode = true, 
       }
       const data = await res.json();
       const choice = data.choices && data.choices[0];
-      const text = (choice && choice.message && choice.message.content) || '';
-      return { text, json: json ? parseJson(text) : null, model: data.model || model, provider: id, tokens: data.usage?.total_tokens };
+      const refused = choice?.finish_reason === 'content_filter' || !!choice?.message?.refusal;
+      const text = (!refused && choice && choice.message && choice.message.content) || '';
+      return { text, json: json ? parseJson(text) : null, model: data.model || model, provider: id, refused, tokens: data.usage?.total_tokens };
     },
   };
 }

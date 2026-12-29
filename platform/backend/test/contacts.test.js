@@ -295,7 +295,7 @@ test('Monday: one note per TA; Thursday: a note only when nothing is recorded; c
   time = Date.parse('2027-02-15T12:30:00Z'); assert.equal((await w.cron()).sent, 0, '7:30 in the morning');
   time = WEEK6; assert.equal((await w.cron()).sent, 2); assert.equal((await w.cron()).sent, 0, 'once');
   time += DAY; assert.equal((await w.cron()).sent, 0);
-  const [n] = await w.store.find('notes', { userId: a.id }); assert.ok(!/Stu|s1x0/.test(JSON.stringify(n)), 'no student name in a note'); assert.deepEqual(n.view, { view: 'contacts' });
+  const [n] = await w.store.find('notes', { userId: a.id }); assert.ok(!/Stu\d+x|s1x0/.test(JSON.stringify(n)), 'no student name in a note'); assert.deepEqual(n.view, { view: 'contacts' });
   await a.c.post('/class/contacts/log', { login: 's1x0', how: 'Email' });
   time = WEEK6 + 3 * DAY; assert.equal((await w.cron()).sent, 1);
   assert.deepEqual([await bell(a), await bell(b), await bell(c)], [['contactlist'], ['contactlist', 'contactnudge'], []]);

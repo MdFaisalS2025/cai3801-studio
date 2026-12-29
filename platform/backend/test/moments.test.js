@@ -374,7 +374,7 @@ test('tournament: staff start it, each student gets only their own result, and a
   assert.equal(t.summary.ready, true); assert.ok(t.summary.tone.every((x) => x.perMatch === null), 'under ten in each tone');
   const a = (await stu[0].get(m(10))).data.agent; assert.equal(a.result.matches, 10); assert.ok(a.result.band); assert.equal(a.running, false);
   const other = (await store.find('users')).filter((u) => u.role === 'student').map((u) => u.id);
-  const text = JSON.stringify(a); assert.ok(other.every((id) => !text.includes(id))); assert.ok(!/rank|place|Zed/.test(text));
+  const text = JSON.stringify(a); assert.ok(other.every((id) => !text.includes(id))); assert.ok(!/rank|place|Zed\d/.test(text));
   assert.ok(!JSON.stringify(await store.find('momentjobs')).includes(other[0]), 'a finished job names no one');
 
   // A job cut off halfway (as after a crash) is picked up by the next look and ends the same way.

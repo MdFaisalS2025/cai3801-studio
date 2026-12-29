@@ -219,7 +219,7 @@ test('weeks before the class starts in the Studio are open but not required', as
 
 test('private questions: missing ones are named and not needed; opening one later takes nobody\'s credit', async () => {
   const E = await engine(), u = await E.user('u1'), v = await E.user('u2');
-  assert.deepEqual((await E.view(u, 1)).notOpened, ['w01-creative', 'w01-matched', 'w01-stretch']);
+  assert.deepEqual((await E.view(u, 1)).notOpened, ['w01-creative', 'w01-stretch']);
   assert.equal((await E.doWeek(u, 1)).credited, true);
   E.bank['w01-creative'] = { kind: 'item', data: { q: 'Which idea is new?', o: ['One', 'Two', 'Three'], a: 2, w: 'CANARY-WHY', hint: 'CANARY-HINT' } };
   E.bank['w01-matched'] = { kind: 'matched', data: { q: 'Broken', o: ['One'] } };

@@ -29,6 +29,7 @@
   const PILL={locked:["Not open yet",""],open:["Open now","on"],online:["Open online","on"],closed:["Closed","done"]};
   const pill=w=>{const s=(states[w]||{}).status||"locked";return live()?`<span class="mo-pill ${PILL[s][1]}">${PILL[s][0]}</span>`:"";};
   const NOTYET=()=>emptyHTML("Your instructor hasn't opened this yet.","happy");
+  const NOTREADY=()=>emptyHTML("This activity isn't ready yet.","happy");
 
   /* ---------- the list of 14 ---------- */
   function vList(){
@@ -100,7 +101,7 @@
     },
     /* ----- planted errors ----- */
     flaws(w,a){
-      const {none,cur,tabs}=pick(w,a,"flaws");if(none)return NOTYET();
+      const {none,cur,tabs}=pick(w,a,"flaws");if(none)return NOTREADY();
       const key=cur.practice,d=key||cur,f=flawState(w,cur.id),mine=key?f.done:cur.mine,can=!mine&&open(w),k=key&&mine?C.scoreFlaws(key.segments,mine.tags):null,out=!key&&!!cur.reasons,res=!key&&cur.result&&cur.result.ready?cur.result:null;
       const r=!mine?null:k?{found:k.hits.length,of:k.total,alarms:k.falseAlarms.length,...k}:mine.hits?mine:null,tags=mine?new Set(mine.tags.map(t=>t.id)):new Set(Object.keys(f.tags)),alarms=key?(k?k.falseAlarms.length:0):r?r.alarms:0;
       const seg=(x,i)=>{
@@ -118,7 +119,7 @@
     },
     /* ----- blind vote ----- */
     vote(w,a){
-      const {none,cur,tabs}=pick(w,a,"vote");if(none)return NOTYET();
+      const {none,cur,tabs}=pick(w,a,"vote");if(none)return NOTREADY();
       const d=cur.practice||cur,v=voteState(w,cur.id),two=!cur.practice&&srv[w].state.round===2,mine=cur.practice?v.sent:two?cur.again:cur.again||cur.mine,first=!cur.practice&&(two||cur.again)?cur.mine:null,sel=mine||v.pick,can=!mine&&!(cur.mine&&!two)&&open(w),out=cur.practice?!!mine:d.options.some(o=>"reveal" in o);
       return `${tabs}${tag(d.label)}${d.title&&d.title!==a.title?`<h3>${esc(d.title)}</h3>`:""}<div class="mo-prompt">${lines(d.prompt)}</div>
         ${two&&can?`<p class="note" role="status">${first?"<b>Votes are in.</b> Talk it over, then vote again. Your first vote is kept.":"<b>This is the second vote.</b> You missed the first one, but you can vote now."}</p>`:""}
@@ -128,7 +129,7 @@
     },
     /* ----- forecast contest ----- */
     contest(w,a){
-      const {none,cur,tabs}=pick(w,a,"contest");if(none)return NOTYET();
+      const {none,cur,tabs}=pick(w,a,"contest");if(none)return NOTREADY();
       const P=cur.practice,d=contestPub(cur),c=contestState(w,cur.id,d.periods.length),left=P?d.tries-c.used:cur.left,mine=P?c.best:cur.mine,last=P?c.last:mine&&mine.last,can=open(w)&&left>0&&!c.shown,ans=P&&c.shown?C.contestAnswer(P):null,deb=ans?ans.debrief:cur.debrief;
       return `${tabs}${tag(d.label)}${d.title&&d.title!==a.title?`<h3>${esc(d.title)}</h3>`:""}${lines(d.intro)}${d.rules?`<div class="small">${lines(d.rules)}</div>`:""}
         <div class="card" id="moChart">${chart(d,c.vals.map(x=>C.parseNumbers(x)[0]),ans)}</div>
@@ -238,7 +239,7 @@
       :`<div class="mo-row">${d&&d.canVoteAgain?btn("ask","Vote again",{v:"again"}):""}${on?btn("ask","Close it",{v:"close",c:d&&d.canVoteAgain?"alt":""}):btn("state","Open in class",{v:"open"})}${st!=="online"?btn("state","Open online for 5 days",{c:"alt",v:"online"}):""}${fac&&st==="closed"&&!released(d)?btn("state","Release the answers",{v:"release"}):""}${fac&&st==="closed"&&released(d)&&d.flaws.length&&!d.everyone?btn("ask","Show answers to everyone",{c:"alt",v:"everyone"}):""}${on&&!released(d)?btn("state","Hide it again",{c:"alt",v:"lock"}):""}</div>`;
     const ctl=!live()?`<div class="note">In a signed-in class you open and close the activity here and see how many took part.</div>`:!d?`<p class="muted" role="status">Loading…</p>`:`<div class="card"><div class="mo-row"><b>Status</b>${pill(w)}${d.state.until?`<span class="small muted">until ${esc(localDay(d.state.until))}</span>`:""}</div>
       ${d.note?`<p class="note">${fac?"Closed. Students can't see the answers yet, because few people took part.":esc(d.note)}</p>`:""}${run?buttons:`<p class="small muted">Your instructor opens and closes this week.${d.key?"":" You see the answers after the class has done it."}</p>`}
-      ${d.missing.length?`<div class="note"><b>Not ready for students yet</b>${list(d.missing)}</div>`:""}${staffNumbers(w,d)}
+      ${d.missing.length?`<div class="note${d.notReady?" bad":""}"><b>${d.notReady?"Students see that this activity isn't ready":"Not ready for students yet"}</b>${list(d.missing)}</div>`:""}${staffNumbers(w,d)}
       ${d.tas&&d.tas.length?more("Teaching assistants who may run this week",`<div>${d.tas.map(t=>`<label class="mo-check"><input type="checkbox" data-ta="${esc(t.id)}" ${t.on?"checked":""}> <span>${esc(t.name)}</span></label>`).join("")}</div><p class="tiny muted">They can open and close this week only. They see the answers when students do.</p>`):""}</div>`;
     return `${ctl}<div class="mo-row">${!live()||run?btn("project","Show on the big screen"):""}${btn("preview","Try it as a student",{c:"alt"})}</div>
       <div class="card"><h3>Run it</h3><ol class="mo-list">${a.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>
@@ -296,12 +297,13 @@
   }
 
   /* ---------- private files (faculty) ---------- */
+  const gapsHTML=g=>g&&g.length?`<div class="note bad"><b>Still missing</b><ul class="mo-list">${g.map(x=>`<li>Week ${x.week}: ${esc(x.missing.join(", "))}</li>`).join("")}</ul></div>`:"";
   function bankCard(){
     if(!bank)return `<div class="card"><h3>Private files</h3><p class="muted" role="status">Loading…</p></div>`;
     const by={},s=S(0);bank.items.forEach(i=>(by[i.week]=by[i.week]||[]).push(i));
     return `<div class="card"><h3>Private files</h3><p>Questions, answer keys and class examples that students never download. Choose the week files, week-01.json to week-14.json. An entry with the same id is replaced.</p>
       <label class="mo-field"><span>Add files</span><input type="file" id="moFiles" accept=".json,application/json" multiple></label><p class="small" role="status">${esc(s.fileMsg||"")}</p>
-      ${bank.total?Object.keys(by).map(w=>more(`Week ${w}: ${by[w].length} ${by[w].length===1?"entry":"entries"}${by[w].some(i=>i.missing.length)?", something is missing":""}`,`<ul class="mo-list">${by[w].map(i=>`<li>${esc(i.id)} <span class="small muted">${esc(i.kind)}, version ${esc(String(i.v))}${i.source==="folder"?", from the server folder":""}</span> ${i.source!=="uploaded"?"":s.rm===i.id?btn("bankRm","Yes, remove it",{c:"alt sm",v:i.id}):btn("bankAsk","Remove",{c:"alt sm",v:i.id})}${list(i.missing)}</li>`).join("")}</ul>`)).join(""):`<p class="muted">Nothing here yet. Until you add files, students get the practice versions.</p>`}</div>`;
+      ${bank.total?Object.keys(by).map(w=>more(`Week ${w}: ${by[w].length} ${by[w].length===1?"entry":"entries"}${by[w].some(i=>i.missing.length)?", something is missing":""}`,`<ul class="mo-list">${by[w].map(i=>`<li>${esc(i.id)} <span class="small muted">${esc(i.kind)}, version ${esc(String(i.v))}${i.source==="folder"?", from the server folder":""}</span> ${i.source!=="uploaded"?"":s.rm===i.id?btn("bankRm","Yes, remove it",{c:"alt sm",v:i.id}):btn("bankAsk","Remove",{c:"alt sm",v:i.id})}${list(i.missing)}</li>`).join("")}</ul>`)).join(""):`<p class="muted">Nothing here yet.${CLS.features.serverMarking?"":" Until you add files, students get the practice versions."}</p>`}${gapsHTML(bank.gaps)}</div>`;
   }
   async function upload(files){
     const out=[],s=S(0);

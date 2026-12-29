@@ -53,6 +53,7 @@ export function register(api, ctx) {
       return { id, v: item.v, week, comp: item.comp, move: 'judge', kind: k, item };
     } catch { logger.error(`answers: private question ${id} can't be used. Check its file.`); return null; }
   }
+  ctx.usableItem = (e, id, week) => !!privateItem(e, id, week);
   async function bankEntry(cls, week, name, kind) {
     if (!ctx.bankItem) return null;
     const e = await ctx.bankItem(cls.id, `w${NN(week)}-${name}`);
@@ -66,7 +67,7 @@ export function register(api, ctx) {
     const quiz = cls.acts?.[`w${week}-practice`]?.quiz;
     if (quiz) { const id = `w${n}-own`, item = { ...quiz, id, v: 1, week, k: 'mcq', move: 'judge', measured: true }; list.unshift({ id, v: 1, week, comp: null, move: 'judge', kind: 'mcq', item }); }
     const [creative, matched, idea] = await Promise.all([bankEntry(cls, week, 'creative', 'item'), bankEntry(cls, week, 'matched', 'matched'), bankEntry(cls, week, 'stretch', 'stretch')]);
-    for (const [name, e] of [['creative', creative], ['matched', matched]]) { const it = privateItem(e, `w${n}-${name}`, week); if (it) list.push(it); else notOpened.push(`w${n}-${name}`); }
+    for (const [name, e] of [['creative', creative], ['matched', matched]]) { const it = privateItem(e, `w${n}-${name}`, week); if (it) list.push(it); else if (name === 'creative' || moves.matched || e) notOpened.push(`w${n}-${name}`); }
     const text = typeof idea?.data?.idea === 'string' && idea.data.idea.trim() ? idea.data.idea : null;
     if (!text) notOpened.push(`w${n}-stretch`);
     const write = (kind, comp, item, more) => ({ id: `w${n}-${kind}`, v: 1, week, comp, move: kind, kind, item: { k: kind, ...item }, rule: RULES[kind], ...more });

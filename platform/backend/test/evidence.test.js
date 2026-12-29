@@ -157,7 +157,7 @@ test('a marker from another section: only when faculty choose them, without the 
   assert.equal((await bo('POST', path + '/mark', { marks: MARKS, note: 'Ann should name the table.' })).s, 200);
   // Handing in again later does not change what is marked, and leaving removes the link to the person.
   await x.ok(x.fac, 'POST', `/students/${ann.id}/delete`, { confirm: ann.email });
-  const left = await x.db.get('doublemarks', p.id); assert.ok(left && !JSON.stringify(left).includes(ann.id)); assert.deepEqual([left.second.marks, left.second.note, left.userId, left.subId], [MARKS, '', null, null]);
+  const left = await x.db.get('doublemarks', p.id); assert.ok(left && !JSON.stringify(left).includes(ann.id)); assert.deepEqual([left.second.marks, left.second.note, left.userId, left.subId], [MARKS, '', null, null], 'the notes go in evidence.js, the links in people-data.js');
 });
 
 test('faculty as second marker is not shown the first mark either, and piece text stays with the version drawn', async (t) => {

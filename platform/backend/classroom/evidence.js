@@ -243,7 +243,8 @@ export function register(api, ctx) {
     await locked(req.params.id, async () => { const p = await pieceIn(req); if (p.second) throw refuse(409, 'marked', 'This piece has two marks, so it stays in the figures.'); await store.del('doublemarks', p.id); });
     res.json({ ok: true });
   });
-  // Someone who leaves: the marks stay for the agreement figures, with nothing that points to the person or quotes them.
+  // Someone who leaves: the marks stay for the agreement figures, without the notes, which may quote them. The links to
+  // the person come off with every other record's (unlinkPerson in people-data.js).
   ctx.onErase?.push(async function doubleMarks(user) {
     if (user.role !== 'student') return {};
     let n = 0;
@@ -252,7 +253,7 @@ export function register(api, ctx) {
       n += 1;
       if (!p.first || !p.second) { await store.del('doublemarks', id); return; }
       const clear = (m) => m && { ...m, note: '' };
-      await store.put('doublemarks', id, { ...p, userId: null, subId: null, ver: null, second: clear(p.second), settled: clear(p.settled), rev: (p.rev || 0) + 1 });
+      await store.put('doublemarks', id, { ...p, second: clear(p.second), settled: clear(p.settled), rev: (p.rev || 0) + 1 });
     });
     return n ? { doublemarks: n } : {};
   });

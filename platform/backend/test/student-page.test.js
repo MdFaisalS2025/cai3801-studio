@@ -152,6 +152,19 @@ test('missing private files: faculty are told which weeks, on Class settings and
   await K.db.put('classes', K.cid, cls);
 });
 
+test('faculty can correct one student\'s credit on the Canvas files page, with a reason', async () => {
+  const d = (await K.fac('GET', '/')).text, sent = [];
+  const page = STUDIO.open({ boot: JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(d)[1]), html: d.slice(d.indexOf('<body>') + 6), api: async (m, p, b) => { const r = await K.fac(m, '/api/c' + p, b); if (m === 'POST' && /credit$/.test(p)) sent.push(b); return r.s < 400 ? r.d : undefined; } });
+  const wait = async () => { for (let i = 0; i < 6; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await page.settle(); } }, $ = (s) => page.$(s);
+  await wait(); page.run('go("canvasfiles")'); await wait();
+  $('[data-cffind]').click(); await wait(); assert.match(page.text(), /Type a student's name first/);
+  $('#cf-fwho').value = (await K.db.find('users', { classId: K.cid })).find((u) => u.role === 'student').name; $('[data-cffind]').click(); await wait();
+  assert.match(page.text(), /: no credit/); $('[data-cffix="on"]').click(); await wait(); assert.match(page.text(), /Write a short reason first/); assert.equal(sent.length, 0);
+  $('#cf-freason').value = 'Ill all week, spoke to me'; $('[data-cffix="on"]').click(); await wait();
+  assert.equal(sent.length, 1); assert.equal(sent[0].credited, true); assert.match(page.text(), /: credit \(corrected by hand\)/); assert.match(page.text(), /you: credit given\. Ill all week/);
+  $('#cf-freason').value = 'Wrong student, sorry'; $('[data-cffix="rule"]').click(); await wait(); assert.match(page.text(), /back to the rule/); assert.ok(!$('[data-cffix="rule"]'));
+});
+
 test('a page laid out differently is refused, not sent with its keys', () => {
   assert.throws(() => studentPage('<script>const LSETS = {1:[]};\nconst MOVES={}\n</script>'), /build-site/);
   assert.throws(() => studentCompanion('<script>const R={}; let x'), /companion/);

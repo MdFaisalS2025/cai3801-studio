@@ -8113,6 +8113,8 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
   let D=null,failed=false,busy=false;
   /* what each card is showing: the chosen file's text and the server's answer about it */
   const C={gb:null,miss:null,out:null,credit:null,course:"",week:0,mweek:"",oweek:0};
+  /* correcting one student's credit: what is typed, the student and the week's record */
+  const F={who:"",week:0,id:"",r:null,reason:"",err:""};
   const n=(x,one,many)=>`${x} ${x===1?one:many||one+"s"}`,when=t=>t?new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
   const draw=focus=>{if(ST.view!=="canvasfiles")return;render();const f=focus&&document.querySelector(focus);if(f)f.focus();};
   async function load(){if(busy)return;busy=true;const r=await CLS.get("/canvas-files");busy=false;failed=!r;if(r){D=r;if(!D.courses.some(c=>c.id===C.course))C.course=D.courses[0]?D.courses[0].id:"";
@@ -8150,6 +8152,24 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
         ${p.changes.length?`<div class="tw"><table class="t"><caption class="small">Changed since the last file (${p.changes.length})</caption><tr><th>Student</th><th>Section</th><th class="n">Sent</th><th class="n">Now</th></tr>${p.changes.slice(0,100).map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.section)}</td><td class="n">${c.from??"–"}</td><td class="n">${c.to}</td></tr>`).join("")}</table></div>`:p.sentAt?'<p class="small">Nothing changed since the last file.</p>':""}
         ${p.problems.length?'<p class="small">Students in the list above are not in the file. Fix them, or enter their credit in Canvas by hand.</p>':""}
         <div class="row">${p.changes.length?`<button class="btn sm" data-cffinal="changes">Download the changes</button>`:""}<button class="btn sm ${p.changes.length?"alt":""}" data-cffinal="all">Download ${p.sentAt?"the whole week again":"the file"}</button></div><p class="tiny soft">In Canvas, open Grades, then Import. Check that only this column changes before you save.</p></div>`:""}</section>`;}
+  const MOVE={judge:"Judge it",design:"Design it",say:"Say it",stretch:"Stretch it"},label=s=>`${s.name} (${s.email||s.section})`,students=()=>((SRV.snapshot||{}).students||[]).filter(s=>!s.disabled);
+  function fixCard(){if(!CLS.features.serverMarking)return "";const r=F.r,by=id=>id===CLS.user.id?"you":(((SRV.snapshot||{}).staff||[]).find(x=>x.id===id)||{}).name||"faculty";
+    const done=r?r.required.filter(k=>r.moves[k].done):[],open=r?r.required.filter(k=>!r.moves[k].done):[];
+    return `<section class="card" id="cf-fix"><h3>Correct one student's credit</h3><p class="small">For a student who was ill, or for answers that were not a real try. Students see that you corrected the week, not your reason.</p>
+      <div class="row"><label class="small">Student <input type="text" id="cf-fwho" list="cf-flist" autocomplete="off" value="${esc(F.who)}" placeholder="Type a name"></label><datalist id="cf-flist">${students().map(s=>`<option value="${esc(label(s))}"></option>`).join("")}</datalist><label class="small">Week <select id="cf-fweek">${Array.from({length:15-D.firstWeek},(_,i)=>i+D.firstWeek).map(w=>`<option value="${w}" ${w===(F.week||C.week)?"selected":""}>Week ${w}</option>`).join("")}</select></label><button class="btn sm alt" data-cffind>Show credit</button></div>
+      ${F.err?`<p class="note bad" role="alert" id="cf-ferr" tabindex="-1">${esc(F.err)}</p>`:""}
+      ${r?`<div id="cf-fres" tabindex="-1" role="group" aria-label="Credit record"><p><b>${esc((students().find(s=>s.id===F.id)||{}).name||"")}, week ${r.week}: ${r.credited?"credit":"no credit"}</b>${r.corrected?" (corrected by hand)":""}</p>
+        <p class="small">${!r.required.length?"No moves count this week.":`${done.length} of ${r.required.length} moves done${done.length?": "+done.map(k=>MOVE[k]).join(", "):""}.${open.length?` Not done: ${open.map(k=>MOVE[k]).join(", ")}.`:""}${r.late?" Finished after the due date.":""}`}</p>
+        ${r.changes.length?`<ul class="small">${r.changes.map(c=>`<li>${esc(when(c.at))}, ${esc(by(c.by))}: ${c.credited===null?"back to the rule":c.credited?"credit given":"credit taken away"}. ${esc(c.reason)}</li>`).join("")}</ul>`:""}
+        <label class="small" for="cf-freason">Reason (staff only)</label><textarea id="cf-freason" rows="2" maxlength="500" style="width:100%">${esc(F.reason)}</textarea>
+        <div class="row">${r.credited?`<button class="btn sm" data-cffix="off">Take credit away</button>`:`<button class="btn sm" data-cffix="on">Give credit</button>`}${r.corrected?`<button class="btn sm alt" data-cffix="rule">Undo the correction</button>`:""}</div>
+        <p class="tiny soft">If this week's file already went to Canvas, preview it again above and download the changes.</p></div>`:""}</section>`;}
+  async function findCredit(){const s=students().find(x=>label(x)===F.who)||(l=>l.length===1?l[0]:null)(students().filter(x=>F.who.trim()&&label(x).toLowerCase().includes(F.who.trim().toLowerCase())));
+    F.r=null;F.err="";F.reason="";F.week=+val("cf-fweek")||F.week;if(!s){F.err=F.who.trim()?"Choose one student from the list.":"Type a student's name first.";draw("#cf-fwho");return;}
+    F.id=s.id;F.who=label(s);F.r=await CLS.get(`/students/${encodeURIComponent(s.id)}/credit?week=${F.week}`);if(!F.r)F.err="This did not load. Try again.";draw(F.r?"#cf-fres":"#cf-ferr");}
+  async function fixCredit(b){F.reason=val("cf-freason")||"";F.err="";if(F.reason.trim().length<5){F.err="Write a short reason first.";draw("#cf-freason");return;}
+    b.disabled=true;const r=await CLS.post(`/students/${encodeURIComponent(F.id)}/credit`,{week:F.week,credited:{on:true,off:false,rule:null}[b.dataset.cffix],reason:F.reason.trim()});if(!r){b.disabled=false;return;}
+    F.r=r;F.reason="";C.credit=null;toast("Saved");draw("#cf-fres");}
   function importCards(){const m=C.miss,o=C.out;
     return `<section class="card" id="cf-miss"><h3>4. Missing work from Canvas</h3><p class="small">Tells TAs which labs a student has not handed in. The file needs a login or Canvas ID column, and an assignment column or one column for each assignment. Each upload replaces the list.</p>
       ${D.missing?`<p class="small">Now: ${n(D.missing.count,"item")}, from ${esc(when(D.missing.at))}. ${D.missing.count?'<button class="link small" data-cfclear>Nobody has missing work: clear the list</button>':""}</p>`:""}
@@ -8161,7 +8181,7 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
       <div class="row"><label class="small">Week ${weekSel("cf-oweek",C.oweek)}</label>${pick("out","Learning Mastery file (CSV)")}</div>
       ${o?`<div role="status"><p class="small"><b>${esc(o.name)}</b>, Week ${o.r.week}: ${n(o.r.students,"student")}, ${n(o.r.outcomes.length,"outcome")}, ${n(o.r.results,"result")}.${o.r.replaces?` Replaces ${n(o.r.replaces,"student")} saved for this week.`:""}</p>${problems(o.r.problems)}</div>${o.r.ok?'<button class="btn sm" data-cfsave="out">Save this week</button>':""}`:""}</section>`;}
   function html(){if(!D){if(!failed)load();return `<div class="page"><h2>Canvas files</h2>${failed?'<section class="card" role="alert"><p><b>This page did not load.</b> Check your connection, then try again.</p><button class="btn sm" data-cfretry>Try again</button></section>':'<p class="soft" role="status">Loading…</p>'}</div>`;}
-    return `<div class="page cfpage"><h2>Canvas files</h2><p class="soft lede">Files that go to Canvas and come back. Nothing is sent on its own.</p>${modeCard()}${gbCard()}${setupCard()}${creditCard()}${importCards()}</div>`;}
+    return `<div class="page cfpage"><h2>Canvas files</h2><p class="soft lede">Files that go to Canvas and come back. Nothing is sent on its own.</p>${modeCard()}${gbCard()}${setupCard()}${creditCard()}${fixCard()}${importCards()}</div>`;}
 
   const ROUTE={gb:"/canvas-files/gradebook",miss:"/canvas-files/missing",out:"/canvas-files/outcomes"};
   const bodyOf=(k,text)=>k==="miss"?{text,...(C.mweek?{week:+C.mweek}:{})}:k==="out"?{text,week:+C.oweek}:{text};
@@ -8171,12 +8191,16 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
   async function onChange(e){const t=e.target,k=t.dataset.cffile;
     if(k){const f=t.files[0];if(!f)return;if(f.size>3.5e6){toast("That file is too large. Export one Canvas course at a time.");t.value="";return;}C[k]={name:f.name,text:await f.text()};await check(k);return;}
     if(t.id==="cf-week"||t.id==="cf-course"||t.id==="cf-ccourse"){if(t.id==="cf-week")C.week=+t.value;else C.course=t.value;C.credit=null;draw("#"+t.id);}
+    if(t.id==="cf-fwho"||t.id==="cf-fweek"){if(t.id==="cf-fwho")F.who=t.value;else F.week=+t.value;if(F.r||F.err){F.r=null;F.err="";draw("#"+t.id);}return;}
+    if(t.id==="cf-freason"){F.reason=t.value;return;}
     if(t.id==="cf-mweek"){C.mweek=t.value;if(C.miss)check("miss");}
     if(t.id==="cf-oweek"){C.oweek=+t.value;if(C.out)check("out");}}
   async function onClick(e){const g=s=>e.target.closest(s);let b;
     if(g("[data-cfretry]")){failed=false;draw();return;}
     if(b=g("[data-cfsave]")){const k=b.dataset.cfsave;b.disabled=true;const r=await CLS.post(ROUTE[k],{...bodyOf(k,C[k].text),apply:true});if(r&&r.saved){C[k]=null;if(k==="gb")C.credit=null;toast("Saved");await load();draw(`[data-cffile="${k}"]`);}else b.disabled=false;return;}
     if(b=g("[data-cfremove]")){if(!confirm("Remove this Canvas course from the Studio? Its record of sent credit is removed too. Nothing changes in Canvas."))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
+    if(g("[data-cffind]")){F.who=val("cf-fwho")||"";await findCredit();return;}
+    if(b=g("[data-cffix]")){await fixCredit(b);return;}
     if(g("[data-cfclear]")){if(await CLS.post("/canvas-files/missing/clear")){toast("List cleared");load();}return;}
     if(g("[data-cfcols]")){const q=new URLSearchParams({course:C.course,from:val("cf-from"),to:val("cf-to"),points:val("cf-points")});
       const r=await fetch("/api/c/canvas-files/setup/columns.csv?"+q).catch(()=>null);if(!r||!r.ok){const j=r?await r.json().catch(()=>({})):{};toast(j.message||"The file didn't download. Try again.");return;}download("canvas-practice-columns.csv",await r.text());return;}

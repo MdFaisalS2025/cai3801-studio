@@ -37,6 +37,7 @@ import { browserEvents, withPractice } from './credit.js';
 import { studentPage, studentCompanion } from './student-page.js';
 import { makeSets, sendFile } from './page-files.js';
 import { createScope, taAll } from './scope.js';
+import { SECOND_MARKER, blindView } from './evidence.js';
 import { stripAIText } from './ai-text.js';
 import { AI_HOST_COOKIE, connectSrc, aiOpen, firstPassOpen } from './ai-source.js';
 import { scrub } from './ai-tasks.js';
@@ -916,7 +917,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   async function snapshot(user) {
     const all = await snaps.get(user.classId);
     const scope = user.scope || await scopeFor(user);
-    if (user.role === 'faculty') return all;
+    const blind = await ctx.blindFor(user), hide = (list) => (blind.size ? list.map((s) => (blind.sub(s) ? blindView(s) : s)) : list);
+    if (user.role === 'faculty') return blind.size ? { ...all, subs: hide(all.subs), secondMarks: blind.size } : all;
     const { joinCode, joinOpen, ...cls } = all.class, base = { ...all, class: cls }; // the class code is for faculty
     // The reports a TA sees are the ones they may close (/reports/:id/done): their own and their students'. Password help
     // for staff is faculty business. With groups on, faculty send the
@@ -924,7 +926,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const reports = base.reports.filter((r) => r.userId === user.id || (r.role === 'student' && scope.has(r.userId)));
     const resets = scope.basis === 'groups' ? [] : base.resets.filter((r) => r.role === 'student' && scope.has(r.userId));
     const mine = (list, id) => (scope.all ? list : list.filter((x) => scope.has(x[id])));
-    return { ...base, reports, resets, students: mine(base.students, 'id'), subs: mine(base.subs, 'userId'), prompts: mine(base.prompts, 'userId'), ...(scope.basis === 'groups' ? { groups: scope.groups } : {}) };
+    return { ...base, reports, resets, students: mine(base.students, 'id'), subs: hide(mine(base.subs, 'userId')), ...(blind.size ? { secondMarks: blind.size } : {}), prompts: mine(base.prompts, 'userId'), ...(scope.basis === 'groups' ? { groups: scope.groups } : {}) };
   }
   async function buildSnapshot(cid) {
     const cls = await store.get('classes', cid), named = !settingsOf(cls).serverMarking; // no named prompts with server marking, so they are not read
@@ -1075,8 +1077,12 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     // A copy of the class's records for keeping or research. It is not a backup: it can't be restored and has
     // no passwords. Back up the database itself (see BACKEND.md).
     const head = { exportedAt: new Date().toISOString(), class: await store.get('classes', cid) };
+    const all = visibleIn(head.class), blind = await ctx.blindFor(req.user);
+    // A piece waiting for this person's own second mark goes into their copy without the first one.
+    const hide = (coll, d) => (coll === 'subs' && blind.sub(d) ? blindView(d) : coll === 'doublemarks' && blind.piece(d) ? { ...d, first: null, blind: SECOND_MARKER } : d);
+    const seen = blind.size ? { ...all, view: (coll, d) => { const v = all.view(coll, d); return v && hide(coll, v); } } : all;
     res.type('json').set('Content-Disposition', `attachment; filename="cai3801-class-data-${today()}.json"`);
-    try { await streamClassExport(res, store, cid, head, visibleIn(head.class)); }
+    try { await streamClassExport(res, store, cid, head, seen); }
     catch (e) { logger.error('class export', e?.message || e); res.destroy(); } // a cut-off download shows as failed, not as a short file
   });
   staffRoute('post', '/class/ta-invite', { action: 'invite TA', roles: ['faculty'], kind: 'class' }, async (req, res) => {
@@ -1178,13 +1184,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (Number.isInteger(r) && r !== (s.rev || 0)) throw new HttpError(409, 'changed', 'This submission changed since you opened it. Reload it and check again.');
   };
   const record = (req, s, action) => { s.rev = (s.rev || 0) + 1; s.history = [...(s.history || []), { at: new Date().toISOString(), by: req.user.id, name: req.user.name, role: req.user.role, action, status: s.status }].slice(-40); };
-  const onSub = (fn) => async (req, res) => { await refuseInCanvasMode(req.user); const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); const r = await fn(req, s); patchSnap(s.classId, { sub: s }); return r; }); res.json(out); };
+  // A second marker who graded, signed off or answered a review here would see or change the first mark before giving theirs.
+  const notSecond = async (req, s) => { if ((await ctx.blindFor(req.user)).sub(s)) throw new HttpError(409, 'second_marker', `${SECOND_MARKER}. Save your mark in Term evidence first.`); };
+  const onSub = (fn) => async (req, res) => { await refuseInCanvasMode(req.user); const out = await withLock('sub:' + req.params.id, async () => { const s = await subInClass(req); await notSecond(req, s); const r = await fn(req, s); patchSnap(s.classId, { sub: s }); return r; }); res.json(out); };
   staffRoute('get', '/subs/:id', { action: 'open submission', ...subOf }, async (req, res) => {
-    const s = await subInClass(req);
-    res.json({ sub: { ...s, rubric: rubricFor(s) } });
+    const s = await subInClass(req), sub = { ...s, rubric: rubricFor(s) };
+    res.json({ sub: (await ctx.blindFor(req.user)).sub(s) ? blindView(sub) : sub });
   });
   // Once work is sent to faculty or released, only faculty can change it. Flags never clear.
-  const mayGrade = async (req) => { const s = await store.get('subs', req.params.id); try { taMayGrade(req, s); return null; } catch (e) { return e; } }; // so the log says refused
+  const mayGrade = async (req) => { const s = await store.get('subs', req.params.id); try { await notSecond(req, s); taMayGrade(req, s); return null; } catch (e) { return e; } }; // so the log says refused
   const taMayGrade = (req, s) => {
     if (req.user.role === 'faculty') return;
     if (s.status === 'faculty') throw new HttpError(409, 'with_faculty', 'This work is waiting for the instructor. Only they can change it now.');
@@ -1194,7 +1202,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // answer is about the older version and is not saved.
   staffRoute('post', '/subs/:id/ai', { action: 'AI first pass', ...subOf, check: mayGrade }, async (req, res) => {
     await refuseInCanvasMode(req.user);
-    const opened = await subInClass(req);
+    const opened = await subInClass(req); // mayGrade has already refused a second marker
     if (!firstPassOpen(await classOf(req.user))) throw new HttpError(403, 'ai_grading_off', 'This class does not use AI on student work.');
     // Student work never goes through someone's personal AI account, so a result made in the browser is not taken.
     if (req.body?.json) throw new HttpError(403, 'own_key', 'Your own AI key can\'t be used on student work.');
@@ -1628,7 +1636,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   function releasedGrades(submissions) {
     const grades = new Map();
     for (const sub of submissions) {
-      if (sub.status === 'released') grades.set(`${sub.userId}:${sub.key}`, pct(sub));
+      if (sub.blind || sub.status === 'released') grades.set(`${sub.userId}:${sub.key}`, sub.blind || pct(sub));
     }
     return grades;
   }
@@ -1647,6 +1655,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   staffRoute('get', '/class/export-canvas.csv', { action: 'export for Canvas', roles: ['faculty'] }, async (req, res) => {
     await refuseInCanvasMode(req.user);
     const snap = await snapshot(req.user);
+    // With a grade missing, this file would look complete in Canvas and not be.
+    if (snap.subs.some((s) => s.blind)) throw new HttpError(409, 'second_marker', 'You still have a second mark to give, so one of these grades is hidden from you. Save your mark in Term evidence, then make this file.');
     const keys = gradedKeys(snap);
     const grades = releasedGrades(snap.subs);
     const label = (k) => { const m = /^w(\d+)-(\w+)$/.exec(k); return m ? `Studio W${m[1]} ${m[2] === 'lab' ? 'lab' : m[2] === 'build' ? 'assignment' : m[2]}` : k; };

@@ -386,10 +386,14 @@ test('tournament: staff start it, each student gets only their own result, and a
 });
 
 test('the closing total needs enough people and is rounded down', async () => {
-  assert.equal((await stu[0].get('/api/c/me/moments/closing')).data.ready, false);
-  await state(14, 'open'); assert.equal((await stu[0].get('/api/c/me/moments/closing')).data.ready, false, 'not before it closes');
-  await state(14, 'close'); const r = (await stu[0].get('/api/c/me/moments/closing')).data;
-  assert.equal(r.ready, true); assert.equal(r.total % 10, 0); assert.deepEqual(Object.keys(r).sort(), ['ready', 'total']);
+  // Twelve students with 7 final calls each: 84, shown as 80. Entries in class activities are not counted, so the two week 14 screens agree.
+  const people = (await store.find('users')).filter((u) => u.role === 'student').slice(0, 12); for (const u of people) await store.put('progress', u.id, { userId: u.id, classId: u.classId, items: Object.fromEntries(Array.from({ length: 7 }, (_, i) => ['c' + i, { week: 1, ai: 'caught' }])) });
+  const early = async (why) => { await prof.post('/api/c/class/features', { serverMarking: true }); assert.equal((await stu[0].get('/api/c/me/moments/closing')).data.ready, false, why); await prof.post('/api/c/class/features', { serverMarking: false }); };
+  await early('not before it opens'); await state(14, 'open'); await early('not before it closes');
+  await state(14, 'close'); assert.equal((await stu[0].get('/api/c/me/moments/closing')).data.ready, false, 'a class whose answers are not marked on the server has no total');
+  assert.equal((await prof.post('/api/c/class/features', { serverMarking: true })).status, 200); const r = (await stu[0].get('/api/c/me/moments/closing')).data;
+  await prof.post('/api/c/class/features', { serverMarking: false }); for (const u of people) await store.del('progress', u.id);
+  assert.equal(r.ready, true); assert.equal(r.total, 80); assert.deepEqual(Object.keys(r).sort(), ['ready', 'total']);
 });
 
 test('the page a student is served holds no key either', async () => { heard = []; assert.equal((await stu[0].get('/')).status, 200); await stu[0].get('/api/c/me/moments'); clean(); });

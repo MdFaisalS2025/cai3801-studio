@@ -150,26 +150,11 @@ export function register(api, ctx) {
     res.json({ weeks: states, done: mine });
   });
   // The closing screen: one class total, only when enough people are in it, rounded so one more entry can't be spotted.
-  const totals = new Map();
   api.get('/me/moments/closing', auth(), async (req, res) => {
     const classId = req.user.classId, s = await stateOf(classId, 14);
     if (!shown(s)) return res.json({ ready: false, note: LOCKED });
-    let hit = totals.get(classId);
-    if (!hit || Date.now() - hit.at > 10 * 60_000) {
-      const count = async () => {
-        const people = new Set(), minCell = settingsOf(await classOf(req.user)).minCell; let n = 0;
-        for (const e of await store.find('momententries', { classId })) { people.add(e.userId); n += 1; }
-        for (const p of await store.find('progress', { classId })) {
-          const k = Object.values(p.weeks || {}).reduce((a, w) => a + ['judge', 'design', 'say', 'stretch'].filter((m) => w?.[m]).length, 0);
-          if (k) { people.add(p.userId || p.id); n += k; }
-        }
-        return people.size >= minCell ? { ready: true, total: Math.floor(n / 10) * 10 } : { ready: false, need: minCell };
-      };
-      // Kept as a promise: a class that opens the slide together shares one count.
-      const mine = hit = { at: Date.now(), out: count() };
-      totals.set(classId, mine); mine.out.catch(() => { if (totals.get(classId) === mine) totals.delete(classId); });
-    }
-    return res.json(await hit.out);
+    const total = await ctx.classTotal(await classOf(req.user)); // the same number as the closing screen (evidence.js)
+    return res.json(total ? { ready: true, total } : { ready: false });
   });
   api.get('/me/moments/:week', student, async (req, res) => { res.json(await studentWeek(req.user, weekIn(req))); });
 
@@ -383,7 +368,7 @@ export function register(api, ctx) {
       const out = { ...cur, status: act, openedAt: cur.openedAt || iso(), until: act === 'online' ? now() + ONLINE_DAYS * DAY : null };
       await save(out); return out;
     });
-    forget(classId); totals.delete(classId);
+    forget(classId);
     res.json({ week, state: publicState(s) });
   });
   /** Everything staff need to run a week: what is ready, how many took part, and the frozen results. */

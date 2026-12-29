@@ -92,7 +92,7 @@ export function register(api, ctx) {
       week, now: weekNow(cls), open: !items, smallest: minCell,
       missed: shown(items).map(({ id: item, tried, missed }) => ({ id: item, q: words(item), tried, missed })), topics: shown(topics).map(({ topic, students }) => ({ topic, students })),
       questions: Object.values(BY_ID).filter((i) => i.week === week).map((i) => ({ id: i.id, q: words(i.id) })),
-      pack: await staffPack(pack), change: await staffChange(changes.find((c) => c.week === week)), changes: changes.sort((a, b) => a.week - b.week).map((c) => ({ week: c.week, text: c.text })),
+      pack: await staffPack(pack), change: await staffChange(changes.find((c) => c.week === week)), changes: changes.filter((c) => c.week).sort((a, b) => a.week - b.week).map((c) => ({ week: c.week, text: c.text })),
     });
   });
   staffRoute('post', '/class/packs/:week', { action: 'edit study pack', kind: 'class' }, async (req, res) => {

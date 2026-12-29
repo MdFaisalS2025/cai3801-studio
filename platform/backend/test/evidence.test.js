@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boot, WORK, PW } from './helpers.mjs';
-import { agreement, callTotal, classLines, fromSnapshots, fromSubs, safeAgreement, split, step, studentLines, tens, termReport, withoutName } from '../classroom/evidence-math.js';
+import { agreement, moveShares, callTotal, classLines, fromSnapshots, fromSubs, safeAgreement, split, step, studentLines, tens, termReport, withoutName } from '../classroom/evidence-math.js';
 
 const COMPS = [{ id: 'a', name: 'Skill A' }, { id: 'b', name: 'Skill B' }];
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -76,6 +76,15 @@ test('the class total of calls is rounded and hidden for a small class', () => {
   assert.equal(callTotal([...range(9).map(() => p(5)), p(0)], 10), null, 'someone with no calls does not count');
   assert.equal(callTotal(range(12).map(() => p(7)), 10), 80); assert.equal(callTotal(range(300).map(() => p(13)), 10), 3900);
 });
+test('four moves on time, weeks 4 and 5 against 6 to 8: whole class, rounded, and nothing under the limit', () => {
+  const wk = (ok, late = false) => ({ judge: true, design: true, say: true, stretch: ok, late }), weeks = (early, late) => ({ 4: wk(early), 5: wk(early), 6: wk(late), 7: wk(late), 8: wk(late) });
+  // Of 40 people, 10 finish the early weeks and 26 the later ones. Someone with no record counts as not finished.
+  const list = [...range(39).map((i) => ({ weeks: weeks(i < 10, i < 26) })), null];
+  assert.deepEqual(moveShares(list, 10), { people: 40, before: { v: 0.25, text: 'about 25%' }, after: { v: 0.65, text: 'about 65%' } });
+  assert.equal(moveShares(list.slice(0, 9), 10), null); assert.equal(moveShares(list, 41), null);
+  const late = range(20).map(() => ({ weeks: { ...weeks(true, true), 8: wk(true, true) } })); assert.equal(moveShares(late, 10).after.text, 'about 65%', 'late work is not on time');
+  assert.equal(moveShares(range(20).map((i) => ({ weeks: { ...weeks(false, false), 4: wk(i < 10) } })), 10).before.text, 'about 25%', 'one of the two weeks is half');
+});
 test('names and logins come out of the text', () => {
   const who = { name: "Zoë O'Neil", email: 'zoneil@example.edu', logins: ['zon3'] };
   assert.equal(withoutName("Zoë O'Neil (zon3, zoneil@example.edu) wrote this. ZOË again. Zoëtrope stays.", who), '[name] ([name], [name]) wrote this. [name] again. Zoëtrope stays.');
@@ -90,6 +99,8 @@ async function room(t, features = {}) {
   x.at = (iso) => { now = Date.parse(iso); };
   x.ok = async (c, m, p, b) => { const r = await c(m, '/api/c' + p, b); assert.ok(r.s < 300, `${m} ${p}: ${r.s} ${r.text}`); return r.d; };
   await x.ok(x.fac, 'POST', '/class/features', { metRubric: true, serverMarking: true, ...features });
+  /** What the server sent. For the page itself, only the class data in it, not the page's own code. */
+  x.sent = async (c, u) => { const r = await c('GET', u); return u === '/' ? { ...r, text: r.text.match(/window\.CAI_BOOT=(.*?);<\/script>/s)[1] } : r; };
   x.ta = async (name, sections) => {
     const link = (await x.ok(x.fac, 'POST', '/class/ta-invite', { sections })).link, c = x.client();
     const r = await c('POST', '/api/c/link/use', { token: link.split('#')[1], name, email: name.split(' ')[0].toLowerCase() + '@example.test', password: PW }); assert.equal(r.s, 200, r.text);
@@ -146,7 +157,7 @@ test('a marker from another section: only when faculty choose them, without the 
   assert.equal((await bo('POST', path + '/mark', { marks: MARKS, note: 'Ann should name the table.' })).s, 200);
   // Handing in again later does not change what is marked, and leaving removes the link to the person.
   await x.ok(x.fac, 'POST', `/students/${ann.id}/delete`, { confirm: ann.email });
-  const left = await x.db.get('doublemarks', p.id); assert.ok(left && !JSON.stringify(left).includes(ann.id)); assert.deepEqual([left.second.marks, left.second.note, left.userId, left.subId], [MARKS, '', null, null]);
+  const left = await x.db.get('doublemarks', p.id); assert.ok(left && !JSON.stringify(left).includes(ann.id)); assert.deepEqual([left.second.marks, left.second.note, left.userId, left.subId], [MARKS, '', null, null], 'the notes go in evidence.js, the links in people-data.js');
 });
 
 test('faculty as second marker is not shown the first mark either, and piece text stays with the version drawn', async (t) => {
@@ -159,6 +170,60 @@ test('faculty as second marker is not shown the first mark either, and piece tex
   // A marker who could see the student when chosen loses the piece when the student moves away.
   const bo = await x.ta('Bo Two', ['001']); await x.ok(x.fac, 'POST', `/class/doublemarks/${id}/assign`, { to: bo.id }); assert.equal((await bo('GET', '/api/c/class/doublemarks/' + id)).s, 200);
   await x.ok(x.fac, 'POST', `/students/${ann.id}/section`, { section: '002' }); assert.equal((await bo('GET', '/api/c/class/doublemarks/' + id)).s, 404);
+});
+
+/* Blind by rule: until the second mark is saved, the first one is nowhere this person can look. */
+const LINE = 'You are the second marker for this piece';
+const FIRST = /Clear work, well sourced|"ta":\{|"scores":\{|TA and AI differ|Quoted by the model|asked about the score/;
+/** Every place a staff member can read about submissions. */
+const PLACES = ['/api/c/class/snapshot', '/api/c/class/snapshot?view=lite', '/api/c/class/queue', '/api/c/class/queue?status=released', '/api/c/class/export.csv', '/api/c/class/doublemarks', '/'];
+async function blindRoom(t) {
+  const x = await room(t), tia = await x.ta('Tia One', ['001']), bo = await x.ta('Bo Two', ['001']), ann = await x.join('Ann Zimmer', '001'), id = ann.id + ':w3-build', sub = '/api/c/subs/' + encodeURIComponent(id);
+  await x.graded(ann, bo);
+  const s = await x.db.get('subs', id); // as it looks after an AI first pass, a disagreement and a review request
+  await x.db.put('subs', id, { ...s, why: 'TA and AI differ on 2 or more rows', ai: { crit: ['s1', 's2', 's3', 's4'].map((c) => ({ id: c, ai: 1, conf: 0.9, evidence: 'Quoted by the model' })), flags: [], by: 'server' }, appeal: { at: '2027-02-09T10:00:00Z', note: 'I asked about the score on row three' } });
+  await x.ok(x.fac, 'POST', '/class/settings', {}); // drops the shared class list, so the row above is read
+  await x.ok(x.fac, 'POST', '/class/doublemarks/draw', { week: 3, n: 1 });
+  const p = (await x.ok(x.fac, 'GET', '/class/doublemarks')).pieces[0]; assert.equal(p.toName, 'Tia One');
+  return { x, tia, bo, ann, id, sub, piece: p.id };
+}
+test('while a second mark is waiting, its marker finds the first mark nowhere and cannot grade the piece', async (t) => {
+  const { x, tia, bo, ann, sub, piece } = await blindRoom(t);
+  const other = await bo('GET', sub); assert.match(other.text, FIRST, 'the control: someone who is not the second marker does see it'); assert.match((await bo('GET', '/api/c/class/queue')).text, /"ta":\{/);
+  for (const u of [...PLACES, sub]) { const r = await x.sent(tia, u); assert.equal(r.s, 200, u); assert.ok(!FIRST.test(r.text), `${u}: ${r.text.match(FIRST)}`); if (!/doublemarks/.test(u)) assert.ok(r.text.includes(LINE), u + ' says why'); }
+  const full = (await tia('GET', sub)).d.sub; assert.equal(full.text, WORK, 'the work itself is there'); assert.equal(full.ta, null); assert.equal(full.ai, null); assert.ok(!JSON.stringify(full.history || []).includes('Bo Two')); assert.equal(full.reviewedBy, null);
+  assert.deepEqual((await tia('GET', '/api/c/class/snapshot?view=lite')).d.calib, [], 'one mark in the agreement figures would give it away');
+  const rev = full.rev;
+  for (const [what, body] of [['review', { scores: MARKS, comment: 'I would mark it like this.', rev }], ['ai', { rev }]]) { const r = await tia('POST', `${sub}/${what}`, body); assert.equal(r.s, 409, what); assert.equal(r.d.error, 'second_marker', what); assert.match(r.d.message, new RegExp(LINE)); }
+  assert.equal((await x.db.get('subs', ann.id + ':w3-build')).reviewedBy, 'Bo Two');
+  await x.ok(tia, 'POST', `/class/doublemarks/${piece}/mark`, { marks: MARKS });
+  const after = await tia('GET', sub); assert.match(after.text, FIRST, 'and it is all there once they finish'); assert.equal(after.d.sub.blind, undefined);
+  assert.match((await tia('GET', '/api/c/class/queue')).text, /"ta":\{/); assert.ok(!(await tia('GET', '/api/c/class/export.csv')).text.includes(LINE));
+});
+test('the same rule for faculty: every download, sign off and review requests too', async (t) => {
+  const { x, tia, sub, piece, id } = await blindRoom(t);
+  assert.match((await x.fac('GET', '/api/c/class/export.json')).text, FIRST, 'the control'); assert.equal((await x.fac('GET', '/api/c/class/export-canvas.csv')).s, 200);
+  await x.ok(x.fac, 'POST', `/class/doublemarks/${piece}/assign`, { to: x.facId });
+  assert.match((await tia('GET', sub)).text, FIRST, 'the TA is no longer the second marker');
+  for (const u of [...PLACES, sub, '/api/c/class/export.json']) { const r = await x.sent(x.fac, u); assert.equal(r.s, 200, u); assert.ok(!FIRST.test(r.text), `${u}: ${r.text.match(FIRST)}`); if (!/doublemarks/.test(u)) assert.ok(r.text.includes(LINE), u + ' says why'); }
+  const j = (await x.fac('GET', '/api/c/class/export.json')).d; assert.equal(j.doublemarks[0].first, null); assert.equal(j.subs.length, 1); assert.equal(j.subs[0].text, WORK);
+  // A gradebook file with a missing grade could be imported by mistake, so there is none until the mark is saved.
+  const cv = await x.fac('GET', '/api/c/class/export-canvas.csv'); assert.equal(cv.s, 409); assert.equal(cv.d.error, 'second_marker');
+  const rev = (await x.db.get('subs', id)).rev;
+  for (const [what, body] of [['review', { scores: MARKS, comment: 'I would mark it like this.', rev }], ['signoff', { rev }], ['appeal-done', {}], ['ai', { rev }]]) assert.equal((await x.fac('POST', `${sub}/${what}`, body)).d.error, 'second_marker', what);
+  await x.ok(x.fac, 'POST', `/class/doublemarks/${piece}/mark`, { marks: MARKS });
+  assert.equal((await x.fac('GET', '/api/c/class/export-canvas.csv')).s, 200); assert.match((await x.fac('GET', '/api/c/class/export.json')).text, FIRST); assert.equal((await x.fac('POST', sub + '/appeal-done', {})).s, 200);
+});
+test('Canvas mode is blind too: the saved results of that week are left out of the student page', async (t) => {
+  const x = await room(t, { gradebook: 'canvas' }), tia = await x.ta('Tia One', ['001']), ann = await x.join('Ann Zimmer', '001');
+  const rub = (await import('../classroom/rubrics.js')).rubricStamp('w3-build', true).rubric, copy = (week, met) => ({ classId: x.cid, kind: 'outcomes', week, at: '2027-02-08T10:00:00Z', outcomes: [], rows: [{ sisLoginId: 'annz', results: Object.fromEntries(rub.map((c) => [c.comp, { score: 1, mastery: 1, met }])) }] });
+  await x.db.put('roster', x.cid + ':annz', { classId: x.cid, userId: ann.id, sisLoginId: 'annz', name: 'Ann Zimmer', section: '001' });
+  await x.db.put('canvasdata', x.cid + ':outcomes:w2', copy(2, false)); await x.db.put('canvasdata', x.cid + ':outcomes:w3', copy(3, true));
+  const labs = async () => { const r = await x.ok(tia, 'GET', `/students/${ann.id}/competencies`); return [r.blind || null, ...new Set(r.lines.filter((l) => l.lab).map((l) => l.lab.week))]; };
+  assert.deepEqual(await labs(), [null, 3]);
+  await x.ok(x.fac, 'POST', '/class/doublemarks/draw', { week: 3, n: 1 }); const p = (await x.ok(x.fac, 'GET', '/class/doublemarks')).pieces[0]; assert.equal(p.hasFirst, true);
+  assert.deepEqual(await labs(), [[3], 2]);
+  await x.ok(tia, 'POST', `/class/doublemarks/${p.id}/mark`, { marks: MARKS }); assert.deepEqual(await labs(), [null, 3]);
 });
 
 test('Canvas mode: no work is stored, the first mark can be typed in by faculty, and never by its second marker first', async (t) => {
@@ -203,6 +268,25 @@ test('the report, one change made, and the week 1 and 14 totals keep no names, i
   const kept = JSON.stringify(await x.db.find('changes')); assert.ok(!/person-|"s\d|student,item/.test(kept), 'only totals are stored');
   await x.ok(x.fac, 'POST', '/class/features', { minCell: 40 }); assert.equal((await x.ok(x.fac, 'GET', '/class/evidence/report')).tests, null, 'made with a smaller limit, so not shown');
   assert.equal((await x.ok(x.fac, 'GET', '/class/evidence/report')).lines[2].change, 'Added a second source check in week 6.');
+});
+
+test('the four-move comparison: after week 8, faculty only, worked out once, and not from people who joined later', async (t) => {
+  const x = await room(t), tia = await x.ta('Tia One', ['001']), moves = async () => (await x.ok(x.fac, 'GET', '/class/evidence/report')).moves;
+  const wk = (ok) => ({ judge: true, design: true, say: true, stretch: ok, late: false }), add = async (i, early, late, createdAt = '2027-01-10T00:00:00Z') => { const id = 'usr_mv' + i; await x.db.put('users', id, { id, classId: x.cid, role: 'student', name: 'Fake ' + i, email: `m${i}@example.test`, section: '001', createdAt }); await x.db.put('progress', id, { userId: id, classId: x.cid, items: {}, weeks: { 4: wk(early), 5: wk(early), 6: wk(late), 7: wk(late), 8: wk(late) } }); };
+  for (const i of range(9)) await add(i, false, true);
+  assert.deepEqual(await moves(), { shown: false, why: 'wait' });
+  x.at('2027-03-07T15:00:00Z'); assert.equal((await moves()).why, 'wait', 'week 8 is due that night');
+  x.at('2027-03-08T15:00:00Z'); assert.deepEqual(await moves(), { shown: false, why: 'few' }); assert.equal((await x.db.find('changes')).length, 0, 'too few is not stored');
+  await add(9, true, true); for (const i of range(10)) await add('late' + i, true, false, '2027-02-20T00:00:00Z');
+  const r = await moves(); assert.deepEqual([r.shown, r.people, r.before.text, r.after.text, r.marksFrom], [true, 10, 'about 10%', '90% or more', 6]);
+  for (const i of range(10)) await add(i, true, false);
+  assert.deepEqual(await moves(), r, 'worked out once'); assert.ok(!/usr_|Fake/.test(JSON.stringify(await x.db.find('changes'))));
+  assert.equal((await tia('GET', '/api/c/class/evidence/report')).s, 403);
+  // The weekly summary lists what staff changed week by week. Stored totals are not among them.
+  assert.deepEqual((await x.ok(x.fac, 'GET', '/class/weekly/8')).changes, []);
+  await x.ok(x.fac, 'POST', '/class/features', { minCell: 40 }); assert.equal((await moves()).why, 'few', 'made with a smaller limit, so not shown');
+  await x.ok(x.fac, 'POST', '/class/features', { firstWeek: 6 }); assert.equal((await moves()).why, 'start');
+  await x.ok(x.fac, 'POST', '/class/features', { serverMarking: false }); assert.equal(await moves(), null);
 });
 
 test('the week 14 total: shown from week 14, once a day, and only in a class with server marking', async (t) => {

@@ -23,6 +23,8 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
+// opts.prefix: only records whose id starts with it. The databases read those by the id they are already sorted on.
+const inPrefix = (d, p) => !p || String(d.id).startsWith(p);
 function matches(doc, where) {
   for (const [k, v] of Object.entries(where)) if (doc[k] !== v) return false;
   return true;
@@ -50,7 +52,7 @@ export function createMemoryDocStore() {
     async putIf(coll, id, doc, rev) { if ((c(coll).get(id)?.rev || 0) !== rev) return false; c(coll).delete(id); c(coll).set(id, clone({ ...doc, id, rev: rev + 1 })); return true; },
     async putMany(coll, docs) { for (const d of docs) { c(coll).delete(d.id); c(coll).set(d.id, clone(d)); } },
     async del(coll, id) { c(coll).delete(id); },
-    async find(coll, where = {}, opts = {}) { let a = [...c(coll).values()].filter((d) => matches(d, where)); if (opts.newest) a = a.slice(-opts.newest); return a.map(clone); },
+    async find(coll, where = {}, opts = {}) { let a = [...c(coll).values()].filter((d) => inPrefix(d, opts.prefix) && matches(d, where)); if (opts.newest) a = a.slice(-opts.newest); return a.map(clone); },
     async batch(fn) { return fn(); },
     async close() {},
   };
@@ -77,8 +79,10 @@ const SQL = {
 };
 const putArgs = (coll, d) => [coll, d.id, d.classId ?? null, d.userId ?? null, JSON.stringify(d), nextSeq()];
 const putIfArgs = (coll, d, rev) => [d.classId ?? null, d.userId ?? null, JSON.stringify(d), nextSeq(), coll, d.id, rev];
-function selectFor(coll, where, opts) {
+export function selectFor(coll, where, opts) {
   let sql = 'SELECT data FROM docs WHERE coll = ?'; const args = [coll];
+  // With a prefix the id range is the only condition, or the planner would take the class index and read the whole class.
+  if (opts.prefix) { sql += ' AND id >= ? AND id < ?'; args.push(opts.prefix, opts.prefix.slice(0, -1) + String.fromCharCode(opts.prefix.charCodeAt(opts.prefix.length - 1) + 1)); return { sql, args }; }
   if (where.userId) { sql += ' AND user_id = ?'; args.push(where.userId); }
   else if (where.classId) { sql += ' AND class_id = ?'; args.push(where.classId); }
   const extra = extraOf(coll, where);
@@ -201,7 +205,7 @@ export async function createFirestoreDocStore(env) {
       let q = col(coll);
       for (const [k, v] of Object.entries(where)) q = q.where(k, '==', v);
       const snap = await q.get();
-      const all = snap.docs.map((d) => d.data());
+      const all = snap.docs.map((d) => d.data()).filter((d) => inPrefix(d, opts.prefix));
       return opts.newest ? all.sort((a, b) => (a._seq || 0) - (b._seq || 0)).slice(-opts.newest) : all;
     },
     async close() {},

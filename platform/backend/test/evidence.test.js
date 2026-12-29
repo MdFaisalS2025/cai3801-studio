@@ -65,7 +65,7 @@ test('competencies: thin evidence is said, and labs stay on their own line', () 
   const [a, b] = studentLines(COMPS, progress(10), 5, lab);
   assert.deepEqual(a, { id: 'a', name: 'Skill A', answered: 10, enough: true, right: 100, lab: { met: false, week: 3 } }, 'a missed lab does not lower the answers');
   assert.deepEqual([b.enough, b.right, b.lab], [false, null, { met: true, week: 4 }]);
-  assert.equal(studentLines(COMPS, progress(9), 5)[0].right, null);
+  const nine = studentLines(COMPS, progress(9), 5)[0]; assert.deepEqual([nine.enough, nine.right], [false, null]);
   const cls = classLines(COMPS, range(9).map(() => progress(4)), [], 10); assert.equal(cls[0].enough, false); assert.equal(cls[0].answers, undefined);
   const big = classLines(COMPS, range(20).map((i) => progress(4, i < 15 ? 1 : 0)), [], 10)[0];
   assert.deepEqual([big.people, big.answers, big.right.text, big.middle.low.text, big.lab], [20, 80, 'about 75%', '90% or more', null]);
@@ -143,10 +143,10 @@ test('a marker from another section: only when faculty choose them, without the 
   // No log, no piece.
   x.ctl.fail = (op, coll, a) => op === 'create' && coll === 'accesslog' && a[2]?.basis === 'assigned';
   const shut = await bo('GET', path); assert.equal(shut.s, 503); assert.ok(!/source table/.test(shut.text)); x.ctl.fail = null;
-  assert.equal((await bo('POST', path + '/mark', { marks: MARKS })).s, 200);
+  assert.equal((await bo('POST', path + '/mark', { marks: MARKS, note: 'Ann should name the table.' })).s, 200);
   // Handing in again later does not change what is marked, and leaving removes the link to the person.
   await x.ok(x.fac, 'POST', `/students/${ann.id}/delete`, { confirm: ann.email });
-  const left = await x.db.get('doublemarks', p.id); assert.ok(left && !JSON.stringify(left).includes(ann.id)); assert.deepEqual(left.second.marks, MARKS);
+  const left = await x.db.get('doublemarks', p.id); assert.ok(left && !JSON.stringify(left).includes(ann.id)); assert.deepEqual([left.second.marks, left.second.note, left.userId, left.subId], [MARKS, '', null, null]);
 });
 
 test('faculty as second marker is not shown the first mark either, and piece text stays with the version drawn', async (t) => {
@@ -156,6 +156,9 @@ test('faculty as second marker is not shown the first mark either, and piece tex
   assert.equal((await x.ok(x.fac, 'POST', `/class/doublemarks/${id}/assign`, { to: x.facId })).cross, false);
   const l = await x.ok(x.fac, 'GET', '/class/doublemarks'); assert.equal(l.pieces[0].first, null); assert.equal(l.mine[0].first, null);
   assert.equal((await x.ok(x.fac, 'GET', '/class/doublemarks/' + id)).piece.first, null);
+  // A marker who could see the student when chosen loses the piece when the student moves away.
+  const bo = await x.ta('Bo Two', ['001']); await x.ok(x.fac, 'POST', `/class/doublemarks/${id}/assign`, { to: bo.id }); assert.equal((await bo('GET', '/api/c/class/doublemarks/' + id)).s, 200);
+  await x.ok(x.fac, 'POST', `/students/${ann.id}/section`, { section: '002' }); assert.equal((await bo('GET', '/api/c/class/doublemarks/' + id)).s, 404);
 });
 
 test('Canvas mode: no work is stored, the first mark can be typed in by faculty, and never by its second marker first', async (t) => {
@@ -172,10 +175,14 @@ test('Canvas mode: no work is stored, the first mark can be typed in by faculty,
 
 test('competencies follow the TA scope, and a student outside it is not there', async (t) => {
   const x = await room(t), tia = await x.ta('Tia One', ['001']), ann = await x.join('Ann Zimmer', '001'), bob = await x.join('Bob Quill', '002');
-  await x.db.put('progress', ann.id, { userId: ann.id, classId: x.cid, items: Object.fromEntries(range(10).map((i) => ['i' + i, { week: 2, wk: 2, comp: 'verification', first: 1 }])) });
-  const r = await x.ok(tia, 'GET', `/students/${ann.id}/competencies`); assert.equal(r.lines.length, 15); assert.equal(r.lines.filter((l) => l.enough).length <= 1, true);
+  await x.db.put('progress', ann.id, { userId: ann.id, classId: x.cid, items: Object.fromEntries(range(10).map((i) => ['i' + i, { week: 2, wk: 2, comp: 'critical', first: 1 }])) });
+  const r = await x.ok(tia, 'GET', `/students/${ann.id}/competencies`); assert.equal(r.lines.length, 15); assert.deepEqual(r.lines.filter((l) => l.enough).map((l) => [l.id, l.right]), [['critical', 100]]);
   assert.equal((await tia('GET', `/api/c/students/${bob.id}/competencies`)).s, 404);
   const c = await x.ok(tia, 'GET', '/class/evidence/competencies'); assert.equal(c.lines.length, 15); assert.ok(c.lines.every((l) => !l.enough));
+  // Twelve students in the other section have plenty of answers. Faculty see a figure, this TA doesn't.
+  for (const i of range(12)) { const id = 'usr_two' + i; await x.db.put('users', id, { id, classId: x.cid, role: 'student', name: 'Fake ' + i, email: `t${i}@example.test`, section: '002' }); await x.db.put('progress', id, { userId: id, classId: x.cid, items: { q: { week: 2, wk: 2, comp: 'critical', first: 1 } } }); }
+  const seen = async (who) => (await x.ok(who, 'GET', '/class/evidence/competencies')).lines.filter((l) => l.enough).map((l) => l.id);
+  assert.deepEqual(await seen(x.fac), ['critical']); assert.deepEqual(await seen(tia), []);
   assert.equal((await tia('GET', '/api/c/class/evidence/report')).s, 403);
 });
 
@@ -204,8 +211,8 @@ test('the week 14 total: shown from week 14, once a day, and only in a class wit
   for (const i of range(12)) { const id = i ? 'usr_fake' + i : ann.id; if (i) await x.db.put('users', id, { id, classId: x.cid, role: 'student', name: 'Fake ' + i, email: `f${i}@example.test`, section: '001' }); await x.db.put('progress', id, { userId: id, classId: x.cid, items: Object.fromEntries(range(7).map((k) => ['c' + k, { week: 1, ai: k < 3 ? 'caught' : 'trusted' }])) }); }
   x.at('2027-05-01T15:00:00Z');
   const r = await x.ok(ann, 'GET', '/me/closing'); assert.deepEqual(r, { open: true, total: 80, mine: { calls: 7, caught: 3, trusted: 4 } });
-  await x.db.put('progress', 'usr_fake1', { userId: 'usr_fake1', classId: x.cid, items: {} });
-  assert.equal((await x.ok(ann, 'GET', '/me/closing')).total, 80, 'the same all day');
+  await x.db.put('progress', 'usr_fake1', { userId: 'usr_fake1', classId: x.cid, items: {} }); await x.db.put('progress', 'usr_fake2', { userId: 'usr_fake2', classId: x.cid, items: {} });
+  assert.equal((await x.ok(ann, 'GET', '/me/closing')).total, 80, 'the same all day'); x.at('2027-05-02T15:00:00Z'); assert.equal((await x.ok(ann, 'GET', '/me/closing')).total, 70, 'and counted again the next day');
   await x.ok(x.fac, 'POST', '/class/features', { serverMarking: false }); assert.equal((await ann('GET', '/api/c/me/closing')).s, 404);
   assert.equal((await x.fac('GET', '/api/c/me/closing')).s, 403);
 });

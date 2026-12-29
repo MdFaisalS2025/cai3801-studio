@@ -166,7 +166,11 @@ test('the deadline passes while a student changes a saved brief: they are told w
   page.$('[data-mvx="edit|w06-say|text"]').click(); await wait(); page.type('#mvt-text', words + ' MY SECOND VERSION.'); await start(60);
   page.$('[data-mvx="only|w06-say"]').click(); await wait();
   assert.match(page.$('#mverr').textContent, /deadline has passed.*MY SECOND VERSION/s); assert.equal(page.doc.activeElement.id, 'mverr');
-  assert.ok(!page.$('.mvtwo').textContent.includes('SECOND'), 'the saved version is the first'); await K.db.put('classes', K.cid, cls);
+  assert.ok(!page.$('.mvtwo').textContent.includes('SECOND'), 'the saved version is the first'); assert.ok(!page.$('[data-mvx="edit|w06-say|text"]'), 'the page knows the week is late now');
+  // The same for a tab left open until the class has ended, on a move that was never sent.
+  page.run('ST.mv={w:6,m:"stretch",i:null};go("moves")'); await wait(); page.type('#mvt-own', words + ' MY OWN IDEA.'); await start(140);
+  page.$('[data-mvx="before|w06-stretch"]').click(); await wait();
+  assert.match(page.$('#mverr').textContent, /class has ended.*MY OWN IDEA/s); assert.ok(!page.$('[data-mvx="before|w06-stretch"]')); await K.db.put('classes', K.cid, cls);
 });
 
 test('no start date: no broken due date, and work is not called late; after the class ends nothing can be sent', async () => {

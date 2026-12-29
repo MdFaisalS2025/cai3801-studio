@@ -188,7 +188,7 @@ async function send(w,id,stage,response,after){const s=DRAFT.get(id);if(BUSY[id]
   if(!s.send)s.send={stage,response,sendId:newId()};delete s.err;delete s.fail;DRAFT.put(id);BUSY[id]=true;draw();
   let ok=false,stale=false;
   try{const r=await API.answer(Object.assign({itemId:id},s.send));put(w,r);DRAFT.drop(id);ok=true;}
-  catch(e){if(e.retry){s.fail=e.message;}else{const mine=typed(s.send.response);delete s.send;if(e.view){put(w,{view:e.view});DRAFT.drop(id);Object.assign(DRAFT.get(id),{err:e.message},mine?{kept:mine}:{});}else s.err=e.message;if(e.status===403||e.status===409)stale=true;}DRAFT.put(id);}
+  catch(e){if(e.retry){s.fail=e.message;}else{const mine=typed(s.send.response);delete s.send;if(e.view){put(w,{view:e.view});DRAFT.drop(id);Object.assign(DRAFT.get(id),{err:e.message},mine?{kept:mine}:{});}else{s.err=e.message;if(e.status===403&&mine)s.kept=mine;}if(e.status===403||e.status===409)stale=true;}DRAFT.put(id);}
   delete BUSY[id];redraw(w);
   if(ST.view==="moves"&&cur().w===w)focusOn(ok?(after||"#mvfb"):"#mverr");
   if(stale&&!API.local){SEEN[w]=0;ensure(w,true);}// the deadline or another tab moved on: get the week again
@@ -362,7 +362,7 @@ function doneBar(w,d,m,v,key){const a=own(v),late=d.late||d.ended;return `<p cla
 function reviseBtn(d,v,key){return d.ended||d.late?"":`<button class="btn sm alt" data-mvx="edit|${v.id}|${key}">Revise mine</button>`;}
 function designHTML(w,d){const v=d.written.design,s=S(v.id),it=v.item;
   if(v.done&&!s.edit)return `<p class="mvtask">${esc(it.task)}</p>${doneBar(w,d,"design",v)}${twoHTML(cardHTML(own(v).response.fields)+reviseBtn(d,v,"user"),cardHTML((v.reveal||{}).example))}${finishHTML(w,d,"design")}`;
-  if(d.ended)return `<p class="mvtask">${esc(it.task)}</p>`;
+  if(d.ended)return `<p class="mvtask">${esc(it.task)}</p>${noteHTML(v.id)}`;
   return `<p class="mvtask">${esc(it.task)}</p><div class="mvform">${MV.FIELDS.map(([k,l],i)=>areaHTML(v.id,k,`<span class="mvfn" aria-hidden="true">${i+1}</span>${l}`,{rows:2,help:it.fields[k]})).join("")}
    <p class="small soft" id="mvleft" data-id="${v.id}"></p>${checksHTML(v,s,s.d.checks||{})}
    <div class="row">${goBtn(v.id,s.edit?"Save the new version":"Save my card","only")}${s.edit?`<button class="btn alt" data-mvx="cancel|${v.id}">Keep the old one</button>`:""}<span class="small soft">${s.edit?"Your first version already counts.":"Then you see a staff example."}</span></div>${noteHTML(v.id)}</div>`;}
@@ -375,7 +375,7 @@ function sayHTML(w,d){const v=d.written.say,s=S(v.id),it=v.item,c=clientOf(w),m=
   const boss=(MOVES[w]||{}).boss,notes=told.length?`<details class="mvnotes" ${v.done?"":"open"}><summary>Your notes from the meeting (${told.length})</summary><ul>${told.map(f=>`<li>${esc(f.answer)}</li>`).join("")}</ul></details>`:"";
   const head=`<p class="mvto"><span>To</span> <b>${esc(it.reader)}</b>${boss?` <span class="mvboss">Boss brief: ${esc(boss.title.replace(/^Boss brief \d+: /,""))}</span>`:""}</p><p class="mvtask">${esc(it.prompt)}</p>`;
   if(v.done&&!s.edit)return `${head}${doneBar(w,d,"say",v)}${twoHTML(`<p class="mvtext">${esc(own(v).response.text)}</p>${ticked(it.checks,own(v).response.checks)}${reviseBtn(d,v,"text")}`,`<p class="mvtext">${esc((v.reveal||{}).example||"")}</p>`)}${notes}${finishHTML(w,d,"say")}`;
-  if(d.ended)return head;
+  if(d.ended)return head+noteHTML(v.id);
   return `${head}${notes}<div class="mvform">${areaHTML(v.id,"text",`Your brief to ${esc(it.reader.split(",")[0])}`,{rows:7,count:"say",help:"3 to 5 sentences. Put the answer first."})}${checksHTML(v,s,s.d.checks||{})}
    <div class="row">${goBtn(v.id,s.edit?"Save the new version":"Save my brief","only")}${s.edit?`<button class="btn alt" data-mvx="cancel|${v.id}">Keep the old one</button>`:""}<span class="small soft">${s.edit?"Your first version already counts.":"Then you see a staff example."}</span></div>${noteHTML(v.id)}</div>`;}
 const ticked=(checks,on)=>`<ul class="mvticks">${checks.map((c,i)=>`<li>${on&&on[i]?"✓":"○"} ${esc(c)}<span class="sr-only">${on&&on[i]?", you ticked this":", not ticked"}</span></li>`).join("")}</ul>`;
@@ -397,7 +397,7 @@ function say(w,t){const c=clientOf(w),id=meetId(w),m=DRAFT.get(id);t=String(t||"
 const CHOICE=[["kept","Keep it","The AI's idea is the one to send."],["changed","Change it","Part of it is good. You'd mix it with yours or fix it."],["rejected","Reject it","Yours is the one to send."]];
 function stretchHTML(w,d){const v=d.written.stretch,s=S(v.id),it=v.item,b=before(v),f=v.done?v.attempts.find(a=>a.stage==="after"):null;
   const head=`<p class="mvtask">${esc(it.problem)}</p><p class="mvlimit"><b>One limit:</b> ${esc(it.limit)}</p>`;
-  if(!b)return d.ended?head:`${head}<div class="mvform">${areaHTML(v.id,"own","Your idea",{rows:5,count:"own",help:"About 40 words. A strange idea is fine. The AI's idea stays hidden until yours is locked."})}<div class="row">${goBtn(v.id,`${lockSVG} Lock in my idea`,"before")}<span class="small soft">You can't change it after this.</span></div>${noteHTML(v.id)}</div>`;
+  if(!b)return d.ended?head+noteHTML(v.id):`${head}<div class="mvform">${areaHTML(v.id,"own","Your idea",{rows:5,count:"own",help:"About 40 words. A strange idea is fine. The AI's idea stays hidden until yours is locked."})}<div class="row">${goBtn(v.id,`${lockSVG} Lock in my idea`,"before")}<span class="small soft">You can't change it after this.</span></div>${noteHTML(v.id)}</div>`;
   const ai=v.ai&&v.ai.idea,alike=ai?MV.overlap(b.response.own,ai):null;
   const duel=`<div class="mvduel" ${v.done?"":'id="mvfb" tabindex="-1"'}><div><p class="mvk2">${lockSVG} Your idea${b.at?`, ${time(b.at)}`:""}</p><p>${esc(b.response.own)}</p></div><div class="ai"><p class="mvk2">The AI's idea, prepared for this course</p><p>${ai?esc(ai):"There is no AI idea for this week yet. Your own idea is enough."}</p></div></div>${alike?`<p class="small soft">On wording alone, your idea uses ${alike==="many"?"many":alike==="some"?"some":"few"} of the same words as the AI's. That says nothing about which is better.</p>`:""}`;
   if(!ai)return `${head}${duel}${finishHTML(w,d,"stretch")}`;

@@ -2,7 +2,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs"), path = require("path");
-const { needsHelp, HELP, HELP_TEXT, helpHTML } = require("../core/safety.js");
+const { needsHelp, plainWords, HELP, HELP_TEXT, helpHTML } = require("../core/safety.js");
+const { slow, slowOn } = require("./growth.js");
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\r\n/g, "\n");
 
 const CATCH = [
@@ -42,8 +43,20 @@ test("nothing the course itself says is caught", () => {
   for (const f of ["studio-practice.js", "studio-build.js", "studio-labs.js", "studio-lessons.js", "studio-moves.js", "tutor-engine.js", "desk.src.html"]) for (const l of read(f).split("\n")) if (needsHelp(l)) bad.push(f + ": " + l.slice(0, 90));
   assert.deepEqual(bad, []);
 });
-test("a very long text is checked quickly", () => {
-  const t = Date.now(); needsHelp("i want to and i dont want to think about it k ".repeat(2000)); assert.ok(Date.now() - t < 1500, String(Date.now() - t));
+test("no text can make the check slow: hostile characters and near-matches of every phrase, up to the largest request", () => {
+  // 120,000 characters is the most any AI route takes
+  assert.deepEqual(slowOn(needsHelp, [], 120_000), []);
+  assert.deepEqual(slowOn(needsHelp, [...CATCH, ...LEAVE.filter(Boolean)].map((t) => t.replace(/\s+/g, " ")), 12_000), []);
+  // the text from the security review: it took over half a minute at a quarter of this size
+  const t = performance.now(); needsHelp("a".repeat(8000) + "1".repeat(16000)); assert.ok(performance.now() - t < 1000);
+});
+test("the growth check itself notices a slow pattern", () => {
+  const old = (s) => s.replace(/[a-z][a-z0-9@$!]*[0-9@$!][a-z0-9@$!]*[a-z]/g, "");
+  assert.match(slow(old, (n) => "a".repeat(n / 3) + "1".repeat((2 * n) / 3), 6000, 300), /ms/);
+  assert.match(slow((s) => s.replace(/[a-z]+@/g, ""), (n) => "a".repeat(n), 24_000, 300), /ms/);
+});
+test("digits and signs become letters only inside a word", () => {
+  assert.equal(plainWords("K1ll su1c1de 20 $5 5a a5 1a2b3 v2.0 C@N\u2019T \u00e9t\u00e9 a\u0301b"), "kill suicide 20 5 5a a5 1a2b3 v2 0 cant ete ab");
 });
 test("the message names people to call, and says nobody was told", () => {
   for (const s of [HELP_TEXT, helpHTML()]) { assert.match(s, /Call or text 988/); assert.match(s, /813-974-2831, then press option 3/); assert.match(s, /911/); assert.match(s, /Nobody was told/); }

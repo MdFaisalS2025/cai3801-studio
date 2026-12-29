@@ -118,6 +118,25 @@ function tallyVotes(options, votes, { minCell = 10, minOption = 5 } = {}) {
   const five = (x) => Math.floor(x / 5) * 5;
   return { ready: true, voters: five(total), about: true, rows: [...rows.map((r) => ({ ...r, n: five(r.n) })), { id: 'other', of: small, n: null }] };
 }
+/** Weeks where students vote, talk to a neighbor and vote again. Staff start the second vote while the activity is open. */
+const TWO_VOTES = Object.freeze([3, 11]);
+/** Two votes of one class, side by side. votes: [{ first, second }], an option id or null in each. Only shares come out.
+ *  When fewer than minOption people differ between the rounds (a new pick, or only one of the votes), the second round is
+ *  not shown and few is set, so nobody can read one person's change off the difference. changed appears only when at least
+ *  minCell people changed their pick. */
+function tallyTwo(options, votes, { minCell = 10, minOption = 5 } = {}) {
+  const ids = options.map((o) => o.id), ok = (v) => (ids.includes(v) ? v : null), list = votes.map((v) => [ok(v.first), ok(v.second)]);
+  const round = (i) => {
+    const got = list.map((v) => v[i]).filter(Boolean);
+    return got.length < minCell ? { ready: false, need: minCell } : { ready: true, rows: ids.map((id) => ({ id, ...safeShare(got.filter((x) => x === id).length, got.length, minOption) })) };
+  };
+  const rounds = [round(0), round(1)], both = list.filter((v) => v[0] && v[1]), changed = both.filter((v) => v[0] !== v[1]).length;
+  const out = { two: true, ready: rounds.some((r) => r.ready), need: minCell, rounds };
+  if (rounds[0].ready && rounds[1].ready) {
+    if (list.filter((v) => v[0] !== v[1]).length < minOption) { out.few = true; rounds[1] = { ready: false, need: minCell }; } else if (changed >= minCell) out.changed = safeShare(changed, both.length, minOption).label;
+  }
+  return out;
+}
 /** How many of N people, without showing a group under minOption on either side. */
 function safeShare(k, N, minOption = 5) {
   if (k < minOption) return { pct: null, label: `under ${minOption} people` };
@@ -573,5 +592,5 @@ const SAMPLES = {
     client: { name: 'Dana Reyes', role: 'VP of Sales', opening: 'I can pay for one fix: discount training for the reps, or a check that stops big discounts. What do you need to know?', facts: [{ id: 'loss', ask: ['loss', 'losing', 'profit', 'money'], answer: 'Large discounts lost us about $4,000 last month. Made-up figure, real headache.' }, { id: 'time', ask: ['when', 'long', 'time', 'deadline'], answer: 'Training takes a quarter. The check takes two weeks.' }, { id: 'reps', ask: ['rep', 'reps', 'staff', 'team'], answer: 'The reps want the training. They will grumble about a check.' }], pushback: ['Why not both?', 'What if the reps find a way around it?'], closing: 'Okay. Put it in writing, decision first.' } },
 };
 
-const MOMENTS = { rngOf, hashText, wordsIn, hasPhrase, sentenceCount, textList, TYPES, ACTIVITIES, PART, resolveMoment, publicFlaws, scoreFlaws, cleanTags, voteMissing, tallyVotes, safeShare, parseNumbers, mae, scoreContest, CONTEST_BANDS, cleanForecast, publicContest, contestAnswer, contestPeriods, TONES, TONE_WORDS, LOT, AGENT_DEFAULT, AGENT_RANGE, cleanAgent, HOUSE_SELLERS, bargainSetup, runMatch, practiceMatch, practiceRun, groupMatch, failReason, FAIL_WORDS, FILL_AGENTS, schedule, OPPONENTS, newTournament, stepTournament, agentResult, PLAN_MIN, cleanPlan, SIX_ROUNDS, approverGame, newApprover, approverReply, tricksIn, percentsIn, controlChecks, clientOK, newMeeting, clientReply, clientPush, scriptProblems, cleanText, KINDS, checkBankFile, DATA_RULES, SAMPLES };
+const MOMENTS = { rngOf, hashText, wordsIn, hasPhrase, sentenceCount, textList, TYPES, ACTIVITIES, PART, resolveMoment, publicFlaws, scoreFlaws, cleanTags, voteMissing, tallyVotes, tallyTwo, TWO_VOTES, safeShare, parseNumbers, mae, scoreContest, CONTEST_BANDS, cleanForecast, publicContest, contestAnswer, contestPeriods, TONES, TONE_WORDS, LOT, AGENT_DEFAULT, AGENT_RANGE, cleanAgent, HOUSE_SELLERS, bargainSetup, runMatch, practiceMatch, practiceRun, groupMatch, failReason, FAIL_WORDS, FILL_AGENTS, schedule, OPPONENTS, newTournament, stepTournament, agentResult, PLAN_MIN, cleanPlan, SIX_ROUNDS, approverGame, newApprover, approverReply, tricksIn, percentsIn, controlChecks, clientOK, newMeeting, clientReply, clientPush, scriptProblems, cleanText, KINDS, checkBankFile, DATA_RULES, SAMPLES };
 if (typeof module !== 'undefined') module.exports = MOMENTS;

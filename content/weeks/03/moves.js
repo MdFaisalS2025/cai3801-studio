@@ -48,14 +48,14 @@ module.exports = {
     minutes: 25,
     steps: [
       "Before class: finish at least five runs in the Week 3 prompt repair lab. You need your own feel for what helps.",
-      "Show the Ohio table and the job: tell the Ohio manager which product to push on Monday. Give the class one minute to answer it themselves. (3 min)",
-      "Show the three prompts without their outputs. Everyone votes for the one they'd hand to every rep. One vote each. (4 min)",
-      "Small groups defend their pick. They may talk about the prompt only, since nobody has seen a reply yet. (5 min)",
-      "Reveal the three replies, one at a time. Vote again, and compare the two counts. (6 min)",
-      "Each pair changes one thing in the losing prompt they liked best, and reads the new line aloud. (7 min)"
+      "Show the table and the job. Give the class one minute to answer it themselves. (3 min)",
+      "Show the choices. Each one hides its other half: a prompt without its reply, or a reply without its prompt. Everyone votes on their own. (4 min)",
+      "Small groups defend their pick. They may use only what's on the screen, since nobody has seen the hidden half yet. (5 min)",
+      "Press Vote again. Everyone votes a second time, and the first vote is kept. Then close it, reveal the hidden halves one at a time, and compare the two votes. (6 min)",
+      "Each pair changes one thing in the prompt they liked best, and reads the new line aloud. (7 min)"
     ],
-    online: "Open for 5 days. Read the three prompts and vote before you open the replies. Then change one line in one prompt and say in a sentence what you expect it to fix. Results show when voting closes.",
-    backup: "Tape the three prompts to three walls. Students vote by standing next to one. Read the replies aloud, then let people move.",
+    online: "Open for 5 days. Read the choices and vote once. Then change one line in a prompt of your own and say in a sentence what you expect it to fix. The results and the hidden halves show when voting closes.",
+    backup: "Tape the choices to the walls. Students vote by standing next to one. Count, let them talk, then let people move and count again. Read the hidden halves aloud last.",
     data: {
       title: "Which prompt would you hand to every rep?",
       prompt: "The job: tell the Ohio manager which product to push on Monday.\n\nOhio, 2014 to 2017\nPhones: sales $14,635, profit −$2,779\nChairs: sales $9,864, profit −$637\nMachines: sales $8,978, profit −$11,378\nAccessories: sales $8,223, profit $1,453\nPaper: sales $2,146, profit $744",

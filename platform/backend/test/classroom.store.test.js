@@ -86,3 +86,13 @@ test('sqlite: the newest prompts of a class come from the index, not a sort', as
   db.close();
   assert.match(plan, /docs_class_seq/); assert.doesNotMatch(plan, /TEMP B-TREE/);
 });
+
+for (const [name, make] of Object.entries(makers)) test(`${name}: pages gives every doc of one class once, also when docs change on the way`, async () => {
+  const s = await make(), coll = 'evlog';
+  for (let i = 0; i < 25; i++) await s.put(coll, 'e' + String(i).padStart(2, '0'), { classId: i % 5 ? 'p1' : 'p2', n: i });
+  const got = [], sizes = [];
+  for await (const page of s.pages(coll, 'p1', 6)) { sizes.push(page.length); got.push(...page.map((d) => d.n)); if (sizes.length === 1) { await s.put(coll, 'e01', { classId: 'p1', n: 1, again: true }); await s.del(coll, 'e02'); } }
+  assert.deepEqual(got.sort((a, b) => a - b), Array.from({ length: 25 }, (_, i) => i).filter((i) => i % 5)); assert.deepEqual(sizes.slice(0, 3), [6, 6, 6]);
+  for await (const page of s.pages(coll, 'nobody')) assert.fail('no page expected: ' + page.length);
+  await s.close();
+});

@@ -67,15 +67,15 @@ test('the limiter keeps hashes, forgets expired keys, and has a ceiling', () => 
   l.reset('z499'); assert.equal(l.hit('z499'), true);
 });
 
-test('sign-in: an oversized email is refused, one network can hold a whole class, a full queue says so', async () => {
-  const x = await boot();
+test('sign-in: an oversized email is refused, one network can hold a whole class, a full queue says so', async (t) => {
+  const x = await boot(); t.after(() => x.close()); // also when it fails: an open server would keep the run waiting
   const s = await x.join('Real Person');
   assert.equal((await x.client()('POST', '/api/c/login', { email: 'y'.repeat(5000) + '@example.test', password: PW })).s, 400);
   assert.equal((await x.client()('POST', '/api/c/reset-request', { email: 'y'.repeat(5000) })).s, 400);
   const max = passwordQueue.max;
   try {
     passwordQueue.max = 0;
-    const busy = Array.from({ length: 4 }, () => hashPassword(PW));
+    const busy = Array.from({ length: passwordQueue.slots }, () => hashPassword(PW));
     const r = await x.client()('POST', '/api/c/login', { email: s.email, password: PW });
     assert.equal(r.s, 503);
     assert.equal(r.d.error, 'busy');
@@ -85,7 +85,6 @@ test('sign-in: an oversized email is refused, one network can hold a whole class
   } finally { passwordQueue.max = max; }
   assert.equal((await x.client()('POST', '/api/c/login', { email: s.email, password: PW })).s, 200, 'being told to wait costs no tries');
   assert.equal((await x.client()('POST', '/api/c/login')).s, 401, 'no body at all is a failed sign-in, not a crash');
-  await x.close();
 });
 
 test('two class settings saved at once are both kept; a refused change saves nothing', async () => {

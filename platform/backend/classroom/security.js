@@ -17,7 +17,7 @@ export const hashSlots = (cores) => Math.max(1, Math.min(3, cores - 1));
 const SLOTS = hashSlots(os.availableParallelism());
 let running = 0; const waiting = [];
 /** How many sign-ins may wait for a hashing slot. Past this, waiting would take longer than a person will. */
-export const passwordQueue = { max: 200, full: () => running >= SLOTS && waiting.length >= passwordQueue.max };
+export const passwordQueue = { max: 200, slots: SLOTS, full: () => running >= SLOTS && waiting.length >= passwordQueue.max };
 export class BusyError extends Error { constructor() { super('The password queue is full.'); this.code = 'busy'; } }
 async function gate(fn) {
   if (passwordQueue.full()) throw new BusyError();

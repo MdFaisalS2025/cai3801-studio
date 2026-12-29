@@ -66,7 +66,7 @@ must(!/<\/script/i.test(labsJs), "labs js contains a closing script tag");
 // the rules of the class activities, shared with the class server
 const momentsJs = "const MOMENTS=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "moments-core.js")) + "\nreturn module.exports;})();\n";
 // Canvas mode first, then the feature files, in the order they run
-const featuresJs = momentsJs + ["canvas", "moves", "progress", "goals", "packs", "filecheck", "caseload", "moments", "evidence", "settings"].map((f) => read(path.join(dir, `studio-${f}.js`))).join("\n");
+const featuresJs = momentsJs + ["canvas", "moves", "progress", "goals", "caseload", "moments", "evidence", "settings"].map((f) => read(path.join(dir, `studio-${f}.js`))).join("\n");
 must(!/<\/script/i.test(featuresJs), "features js contains a closing script tag");
 const uxJs = read(path.join(dir, "studio-ux.js"));
 must(!/<\/script/i.test(uxJs), "ux js contains a closing script tag");

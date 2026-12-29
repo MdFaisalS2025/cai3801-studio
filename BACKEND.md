@@ -215,8 +215,10 @@ call and corrected after it. A call that timed out or was stopped stays counted,
   risk of a prompt trick, but no method removes it. That is why no reply can change credit, scores or approvals.
 - Text that may mean someone is in danger gets a message with 988, USF's 24-hour counseling line and 911
   (`core/safety.js`). The page checks every box a student can type in before anything is sent, also with a
-  student's own key or local AI, and the server checks every field again. No model is called and nothing is
-  logged or counted. It works from a list of phrases, so it will miss some messages. **No person is told**, and
+  student's own key or local AI, and the server checks every field again. No model is called, nothing is
+  logged, and it doesn't count toward the day or the budget. It does use one of the requests allowed per minute: the
+  server checks the size and that limit before it reads the text, so long messages can't hold it up. Over that limit
+  a student still gets the message, because the page checks first. It works from a list of phrases, so it will miss some messages. **No person is told**, and
   the tutor page says that nobody monitors the chats. A first pass on a submission with such text is refused, and
   the page asks the TA to read the work. Check the phone numbers before each term.
 

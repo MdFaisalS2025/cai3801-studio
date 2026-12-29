@@ -54,6 +54,7 @@ export function limits(env) {
 }
 /** Requests a student may make today. Only a class with no number at all gets 150; a broken one gets 0. */
 const studentDay = (cls) => { const n = cls?.aiDailyLimit ?? 150; return Number.isSafeInteger(n) && n > 0 ? n : 0; };
+const MAX_FIELDS = 80_000;// characters of JSON. The largest task, App Builder, takes 27,000 characters of text
 const size = (s) => Math.ceil(Buffer.byteLength(String(s || '')) / 3);// tokens, guessed on the high side
 
 export function register(api, ctx) {
@@ -93,13 +94,19 @@ export function register(api, ctx) {
     d.tokens += n;
   });
 
+  // Size first, then the per-minute limit, and only then the safety check, the name removal and the prompt. So nobody can
+  // keep the server busy with long texts. Over the limit a student still sees who to call: the page checks before it sends.
+  const tooBig = () => new HttpError(413, 'too_big', 'That request is too long.');
+  /** One turn of the per-minute limit. Routes that read the text take it first and pass turn: true to run(). */
+  const takeTurn = ctx.aiTurn = (user) => { if (!burst.hit(user.id)) throw new HttpError(429, 'slow_down', 'That was a lot of questions at once. Wait a minute, then try again.'); };
+
   /**
    * One request to the model, inside every limit. Throws an HttpError the page understands.
    * allowed() is asked again just before the call, so turning AI off also stops requests that are waiting.
    */
-  async function run({ user, cls, task, system, messages, json = false, maxTokens = 1500, slow = false, signal, allowed = () => true, read = (o) => o }) {
+  async function run({ user, cls, task, turn = false, system, messages, json = false, maxTokens = 1500, slow = false, signal, allowed = () => true, read = (o) => o }) {
     if (missing.length) throw E.none();
-    if (!burst.hit(user.id)) throw new HttpError(429, 'slow_down', 'That was a lot of questions at once. Wait a minute, then try again.');
+    if (!turn) takeTurn(user);
     const day = today(), est = size(system) + messages.reduce((a, m) => a + size(m.content), 0) + maxTokens;
     await countPerson(user, user.role === 'student' ? studentDay(cls) : L.staffDay);
     const back = () => countPerson(user, 0, -1);
@@ -183,6 +190,8 @@ export function register(api, ctx) {
     if (!aiChosen(cls)) throw E.off();
     if (missing.length) throw E.none();
     if (typeof task !== 'string' || !Object.hasOwn(TASKS, task)) throw bad('No such AI task.');
+    if (JSON.stringify(req.body.fields ?? null).length > MAX_FIELDS) throw tooBig();
+    takeTurn(req.user);
     const T = TASKS[task]; let lab = null, plan;
     if (T.needs) {
       if (!caseCore) throw E.none();
@@ -194,7 +203,7 @@ export function register(api, ctx) {
     catch (e) { if (e instanceof FieldError) throw bad(e.message); throw e; }
     if (plan.help) return res.json({ help: true, text: plan.help });
     if (plan.reply) return res.json({ text: plan.reply });
-    const out = await run({ user: req.user, cls, task, ...plan, slow: T.slow, signal: leaving(res), allowed: async () => aiChosen(await classOf(req.user)) });
+    const out = await run({ user: req.user, cls, task, turn: true, ...plan, slow: T.slow, signal: leaving(res), allowed: async () => aiChosen(await classOf(req.user)) });
     if (!res.destroyed) res.json(out);
   });
 
@@ -203,12 +212,14 @@ export function register(api, ctx) {
     const cls = await classOf(req.user);
     if (!relayOpen(cls)) throw E.off();
     if (missing.length) throw E.none();
-    const messages = (Array.isArray(req.body?.messages) ? req.body.messages : []).slice(-24)
-      .map((m) => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: scrub(String(m?.content ?? '').slice(0, 30_000), req.user) })).filter((m) => m.content);
-    if (!messages.length) throw bad('No message.');
-    if (messages.some((m) => m.role === 'user' && SAFETY.needsHelp(m.content))) return res.json({ help: true, text: SAFETY.HELP_TEXT });
-    if (messages.reduce((a, m) => a + m.content.length, 0) > 120_000) throw new HttpError(413, 'too_big', 'That request is too long.');
-    const out = await run({ user: req.user, cls, task: 'relay', messages, json: !!req.body.json, maxTokens: 9000, slow: true, signal: leaving(res), allowed: async () => relayOpen(await classOf(req.user)), read: (o) => (o?.text ? { text: o.text, ...(req.body.json ? { json: o.json ?? null } : {}) } : null) });
+    const typed = (Array.isArray(req.body?.messages) ? req.body.messages : []).slice(-24)
+      .map((m) => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: String(m?.content ?? '').slice(0, 30_000) })).filter((m) => m.content);
+    if (!typed.length) throw bad('No message.');
+    if (typed.reduce((a, m) => a + m.content.length, 0) > 120_000) throw tooBig();
+    takeTurn(req.user);
+    if (typed.some((m) => m.role === 'user' && SAFETY.needsHelp(m.content))) return res.json({ help: true, text: SAFETY.HELP_TEXT });
+    const messages = typed.map((m) => ({ ...m, content: scrub(m.content, req.user) }));
+    const out = await run({ user: req.user, cls, task: 'relay', turn: true, messages, json: !!req.body.json, maxTokens: 9000, slow: true, signal: leaving(res), allowed: async () => relayOpen(await classOf(req.user)), read: (o) => (o?.text ? { text: o.text, ...(req.body.json ? { json: o.json ?? null } : {}) } : null) });
     if (!res.destroyed) res.json(out);
   });
 

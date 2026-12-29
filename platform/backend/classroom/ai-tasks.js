@@ -194,7 +194,37 @@ export function checkFields(task, raw) {
   return Object.fromEntries(Object.entries(T.fields).map(([k, check]) => [k, check(v[k], k)]));
 }
 
+// Every pattern here has to keep up with long hostile text (test/hostile-text.test.js): one slow one holds up the server
+// for everyone.
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const parts = (n) => String(n || '').trim().split(/[\s,]+/).filter(Boolean);
+// Same letters, whatever the case. Upper case first, so letters with two small forms match too.
+const fold = (s) => s.toUpperCase().toLowerCase();
+/** Full names in either order, listed under the first word, so a long text isn't searched once for each classmate. */
+const indexes = new WeakMap();
+function nameIndex(others) {
+  if (indexes.has(others)) return indexes.get(others);
+  const by = new Map();
+  for (const p of others.map((o) => parts(o.name))) if (p.length > 1) for (const order of [p, [...p].reverse()]) {
+    const start = /[\p{L}\p{N}]+/u.exec(order[0]); if (!start) continue;
+    // the first word may begin with a sign, as in "(Sam)"; the search starts at its first letter
+    const key = fold(start[0]), at = [order[0].slice(start.index), ...order.slice(1)].map(esc).join('[\\s,]+(?:\\p{L}\\.?\\s+)?');
+    if (!by.has(key)) by.set(key, new Map());
+    by.get(key).set(at, order.join(' ').length);
+  }
+  // the longest name first, so "Ana Maria Ruiz" goes before "Ana Maria"
+  for (const [k, m] of by) by.set(k, [...m].sort((a, b) => b[1] - a[1]).map(([at]) => new RegExp(at + '(?![\\p{L}\\p{N}])', 'iuy')));
+  indexes.set(others, by); return by;
+}
+function hideNames(s, others) {
+  const by = nameIndex(others); if (!by.size) return s;
+  let out = '', from = 0;
+  for (const m of s.matchAll(/[\p{L}\p{N}]+/gu)) {
+    if (m.index < from) continue;
+    for (const re of by.get(fold(m[0])) || []) { re.lastIndex = m.index; if (re.test(s)) { out += s.slice(from, m.index) + '[name]'; from = re.lastIndex; break; } }
+  }
+  return out + s.slice(from);
+}
 /**
  * Removes what could say who wrote the text: emails, USF ID numbers, phone numbers, stated grades, the writer's own
  * name in any order, and the full names of others in the class.
@@ -202,15 +232,13 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * @param {Array<{name: string}>} others
  */
 export function scrub(value, who = {}, others = []) {
-  let s = String(value).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]').replace(/\bU\d{8}\b/gi, '[id]').replace(/(?<![\d$,.])(\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?!\d)/g, '[phone]')
-    .replace(/\b(my\s+(?:[\w-]+\s+){0,3}(?:grade|score|gpa|mark)\s*(?:is|was|of|:|=)?\s*)(?:an?\s+)?(?:\d+(?:\.\d+)?\s*(?:%|\/\s*\d+)?|[A-DF][+-]?(?![\w]))/gi, '$1[grade]');
+  let s = String(value).replace(/(?:(?<![\w.+-])[\w.+-]+|[\w.+-]{1,64})@[\w-]+(\.[\w-]+)+/g, '[email]').replace(/\bU\d{8}\b/gi, '[id]').replace(/(?<![\d$,.])(\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?!\d)/g, '[phone]')
+    .replace(/\b(my\s+(?:[\w-]+\s+){0,3}(?:grade|score|gpa|mark)\s*(?:(?:is|was|of|:|=)\s*)?)(?:an?\s+)?(?:\d+(?:\.\d+)?\s*(?:%|\/\s*\d+)?|[A-DF][+-]?(?![\w]))/gi, '$1[grade]');
   const word = (w, flags) => new RegExp(`(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, flags);
   const login = String(who.email || '').split('@')[0];
   if (login.length >= 4) s = s.replace(word(esc(login), 'giu'), '[id]');
-  const full = (n) => String(n || '').trim().split(/[\s,]+/).filter(Boolean);
-  const mine = full(who.name);
-  const whole = (p) => p.map(esc).join('[\\s,]+(?:\\p{L}\\.?\\s+)?');
-  for (const p of [mine, ...others.map((o) => full(o.name))]) if (p.length > 1) for (const order of [p, [...p].reverse()]) s = s.replace(word(whole(order), 'giu'), '[name]');
+  const mine = parts(who.name);
+  s = hideNames(hideNames(s, [{ name: who.name }]), others);
   // One name alone: as written with a capital, or after "I'm", so ordinary words ("will", "mark") are left alone.
   for (const n of mine) if (n.length > 2) s = s.replace(word(esc(n), 'gu'), '[name]').replace(new RegExp(`(\\b(?:i['’]?m|i am|my name(?:['’]s| is)|this is|signed,?)\\s+)${esc(n)}(?![\\p{L}\\p{N}])`, 'giu'), '$1[name]');
   return s;
@@ -232,7 +260,7 @@ export function buildTask(task, raw, { course, who, others, lab, cases } = {}) {
   for (const k of WRITTEN) if (f[k]) f[k] = deep(f[k], (s) => scrub(s, who, others));
   // The markers carry a random code per request, so text that writes its own end marker doesn't close the block.
   const code = randomBytes(6).toString('hex');
-  const block = (label, t) => `<<${label} ${code}>>\n${String(t).replaceAll(code, '').replace(/<<\s*\/?\s*END[^>\n]{0,80}>>/gi, '[removed]')}\n<<END ${code}>>`;
+  const block = (label, t) => `<<${label} ${code}>>\n${String(t).replaceAll(code, '').replace(/<<\s*(?:\/\s*)?END[^>\n]{0,80}>>/gi, '[removed]')}\n<<END ${code}>>`;
   const { system, user } = T.build(f, { course, block, lab, cases });
   return { system, messages: [{ role: 'user', content: user }], json: !!T.json, maxTokens: T.maxTokens, code,
     /** The reply as the page may show it, or null when it isn't usable. */

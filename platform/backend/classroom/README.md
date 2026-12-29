@@ -89,11 +89,13 @@ Things to tell students, also shown on the Account page:
 | `TURSO_CONCURRENCY` | 20 | Most database calls at once, for `libsql` |
 | `COURSE_TZ` | `America/New_York` | Time zone for weeks, due dates and reminders |
 | `CLASS_DB` | `./data/classroom.db` | SQLite or local libSQL file. Back it up. |
+| `CLASS_BANK_DIR` | off | Local use only: a folder of private week files (`week-01.json` to `week-14.json`), read at startup. Uploads in Class activities win over it |
 | `SITE_DIR` | `../../site` | Built site (`node build-site.js`) |
 | `LLM_PROVIDER` | none | Leave unset for the free setup (everyone uses their own key). Set `vertex-gemini` only if the course pays for a shared model; `openai-compatible` for Ollama on a laptop. |
 | `GEMINI_MODEL`, `GOOGLE_CLOUD_PROJECT` | | For `vertex-gemini` |
 | `SETUP_TOKEN` | random, printed once | First-run code. Only works while there are no accounts. |
 | `COOKIE_SECURE` | off locally, on in the Docker image | Must be on behind HTTPS |
+| `ANSWER_LIMIT` | `150` | Most answers one student can send in 10 minutes |
 | `PUBLIC_URL` | from the request | Base for invite and reset links, e.g. `https://studio.example.org` |
 | `PORT`, `HOST` | `8080`, `0.0.0.0` | |
 

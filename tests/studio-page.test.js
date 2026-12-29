@@ -246,11 +246,11 @@ test("the student menu has seven places at most, leaves out what is off, and lin
 });
 test("every old student address still opens a page", async () => {
   const same = ["home", "lessons", "labs", "practice", "review", "library", "build", "grades", "myactivity", "myprompts", "prompt", "trainer", "agent", "role", "verify", "lab", "progress", "moves", "tutor"];
-  for (const [hash, view] of [...same.map((v) => [v, v]), ["week-5", "week"], ["skills", "progress"], ["discuss", "home"], ["help", "home"], ["queue", "home"], ["nonsense", "home"]]) {
+  for (const [hash, view] of [...same.map((v) => [v, v]), ["week-5", "week"], ["skills", "progress"], ["discuss", "moments"], ["help", "home"], ["queue", "home"], ["nonsense", "home"]]) {
     const p = open({ persona: "student", hash: "#" + hash }); await p.settle(); assert.equal(p.run("ST.view"), view, hash);
   }
   const b = boot("student"); b.class.features = Object.assign({}, b.class.features, { pods: false });
-  for (const [hash, view] of [["discuss", "home"], ["help", "help"], ["aikey", "aikey"], ["skills", "skills"]]) { const p = open({ boot: b, hash: "#" + hash, api: queueApi([]) }); await p.settle(); assert.equal(p.run("ST.view"), view, hash); assert.ok(p.html().length > 100, hash); }
+  for (const [hash, view] of [["discuss", "moments"], ["help", "help"], ["aikey", "aikey"], ["skills", "skills"]]) { const p = open({ boot: b, hash: "#" + hash, api: queueApi([]) }); await p.settle(); assert.equal(p.run("ST.view"), view, hash); assert.ok(p.html().length > 100, hash); }
   const c = open({ boot: inMode("student", "canvas"), api: queueApi([]) }); await c.settle(); c.run('go("grades")'); assert.match(c.text(), /Grades are in Canvas/); assert.ok(!c.$('.subnav [data-v="grades"]'));
 });
 test("Account and Help sit under the student's name, and the phone bar's More opens the menu and takes focus back", async () => {

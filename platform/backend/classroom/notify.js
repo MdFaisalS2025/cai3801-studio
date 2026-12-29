@@ -14,6 +14,8 @@ import webpush from 'web-push';
 import { newId } from './security.js';
 import { dueAt } from './calendar.js';
 import { courseZone, dayNumber, localDate, localHour as hourIn, offsetAt, validZone } from './courseTime.js';
+import { settingsOf } from './settings.js';
+import { withPractice } from './credit.js';
 
 const DAY = 86400000;
 export const KINDS = ['grades', 'replies', 'announce', 'reminders', 'staff'];
@@ -146,7 +148,8 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
       for (const u of users) {
         const at = local(u, now);
         if (quietNow(u, now) || at.hour < 9) continue;
-        const stats = await store.get('stats', u.id);
+        let stats = await store.get('stats', u.id);
+        if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', u.id));
         // The student's own calendar day, compared with the day the deadline falls on where they are.
         const today = at.dateOf(now), tomorrow = dayNumber(today) + 1;
         const tryOnce = async (key, template, data) => {

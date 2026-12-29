@@ -53,8 +53,9 @@ if(SRV)(function(){
      and this page stops saving and asks for a reload, so it never overwrites the newer copy. */
   const REV=Object.assign({studio:0,companion:0,lab:0},SRV.revs||{});let staleShown=false;const chains={};
   function showStale(){if(staleShown)return;staleShown=true;const b=document.createElement("div");b.className="stalebar";b.setAttribute("role","alert");
-    b.innerHTML='<span><b>This course was saved in another tab or on another device.</b> Reload to get the latest. Changes on this page are no longer saved.</span><button class="btn sm" type="button">Reload</button>';
-    b.querySelector("button").onclick=()=>location.reload();document.body.appendChild(b);}
+    b.innerHTML='<span><b>This course was saved in another tab or on another device.</b> Reload to get the latest. '+(ROLE==="student"&&CLS.features.serverMarking?"Your answers to the weekly moves still save. Other changes on this page don\'t.":"Changes on this page are no longer saved.")+'</span><button class="btn sm" type="button">Reload</button>';
+    b.querySelector("button").onclick=()=>location.reload();document.body.appendChild(b);document.body.classList.add("stale");
+    const a=document.activeElement;if(a&&a!==document.body&&a.scrollIntoView)a.scrollIntoView({block:"nearest"});}
   /* Browsers refuse a keepalive request over 64 KB. A bigger save goes as a normal request, sent before the page leaves. */
   const fitsKeepalive=d=>new TextEncoder().encode(JSON.stringify(d)).length<60000;
   /* Leaving the page sends whatever is unsaved. A reload can still load before that save lands, so the page

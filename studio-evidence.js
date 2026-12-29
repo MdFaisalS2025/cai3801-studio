@@ -285,7 +285,7 @@ addSlot({view:"week",role:"student",after:"#mvBoard",html:()=>(ST.week||NOW)===1
     if(b=g("[data-evsetsave]")){const p=D.double.pieces.find(x=>x.id===b.dataset.evsetsave),m=read(document.getElementById("evSet"),p);if(!m)return;const nt=document.getElementById("ev-snote");const r=await api.post(`/class/doublemarks/${p.id}/${p.hasFirst?"settle":"first"}`,{marks:m,...(nt?{note:nt.value}:{})});if(r){settle=null;await load("double",true);draw("#evS");toast("Saved");}}}
   function onChange(e){const t=e.target;if(t.dataset.evfile)files[t.dataset.evfile]=[...t.files];else if("evwho" in t.dataset)sel(t.value);}
   addView({id:VIEW,title:"Term evidence",icon:"calib",roles:["ta","faculty"],before:"calib",html,bind(el){const r=el.querySelector("#evroot");if(r){r.onclick=onClick;r.onchange=onChange;}}});
-  const F=STAFF_ORDER.faculty,at=F.findIndex(x=>x[0]==="calib");F.splice(at+1,0,[VIEW,"Term evidence"]);const A=STAFF_ORDER.ta,i=A.findIndex(x=>x[0]==="labs");A.splice(i+1,0,[VIEW,"Term evidence"]);
+  const F=STAFF_ORDER.faculty,c=F.findIndex(x=>x[0]==="calib"),at=c<0?F.findIndex(x=>x[0]==="cohort"):c+1;/* no calibration page in a Canvas class */F.splice(at<0?F.length:at,0,[VIEW,"Term evidence"]);const A=STAFF_ORDER.ta,i=A.findIndex(x=>x[0]==="labs");A.splice(i+1,0,[VIEW,"Term evidence"]);
 
   /* the open demo: made-up figures and two pieces to mark, kept in memory */
   function evDemo(){

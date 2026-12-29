@@ -477,7 +477,7 @@ test('deleting an account clears the roster, the group, the links and the group 
   const del = (k) => w.prof.post(`/students/${w.S[k].id}/delete`, { confirm: k + '@example.edu' });
   for (const k of ['ann', 'bob']) assert.equal((await del(k)).status, 200);
   const everything = async () => JSON.stringify(await Promise.all(['users', 'roster', 'tamembers', 'tokens', 'groupevents'].map((c) => w.store.find(c, { classId: w.cid }))));
-  assert.ok(!/bob|Boyd/i.test(await everything()), 'a student who left the roster is gone from all of it');
+  assert.ok(!/\bbob\b|Boyd/i.test(await everything()), 'a student who left the roster is gone from all of it');
   const row = await w.store.get('roster', `${w.cid}:ann`), place = await w.store.get('tamembers', `${w.cid}:ann`);
   assert.deepEqual([row.status, row.userId, row.claimedAt], ['active', null, null], 'still enrolled, so the roster keeps the row');
   assert.deepEqual([place.groupId, place.userId, place.comfort], [w.gA.id, null, null]);

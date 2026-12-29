@@ -229,7 +229,8 @@ export function register(api, ctx) {
     const day = new Date(Date.parse(today() + 'T12:00:00Z') - 86_400_000).toISOString().slice(0, 10), id = `${cls.id}:${day}:shown`, min = settingsOf(cls).minCell;
     let out = await store.get('aibudget', id);
     if (!out) {
-      const s = (await store.get('aibudget', `${cls.id}:${day}`))?.students;
+      const was = await store.get('aibudget', `${cls.id}:${day}`), s = was?.students;
+      if (!was) return { day, few: true };// nobody looks the same as a few, and there is nothing to save
       out = { classId: cls.id, day: 'shown', min, ...(s && s.people >= min ? { least: leastOf(s.people), requests: answersBand(s.n), answered: share(s.ok, s.n).replace('everyone', 'all').replace('no one', 'none') } : {}) };
       if (!await store.create('aibudget', id, out)) out = await store.get('aibudget', id);
     }

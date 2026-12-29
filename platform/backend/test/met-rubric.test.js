@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { boot, WORK } from './helpers.mjs';
 import { LEGACY, NEW_CLASS } from '../classroom/settings.js';
-import { rubricFor, rubricRef, RUBRICS } from '../classroom/rubrics.js';
+import { rubricFor, rubricRef, rubricStamp, RUBRICS } from '../classroom/rubrics.js';
 import { queueRow } from '../classroom/staff-views.js';
 
 const send = async (c, key, text = WORK) => { const r = await c('POST', '/api/c/me/submissions', { key, text, aiuse: 'None' }); assert.equal(r.s, 201, r.text); };
@@ -35,6 +35,7 @@ test('only weekly work handed in after the change gets the new rows, with their 
   raw.rubric[0].d = 'The words on the day it was handed in.'; await x.db.put('subs', id, raw);
   assert.equal((await open(x, id)).rubric[0].d, 'The words on the day it was handed in.');
   for (const scores of [{ s1: 1, s2: 0, s3: 1 }, { s1: 2, s2: 0, s3: 1, s4: 1 }, { s1: null, s2: 0, s3: 1, s4: 1 }, { s1: '', s2: 0, s3: 1, s4: 1 }]) assert.equal((await grade(x, now, scores)).s, 400, JSON.stringify(scores));
+  assert.match((await grade(x, now, { s1: 2, s2: 0, s3: 1, s4: 1 })).d.message, /Choose met or not met/);
   assert.equal((await grade(x, now, { s1: 1, s2: 0, s3: 1, s4: 1 })).s, 200);
   const g = (await s('GET', '/api/c/me/grades')).d.subs;
   assert.equal(g.find((r) => r.key === 'w5-build').rubric[0].d, 'The words on the day it was handed in.');
@@ -62,4 +63,27 @@ test('versions 1 to 3 read exactly as before, even with a stray rubric on the re
 test('a queue row carries frozen words only when they differ from the current ones', () => {
   const rows = structuredClone(RUBRICS['skills-v4-5']), sub = { id: 'a', key: 'w5-build', week: 5, rubricVer: 4, rubric: rows };
   assert.equal(queueRow(sub).rubric, undefined); rows[0].d = 'Older words.'; assert.deepEqual(queueRow(sub).rubric, rows);
+});
+
+test('frozen words are only for weekly version 4 work, and a stamp is a copy', () => {
+  const stray = [{ id: 'x', name: 'Not this one', max: 1, d: '' }];
+  assert.deepEqual(rubricFor({ key: 'w12-lab', rubricVer: 4, rubric: stray }), RUBRICS.lab);
+  assert.deepEqual(rubricFor({ key: 'w5-build', rubricVer: 4, rubric: [] }), RUBRICS['skills-v4-5'], 'an empty list is not a rubric');
+  const s = rubricStamp('w5-build', true), words = RUBRICS['skills-v4-5'][0].d; s.rubric[0].d = 'Changed on one submission.'; assert.equal(RUBRICS['skills-v4-5'][0].d, words);
+});
+
+test('when a TA\'s marks go to faculty: 2 rows differ on met or not met, 2 points on one row of 1 to 5', async (t) => {
+  const x = await boot(); t.after(x.close); const s = await x.join();
+  const link = (await x.fac('POST', '/api/c/class/ta-invite', { sections: ['001'] })).d.link, ta = x.client();
+  assert.equal((await ta('POST', '/api/c/link/use', { token: link.split('#')[1], name: 'Tia One', email: 'tia@example.test', password: 'fictional pass phrase 1' })).s, 200);
+  const by = async (key, ai, scores) => {
+    await send(s, key); const id = `${s.id}:${key}`, d = await x.db.get('subs', id);
+    await x.db.put('subs', id, { ...d, status: 'ai_suggested', ai: { crit: Object.entries(ai).map(([c, v]) => ({ id: c, ai: v, conf: 0.9, evidence: '' })), flags: [], by: 'server' } });
+    const r = await ta('POST', `/api/c/subs/${encodeURIComponent(id)}/review`, { scores, comment: 'Clear work, well sourced.', rev: d.rev }); assert.equal(r.s, 200, r.text); return [r.d.sub.status, r.d.sub.why];
+  };
+  assert.deepEqual(await by('w3-build', { c1: 3, c2: 3, c3: 3 }, { c1: 4, c2: 4, c3: 4 }), ['released', null], 'one point on every row is fine');
+  assert.deepEqual(await by('w4-build', { c1: 3, c2: 3, c3: 3 }, { c1: 5, c2: 3, c3: 3 }), ['faculty', 'TA and AI differ by 2+']);
+  await turn(x, true); const all = { s1: 1, s2: 1, s3: 1, s4: 1 };
+  assert.deepEqual(await by('w5-build', all, { ...all, s4: 0 }), ['released', null]);
+  assert.deepEqual(await by('w6-build', all, { ...all, s1: 0, s4: 0 }), ['faculty', 'TA and AI differ on 2 or more rows']);
 });

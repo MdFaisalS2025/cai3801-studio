@@ -3,14 +3,27 @@
 // Registered by modules.js. ctx is described in docs/FEATURE-CONTRACT.md.
 //
 // Double marking: a piece is marked twice by two people. The second person is not told the first mark until theirs is
-// saved. A record holds marks and ids, never the student's work. Text is read from the version that was handed in.
+// saved, here or on any other page: app.js asks ctx.blindFor before it sends or changes a submission.
+// A record holds marks and ids, never the student's work. Text is read from the version that was handed in.
 import { randomInt } from 'node:crypto';
 import { competencies } from './canvas-files.js';
 import { rubricFor, rubricStamp } from './rubrics.js';
+import { GRACE_MS } from './credit.js';
 import { analyze, readResults } from './test-results.js';
-import { termReport, fromSnapshots, fromSubs, studentLines, classLines, callTotal, ownCalls, pairsBy, safeAgreement, withoutName } from './evidence-math.js';
+import { termReport, fromSnapshots, fromSubs, studentLines, classLines, moveShares, callTotal, ownCalls, pairsBy, safeAgreement, withoutName } from './evidence-math.js';
 
 const MAX_DRAW = 20, CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const NOBODY = { size: 0, week: () => false, sub: () => false, piece: () => false };
+export const SECOND_MARKER = 'You are the second marker for this piece';
+/** A submission as its second marker gets it: the work, and nothing about how it was marked. Only the fields named here go through. */
+export function blindView(s) {
+  const out = { ta: null, ai: null, comment: '', why: null, reviewedBy: null, blind: SECOND_MARKER };
+  for (const k of ['id', 'userId', 'classId', 'name', 'section', 'groupId', 'key', 'week', 'title', 'text', 'textLen', 'aiuse', 'submittedAt', 'status', 'checks', 'case', 'version', 'rev', 'rubric', 'rubricVer', 'rubricRef']) if (s[k] !== undefined) out[k] = s[k];
+  if (s.appeal) out.appeal = { at: s.appeal.at, done: !!s.appeal.done }; // what the student wrote may quote the mark
+  if (s.history) out.history = s.history.filter((h) => h.role === 'student' && h.action === 'submitted');
+  return out;
+}
 
 export function register(api, ctx) {
   const { store, staffRoute, HttpError, bad, str, withLock, classOf, settingsOf, clock, newId, logger } = ctx;
@@ -32,12 +45,32 @@ export function register(api, ctx) {
     res.json({ min, marked: marked(req.cls), all: req.scope.all, lines: classLines(COMPS, marked(req.cls) ? await progressIn(req.cls.id, ids) : [], labs, min) });
   });
   staffRoute('get', '/students/:uid/competencies', { action: 'open competencies' }, async (req, res) => {
-    const id = req.student.id, labs = fromSnapshots(await snaps(req.cls.id)).filter((r) => r.userId === id);
-    res.json({ name: req.student.name, lines: studentLines(COMPS, marked(req.cls) ? await store.get('progress', id) : null, weekNow(req.cls), labs) });
+    const id = req.student.id, blind = await ctx.blindFor(req.user), hidden = [];
+    // A week this person is second marker for is taken out first, so "latest" falls back to the week before it.
+    const copies = (await snaps(req.cls.id)).map((s) => { if (!blind.week(id, s.week)) return s; if (s.rows.some((r) => r.userId === id)) hidden.push(s.week); return { ...s, rows: s.rows.filter((r) => r.userId !== id) }; });
+    const labs = fromSnapshots(copies).filter((r) => r.userId === id);
+    res.json({ name: req.student.name, ...(hidden.length ? { blind: hidden } : {}), lines: studentLines(COMPS, marked(req.cls) ? await store.get('progress', id) : null, weekNow(req.cls), labs) });
   });
 
   /* ---------- term report ---------- */
-  const noteId = (cid) => cid + ':report', testsId = (cid) => cid + ':tests';
+  const noteId = (cid) => cid + ':report', testsId = (cid) => cid + ':tests', movesId = (cid) => cid + ':moves';
+  /** Four moves on time, weeks 4 and 5 against 6 to 8. Worked out once, after week 8 is due, so nobody can watch it move. */
+  async function moveLine(cls, users) {
+    const cid = cls.id, S = settingsOf(cls), no = (why) => ({ shown: false, why });
+    if (!S.serverMarking) return null;
+    if (S.firstWeek > 4) return no('start');
+    const due = [4, 5, 6, 7, 8].map((w) => ctx.dueAt(cls, w));
+    if (due.some((d) => d === null) || clock() <= Math.max(...due) + GRACE_MS) return no('wait');
+    let d = await store.get('changes', movesId(cid));
+    if (!d) {
+      const here = users.filter((u) => !(Date.parse(u.createdAt) > due[0])), of = new Map((await store.find('progress', { classId: cid })).map((p) => [p.userId || p.id, p]));
+      const got = moveShares(here.map((u) => of.get(u.id) || null), S.minCell);
+      if (!got) return no('few');
+      d = { classId: cid, kind: 'moves', min: S.minCell, ...got, at: now() };
+      if (!await store.create('changes', movesId(cid), d)) d = await store.get('changes', movesId(cid)); // two people opened it at once
+    }
+    return d.min >= S.minCell ? { shown: true, people: d.people, before: d.before, after: d.after, at: d.at, marksFrom: S.caughtItWeek } : no('few');
+  }
   staffRoute('get', '/class/evidence/report', { action: 'term report', ...faculty }, async (req, res) => {
     const cid = req.cls.id, copies = await snaps(cid), min = minOf(req.cls);
     const [subs, users, pieces, notes, tests] = await Promise.all([copies.length ? [] : store.find('subs', { classId: cid }), people(cid), piecesOf(cid), store.get('changes', noteId(cid)), store.get('changes', testsId(cid))]);
@@ -46,6 +79,7 @@ export function register(api, ctx) {
     res.json({
       at: now(), className: req.cls.name, term: req.cls.term || '', min, source: copies.length ? 'canvas' : 'studio', weeks: [...new Set(results.map((r) => r.week))].sort((a, b) => a - b),
       lines: termReport({ comps: COMPS, results, sectionOf: (who) => section.get(who) || null, pieces, notes: notes?.notes || {}, min }),
+      moves: await moveLine(req.cls, users),
       // A stored result made with a smaller limit than today's is not shown.
       tests: tests && tests.min >= min ? { at: tests.at, ...tests.result } : null,
     });
@@ -138,6 +172,14 @@ export function register(api, ctx) {
     if (!out.drawn) throw refuse(409, 'none', settingsOf(cls).gradebook === 'canvas' ? 'There is nothing left to draw for that week.' : 'There is no released work for that week with the met or not met rubric that has not been drawn yet.');
     res.json(out);
   });
+  // Blind by rule. While a piece waits for this person's second mark, its first mark is on none of their pages.
+  ctx.blindFor = async (user) => {
+    if (user.role === 'student') return NOBODY;
+    const open = (await piecesOf(user.classId)).filter((p) => p.to === user.id && !p.second && p.userId);
+    if (!open.length) return NOBODY;
+    const keys = new Set(open.map((p) => p.userId + ':' + p.week)), week = (userId, w) => keys.has(userId + ':' + w);
+    return { size: open.length, week, sub: (s) => week(s.userId, s.week) && /-build$/.test(s.key), piece: (p) => open.some((o) => o.id === p.id) };
+  };
   const about = { student: async (req) => { const p = await store.get('doublemarks', str(req.params.id, 40)); return p && p.classId === req.user.classId ? p.userId : null; }, missing: 'That piece is not here, or the student has left.' };
   staffRoute('post', '/class/doublemarks/:id/assign', { action: 'assign second marker', roles: ['faculty'], ...about }, async (req, res) => {
     const out = await locked(req.params.id, async () => {
@@ -201,7 +243,8 @@ export function register(api, ctx) {
     await locked(req.params.id, async () => { const p = await pieceIn(req); if (p.second) throw refuse(409, 'marked', 'This piece has two marks, so it stays in the figures.'); await store.del('doublemarks', p.id); });
     res.json({ ok: true });
   });
-  // Someone who leaves: the marks stay for the agreement figures, with nothing that points to the person or quotes them.
+  // Someone who leaves: the marks stay for the agreement figures, without the notes, which may quote them. The links to
+  // the person come off with every other record's (unlinkPerson in people-data.js).
   ctx.onErase?.push(async function doubleMarks(user) {
     if (user.role !== 'student') return {};
     let n = 0;
@@ -210,7 +253,7 @@ export function register(api, ctx) {
       n += 1;
       if (!p.first || !p.second) { await store.del('doublemarks', id); return; }
       const clear = (m) => m && { ...m, note: '' };
-      await store.put('doublemarks', id, { ...p, userId: null, subId: null, ver: null, second: clear(p.second), settled: clear(p.settled), rev: (p.rev || 0) + 1 });
+      await store.put('doublemarks', id, { ...p, second: clear(p.second), settled: clear(p.settled), rev: (p.rev || 0) + 1 });
     });
     return n ? { doublemarks: n } : {};
   });
@@ -218,15 +261,20 @@ export function register(api, ctx) {
   /* ---------- the week 14 screen ---------- */
   // Worked out once a day, so nobody can watch the total move when one person answers.
   const days = new Map(); // class -> { day, total }, a promise, so a class that opens the page together shares one count
-  api.get('/me/closing', ctx.auth('student'), async (req, res) => {
-    const cls = await classOf(req.user);
-    if (!marked(cls)) throw refuse(404, 'not_found', 'No such page.');
-    if (weekNow(cls) < 14) return res.json({ open: false });
+  /** The one class total of week 14: final calls on an AI's answer, rounded, or null. Class activities show the same one. */
+  ctx.classTotal = async (cls) => {
+    if (!marked(cls)) return null;
     const min = minOf(cls), day = `${ctx.today()}|${min}`; let hit = days.get(cls.id);
     if (hit?.day !== day) {
       const mine = hit = { day, total: (async () => callTotal(await progressIn(cls.id, new Set((await people(cls.id)).map((u) => u.id))), min))() };
       days.set(cls.id, mine); mine.total.catch(() => { if (days.get(cls.id) === mine) days.delete(cls.id); });
     }
-    res.json({ open: true, total: await hit.total, mine: ownCalls(await store.get('progress', req.user.id)) });
+    return hit.total;
+  };
+  api.get('/me/closing', ctx.auth('student'), async (req, res) => {
+    const cls = await classOf(req.user);
+    if (!marked(cls)) throw refuse(404, 'not_found', 'No such page.');
+    if (weekNow(cls) < 14) return res.json({ open: false });
+    res.json({ open: true, total: await ctx.classTotal(cls), mine: ownCalls(await store.get('progress', req.user.id)) });
   });
 }

@@ -44,8 +44,10 @@ export const COLLECTIONS = Object.freeze([
   { name: 'progress', owner: 'user', student: true, klass: true, erase: 'delete' },
   // Credit given or taken away by hand, with the reason. Add only.
   { name: 'creditfixes', owner: 'user', student: true, klass: true, erase: 'delete' },
-  { name: 'marks', owner: 'user', student: true, klass: true, erase: 'delete' },
-  { name: 'pulse', owner: 'user', student: true, klass: true, erase: 'delete' },
+  // Not in the class export: students are told that staff see totals only. The contact requests in it reach staff through the contact list.
+  { name: 'pulse', owner: 'user', student: true, klass: false, erase: 'delete' },
+  { name: 'goals', owner: 'none', student: false, klass: false, erase: 'keep' }, // the day's figures and the counts behind them, no names
+  { name: 'weektotals', owner: 'none', student: false, klass: true, erase: 'keep' }, // a closed week's totals in bands, never worked out again
   { name: 'momententries', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'momentstate', owner: 'none', student: false, klass: true, erase: 'keep' }, // open or closed, and class totals
   // A tournament job names its players only while it runs; then each result is in the player's own entry.
@@ -61,6 +63,9 @@ export const COLLECTIONS = Object.freeze([
   { name: 'aibudget', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'packs', owner: 'none', student: false, klass: true, erase: 'keep' },
   { name: 'changes', owner: 'none', student: false, klass: true, erase: 'keep' },
+  // One code per student, week and topic, deleted with its key when the week closes. packs.js adds an erase hook for them.
+  { name: 'topiccodes', owner: 'none', student: false, klass: false, erase: 'keep' },
+  { name: 'topickeys', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'doublemarks', owner: 'list', student: false, klass: true, erase: 'unlink' },
 ]);
 export const collectionsWhere = (test) => COLLECTIONS.filter(test).map((c) => c.name);

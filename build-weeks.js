@@ -5,6 +5,7 @@ const path = require("path");
 const { COMPETENCIES, isCompetency } = require("./core/competencies.js");
 const { MEASURED } = require("./core/item-mark.js");
 const { WEEKS, NN } = require("./content/index.js");
+const CASES = require("./content/review-cases.js");
 const SKILLS = ["critical", "design", "communication", "creativity"];
 const MOVES = ["judge", "design", "say", "stretch"];
 const MOMENTS = ["flaws", "vote", "contest", "brief", "teach", "bot", "portfolio", "call"];
@@ -137,7 +138,9 @@ const LSETS=${by((k) => k.items.map((it) => ({ ...it, week: k.week })))};
 const MISSIONS=${by((k) => k.mission)};
 const WEEK_LESSONS=${by((k) => ({ t: k.topic, ...k.lesson }))};
 const MOVES=${by((k) => k.moves)};
-const WEEK_MOVES=${by((k) => k.requiredMoves)};`;
+const WEEK_MOVES=${by((k) => k.requiredMoves)};
+/* one extra review case for the open demo. A class gets its cases from the server, once the goal is met */
+const CASE_SAMPLE=${js({ week: 1, ...CASES[1] })};`;
 }
 
 const problems = check(WEEKS);

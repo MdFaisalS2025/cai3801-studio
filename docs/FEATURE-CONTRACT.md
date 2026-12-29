@@ -49,10 +49,15 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `bank` | `{classId}:{itemId}` | v, kind, week, data |
 | `contactlists` | `{groupId}:w{n}` | groupId, week, list `[{sisLoginId, userId, reasons: [{code, text}], order, added, removed: {reason, at}, snoozeUntil}]`, waiting `[{sisLoginId, userId}]` (qualified but did not fit). `userId` is null for a student with no account |
 | `contacts` | id | sisLoginId, userId, groupId, taId, week, contactedAt, how, repliedAt, outcome, note, originalNote. Contacts and list rows also keep updatedBy, updatedAt and changes `[{field, from, by, at}]` |
-| `marks`, `pulse` | `{userId}:{itemId}`, `{userId}:w{n}` | The contact list reads `pulse` as `{ classId, userId, week, help: true }` when a student asks for help |
+| `pulse` | `{userId}:w{n}` and `{userId}:w{n}:contact` | Two kinds of record that never mix. The first holds the check-in answers (clear, explain): no staff page, list or export may show one, only the closed week's total. The second is `{ classId, userId, week, help: true }`, the student asking their TA to contact them, which the contact list shows with their name |
+| `weektotals` | `{classId}:w{n}:{kind}` | A closed week's totals in bands (`week-totals.js`). Written once and never worked out again, so nobody can compare before and after one person's answer |
+| `goals` | `{classId}:w{n}` | day, course and groups `{n, band, base}`, opened. Worked out once a day; a band moves only when at least 3 people's work has changed. Not in any export |
 | `momententries` | `{momentId}:{userId}` | week, data |
 | `canvasdata` | `{classId}:{kind}` | imported column IDs, missing work, lab outcomes |
-| `packs`, `changes`, `doublemarks` | id | |
+| `packs` | `{classId}:w{n}` | title, points, items, reads, editedBy, signed `{by, at}` or null, rev. Students get signed packs only, and any edit sets signed to null |
+| `changes` | `{classId}:w{n}` | text, by, at, rev: one change to the course each week |
+| `topiccodes`, `topickeys` | `{classId}:w{n}:{topic}:{code}`, `{classId}:w{n}` | Count each student once per tutor topic. Deleted when the week closes |
+| `doublemarks` | id | |
 
 ## Shared functions other modules may rely on
 
@@ -69,6 +74,9 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 - A new `logEvent` object or verb in the page goes in `classroom/events.js`, or the server drops it.
 - `ctx.bankItem(classId, id)` returns a private item or null. `ctx.bankList(classId, { week, kind })` returns a list.
 - `ctx.progressOf(userId)` returns the `progress` record. `ctx.creditFor(userId, week)` returns that week's moves and whether it is credited: `{ credited }` at least.
+- `ctx.sweeps.push(async function name(cls) {})` runs once an hour for each class.
+- Totals about people that anyone may look at twice go through `weekTotals(ctx)` in `week-totals.js`.
+- `ctx.marksOf(userId, cls)` returns the student's "Caught it" marks, worked out from `progress`. Nothing else is stored.
 - `ctx.missingWork(classId)` returns `{ at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }` from the latest missing-work file. `userId` is null for a student who has not joined. Added by `canvas-files.js`.
 - `ctx.outcomeSnapshots(classId)` returns `[{ week, at, rows }]`, one saved copy of Learning Mastery for each week. Added by `canvas-files.js`.
 - Class activities (`moments.js`, rules in `core/moments-core.js`). `momentstate` `{classId}:wNN` holds `{ week, status, until, released, everyone, tas, results }`. In weeks 3 and 11 staff can start a second vote while the activity is open (`round: 2`). A vote entry then holds `option` (the first vote, never changed) and `again` (the second). No count of either is sent before release, and released results are rounded shares per round. If fewer than 5 people differ between the rounds, the second is not shown on its own. The online version has one vote. Entry ids start with the week, so a week is read with `find(..., { prefix })` and not the whole term. One flag, `released`, decides whether any view may show an answer, reveal, debrief or class result. `momententries` keeps what the student sent and, for the contest, a phrase for each try. Exact scores are worked out after release and never stored, because the entry is in the student's own download. `ctx.momentPieces(userId)` returns what one student wrote in activities, `[{ week, kind, text, at }]`, for that student's own portfolio. `CLASS_BANK_DIR` names a folder of `week-NN.json` private files for local use.
@@ -155,3 +163,19 @@ Item ids are those in `core/item-index.js`, plus up to six per week: `wNN-creati
 - Server functions: `ctx.recordAnswer(user, body)`, `ctx.weekView(user, week)`, `ctx.progressOf(userId)`, `ctx.creditFor(userId, week)`, which returns `{ week, required, moves, credited, late, corrected, at }`, and `ctx.rebuildProgress(userId)`.
 - With `serverMarking` a student's page comes from `studentPage()` in `classroom/student-page.js`: `LSETS[w]` is `[]`, `PRACTICE` is `{}`, `MOVES[w]` is only `{ story: { act, title, text }, boss: { title, prompt, checks, client } or null, moment: { type, title, minutes, steps, online, data } }` (`data` is `{}` for votes, planted errors and the contest, which come from the server), and reading checks that repeat a marked question are gone. A screen that needs more of a week file must get it from the server.
 - The student's page gets `practice: { [week]: { done, score } }` in its boot data. The server drops browser events that claim practice.
+
+## Rubric versions and term evidence
+
+- With `metRubric` on, new `wN-build` work gets rubric version 4: four rows, met (1) or not met (0). `rubricStamp(key, met)` returns what to store. The submission and its `subver` copy keep the rows word for word in `rubric`. Read rows only with `rubricFor(sub)`. Versions 1 to 3 never read a stored `rubric`.
+- `evidence.js` holds the routes and `evidence-math.js` the sums and the small-group rules. `test-results.js` reads the week 1 and 14 files, for the page and for `scripts/analyze-tests.mjs`.
+- `doublemarks`: `{ classId, userId, subId, ver, week, code, source, rubric, first, second, settled, to, cross, drawnAt, drawnBy, rev }`. It holds marks and never the student's work. No answer from the server includes the first mark until the second is saved. `cross` is true when faculty chose a marker who can't otherwise see that student; opening such a piece writes an `accesslog` row with basis `assigned`, and nothing opens if that fails.
+- `changes`: `{classId}:report` holds `{ notes: { [competency]: text } }`, and `{classId}:tests` holds the test totals only.
+- The term report uses weekly Canvas copies if there are any, and otherwise released version 4 grades. It never mixes them. Practice and labs are separate fields everywhere and are never added together.
+
+| Call | Who | Answer |
+|---|---|---|
+| `GET /class/evidence/competencies`, `GET /students/:uid/competencies` | faculty, TAs in scope | 15 lines. `enough: false` when evidence is thin. `lab` is separate |
+| `GET /class/evidence/report`, `POST /class/evidence/change`, `POST /class/evidence/tests` | faculty | term report, one change made, week 1 and 14 totals |
+| `GET /class/doublemarks`, `GET /class/doublemarks/:id`, `POST .../:id/mark` | faculty, assigned TA | the marker's own pieces. Faculty also get the full list |
+| `POST /class/doublemarks/draw`, `.../:id/assign`, `/first`, `/settle`, `/remove` | faculty | |
+| `GET /me/closing` | student | `{ open, total, mine: { calls, caught, trusted } }`. `total` is rounded, worked out once a day, and null under `minCell` people |

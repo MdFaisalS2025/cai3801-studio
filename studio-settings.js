@@ -7,6 +7,8 @@ const CLASS_SETTINGS=[
     {k:"gradebook",name:"Submissions and grades",does:"Decides where students hand in assignments and see their grades.",note:"Release or close open submissions before you switch to Canvas. You can close them on the Canvas files page.",
       opts:[["studio","In the Studio","Students submit here, and TAs grade in the grading queue."],["canvas","In Canvas","Students submit in Canvas, and the Studio shows no grades."]],
       warn:(a,b)=>b==="canvas"?"Submitting, the grading queue and grades in the Studio close. Students use Canvas for both.":""},
+    {k:"metRubric",name:"Met or not met rubric",does:"New weekly work handed in here is marked met or not met on four lines, instead of 1 to 5 on three.",note:"Work already handed in keeps the rubric it had. In Canvas, import the lab rubrics from the Canvas files page.",
+      warn:(a,b)=>"Work handed in from now on uses the other rubric, so the two kinds of score should not be averaged together."},
     {k:"serverMarking",name:"Mark practice answers on the server",does:"The server checks practice answers, and weekly credit and progress come from that record.",
       warn:(a,b)=>b?"Copies of prompts that students chose to share are no longer collected or shown to your teaching team.":"Progress and weekly credit that come from marked answers are no longer shown."},
     {k:"firstWeek",name:"First week in the Studio",does:"Students do earlier weeks in Canvas and start here from this week.",range:[1,14],
@@ -24,10 +26,12 @@ const CLASS_SETTINGS=[
   {title:"Goals and activities",items:[
     {k:"groupGoal",name:"Show the group's progress",does:"Students see how many people in their own TA group finished the week, without names.",warn:(a,b)=>b?"":"Students no longer see their group's progress."},
     {k:"courseGoal",name:"Show the whole class's progress",does:"Students see one figure for how much of the class finished the week, without names.",warn:(a,b)=>b?"":"Students no longer see the class's progress."},
-    {k:"goalTarget",name:"Weekly goal",unit:"percent",does:"Sets the share of active students who need to finish the week's four steps to meet the goal.",range:[50,100]},
+    {k:"goalTarget",name:"Weekly goal",unit:"percent",does:"Sets the share of active students who need to finish the week's four steps to meet the goal, rounded up to a step of 10 and never above 90.",range:[50,100]},
     {k:"minCell",name:"Smallest group a total can describe",unit:"people",does:"Students never see a total that covers fewer people than this.",range:[10,50],warn:(a,b)=>b>a?`Totals that cover fewer than ${b} people disappear.`:""},
     {k:"commonIdea",name:"Common idea note",does:"After \"Stretch it\", students may be told that their idea was one of the most common that week.",warn:(a,b)=>b?"":"Students no longer get the common idea note."},
     {k:"caughtItWeek",name:"\"Caught it\" marks start in week",does:"Students can earn a mark for catching an AI mistake from this week on.",range:[1,14],warn:(a,b)=>b>a?`"Caught it" marks from before week ${b} are hidden.`:""},
+    {k:"fileCheck",name:"Check my file, week 5 lab",does:"Students can check their Tableau export for common mistakes before they hand it in.",note:"The file is read in the student's browser and never uploaded, and the result isn't graded. Leave this off until staff have compared its results with 30 real files checked by hand. You and your TAs can try it on the week 5 lab page.",
+      warn:(a,b)=>b?"Students will rely on this check. Turn it on only if staff have compared its results with 30 real files checked by hand.":"Students no longer see the file check."},
     {k:"pods",name:"Study Pods",does:"Students discuss the week in small groups in the Studio.",warn:(a,b)=>b?"":"Study Pods close, and students can't see their posts. The posts are kept, and so are points already earned."}]}];
 /* What a change takes away from people who already use it, one line each. */
 function settingWarnings(cur,change){return CLASS_SETTINGS.flatMap(g=>g.items).filter(s=>s.k in change&&s.warn&&change[s.k]!==cur[s.k]).map(s=>s.warn(cur[s.k],change[s.k])).filter(Boolean);}

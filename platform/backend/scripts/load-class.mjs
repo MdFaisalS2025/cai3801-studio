@@ -5,7 +5,7 @@
 //
 // It copies the seeded file, starts its own server on the copy and on a free port of 127.0.0.1, and measures:
 //   start  every student opens the page within --start seconds; --signins of them sign in first
-//   work   every student saves progress and activity within --work seconds, and one in seven hands something in
+//   work   every student sends two marked answers (loadtest-answers.mjs goes deeper on those), and saves progress and activity, within --work seconds, and one in seven hands something in
 //   staff  meanwhile five TAs open the page, the queue, a submission and the contact list, and faculty open the page,
 //          the class list, the contact overview and one full export
 // It prints p50 and p95 per request, errors, database calls and rows per request, memory and event loop delay.
@@ -21,6 +21,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { SEED_PASSWORDS } from './seed-term.mjs';
+import { BY_ID } from '../classroom/core-files.js';
+import { bodies, written } from '../test/answers-kit.mjs';
 
 /** The address to test, or an error when it is not this machine. */
 export function loopback(url) {
@@ -40,7 +42,7 @@ export function meter() {
   const name = (req) => req.method + ' ' + req.url.split('?')[0].replace(/\/(sub|usr|grp|con|w\d+)[^/]*/g, '/:id').replace(/:w\d+-\w+/, '');
   return {
     onRead: (_c, rows) => { add('calls', 1); add('read', rows); },
-    wrap: (s) => ({ ...s, ...Object.fromEntries(['put', 'create', 'del', 'putIf'].map((k) => [k, (...a) => { add('calls', 1); add('written', 1); return s[k](...a); }])), putMany: (c, d) => { add('calls', 1); add('written', d.length); return s.putMany(c, d); } }),
+    wrap: (s) => ({ ...s, ...Object.fromEntries(['put', 'create', 'del', 'putIf'].map((k) => [k, (...a) => { add('calls', 1); add('written', 1); return s[k](...a); }])), writeAll: (l) => { add('calls', 1); add('written', l.length); return s.writeAll(l); }, putMany: (c, d) => { add('calls', 1); add('written', d.length); return s.putMany(c, d); } }),
     handler: (app) => (req, res) => {
       const r = { calls: 0, read: 0, written: 0 }, k = name(req);
       res.on('finish', () => { const t = routes.get(k) || { n: 0, calls: 0, read: 0, written: 0, bytes: 0, maxRead: 0 }; t.n += 1; t.calls += r.calls; t.read += r.read; t.written += r.written; t.maxRead = Math.max(t.maxRead, r.read); t.bytes += Number(res.get?.('content-length') || res.getHeader('content-length') || 0); routes.set(k, t); });
@@ -120,6 +122,7 @@ async function main() {
     ...tas.map((t) => loopOf(t, 1500, [(m) => call(m, 'TA: page', 'GET', '/'), queue, (m) => m.open && call(m, 'TA: open work', 'GET', `/api/c/subs/${m.open}`), (m) => call(m, 'TA: contact list', 'GET', '/api/c/class/contacts')])),
     loopOf(fac, 2500, [(m) => call(m, 'faculty: page', 'GET', '/'), (m) => call(m, 'faculty: class list', 'GET', '/api/c/class/snapshot?view=lite'), (m) => call(m, 'faculty: contact overview', 'GET', '/api/c/class/contacts/overview')]),
   ];
+  const work = [...Object.values(BY_ID).filter((x) => x.week === 14).map((x, i) => bodies(x.item, i % 4 === 0)[0]), { itemId: 'w14-design', stage: 'only', response: written.design }, { itemId: 'w14-say', stage: 'only', response: written.say }];
   const report = {}, t0 = performance.now();
   await spread(students, START, async (me, i) => {
     if (url || i < SIGN) await signIn(me);
@@ -129,7 +132,9 @@ async function main() {
   report.start = await take();
   const exporting = sleep(WORK / 3).then(() => call(fac, 'faculty: full export', 'GET', '/api/c/class/export.json'));
   await spread(students, WORK, async (me, i) => {
-    const w = 14, answers = Object.fromEntries(Array.from({ length: 60 }, (_, k) => [`w${1 + (k % 14)}-a${k}`, 'A short answer in my own words, about one line long.']));
+    const w = 14, mine = [work[i % work.length], work[(i + 1) % work.length]];
+    for (const [k, b] of mine.entries()) await call(me, 'student: send an answer', 'POST', '/api/c/me/answers', { ...b, sendId: `load-send-${i}-${k}` });
+    const answers = Object.fromEntries(Array.from({ length: 60 }, (_, k) => [`w${1 + (k % 14)}-a${k}`, 'A short answer in my own words, about one line long.']));
     await call(me, 'student: save progress', 'PUT', '/api/c/me/state/studio', { data: { view: 'week', week: w, done: { [`w${w}-read`]: true }, quiz: {}, reflect: answers, events: [] } });
     await call(me, 'student: save activity', 'POST', '/api/c/me/events', { bid: 'load' + i, events: [{ verb: 'completed', object: `w${w}-practice`, week: w, score: 0.8 }, { verb: 'read', object: 'r-7a', week: w, score: 40 }] });
     if (i % 7 === 0) await call(me, 'student: hand in', 'POST', '/api/c/me/submissions', { key: `w${w}-build`, text: 'The manager should keep the discount at ten percent and check again in four weeks. ' + 'Student ' + i, aiuse: 'None' }, [200, 201, 409]);

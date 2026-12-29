@@ -121,6 +121,44 @@ test('a TA closing early releases nothing, to any role, in any week; then facult
     assert.equal((await f.post(m(8, '/state'), { action: 'open' }, at)).status, 409, 'the contest answers are out');
   } finally { s2.close(); }
 });
+test('no student route holds a private field or an exact score before release: open, closed, and entries saved in the old shape', async () => {
+  const st = createMemoryDocStore(), s2 = await boot({ CLASS_BANK_DIR: fixtures }, st), at = `http://127.0.0.1:${s2.address().port}`, f = client(), t = client(), c = client();
+  try {
+    const s = await f.post('/api/c/setup', { setupToken: SETUP, email: 'p5@example.edu', name: 'Prof Five', password: PW }, at);
+    const me = (await c.post('/api/c/join', { code: s.data.class.joinCode, email: 's5@example.edu', name: 'Solo Five', password: PW, consent: true }, at)).data.user.id;
+    const inv = await f.post('/api/c/class/ta-invite', { all: true }, at), made = await t.post('/api/c/link/use', { token: inv.data.link.split('#')[1], email: 't5@example.edu', name: 'Tee Five', password: PW }, at);
+    // Every GET a signed-in student has, read from the router, so a new one is covered without touching this test.
+    const app = createClassroomApp({ store: createMemoryDocStore(), llm: null, env: { NODE_ENV: 'test' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
+    const gets = app.locals.api.stack.filter((l) => l.route?.methods.get && l.route.path.startsWith('/me')).map((l) => '/api/c' + l.route.path);
+    assert.ok(gets.includes('/api/c/me/export') && gets.includes('/api/c/me/moments/:week') && gets.length > 8, gets.join());
+    const words = 'Totals hide the store count here. Sales per store is a fairer number to use. Check one full year before anyone acts on it.', why = 'I carried on the trend of two more mugs every month.';
+    const vals = [70000, 71000, 72000], exact = M.scoreContest(JSON.parse(fs.readFileSync(path.join(fixtures, 'week-08.json'), 'utf8')).entries[0].data, vals), acts = {
+      3: ['/vote', { id: 'w03-vote', option: 'a' }], 7: ['/flaws', { id: 'w07-flaws-1', tags: [{ id: 'f2', why: 'the math is off', fix: 'use ten percent' }] }], 8: ['/contest', { id: 'w08-contest', values: vals, why }], 10: ['/agent', { settings: {}, plan: 'I stay calm and leave when the price passes what the whole lot is worth to me.' }] };
+    const look = async (when) => {
+      for (let w = 1; w <= 14; w++) for (const p of [...gets.map((g) => g.replace(':week', w).replace(/:\w+/g, 'studio')), '/', '/studio.html']) {
+        const text = JSON.stringify((await c.get(p, at)).data).replace('"answers":[]', ''); assert.ok(!LEAK.test(text), `${when}: ${p} has ${LEAK.exec(text)?.[0]}`);
+        for (const n of [exact.error, exact.baseline]) assert.ok(!text.includes(String(n)), `${when}: ${p} has the score ${n}`);
+      }
+    };
+    for (let w = 1; w <= 14; w++) {
+      await f.post(m(w, '/tas'), { ids: [made.data.user.id] }, at); await t.post(m(w, '/state'), { action: 'open' }, at);
+      const [p, b] = acts[w] || ['/text', { part: 'teach', text: words }]; assert.equal((await c.post(m(w, p), b, at)).status, 200, `week ${w}`);
+    }
+    await look('open');
+    for (const e of await st.find('momententries', { userId: me })) assert.ok(!LEAK.test(JSON.stringify(e)), `stored in week ${e.week}: ${LEAK.exec(JSON.stringify(e))?.[0]}`);
+    // Their own words are in their own file, with the reasons they gave.
+    const mine = JSON.stringify((await c.get('/api/c/me/export', at)).data.momententries); for (const x of [words, why, 'the math is off', 'use ten percent']) assert.ok(mine.includes(x), x);
+    for (let w = 1; w <= 14; w++) assert.equal((await t.post(m(w, '/state'), { action: 'close' }, at)).data.state.released, false);
+    await look('closed');
+    // An entry saved before scores were left out of the record.
+    const old = await st.get('momententries', `w08:${me}`), band = 'Ahead of the simple guess';
+    await st.put('momententries', old.id, { ...old, contest: { 'w08-contest': { used: 2, why, best: { ...exact, values: vals, band }, last: { error: exact.error, band } } } });
+    await look('old shape'); assert.equal((await c.get(m(8), at)).data.contest.mine.band, band);
+    assert.ok(!LEAK.test(JSON.stringify((await f.get('/api/c/class/export.json', at)).data.momententries)), 'the class export too');
+    await f.post(m(8, '/state'), { action: 'release' }, at);
+    const out = (await c.get(m(8), at)).data.contest.mine; assert.deepEqual([out.error, out.baseline, out.values], [exact.error, exact.baseline, vals]);
+  } finally { s2.close(); }
+});
 test('only faculty are sent the class code', async () => {
   const code = (await prof.get('/api/c/class/snapshot')).data.class.joinCode; assert.ok(code);
   for (const who of [ta, stu[0]]) for (const p of ['/', '/api/c/me', '/api/c/class/snapshot']) assert.ok(!JSON.stringify((await who.get(p)).data).includes(code), p);

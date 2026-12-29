@@ -28,6 +28,15 @@ import { M } from './moments-core.js';
 const DAY = 86400000, ONLINE_DAYS = 5, CHUNK = 50;
 const pad = (w) => 'w' + String(w).padStart(2, '0');
 
+/** One contest entry: how many tries, the reason, and each try's values with its phrase. Exact scores are never stored; they
+ *  are worked out after release. Records saved before that rule had them, so they are taken out here. */
+const cleanContest = (c) => ({ used: c.used || 0, why: c.why || '', tries: (c.tries || [c.best, c.last]).filter(Boolean).map((t) => ({ ...(t.values ? { values: t.values } : {}), band: t.band })) });
+/** An entry as it may be read, downloaded or exported: what the student sent, and nothing that gives an answer away. */
+export const cleanEntry = (e) => (e?.contest ? { ...e, contest: Object.fromEntries(Object.entries(e.contest).map(([id, c]) => [id, cleanContest(c)])) } : e);
+const RANK = Object.fromEntries(M.CONTEST_BANDS.map(([, text], i) => [text, i]));
+/** The best try, scored now. For use after release only. */
+const bestTry = (d, c) => (c?.tries || []).filter((t) => t.values?.length === d.answers.length).map((t) => ({ ...M.scoreContest(d, t.values), values: t.values })).sort((a, b) => a.error - b.error)[0];
+
 export function register(api, ctx) {
   const { store, clock, auth, HttpError, bad, classOf, settingsOf, withLock, bootParts, rateLimiter } = ctx;
   const student = auth('student');
@@ -63,7 +72,7 @@ export function register(api, ctx) {
   async function entriesOf(classId, week, fresh) {
     const hit = seen.get(classId);
     if (!fresh && hit && Date.now() - hit.at < 5000) return hit.list.filter((e) => e.week === week);
-    const list = await store.find('momententries', { classId });
+    const list = (await store.find('momententries', { classId })).map(cleanEntry);
     seen.set(classId, { at: Date.now(), list });
     return list.filter((e) => e.week === week);
   }
@@ -81,8 +90,8 @@ export function register(api, ctx) {
         r.flaws[it.id] = got.length < minCell ? { ready: false, need: minCell } : { ready: true, tagged: Object.fromEntries(it.data.segments.map((x) => [x.id, M.safeShare(got.filter((g) => g.tags.some((t) => t.id === x.id)).length, got.length)])), clean: M.safeShare(got.filter((g) => !g.tags.length).length, got.length) };
       }
       if (it.kind === 'contest' && !r.contest[it.id]?.ready) {
-        const got = entries.map((e) => e.contest?.[it.id]).filter((c) => c?.best);
-        r.contest[it.id] = got.length < minCell ? { ready: false, need: minCell } : { ready: true, ahead: M.safeShare(got.filter((c) => c.best.ahead).length, got.length) };
+        const got = entries.map((e) => bestTry(it.data, e.contest?.[it.id])).filter(Boolean);
+        r.contest[it.id] = got.length < minCell ? { ready: false, need: minCell } : { ready: true, ahead: M.safeShare(got.filter((b) => b.ahead).length, got.length) };
       }
     }
     const out = { ...s, status: 'closed', until: null, results: r, released: s.released || by?.role === 'faculty' || entries.length >= minCell, closedAt: iso() };
@@ -109,12 +118,16 @@ export function register(api, ctx) {
   }
   function contestView(it, s, mine) {
     const p = M.publicContest(it.data), out = { id: it.id, ...p, left: Math.max(0, p.tries - (mine?.used || 0)), mine: null }, open = sees(s);
-    if (mine?.best) out.mine = { band: mine.best.band, why: mine.why, last: { band: mine.last.band }, ...(open ? { values: mine.best.values, error: mine.best.error, baseline: mine.best.baseline, last: mine.last } : {}) };
+    if (mine?.tries.length) {
+      const last = mine.tries.at(-1), best = open && bestTry(it.data, mine);
+      out.mine = { band: mine.tries.map((t) => t.band).sort((a, b) => RANK[a] - RANK[b])[0], why: mine.why, last: { band: last.band } };
+      if (best) Object.assign(out.mine, { band: best.band, values: best.values, error: best.error, baseline: best.baseline, last: { band: last.band, ...(last.values ? { error: M.scoreContest(it.data, last.values).error } : {}) } });
+    }
     if (open) out.debrief = M.contestAnswer(it.data).debrief;
     return out;
   }
   async function studentWeek(user, week) {
-    const s = await stateOf(user.classId, week), e = await store.get('momententries', entryKey(week, user.id));
+    const s = await stateOf(user.classId, week), e = cleanEntry(await store.get('momententries', entryKey(week, user.id)));
     const texts = Object.fromEntries(Object.entries(e?.texts || {}).map(([k, t]) => [k, { text: t.text, picks: t.picks || null, at: t.at }]));
     const base = { week, state: publicState(s), texts };
     if (week === 10 || week === 11) base.agent = await agentView(user);
@@ -158,7 +171,7 @@ export function register(api, ctx) {
       if (s.status === 'locked') throw new HttpError(409, 'locked', LOCKED);
       if (s.status === 'closed') throw new HttpError(409, 'closed', 'This activity is closed.');
       const extra = await withLock('moment:' + entryKey(week, u.id), async () => {
-        const e = await store.get('momententries', entryKey(week, u.id)) || { classId: u.classId, userId: u.id, week, createdAt: iso() };
+        const e = cleanEntry(await store.get('momententries', entryKey(week, u.id))) || { classId: u.classId, userId: u.id, week, createdAt: iso() };
         const out = await fn(req, e, s, week);
         e.at = iso();
         await store.put('momententries', entryKey(week, u.id), e);
@@ -191,11 +204,9 @@ export function register(api, ctx) {
     if (r.error) throw bad(r.error);
     if (M.wordsIn(why) < 10) throw bad('Say how you made your forecast, in at least 10 words.');
     e.contest ??= {};
-    const c = e.contest[it.id] || { used: 0, best: null }, max = d.tries || 3;
+    const c = e.contest[it.id] || { used: 0, tries: [] }, max = d.tries || 3;
     if (c.used >= max) throw new HttpError(409, 'no_tries', `You have used all ${max} tries. Your best one counts.`);
-    const score = { ...M.scoreContest(d, r.values), values: r.values };
-    c.used += 1; c.why = why; c.last = { error: score.error, band: score.band };
-    if (!c.best || score.error < c.best.error) c.best = score;
+    c.used += 1; c.why = why; c.tries.push({ values: r.values, band: M.scoreContest(d, r.values).band });
     e.contest[it.id] = c;
   });
   entry('/me/moments/:week/text', async (req, e) => {

@@ -40,7 +40,7 @@ const TAUGHT = new Set(['w05-color-meaning|No color for decoration.', 'w10-auton
 const found = (text, all) => { const p = plain(text); return secrets.filter((s) => p.includes(plain(s.text)) && (all || !TAUGHT.has(plain(`${s.where}|${s.text}`)))); };
 
 /** The page with its files in place, as the browser has it. */
-const open = async (who, get = '/') => { const r = await who('GET', get); return { ...r, sent: r.text, text: await whole((p) => who('GET', p), r.text) }; };
+const openPage = async (who, get = '/') => { const r = await who('GET', get); return { ...r, sent: r.text, text: await whole((p) => who('GET', p), r.text) }; };
 let K, stu;
 before(async () => {
   assert.ok(fs.existsSync(path.join(site, 'studio.html')), 'run node build-site.js first');
@@ -62,7 +62,7 @@ test('the search below can find the keys of every week: the file on disk has the
 });
 
 test('a student\'s page and every file it can load hold no key, hint, example, sample or AI answer from any week', async () => {
-  const page = await open(stu); assert.equal(page.s, 200);
+  const page = await openPage(stu); assert.equal(page.s, 200);
   assert.deepEqual(found(page.text).map((s) => `${s.week} ${s.where}`), []);
   const L = constant(page.text, 'LSETS'), M = constant(page.text, 'MOVES');
   for (let w = 1; w <= 14; w += 1) {
@@ -87,16 +87,16 @@ test('the page on disk can\'t be reached by writing its name another way', async
 });
 
 test('staff, and classes marked in the page, still get the full page', async () => {
-  assert.ok(found((await open(K.fac)).text).length > 500);
+  assert.ok(found((await openPage(K.fac)).text).length > 500);
   const cls = await K.db.get('classes', K.cid); await K.db.put('classes', K.cid, { ...cls, features: { ...LEGACY } });
-  assert.ok(found((await open(stu)).text).length > 500);
+  assert.ok(found((await openPage(stu)).text).length > 500);
   await K.db.put('classes', K.cid, cls);
-  assert.deepEqual(found((await open(stu)).text), []);
+  assert.deepEqual(found((await openPage(stu)).text), []);
 });
 
 test('reading checks that repeat a marked question are taken out of the students\' readings, and the others stay', async () => {
   const checks = (html) => { const i = html.indexOf('const R=') + 8; return Object.entries((0, eval)(`(${html.slice(i, html.indexOf('\nconst GLOSS_EXTRA', i)).trim().replace(/;$/, '')})`)).flatMap(([id, r]) => (r.ex || []).map((e) => `${id} ${e.q}`)); };
-  const all = checks(fs.readFileSync(path.join(site, 'companion.html'), 'utf8')), page = (await open(stu)).text;
+  const all = checks(fs.readFileSync(path.join(site, 'companion.html'), 'utf8')), page = (await openPage(stu)).text;
   const from = 'const COMP_HTML=', i = page.indexOf(from), mine = checks(JSON.parse(page.slice(i + from.length, page.indexOf('\n', i)).trim().replace(/;$/, '')));
   assert.deepEqual(checks((await stu('GET', '/companion.html')).text), mine);
   assert.ok(mine.length >= 20 && mine.length < all.length && mine.every((x) => all.includes(x)), `${mine.length} of ${all.length}`);
@@ -106,7 +106,7 @@ test('reading checks that repeat a marked question are taken out of the students
 test('the page works without them: a student opens every week, its moves, activities and progress, and answers', async () => {
   const cls = await K.db.get('classes', K.cid), day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
   await K.db.put('classes', K.cid, { ...cls, termStart: day(100), breakStart: '' }); // week 14, everything open
-  const sent = (await open(stu)).text, boot = JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(sent)[1]); assert.equal(boot.class.now, 14);
+  const sent = (await openPage(stu)).text, boot = JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(sent)[1]); assert.equal(boot.class.now, 14);
   const failed = [], api = async (m, p, b) => { const r = await stu(m, '/api/c' + p, b); if (r.s < 400) return r.d; failed.push(`${m} ${p} ${r.s}`); };
   const p = STUDIO.open({ boot, api, html: sent.slice(sent.indexOf('<body>') + 6) });
   const settle = async () => { for (let i = 0; i < 4; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await p.settle(); } };
@@ -129,7 +129,7 @@ test('the page works without them: a student opens every week, its moves, activi
 });
 
 test('only the five ungraded activities keep their script in the page, and no marked item is part of one', async () => {
-  const M = constant((await stu('GET', '/')).text, 'MOVES'), kept = Object.entries(M).filter(([, m]) => Object.keys(m.moment.data).length).map(([w, m]) => `${w} ${m.moment.type}`);
+  const M = constant((await openPage(stu)).text, 'MOVES'), kept = Object.entries(M).filter(([, m]) => Object.keys(m.moment.data).length).map(([w, m]) => `${w} ${m.moment.type}`);
   // Adding a line here lets an answer into the students' page. See docs/FEATURE-CONTRACT.md, "Answers API".
   assert.deepEqual(kept, ['1 call', '6 teach', '10 tournament', '12 bot', '13 portfolio']);
   const script = plain(JSON.stringify(Object.values(M).map((m) => m.moment.data)));
@@ -142,12 +142,12 @@ test('missing private files: faculty are told which weeks, on Class settings and
   const gaps = async () => (await K.fac('GET', '/api/c/bank')).d.gaps;
   const all = await gaps(); assert.deepEqual(all.map((g) => g.week), Array.from({ length: 14 }, (_, i) => i + 1)); assert.deepEqual(all.filter((g) => g.activity).map((g) => g.week), [2, 3, 4, 5, 7, 8, 11]);
   assert.equal(all[8].missing.length, 2); assert.equal(all[4].missing.length, 4);
-  const page = open((await K.fac('GET', '/')).text, via(K.fac)); await wait(page);
+  const page = open((await openPage(K.fac)).text, via(K.fac)); await wait(page);
   page.run('go("classset")'); await wait(page); assert.match(page.text(), /Private week files are missing/); assert.match(page.text(), /Week 3: .*the class vote/);
   page.run('ST.mweek=3;go("moments")'); await wait(page); assert.match(page.text(), /Students see that this activity isn't ready/); assert.match(page.text(), /private file is missing/);
   await K.db.put('classes', K.cid, { ...cls, termStart: new Date(Date.now() - 100 * 86400000).toISOString().slice(0, 10), breakStart: '' });
   for (const w of [2, 3, 8]) assert.equal((await K.fac('POST', `/api/c/moments/${w}/state`, { action: 'open' })).s, 200);
-  const mine = open((await stu('GET', '/')).text, via(stu)); await wait(mine);
+  const mine = open((await openPage(stu)).text, via(stu)); await wait(mine);
   for (const w of [2, 3, 8]) { mine.run(`ST.mweek=${w};go("moments")`); await wait(mine); assert.match(mine.text(), /This activity isn't ready yet/, `week ${w}`); }
   // One upload closes that week's gap.
   const up = await K.fac('POST', '/api/c/bank', { week: 3, entries: [{ id: 'w03-vote', v: 1, kind: 'vote', data: { title: 'Which prompt?', prompt: 'Pick the one you would send.', options: [{ id: 'a', text: 'Prompt one', reveal: 'Short' }, { id: 'b', text: 'Prompt two', reveal: 'Long' }] } }] });
@@ -160,7 +160,7 @@ test('missing private files: faculty are told which weeks, on Class settings and
 test('the deadline passes while a student changes a saved brief: they are told why, and can copy what they typed', async () => {
   const cls = await K.db.get('classes', K.cid), start = (n) => K.db.put('classes', K.cid, { ...cls, breakStart: '', termStart: new Date(Date.now() - n * 86400000).toISOString().slice(0, 10) });
   await start(37); // week 6, which has no client meeting
-  const d = (await stu('GET', '/')).text, page = STUDIO.open({ boot: JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(d)[1]), html: d.slice(d.indexOf('<body>') + 6), api: async (m, p, b) => { const r = await stu(m, '/api/c' + p, b); return r.s < 400 ? r.d : undefined; } });
+  const d = (await openPage(stu)).text, page = STUDIO.open({ boot: JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(d)[1]), html: d.slice(d.indexOf('<body>') + 6), api: async (m, p, b) => { const r = await stu(m, '/api/c' + p, b); return r.s < 400 ? r.d : undefined; } });
   const wait = async () => { for (let i = 0; i < 6; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await page.settle(); } };
   // The page's own stand-in for fetch can't pass on a refusal's words, so this one does.
   const plainFetch = page.win.fetch; page.win.fetch = async (u, x) => { if (!String(u).endsWith('/me/answers')) return plainFetch(u, x); const r = await stu('POST', String(u), JSON.parse(x.body)); return { ok: r.s < 400, status: r.s, json: async () => JSON.parse(r.text) }; };
@@ -180,7 +180,7 @@ test('the deadline passes while a student changes a saved brief: they are told w
 
 test('no start date: no broken due date, and work is not called late; after the class ends nothing can be sent', async () => {
   const cls = await K.db.get('classes', K.cid);
-  const open = async () => { const d = (await stu('GET', '/')).text, page = STUDIO.open({ boot: JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(d)[1]), html: d.slice(d.indexOf('<body>') + 6), api: async (m, p, b) => { const r = await stu(m, '/api/c' + p, b); return r.s < 400 ? r.d : undefined; } }); page.wait = async () => { for (let i = 0; i < 6; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await page.settle(); } }; await page.wait(); return page; };
+  const open = async () => { const d = (await openPage(stu)).text, page = STUDIO.open({ boot: JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(d)[1]), html: d.slice(d.indexOf('<body>') + 6), api: async (m, p, b) => { const r = await stu(m, '/api/c' + p, b); return r.s < 400 ? r.d : undefined; } }); page.wait = async () => { for (let i = 0; i < 6; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await page.settle(); } }; await page.wait(); return page; };
   await K.db.put('classes', K.cid, { ...cls, termStart: '', breakStart: '' });
   let page = await open(); page.run('go("week",{week:1})'); await page.wait();
   const board = page.$('#mvBoard').textContent; assert.match(board, /hasn't set the class dates yet/); assert.ok(!/Due|due \.|after the due date/.test(board.replace('no due date', '')), board);
@@ -192,7 +192,7 @@ test('no start date: no broken due date, and work is not called late; after the 
 });
 
 test('faculty can correct one student\'s credit on the Canvas files page, with a reason', async () => {
-  const d = (await K.fac('GET', '/')).text, sent = [];
+  const d = (await openPage(K.fac)).text, sent = [];
   const page = STUDIO.open({ boot: JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(d)[1]), html: d.slice(d.indexOf('<body>') + 6), api: async (m, p, b) => { const r = await K.fac(m, '/api/c' + p, b); if (m === 'POST' && /credit$/.test(p)) sent.push(b); return r.s < 400 ? r.d : undefined; } });
   const wait = async () => { for (let i = 0; i < 6; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await page.settle(); } }, $ = (s) => page.$(s);
   await wait(); page.run('go("canvasfiles")'); await wait();

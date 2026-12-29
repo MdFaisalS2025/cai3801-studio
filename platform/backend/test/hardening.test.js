@@ -191,6 +191,8 @@ test('AI first pass: work that may mean someone is in danger goes to a person, n
   let calls = 0; const x = await boot({ llm: { id: 'f', complete: async () => { calls += 1; return { json: GOOD }; } }, setup: { features: { aiSource: 'usf' } } });
   const s = await submitted(x); await s('POST', '/api/c/me/submissions', { key: 'w1-build', text: WORK + ' I don\u2019t want to be alive.' });
   const r = await x.fac('POST', `/api/c/subs/${s.sub}/ai`, {}); assert.equal(r.s, 409); assert.equal(r.d.error, 'read_first'); assert.match(r.d.message, /read it yourself now/); assert.equal(calls, 0);
+  // the text is read only while the per-minute limit allows it
+  const more = []; for (let i = 0; i < 40; i++) more.push((await x.fac('POST', `/api/c/subs/${s.sub}/ai`, {})).d.error); assert.equal(more[0], 'read_first'); assert.equal(more.at(-1), 'slow_down');
   assert.equal((await x.db.get('subs', s.sub)).status, 'submitted'); await x.close();
 });
 

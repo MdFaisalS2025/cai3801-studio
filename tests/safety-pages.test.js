@@ -46,8 +46,13 @@ test("the net under the tools: own key, local AI and the course AI all refuse to
     for (const f of [{ question: BAD }, { question: "ok", guess: BAD }, { question: "ok", history: [{ who: "me", t: BAD }] }]) await assert.rejects(ask(f), (e) => e.code === "help" && /988/.test(e.message), who);
   }
   assert.equal(calls.length, 0); assert.equal(shown.length, 9);
+  // over the limit the server would not read the text at all, so this check has to come first, and it does
+  const ok = ctx.fetch; ctx.fetch = async (u) => { calls.push(String(u)); return new Response(JSON.stringify({ error: "slow_down", message: "Wait a minute." }), { status: 429 }); };
+  await assert.rejects(ask({ question: "fine" }), (e) => e.code !== "help" && /Wait a minute/.test(e.message)); assert.equal(calls.length, 1); assert.equal(shown.length, 9);
+  await assert.rejects(ask({ question: BAD }), (e) => e.code === "help" && /988/.test(e.message)); assert.equal(calls.length, 1, "nothing sent"); assert.equal(shown.length, 10);
+  ctx.fetch = ok;
   // a reply from the server's own check is shown too
-  await assert.rejects(ask({ question: "fine" }), (e) => e.code === "help" && e.message === "from the server"); assert.equal(shown.length, 10);
+  await assert.rejects(ask({ question: "fine" }), (e) => e.code === "help" && e.message === "from the server"); assert.equal(shown.length, 11);
 });
 
 for (const mode of ["with AI", "search only"]) test(`the tutor, ${mode}: people to call in the chat, nothing sent, and a note that nobody monitors it`, async () => {

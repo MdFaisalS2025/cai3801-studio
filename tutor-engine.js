@@ -68,7 +68,7 @@ const histF=n=>turns.slice(-n).map(t=>({who:t.role==="user"?"me":"ai",t:String(t
 async function standalone(q){if(!turns.length||!FOLLOW.test(q)||q.split(/\s+/).length>16)return q;
   const hist=turns.slice(-4).map(t=>(t.role==="user"?"Student: ":"Tutor: ")+String(t.content).slice(0,300)).join("\n");
   try{const {text}=await sample([{role:"user",content:`Rewrite the student's last question as ONE standalone search query about the course readings. Use the conversation to fill in missing words. Reply with the query only.\n\nCONVERSATION:\n${hist}\n\nLAST QUESTION: ${q}`}],{modelTier:"quick",cache:false,task:"search",fields:{question:q.slice(0,300),history:histF(4)}});
-    const s=String(text).split("\n").find(x=>x.trim())||"";const t=s.replace(/^(query:)?["'\s]+|["'\s]+$/gi,"").slice(0,200);return t.length>3?t:q;}catch(e){return q;}}
+    const s=String(text).split("\n").find(x=>x.trim())||"";const t=s.slice(0,1000).replace(/^(query:)?["'\s]+|["'\s]+$/gi,"").slice(0,200);return t.length>3?t:q;}catch(e){return q;}}
 
 /* prompts */
 const RULES=`You are Desk Tutor for CAI 3801 (AI & Analytics for Organizations, University of South Florida).
@@ -91,7 +91,7 @@ async function askJSON(prompt,task,fields){if(sample.json){try{return looseJSON(
 const clean=t=>String(t||"").replace(/\s*\u2014\s*/g,", ").replace(/–/g,"-").trim();
 const srcName=c=>c.id?`${numOf(c.id)}${c.k!=null?"."+(c.k+1):""} ${c.h}`:c.week?c.h:`Glossary: ${c.h}`;
 const jump=c=>c.id?`${c.id}/${c.k??""}`:"";
-function render(t,hits){const used=new Set();let h=esc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/^\s*[-*]\s+/gm,"• ");
+function render(t,hits){const used=new Set();let h=esc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/^[ \t]*[-*]\s+/gm,"• ");
   h=h.replace(/\[S(\d+)\]/g,(m,n)=>{const c=hits[+n-1];if(!c)return "";used.add(+n-1);return c.id?`<button class="cite" data-jump="${jump(c)}" title="${esc(srcName(c))}">${n}</button>`:`<sup class="cite g" title="${esc(srcName(c))}">${n}</sup>`;});
   const list=(used.size?[...used].sort().map(i=>hits[i]):hits.slice(0,2)).filter(Boolean);
   return h+`<div class="srcs"><span>${used.size?"Sources":"Related"}</span>${list.map(c=>c.id?`<button data-jump="${jump(c)}">${esc(srcName(c))}</button>`:`<span>${esc(srcName(c))}</span>`).join("")}</div>`;}

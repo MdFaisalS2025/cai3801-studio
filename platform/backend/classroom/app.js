@@ -1201,12 +1201,13 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const rubric = rubricFor(opened);
     let json;
     if (ctx.aiMissing.length) throw new HttpError(503, 'no_ai', 'This server has no AI. Score this one yourself.');
+    ctx.aiTurn(req.user);// before the text is read, like every other AI request (ai-gateway.js)
     // The person reading it matters more than a draft score, and the text stays on this server.
     if (SAFETY.needsHelp(opened.text)) throw new HttpError(409, 'read_first', 'This work has words that can mean someone is in danger, so the AI did not get it. Please read it yourself now.');
     // Inside the same limits as every other AI request, and without the student's name (ai-gateway.js).
     try {
       const by = await store.get('users', opened.userId);
-      json = (await ctx.aiRun({ user: req.user, cls: await classOf(req.user), task: 'firstpass', messages: [{ role: 'user', content: firstPassPrompt(rubric, scrub(opened.text, by || {})) }], json: true, maxTokens: 4000, slow: true, allowed: async () => firstPassOpen(await classOf(req.user)) })).json;
+      json = (await ctx.aiRun({ user: req.user, cls: await classOf(req.user), task: 'firstpass', turn: true, messages: [{ role: 'user', content: firstPassPrompt(rubric, scrub(opened.text, by || {})) }], json: true, maxTokens: 4000, slow: true, allowed: async () => firstPassOpen(await classOf(req.user)) })).json;
     } catch (err) {
       if (['ai_limit', 'slow_down', 'ai_budget'].includes(err?.code)) throw err;
       throw new HttpError(502, 'ai_error', 'The AI did not answer. Score this one yourself, or try again.');

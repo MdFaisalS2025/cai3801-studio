@@ -10,6 +10,7 @@
 
 import { sha256, newToken } from './security.js';
 import { inChunks } from './groups.js';
+import { settingsOf } from './settings.js';
 
 export const CLAIM_DAYS = 7, CLAIM_TRIES = 5;
 
@@ -18,15 +19,16 @@ export function parseCsv(text) {
   const s = String(text || '').replace(/^\uFEFF/, ''), rows = [];
   // Canvas writes semicolons instead of commas for some languages.
   const first = s.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, ''), sep = !first.includes(',') && first.includes(';') ? ';' : ',';
-  let row = [], cell = '', quoted = false;
-  const endRow = () => { row.push(cell); cell = ''; if (row.some((c) => c.trim())) rows.push(row); row = []; };
+  let row = [], cell = '', quoted = false, blank = true;// blank: nothing but spaces in this cell so far
+  const add = (c) => { cell += c; if (blank && c.trim()) blank = false; };
+  const endRow = () => { row.push(cell); cell = ''; blank = true; if (row.some((c) => c.trim())) rows.push(row); row = []; };
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
-    if (quoted) { if (c !== '"') cell += c; else if (s[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
-    else if (c === '"' && !cell.trim()) { cell = ''; quoted = true; }
-    else if (c === sep) { row.push(cell); cell = ''; }
+    if (quoted) { if (c !== '"') add(c); else if (s[i + 1] === '"') { add(c); i++; } else quoted = false; }
+    else if (c === '"' && blank) { cell = ''; quoted = true; }
+    else if (c === sep) { row.push(cell); cell = ''; blank = true; }
     else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; endRow(); }
-    else cell += c;
+    else add(c);
   }
   if (cell || row.length) endRow();
   return rows;
@@ -49,7 +51,7 @@ export function readGradebook(text) {
   const get = (r, k) => (col[k] < 0 ? '' : String(r[col[k]] || '').trim());
   const body = rows.slice(at + 1), cells = new Set(body.map((r) => get(r, 'section')).filter(Boolean));
   // "CAI3801-001 and CAI3801-901": split only when each part is a section by itself, so "AI and Analytics 001" stays whole.
-  const sectionsOf = (v) => { const parts = v.split(/,\s*(?:and\s+)?|\s+and\s+/i).map((x) => x.trim()).filter(Boolean); return parts.length > 1 && parts.every((p) => cells.has(p) || /(^|\D)\d{3}(\D|$)/.test(p)) ? [...new Set(parts)] : v ? [v] : []; };
+  const sectionsOf = (v) => { const parts = v.split(/,\s*(?:and\s+)?|(?<!\s)\s+and\s+/i).map((x) => x.trim()).filter(Boolean); return parts.length > 1 && parts.every((p) => cells.has(p) || /(^|\D)\d{3}(\D|$)/.test(p)) ? [...new Set(parts)] : v ? [v] : []; };
   const by = new Map(), skipped = { test: 0, noLogin: [], twice: [] };
   for (const r of body) {
     const raw = get(r, 'name'), login = norm(get(r, 'login')).slice(0, 100);
@@ -307,7 +309,8 @@ export function register(api, ctx) {
   api.post('/claim/info', async (req, res) => {
     slow(req);
     const { t } = await openClaim(sha256(str(req.body?.token, 200)));
-    res.json({ className: (await store.get('classes', t.classId))?.name || '' });
+    const cls = await store.get('classes', t.classId);
+    res.json({ className: cls?.name || '', savePrompts: !settingsOf(cls).serverMarking });
   });
   api.post('/claim/use', async (req, res) => {
     slow(req);

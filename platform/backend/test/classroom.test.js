@@ -153,7 +153,7 @@ test('TA sees the class, runs the AI first pass and grades; student sees the gra
   assert.equal(snap.students.length, 2);
   const maya = snap.students.find((s) => s.name === 'Maya Ortiz');
   assert.equal(maya.weeks[10], 1);
-  assert.equal(maya.tutorQ, 1);
+  assert.ok(!('tutorQ' in maya), 'how many questions they asked the tutor is not shown to staff');
   assert.equal(snap.prompts.length, 1);
   const sub = snap.subs[0];
   assert.equal(sub.status, 'submitted');

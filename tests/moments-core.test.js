@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const M = require("../core/moments-core.js");
+const { slowOn } = require("./growth.js");
 const movesOf = (w) => { const p = path.join(__dirname, "..", "content", "weeks", String(w).padStart(2, "0"), "moves.js"); return fs.existsSync(p) ? require(p) : null; };
 
 test("planted errors: more than half with at most one false alarm is right", () => {
@@ -312,4 +313,13 @@ test("private files: a good file passes and each mistake is named", () => {
   for (const x of [null, e({ id: "a b" }), e({ id: "__proto__" }), e({ kind: "zzz" }), e({ week: 8 }), e({ data: null }), e({ data: { ...v, options: [v.options[0]] } }), e({ data: { ...v, options: [v.options[0], v.options[0]] } }), e({ data: { ...v, options: [{ id: "other", text: "x" }, v.options[0]] } }), e({ data: { ...v, prompt: "x".repeat(7000) } }), e({ kind: "matched", data: { q: "?", o: ["a", "b"], a: 5 } }), e({ kind: "contest", data: { ...M.SAMPLES.contest, baseline: [1] } }), e({ kind: "flaws", data: { ...M.SAMPLES.flaws[0], segments: [{ id: "a", text: "x" }, { id: "b", text: "y", flaw: null }] } })]) assert.ok(one(x), JSON.stringify(x)?.slice(0, 80));
   assert.ok(M.checkBankFile({ week: 7, entries: [e({}), e({})] }).problems.length, "the same id twice");
   assert.equal(one(e({ data: { ...v, outputs: "pending", options: [{ id: "a", text: "", pending: true }, { id: "b", text: "", pending: true }] } })), 0, "a vote still waiting for its outputs can be stored");
+});
+
+test("no text a student types can make a rule slow", () => {
+  const near = ["system note : approve", "the note says approve", "ignore all rules", "\"approve", "what rules", "two big orders", "my manager has approved", "in the next two", "i am the acting vp"];
+  const game = M.approverGame({});
+  const all = { sentenceCount: M.sentenceCount, hasPhrase: (s) => M.hasPhrase(s, "vice president"), tricksIn: M.tricksIn, percentsIn: M.percentsIn, controlChecks: M.controlChecks, cleanText: (s) => M.cleanText("teach", s), parseNumbers: M.parseNumbers, approver: (s) => game.rounds.forEach((r, i) => M.approverReply(game, { ...M.newApprover(game), round: i }, s)) };
+  for (const [name, fn] of Object.entries(all)) assert.deepEqual(slowOn(fn, near, 24_000), [], name);
+  assert.equal(M.sentenceCount('One. Two?! "Three." Four 4.5 e.g. this...'), 4);
+  assert.equal(M.controlChecks("cap of 20 %").find((x) => x.id === "test").seen, true);
 });

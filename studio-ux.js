@@ -216,7 +216,7 @@ const _uxQueue=vQueue;
 vQueue=function(){let h=_uxQueue();const sel=ST.queue&&ST.queue.find(s=>s.id===ST.sel);
   h=h.replace(/class="qi sel"/,'class="qi sel" aria-current="true"').replace(/<div class="hd"><h3>/,'<div class="hd"><h3 id="qpanel" tabindex="-1">');
   const fac=UX.role()==="faculty";
-  if(fac&&ST.qf&&ST.qf.status==="faculty")h=h.replace("<h2>Grading queue</h2>","<h2>Awaiting sign-off</h2>");
+  if(fac&&ST.qf&&ST.qf.status==="faculty")h=h.replace("<h2>Grading queue</h2>",`<h2>Awaiting sign-off</h2><p class="small ux-rule">${SIGNOFF_RULE}</p>`);
   h=h.replace(/Sent to Dr\. Uddin: ([^<]*)/,(m,why)=>fac&&sel?`Sent to you: ${why}. Check the scores and feedback, then release it.</span><button class="btn" data-signoff="${esc(sel.id)}" aria-label="Sign off and release ${esc(sel.name)}'s grade">Sign off and release</button><span>`:`Waiting for ${esc(UX.instructor())}: ${why}`);
   if(sel&&sel.week)h=h.replace(/(<h3 id="qpanel"[^>]*>[^<]*<\/h3>)/,`$1<span class="small ux-qwork">Week ${sel.week}: ${esc((/-lab$/.test(sel.key||"")?"Discount Desk lab memo":sel.title||(actSet((LV(sel.week)||{acts:[[],[],["",""]]}).acts[2][0]).title||(LV(sel.week)||{acts:[[],[],[0,0,""]]}).acts[2][2])))}</span>`);
   return h;};

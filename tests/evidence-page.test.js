@@ -103,3 +103,18 @@ test("tabbing never leaves a control under the sticky top bar", () => {
   assert.match(read("studio.src.html"), /html\{scroll-padding-top:calc\(var\(--barh\) \+ 12px\)\}/);
   assert.doesNotMatch(read("studio-moves.js"), /scroll-margin-top:calc\(var\(--barh\)/, "the two would add up");
 });
+
+test("a piece waiting for this person's second mark shows the work, why the mark is hidden, and where to mark it", async () => {
+  const LINE = "You are the second marker for this piece", row = { id: "a", userId: "s1", name: "Riley Morgan", section: "001", key: "w3-build", week: 3, text: "The work itself.", submittedAt: "2027-01-28T12:00:00Z", status: "released", rubric: CELLS.map((c) => ({ ...c, min: 0, scale: "met" })), ai: null, ta: null, comment: "", rev: 2, version: 1, blind: LINE };
+  const b = boot("ta"); b.class.features = { gradebook: "studio", metRubric: true }; b.snapshot.secondMarks = 1;
+  const seen = [], p = open({ boot: b, api: (m, u) => { seen.push(u); return u.startsWith("/class/queue") ? { items: [row], rubrics: {}, total: 1, cursor: 0, nextCursor: null, prevCursor: null, counts: { scope: { total: 1, reviewed: 1 }, status: {}, section: {}, week: {} } } : /^\/subs\//.test(u) ? { sub: row } : u === "/class/doublemarks" ? { canvas: false, mine: [{ id: "d1", code: "K7QM", week: 3, rubric: row.rubric, mine: null }] } : undefined; } });
+  await p.settle(); p.run('go("queue")'); await p.settle(); await p.settle();
+  assert.match(p.text(), new RegExp(LINE)); assert.match(p.text(), /The work itself/); assert.doesNotMatch(p.html(), /data-score|id="fb"|id="confirm"/);
+  p.click("[data-evmark]"); await p.settle(); await p.settle(); assert.equal(p.run("ST.view"), "termevidence"); assert.match(p.text(), /Pieces for you to mark \(1\)/);
+  p.run('ST.rtab="data";go("roster")'); await p.settle(); assert.match(p.text(), /You still have a second mark to give/);
+});
+test("the rule that sends work to faculty is written where they sign off, and in the setting", async () => {
+  const p = open({ persona: "faculty" }); await p.settle(); p.run('go("calib")'); await p.settle(); assert.match(p.text(), /when 2 or more rows differ/);
+  p.run('ST.qf={sec:"all",ta:"all",sort:"conf",q:"",todo:false,status:"faculty"};go("queue")'); await p.settle(); assert.match(p.text(), /when 2 or more rows differ/);
+  assert.match(read("studio-settings.js"), /differs from it on 2 or more of the four lines/);
+});

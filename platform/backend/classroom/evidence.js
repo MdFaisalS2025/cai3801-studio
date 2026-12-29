@@ -3,7 +3,8 @@
 // Registered by modules.js. ctx is described in docs/FEATURE-CONTRACT.md.
 //
 // Double marking: a piece is marked twice by two people. The second person is not told the first mark until theirs is
-// saved. A record holds marks and ids, never the student's work. Text is read from the version that was handed in.
+// saved, here or on any other page: app.js asks ctx.blindFor before it sends or changes a submission.
+// A record holds marks and ids, never the student's work. Text is read from the version that was handed in.
 import { randomInt } from 'node:crypto';
 import { competencies } from './canvas-files.js';
 import { rubricFor, rubricStamp } from './rubrics.js';
@@ -11,6 +12,17 @@ import { analyze, readResults } from './test-results.js';
 import { termReport, fromSnapshots, fromSubs, studentLines, classLines, callTotal, ownCalls, pairsBy, safeAgreement, withoutName } from './evidence-math.js';
 
 const MAX_DRAW = 20, CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const NOBODY = { size: 0, week: () => false, sub: () => false, piece: () => false };
+export const SECOND_MARKER = 'You are the second marker for this piece';
+/** A submission as its second marker gets it: the work, and nothing about how it was marked. Only the fields named here go through. */
+export function blindView(s) {
+  const out = { ta: null, ai: null, comment: '', why: null, reviewedBy: null, blind: SECOND_MARKER };
+  for (const k of ['id', 'userId', 'classId', 'name', 'section', 'groupId', 'key', 'week', 'title', 'text', 'textLen', 'aiuse', 'submittedAt', 'status', 'checks', 'case', 'version', 'rev', 'rubric', 'rubricVer', 'rubricRef']) if (s[k] !== undefined) out[k] = s[k];
+  if (s.appeal) out.appeal = { at: s.appeal.at, done: !!s.appeal.done }; // what the student wrote may quote the mark
+  if (s.history) out.history = s.history.filter((h) => h.role === 'student' && h.action === 'submitted');
+  return out;
+}
 
 export function register(api, ctx) {
   const { store, staffRoute, HttpError, bad, str, withLock, classOf, settingsOf, clock, newId, logger } = ctx;
@@ -32,8 +44,11 @@ export function register(api, ctx) {
     res.json({ min, marked: marked(req.cls), all: req.scope.all, lines: classLines(COMPS, marked(req.cls) ? await progressIn(req.cls.id, ids) : [], labs, min) });
   });
   staffRoute('get', '/students/:uid/competencies', { action: 'open competencies' }, async (req, res) => {
-    const id = req.student.id, labs = fromSnapshots(await snaps(req.cls.id)).filter((r) => r.userId === id);
-    res.json({ name: req.student.name, lines: studentLines(COMPS, marked(req.cls) ? await store.get('progress', id) : null, weekNow(req.cls), labs) });
+    const id = req.student.id, blind = await ctx.blindFor(req.user), hidden = [];
+    // A week this person is second marker for is taken out first, so "latest" falls back to the week before it.
+    const copies = (await snaps(req.cls.id)).map((s) => { if (!blind.week(id, s.week)) return s; if (s.rows.some((r) => r.userId === id)) hidden.push(s.week); return { ...s, rows: s.rows.filter((r) => r.userId !== id) }; });
+    const labs = fromSnapshots(copies).filter((r) => r.userId === id);
+    res.json({ name: req.student.name, ...(hidden.length ? { blind: hidden } : {}), lines: studentLines(COMPS, marked(req.cls) ? await store.get('progress', id) : null, weekNow(req.cls), labs) });
   });
 
   /* ---------- term report ---------- */
@@ -138,6 +153,14 @@ export function register(api, ctx) {
     if (!out.drawn) throw refuse(409, 'none', settingsOf(cls).gradebook === 'canvas' ? 'There is nothing left to draw for that week.' : 'There is no released work for that week with the met or not met rubric that has not been drawn yet.');
     res.json(out);
   });
+  // Blind by rule. While a piece waits for this person's second mark, its first mark is on none of their pages.
+  ctx.blindFor = async (user) => {
+    if (user.role === 'student') return NOBODY;
+    const open = (await piecesOf(user.classId)).filter((p) => p.to === user.id && !p.second && p.userId);
+    if (!open.length) return NOBODY;
+    const keys = new Set(open.map((p) => p.userId + ':' + p.week)), week = (userId, w) => keys.has(userId + ':' + w);
+    return { size: open.length, week, sub: (s) => week(s.userId, s.week) && /-build$/.test(s.key), piece: (p) => open.some((o) => o.id === p.id) };
+  };
   const about = { student: async (req) => { const p = await store.get('doublemarks', str(req.params.id, 40)); return p && p.classId === req.user.classId ? p.userId : null; }, missing: 'That piece is not here, or the student has left.' };
   staffRoute('post', '/class/doublemarks/:id/assign', { action: 'assign second marker', roles: ['faculty'], ...about }, async (req, res) => {
     const out = await locked(req.params.id, async () => {

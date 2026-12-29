@@ -7,7 +7,7 @@ const CLASS_SETTINGS=[
     {k:"gradebook",name:"Submissions and grades",does:"Decides where students hand in assignments and see their grades.",note:"Release or close open submissions before you switch to Canvas. You can close them on the Canvas files page.",
       opts:[["studio","In the Studio","Students submit here, and TAs grade in the grading queue."],["canvas","In Canvas","Students submit in Canvas, and the Studio shows no grades."]],
       warn:(a,b)=>b==="canvas"?"Submitting, the grading queue and grades in the Studio close. Students use Canvas for both.":""},
-    {k:"metRubric",name:"Met or not met rubric",does:"New weekly work handed in here is marked met or not met on four lines, instead of 1 to 5 on three.",note:"Work already handed in keeps the rubric it had. In Canvas, import the lab rubrics from the Canvas files page.",
+    {k:"metRubric",name:"Met or not met rubric",does:"New weekly work handed in here is marked met or not met on four lines, instead of 1 to 5 on three.",note:"Work already handed in keeps the rubric it had. If the AI scored it first and a TA differs from it on 2 or more of the four lines, it comes to you before the student sees it. In Canvas, import the lab rubrics from the Canvas files page.",
       warn:(a,b)=>"Work handed in from now on uses the other rubric, so the two kinds of score should not be averaged together."},
     {k:"serverMarking",name:"Mark practice answers on the server",does:"The server checks practice answers, and weekly credit and progress come from that record.",
       warn:(a,b)=>b?"Copies of prompts that students chose to share are no longer collected or shown to your teaching team.":"Progress and weekly credit that come from marked answers are no longer shown."},

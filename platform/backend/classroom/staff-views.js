@@ -28,6 +28,7 @@ export function queueRow(s) {
     reviewedBy: s.reviewedBy || null, textLen: s.textLen ?? (s.text || '').length, text: null, rubricRef: rubricRef(s), rubric: frozen ? rows : undefined, title: oldTitle(s) || undefined,
     // AI scores and confidence without the quoted evidence (that comes with the full record)
     ai: s.ai ? { crit: (s.ai.crit || []).map((c) => ({ id: c.id, ai: c.ai, conf: c.conf, evidence: '' })), flags: s.ai.flags || [], by: s.ai.by || null } : null,
+    ...(s.blind ? { blind: s.blind } : {}), // their second mark is still to come (evidence.js)
     ta: s.ta || null, appeal: s.appeal || null, checks: s.checks ? { objective: s.checks.objective, flags: s.checks.flags, error: s.checks.error } : null,
   };
 }

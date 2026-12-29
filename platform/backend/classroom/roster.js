@@ -176,7 +176,7 @@ export function register(api, ctx) {
       const groups = await ctx.syncGroups(req);
       return { total: diff.rows.length, added: diff.added.length, dropped: diff.dropped.length, changed: diff.changed.length, groups, class: publicClass(cls, true) };
     });
-    dropSnap(cid);
+    dropSnap(cid); ctx.dropNames(cid);
     res.json({ ok: true, ...out });
   });
 
@@ -206,7 +206,7 @@ export function register(api, ctx) {
       for (const t of await claimsOf(cid)) if (t.login === r.sisLoginId) await store.del('tokens', t.id);
       await ctx.linkMember(cid, r.sisLoginId, u.id);
     });
-    dropSnap(cid);
+    dropSnap(cid); ctx.dropNames(cid);
     res.json({ ok: true });
   });
   // Someone signed up with an email that is not theirs, so its owner can't use their personal link. This takes the email
@@ -345,7 +345,7 @@ export function register(api, ctx) {
         return user;
       });
     });
-    dropSnap(u.classId);
+    dropSnap(u.classId); ctx.dropNames(u.classId);
     await startSession(res, req, u);
     res.status(201).json({ user: publicUser(u) });
   });

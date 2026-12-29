@@ -1,6 +1,7 @@
 // One person's records: what "Download my data" gives a student, and what deleting an account removes.
 // Both follow the list in collections.js, so a new collection only has to be described there.
 import { COLLECTIONS } from './collections.js';
+import { cleanEntry } from './moments.js';
 
 const LINK_KEYS = new Set(['by', 'byName', 'taId', 'ownerTaId']); // who on the staff did something: kept when that person leaves
 
@@ -79,6 +80,8 @@ const keepOwn = (d, ...keys) => ({ ...scrub(d), ...Object.fromEntries(keys.filte
 const objective = (checks) => (checks ? { objective: checks.objective } : null);
 
 const SHAPE = {
+  // What they sent in class activities, with their reasons. cleanEntry leaves out scores that would give answers away.
+  momententries: (d) => keepOwn(cleanEntry(d), 'votes', 'flaws', 'contest', 'texts', 'agent'),
   // Their own words, and how they did with the AI. The words staff-only fields use (why, ai) mean something else here.
   answers: (d) => keepOwn(d, 'response', 'ai'), progress: (d) => keepOwn(d, 'items'),
   state: (d) => keepOwn(d, 'data'),

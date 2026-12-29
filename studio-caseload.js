@@ -191,7 +191,7 @@
   /* Starting points. Only the first name is filled in, and nothing says why the student is on a list. */
   const TEMPLATES={
     noaccount:n=>`Hi ${n}, I'm your TA for CAI 3801. The weekly practice is in the CAI 3801 Studio, and you set up your account with the personal link your instructor sent you. If you can't find the link, tell me and we'll get you a new one.`,
-    asked:n=>`Hi ${n}, I'm your TA for CAI 3801. You said in the weekly check-in that you could use some help. What would help most right now? You can reply here or come to my office hours.`,
+    asked:n=>`Hi ${n}, I'm your TA for CAI 3801. You asked in the Studio for me to get in touch. What would help most right now? You can reply here or come to my office hours.`,
     any:n=>`Hi ${n}, I'm your TA for CAI 3801. I wanted to check in and see how the course is going for you. Is anything getting in your way, or is there something I can help with? You can reply here or come to my office hours.`};
   const textFor=r=>(TEMPLATES[r.code]||TEMPLATES.any)(String(r.name).trim().split(/\s+/)[0]||"there");
   const SENT="In Account, students read that their TA may contact them and why. They never see this list or your notes.";

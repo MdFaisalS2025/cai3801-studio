@@ -34,7 +34,7 @@ function client(base) {
 const boot = (html) => JSON.parse(/window\.CAI_BOOT=(.*?);<\/script>/.exec(html)[1]);
 /** A class on its own server: faculty, one TA for 001, one for 002, and one student in each section. */
 async function klass({ newClass = NEW_CLASS, llm = null, store = createMemoryDocStore() } = {}) {
-  const app = createClassroomApp({ store, llm, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test' }, siteDir: site, setupToken: 'code', logger: { error() {} }, newClass });
+  const app = createClassroomApp({ store, llm, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test', AI_CLASS_DAILY_TOKENS: '2000000', AI_CLASS_TOTAL_TOKENS: '9000000' }, siteDir: site, setupToken: 'code', logger: { error() {} }, newClass });
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); }); servers.push(server);
   const K = { store, base: `http://127.0.0.1:${server.address().port}` };
   K.fac = client(K.base);
@@ -143,7 +143,7 @@ test('Study Pods off: every route answers 404, and nothing about pods is sent; e
 });
 
 test('AI first pass off: refused for faculty and TAs, with or without an AI on the server', async () => {
-  const K = await klass({ newClass: { ...NEW_CLASS, gradebook: 'studio' }, llm }), n = llm.calls;
+  const K = await klass({ newClass: { ...NEW_CLASS, gradebook: 'studio', metRubric: false }, llm }), n = llm.calls;
   assert.equal((await K.stu.post('/me/submissions', { key: 'w1-build', text: 'The policy decides, and unclear cases go to a person.' })).status, 201);
   const id = encodeURIComponent(`${K.stu.id}:w1-build`);
   for (const c of [K.fac, K.ta1]) for (const body of [{}, { json: { criteria: [] } }]) assert.equal((await c.post(`/subs/${id}/ai`, body)).status, 403);

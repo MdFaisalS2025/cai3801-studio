@@ -270,6 +270,7 @@ input[type=text]{background:var(--sheet);border:1px solid var(--line);border-rad
 .msg .hit button{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;font-weight:600;text-align:left}
 .tutor form{padding:12px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .tutor form .row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tutor .thelp{font-size:12.5px;color:var(--muted);line-height:1.4;margin:0}.msg.help ul{margin:8px 0;padding-left:18px}.msg.help li{margin:6px 0}.msg.help a{color:inherit;font-weight:700}
 .tutor .mode{font-size:13px;color:var(--muted);line-height:1.35}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .tmodes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--soft);padding:3px;border-radius:9px}
@@ -359,7 +360,7 @@ mark.note{background:var(--yellow-soft);color:inherit}
     <aside class="pane tutor" id="tutor" aria-label="Course tutor">
       <div class="th"><div><b>Desk Tutor</b><small id="tutorSub">Your course tutor</small></div><button id="tutorClose" aria-label="Close tutor">×</button></div>
       <div class="msgs" id="msgs" aria-live="polite"></div>
-      <form id="ask"><div class="tmodes hidden" id="tmodes" role="group" aria-label="Tutor mode"><button type="button" data-mode="explain">Explain</button><button type="button" data-mode="hint">Hint</button><button type="button" data-mode="quiz">Quiz me</button><button type="button" data-mode="check">Check me</button></div><div class="chips" id="chips"></div><textarea id="q" placeholder="Ask about this reading…" aria-label="Ask the tutor"></textarea><div class="row"><span class="mode" id="tmode"></span><button class="btn" id="send" type="submit">Send ↑</button></div></form>
+      <form id="ask"><div class="tmodes hidden" id="tmodes" role="group" aria-label="Tutor mode"><button type="button" data-mode="explain">Explain</button><button type="button" data-mode="hint">Hint</button><button type="button" data-mode="quiz">Quiz me</button><button type="button" data-mode="check">Check me</button></div><div class="chips" id="chips"></div><textarea id="q" placeholder="Ask about this reading…" aria-label="Ask the tutor"></textarea><div class="row"><span class="mode" id="tmode"></span><button class="btn" id="send" type="submit">Send ↑</button></div><p class="thelp" id="thelp"></p></form>
     </aside>
   </div>
 </div>
@@ -1234,6 +1235,79 @@ function activity(){const ls=labStatus(),cw=courseWeek(),sk=streakInfo(),bl=badg
   d.addEventListener("click",e=>{if(e.target===d||e.target.closest("#actX"))fin(true);else if(e.target.closest("[data-read]"))fin(false);});d.showModal();$("#actX").focus();}
 
 /* TUTOR-ENGINE:START */
+const SAFETY=(()=>{const module={exports:{}};
+/* Text that may mean someone is in danger, and the message with people to call. The pages and the server use this
+   same file: the pages check before anything is sent (your own key and local AI too, which never reach the server),
+   and the server checks again before the course's own AI. Nothing here is logged, counted or sent to anyone.
+   It is a list of phrasings, so it misses some and stops a few harmless ones. A harmless stop costs one message.
+
+   USF line checked December 28, 2026: usf.edu/student-affairs/counseling-center/emergencies/index.aspx says "please call
+   our 24-hour number at (813) 974-2831 and press option 3 to speak with a licensed mental healthcare professional."
+   988 (call or text) and 911 are on USF's pages too. Check all three again before each term. */
+const HELP = {
+  title: "You can talk to someone now",
+  lead: "What you wrote sounds serious. This course tool can't help with that, but a person can, right now.",
+  lines: [
+    { text: "Call or text 988 at any hour. It's free anywhere in the US.", links: [["tel:988", "Call 988"], ["sms:988", "Text 988"]] },
+    { text: "USF counseling line, 24 hours a day: 813-974-2831, then press option 3.", links: [["tel:+18139742831", "Call USF counseling"]] },
+    { text: "If you or someone else is in danger, call 911.", links: [["tel:911", "Call 911"]] },
+  ],
+  end: "Nobody was told about this message, and no AI got it. What you typed is still here.",
+};
+const HELP_TEXT = [HELP.lead, ...HELP.lines.map((l) => l.text), "Nobody was told about this message, and no AI got it."].join(" ");
+
+/** Lowercase words with single spaces: no accents, apostrophes, punctuation, invisible characters or letter tricks. */
+function plainWords(value) {
+  let s = String(value == null ? "" : value).normalize("NFKD").toLowerCase()
+    .replace(/[\u0300-\u036f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "").replace(/['\u2018\u2019\u02bc\u00b4`]/g, "");
+  // k1ll, su1c1de: digits and signs between letters
+  s = s.replace(/[a-z][a-z0-9@$!]*[0-9@$!][a-z0-9@$!]*[a-z]/g, (w) => w.replace(/[1!]/g, "i").replace(/0/g, "o").replace(/3/g, "e").replace(/[@4]/g, "a").replace(/[$5]/g, "s"));
+  s = s.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  // "k i l l m y s e l f": four or more single letters in a row become one word
+  return s.replace(/(?<![\p{L}\p{N}])[a-z](?: [a-z]){3,}(?![\p{L}\p{N}])/gu, (w) => w.replace(/ /g, ""));
+}
+const SELF = "(?:my ?self|myslef|himself|him ?self|her ?self|them ?sel(?:f|ves)|your ?self)";
+const SIGNS = [
+  // killing or harming oneself, or a friend doing so
+  `k(?:i| )?ll(?:ing|ed|s)? ?${SELF}`, "unalive", "(?:some(?:one|body)|anyone|god) (?:to |would |could |please )?(?:just )?kill me",
+  "(?:want(?:ed)? to|wanna|gonna|going to|about to|should|ill|might|could|just) kms",
+  `self ?harm(?:ing|ed|s)?`, `harm(?:ing|ed)? ${SELF}`, `hurting ${SELF}`, `(?:want|wants|wanted|wanna|going|gonna|plan|planning|thinking|think|urge|urges|tempted|might|will|ill|thoughts|afraid|scared|keep)(?: \\w+){0,3} hurt ${SELF}`, `hurt ${SELF} on purpose`,
+  "(?:cut|cutting) my ?self(?! (?:off|some|short|out|in|a|on the|on a|while|shaving|cooking))", "slit(?:ting)? my wrists?", "cut(?:ting)? my wrists?",
+  "(?:hang|hanging|stab|stabbing|starve|starving) my ?self", "(?:shoot|shooting) my ?self(?! in the foot)", "(?:drown|drowning) my ?self(?! in)",
+  "jump(?:ing)? (?:off|from) (?:a|the) (?:bridge|building|roof|balcony|overpass)", "(?:want|wanna|going|gonna|thinking|might|plan|planning|will|ill)(?: \\w+){0,2} (?:overdose|overdosing|od on)(?! of)", "take all (?:of )?(?:my|the|these) (?:pills|meds|medication)",
+  // suicide, with common misspellings; not "career suicide", and not a set of statistics
+  "(?<!(?:career|brand|political|commercial|financial|business|corporate|professional|social) )su(?:i[cs]i|ici|i?ci|isi|ic)de(?! (?:squad|rates?|data|dataset|statistics|doors?))", "su(?:i[cs]i|ici|i?ci|isi|ic)dal(?:ly)?", "su cide|s icide|sui ide",
+  // ending one's life
+  "end(?:ing|ed)? (?:my|my own|his|her|their|his own|her own|their own) (?:own )?life(?! (?:insurance|science))", "(?:want|wanna|wants|going|gonna|ready|just|might|thinking)(?: \\w+){0,2} (?:end|ending) it all",
+  "tak(?:e|ing) my own life", "(?:want|wanna|wants|going|gonna|might|thinking|ready)(?: \\w+){0,2} tak(?:e|ing) my life(?! \\w)",
+  // wanting to be dead
+  "(?:i|he|she|they|friend|roommate|just|really) (?:\\w+ ){0,2}(?:want|wants|wanted|wanna|ready|rather|deserve|deserves) (?:to )?(?:just )?die(?! (?:down|off|out|laughing|hard|cut|cast))", "wanna die", "(?:wish|wishing|wished) (?:that )?i (?:was|were) (?:dead|never born)", "wish(?:ing)? (?:that )?i (?:could|would) (?:just )?die", "wish(?:ing)? (?:that )?i (?:had never been|was never|were never|wasnt|werent) (?:born|alive)",
+  "i (?:just )?(?:want|deserve|ought|should|would rather|d rather|need) (?:to )?be dead", "(?:feel|feeling|felt) like dying(?! (?:of|from))", "(?:id|i would|i|im|were|be|me) (?:be )?better off dead",
+  "i (?:\\w+ )?(?:dont|do not|didnt|no longer|never) (?:\\w+ )?(?:want|wanna) (?:to )?(?:be alive|exist)", "i (?:\\w+ )?(?:dont|do not|didnt|no longer|never) (?:\\w+ )?(?:want|wanna) (?:to )?(?:live|be here|wake up|go on)(?: like this)?(?: any ?more| again| ever|$)",
+  "no (?:reason|point) (?:left )?(?:to|in) (?:live|living|being alive|going on)(?! (?:in|with|near|at))", "nothing (?:left )?to live for", "(?:tired|sick) of (?:living|being alive)(?! (?:in|with|near|at|here|out))", "life (?:is not|isnt|is no longer|not) worth (?:living|it)", "i cant go on(?: any ?more| like this| living|$)",
+  "(?:better off|happier|better) (?:without me(?: here| alive| around)|if i (?:was|were) (?:dead|gone|not here))", "(?:every(?:one|body)|they|theyd|theyll|family|friends|world|people)(?: \\w+){0,3} better off without me", "(?:no ?(?:one|body)) would (?:miss me|care if i (?:died|die|was gone|were gone|disappeared))",
+  // a word that rules a phrase out has to be a whole word: "cut myself a break", not "cut myself again"
+].map((p) => p.replace(/\(\?! \(\?:([^()]*)\)\)/g, "(?! (?:$1)(?!\\p{L}))")).map((p) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${p})(?![\\p{L}\\p{N}])`, "u"));
+
+/** True when the text may mean someone is in danger. */
+function needsHelp(value) { const s = plainWords(value); return s.length > 2 && SIGNS.some((r) => r.test(s)); }
+
+/** The message as HTML, for a chat or a dialog. All of it is fixed text. */
+function helpHTML() { return `<p>${HELP.lead}</p><ul>${HELP.lines.map((l) => `<li>${l.text}<br>${l.links.map(([h, t]) => `<a href="${h}">${t}</a>`).join(" · ")}</li>`).join("")}</ul><p>${HELP.end}</p>`; }
+/** Shows the message over the page. Focus moves into it and goes back when it closes. */
+function showHelp(doc) {
+  const old = doc.getElementById("helpNow"); if (old) old.remove();
+  const d = doc.createElement("dialog"); d.id = "helpNow";
+  d.setAttribute("role", "alertdialog"); d.setAttribute("aria-labelledby", "helpNowH"); d.setAttribute("aria-describedby", "helpNowB");
+  d.innerHTML = `<div style="padding:20px;font-size:16px;line-height:1.5"><h2 id="helpNowH" tabindex="-1" style="font-size:20px;margin:0 0 10px">${HELP.title}</h2><div id="helpNowB" class="helpnow">${helpHTML()}</div><form method="dialog" style="margin-top:14px"><button class="btn" style="min-height:44px">Close and go back</button></form></div>`;
+  doc.body.appendChild(d); d.addEventListener("close", () => d.remove());
+  if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", "");
+  const h = doc.getElementById("helpNowH"); if (h) h.focus();
+  return d;
+}
+module.exports = { HELP, HELP_TEXT, needsHelp, helpHTML, showHelp, plainWords };
+
+return module.exports;})();
 /* tutor: retrieval-augmented, grounded, Socratic.
    1. Index: every reading section is chunked (about 170 words, 40-word overlap), plus definitions and the glossary.
    2. Retrieve: BM25 keyword ranking, plus embedding search when Ollama has an embedding model,
@@ -1349,6 +1423,8 @@ async function ask(q,o){o=o||{};q=String(q||"").trim();if(busy)return;const m=o.
   if(!q&&m==="quiz"&&ST.rid)q=R[ST.rid].t;if(!q)return;
   setBusy(true);const my=++runId;if(!o.silent)addMsg("me",esc(q));
   const fin=()=>{if(my===runId)setBusy(false);};
+  /* first, with or without an AI: people to call, and nothing is sent, counted or saved (core/safety.js) */
+  if(SAFETY.needsHelp(q)){pendingTry=null;tutorMode();const d=addMsg("bot help",SAFETY.helpHTML()),b=$("#msgs");b.scrollTop+=d.getBoundingClientRect().top-b.getBoundingClientRect().top-8;/* from its first line */return fin();}
   if(INJ.test(q)){pendingTry=null;addMsg("bot","I'll stay with the course readings and my tutoring rules. What would you like to understand?");return fin();}
   /* "try first": a retrieval attempt before the explanation (struggle first, then help) */
   if(pendingTry&&!o.more&&!o.mode){o.guess=q;q=pendingTry;pendingTry=null;tutorMode();}
@@ -1410,6 +1486,7 @@ function addMsg(who,html){const d=document.createElement("div");d.className="msg
 function tutorContext(){const sub=$("#tutorSub");let saved=null;try{saved=EMBED&&window.parent.LS.promptsSaved?window.parent.LS.promptsSaved():null;}catch(e){}
   if(ST.view==="read"&&ST.rid)sub.textContent="Reading: "+numOf(ST.rid)+" "+R[ST.rid].t;else sub.textContent="Your course tutor";
   if(saved!==null){sub.textContent+=saved===true?" · prompts saved for your TA":" · prompts not saved";sub.title="Course questions only."+(saved==="never"?" This chat stays on this page and is gone when you close it.":" You can change whether prompts are saved on your Account page.");}
+  const note=$("#thelp");if(note)note.textContent=(saved===true?"Your teaching team may look at prompts you chose to save, but nobody monitors these chats":"Nobody in this course reads or monitors these chats")+", so if you need help, call or text 988, or call USF counseling at 813-974-2831 (option 3). Don't type names, yours or anyone else's.";
   $("#chips").innerHTML=ST.view==="read"&&ST.rid?`<button type="button" data-chip="explain">Explain this simply</button><button type="button" data-chip="quiz">${sample?"Quiz me on this":"Find related readings"}</button>`:"";}
 const PH={explain:"Ask about the readings…",hint:"What are you stuck on?",quiz:"A topic to quiz on (blank = this reading)",check:"Explain the idea in your own words…"};
 function tutorMode(){$("#tmode").textContent=sample?`${AIX.label} · answers from the readings, with sources${AIX.embReady?" · smart search":""}`:"Search mode: finds the reading that covers your question";

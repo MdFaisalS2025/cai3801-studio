@@ -7,6 +7,8 @@ const CLASS_SETTINGS=[
     {k:"gradebook",name:"Submissions and grades",does:"Decides where students hand in assignments and see their grades.",note:"Release or close open submissions before you switch to Canvas. You can close them on the Canvas files page.",
       opts:[["studio","In the Studio","Students submit here, and TAs grade in the grading queue."],["canvas","In Canvas","Students submit in Canvas, and the Studio shows no grades."]],
       warn:(a,b)=>b==="canvas"?"Submitting, the grading queue and grades in the Studio close. Students use Canvas for both.":""},
+    {k:"metRubric",name:"Met or not met rubric",does:"New weekly work handed in here is marked met or not met on four lines, instead of 1 to 5 on three.",note:"Work already handed in keeps the rubric it had. In Canvas, import the lab rubrics from the Canvas files page.",
+      warn:(a,b)=>"Work handed in from now on uses the other rubric, so the two kinds of score should not be averaged together."},
     {k:"serverMarking",name:"Mark practice answers on the server",does:"The server checks practice answers, and weekly credit and progress come from that record.",
       warn:(a,b)=>b?"Copies of prompts that students chose to share are no longer collected or shown to your teaching team.":"Progress and weekly credit that come from marked answers are no longer shown."},
     {k:"firstWeek",name:"First week in the Studio",does:"Students do earlier weeks in Canvas and start here from this week.",range:[1,14],
@@ -24,16 +26,18 @@ const CLASS_SETTINGS=[
   {title:"Goals and activities",items:[
     {k:"groupGoal",name:"Show the group's progress",does:"Students see how many people in their own TA group finished the week, without names.",warn:(a,b)=>b?"":"Students no longer see their group's progress."},
     {k:"courseGoal",name:"Show the whole class's progress",does:"Students see one figure for how much of the class finished the week, without names.",warn:(a,b)=>b?"":"Students no longer see the class's progress."},
-    {k:"goalTarget",name:"Weekly goal",unit:"percent",does:"Sets the share of active students who need to finish the week's four steps to meet the goal.",range:[50,100]},
+    {k:"goalTarget",name:"Weekly goal",unit:"percent",does:"Sets the share of active students who need to finish the week's four steps to meet the goal, rounded up to a step of 10 and never above 90.",range:[50,100]},
     {k:"minCell",name:"Smallest group a total can describe",unit:"people",does:"Students never see a total that covers fewer people than this.",range:[10,50],warn:(a,b)=>b>a?`Totals that cover fewer than ${b} people disappear.`:""},
     {k:"commonIdea",name:"Common idea note",does:"After \"Stretch it\", students may be told that their idea was one of the most common that week.",warn:(a,b)=>b?"":"Students no longer get the common idea note."},
     {k:"caughtItWeek",name:"\"Caught it\" marks start in week",does:"Students can earn a mark for catching an AI mistake from this week on.",range:[1,14],warn:(a,b)=>b>a?`"Caught it" marks from before week ${b} are hidden.`:""},
+    {k:"fileCheck",name:"Check my file, week 5 lab",does:"Students can check their Tableau export for common mistakes before they hand it in.",note:"The file is read in the student's browser and never uploaded, and the result isn't graded. Leave this off until staff have compared its results with 30 real files checked by hand. You and your TAs can try it on the week 5 lab page.",
+      warn:(a,b)=>b?"Students will rely on this check. Turn it on only if staff have compared its results with 30 real files checked by hand.":"Students no longer see the file check."},
     {k:"pods",name:"Study Pods",does:"Students discuss the week in small groups in the Studio.",warn:(a,b)=>b?"":"Study Pods close, and students can't see their posts. The posts are kept, and so are points already earned."}]}];
 /* What a change takes away from people who already use it, one line each. */
 function settingWarnings(cur,change){return CLASS_SETTINGS.flatMap(g=>g.items).filter(s=>s.k in change&&s.warn&&change[s.k]!==cur[s.k]).map(s=>s.warn(cur[s.k],change[s.k])).filter(Boolean);}
 
 if(window.CLS&&CLS.role==="faculty")(function(){
-  const ITEMS=CLASS_SETTINGS.flatMap(g=>g.items),NOTE="cai-settings-saved",cur=CLS.features;
+  const ITEMS=CLASS_SETTINGS.flatMap(g=>g.items),NOTE="cai-settings-saved",cur=CLS.features,aiMissing=CLS.boot.aiMissing||[];
   let draft={},busy=false,saved=false,told=false,looked=false;// edits not saved yet: another part of the page may redraw this view
   try{saved=sessionStorage.getItem(NOTE)==="1";sessionStorage.removeItem(NOTE);}catch(e){}
   const val=s=>s.k in draft?draft[s.k]:cur[s.k];
@@ -42,7 +46,7 @@ if(window.CLS&&CLS.role==="faculty")(function(){
   let groupsWhy=cur.groups?"":"Checking the TA groups…",use=null;
   const locked=s=>s.k==="groups"&&!cur.groups&&!!groupsWhy;
   function field(s){const v=val(s),id="cs-"+s.k,hint=`<p class="small soft" id="${id}-d">${esc(s.does)}${s.note?" "+esc(s.note):""}</p>`,now=`<span class="pill g">Now: ${esc(say(s,cur[s.k]))}</span>`;
-    if(s.opts)return `<fieldset class="pcset csrow" aria-describedby="${id}-d"><legend><b>${esc(s.name)}</b> ${now}</legend>${hint}${s.opts.map(([o,n,d])=>`<label><input type="radio" name="${id}" value="${o}" data-cs="${s.k}" ${o===v?"checked":""}> <b>${esc(n)}</b><br><span class="small soft">${esc(d)}${o==="usf"&&!CLS.boot.aiServer?" No model is set up on this server yet, so students would see the no-AI version.":""}</span></label>`).join("")}</fieldset>`;
+    if(s.opts)return `<fieldset class="pcset csrow" aria-describedby="${id}-d"><legend><b>${esc(s.name)}</b> ${now}</legend>${hint}${s.opts.map(([o,n,d])=>`<label><input type="radio" name="${id}" value="${o}" data-cs="${s.k}" ${o===v?"checked":""}> <b>${esc(n)}</b><br><span class="small soft">${esc(d)}${o==="usf"&&aiMissing.length?` <b>Not set up on this server, so students see the version without AI.</b> The person who runs the server needs to set: ${esc(aiMissing.join(", "))}.`:""}</span></label>`).join("")}</fieldset>`;
     if(s.range)return `<div class="csrow"><div class="cshd"><label for="${id}"><b>${esc(s.name)}</b></label> ${now}</div>${hint}<p class="small"><input type="number" id="${id}" data-cs="${s.k}" min="${s.range[0]}" max="${s.range[1]}" step="1" value="${esc(v===undefined?"":v)}" aria-describedby="${id}-d ${id}-r"> <span id="${id}-r">${s.unit?esc(s.unit)+", ":""}${s.range[0]} to ${s.range[1]}</span></p></div>`;
     return `<div class="csrow"><div class="cshd"><label for="${id}"><input type="checkbox" id="${id}" data-cs="${s.k}" ${v&&!locked(s)?"checked":""} ${locked(s)?"disabled":""} aria-describedby="${id}-d${locked(s)?` ${id}-w`:""}"> <b>${esc(s.name)}</b></label> ${now}</div>${hint}${locked(s)?`<p class="small" id="${id}-w"><b>Not available yet.</b> ${esc(groupsWhy)}</p>`:""}</div>`;}
   /* today's use of the course's own AI, in counts */
@@ -50,7 +54,7 @@ if(window.CLS&&CLS.role==="faculty")(function(){
     return `<h4 style="margin:0">The course's own AI today</h4><p class="small">${use.requests?`<b>${n(use.requests)} request${use.requests===1?"":"s"}</b>, ${n(use.answered)} answered and ${n(use.failed)} not answered.`:"No requests yet."} ${pct}% of the class's daily limit is used.${b.total!=null?` ${b.total?Math.min(100,Math.round(100*b.totalUsed/b.total)):100}% of the term limit is used.`:""} Each student may ask ${n(use.perStudent)} times a day.</p>${use.tasks.length?`<ul class="small" style="padding-left:18px">${use.tasks.map(t=>`<li>${esc(t.task)}: ${n(t.n)}</li>`).join("")}</ul>`:""}<p class="tiny soft">Counts only. This page can't show who asked, and what they asked is never saved. To stop it at once, choose No AI and save.</p>`;}
   async function look(){const get=p=>fetch("/api/c"+p).then(async r=>({s:r.status,j:await r.json().catch(()=>null)||{}})).catch(()=>({s:0,j:{}}));
     if(!cur.groups)get("/class/groups").then(({s,j})=>{groupsWhy=s===200?(j.state==="fixed"?"":"TA groups are not ready. Draw them and fix them on the Roster and groups page first."):s===404?"This server doesn't have TA groups yet.":"The page couldn't check the TA groups. Reload to try again.";if(groupsWhy)delete draft.groups;swap("groups");});
-    if(cur.aiSource==="usf"&&CLS.boot.aiServer)get("/class/ai-use").then(({s,j})=>{use=s===200?j:null;const b=$("#csUse");if(b){b.innerHTML=useHTML();b.hidden=!use;}});}
+    if(cur.aiSource==="usf"&&!aiMissing.length)get("/class/ai-use").then(({s,j})=>{use=s===200?j:null;const b=$("#csUse");if(b){b.innerHTML=useHTML();b.hidden=!use;}});}
   /* redraws one setting, so nothing typed elsewhere on the page is lost */
   function swap(k){const i=$("#cs-"+k),row=i&&i.closest(".csrow");if(!row)return;const had=document.activeElement===i;row.outerHTML=field(ITEMS.find(s=>s.k===k));const v=$("#view"),x=$("#cs-"+k);if(x){watch(x,v);if(had&&!x.disabled)x.focus();}const c=$("#csCount");if(c)c.textContent=count();}
   function watch(i,v){i.addEventListener(i.type==="number"?"input":"change",()=>{saved=false;const s=ITEMS.find(x=>x.k===i.dataset.cs);

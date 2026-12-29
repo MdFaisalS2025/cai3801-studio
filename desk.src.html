@@ -377,6 +377,7 @@ mark.u{background:var(--gold-soft);color:inherit;padding:0 2px}
 
 <script>
 /*__CORE__*/
+/*__SAFETY__*/
 const STAGES=["Brief","Check the data","Forecast","Set the cap","Supervise the agent","Write the memo","File the case"];
 
 /* ---------- state ---------- */
@@ -814,7 +815,7 @@ after[5]=()=>{
   const t=$("#memoText");if(!t)return;
   t.addEventListener("input",()=>{S.memo.text=t.value;save();const w=t.value.trim().split(/\s+/).filter(Boolean).length;$("#wc").textContent=w+" words";const b=document.querySelector("[data-next]");if(b)b.disabled=w<60;});
   $("#traceBtn").onclick=()=>{S.memo.text=t.value;save();render();};
-  const rb=$("#reviewBtn");if(rb)rb.onclick=async()=>{S.memo.text=t.value;save();rb.disabled=true;$("#reviewOut").innerHTML='<p class="small muted">The AI is reading your memo…</p>';
+  const rb=$("#reviewBtn");if(rb)rb.onclick=async()=>{S.memo.text=t.value;save();if(SAFETY.needsHelp(t.value)){SAFETY.showHelp(document);return;}rb.disabled=true;$("#reviewOut").innerHTML='<p class="small muted">The AI is reading your memo…</p>';
     const prompt=`You are fact-checking a student's recommendation memo for a business analytics course. Compare every number and claim in the memo against the EVIDENCE list. Flag numbers that contradict or are not supported by the evidence, wrong arithmetic, and claims the evidence cannot support (for example causes). Do not rewrite the memo.
 EVIDENCE (${S.state}): ${evidenceList(S.state).map(e=>e.label+" = "+(e.k==="$"?money(e.v,2):e.k==="%"?e.v+"%":e.v)).join("; ")}
 MEMO: """${t.value.slice(0,4000)}"""

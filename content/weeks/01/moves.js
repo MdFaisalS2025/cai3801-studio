@@ -83,7 +83,7 @@ module.exports = {
     "w01-system-roles": "For each system, ask who picks the next step: a person, a fixed schedule, or the system itself. Then ask what comes out of it. Section 1.3 covers the roles.",
     "w01-budget-versions": "Divide the bigger number by the smaller one. What would make a total come out at a whole number of times the right one?",
     "w01-analytics-person": "Think about who acts after the chart is on the screen. Section 1.1 starts with that question.",
-    "w01-air-canada": "Follow the wrong answer from the model to the customer. At each step, ask who or what could have stopped it.",
+    "w01-air-canada": "Trace the message from the chatbot to the passenger. At each step, ask who or what could have stopped it.",
     "w01-vendor-agent": "Forget the label on the product. Trace one invoice and ask who decided what happens at each step.",
     "w01-check-first": "What could go wrong if the AI starts on a number nobody has checked? Put that step where it prevents the most damage.",
     "w01-dot-agent": "Try each sentence on a report that emails itself every Monday. Which sentence would give that report the wrong name?",

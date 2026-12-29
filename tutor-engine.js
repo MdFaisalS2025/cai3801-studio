@@ -113,6 +113,8 @@ async function ask(q,o){o=o||{};q=String(q||"").trim();if(busy)return;const m=o.
   if(!q&&m==="quiz"&&ST.rid)q=R[ST.rid].t;if(!q)return;
   setBusy(true);const my=++runId;if(!o.silent)addMsg("me",esc(q));
   const fin=()=>{if(my===runId)setBusy(false);};
+  /* first, with or without an AI: people to call, and nothing is sent, counted or saved (core/safety.js) */
+  if(SAFETY.needsHelp(q)){pendingTry=null;tutorMode();const d=addMsg("bot help",SAFETY.helpHTML()),b=$("#msgs");b.scrollTop+=d.getBoundingClientRect().top-b.getBoundingClientRect().top-8;/* from its first line */return fin();}
   if(INJ.test(q)){pendingTry=null;addMsg("bot","I'll stay with the course readings and my tutoring rules. What would you like to understand?");return fin();}
   /* "try first": a retrieval attempt before the explanation (struggle first, then help) */
   if(pendingTry&&!o.more&&!o.mode){o.guess=q;q=pendingTry;pendingTry=null;tutorMode();}
@@ -174,6 +176,7 @@ function addMsg(who,html){const d=document.createElement("div");d.className="msg
 function tutorContext(){const sub=$("#tutorSub");let saved=null;try{saved=EMBED&&window.parent.LS.promptsSaved?window.parent.LS.promptsSaved():null;}catch(e){}
   if(ST.view==="read"&&ST.rid)sub.textContent="Reading: "+numOf(ST.rid)+" "+R[ST.rid].t;else sub.textContent="Your course tutor";
   if(saved!==null){sub.textContent+=saved===true?" · prompts saved for your TA":" · prompts not saved";sub.title="Course questions only."+(saved==="never"?" This chat stays on this page and is gone when you close it.":" You can change whether prompts are saved on your Account page.");}
+  const note=$("#thelp");if(note)note.textContent=(saved===true?"Your teaching team may look at prompts you chose to save, but nobody monitors these chats":"Nobody in this course reads or monitors these chats")+", so if you need help, call or text 988, or call USF counseling at 813-974-2831 (option 3). Don't type names, yours or anyone else's.";
   $("#chips").innerHTML=ST.view==="read"&&ST.rid?`<button type="button" data-chip="explain">Explain this simply</button><button type="button" data-chip="quiz">${sample?"Quiz me on this":"Find related readings"}</button>`:"";}
 const PH={explain:"Ask about the readings…",hint:"What are you stuck on?",quiz:"A topic to quiz on (blank = this reading)",check:"Explain the idea in your own words…"};
 function tutorMode(){$("#tmode").textContent=sample?`${AIX.label} · answers from the readings, with sources${AIX.embReady?" · smart search":""}`:"Search mode: finds the reading that covers your question";

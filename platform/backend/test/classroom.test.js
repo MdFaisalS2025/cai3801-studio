@@ -28,7 +28,7 @@ let server, base, skew = 0;
 const later = (min) => { skew += min * 60_000; };
 const SETUP = 'setup-secret';
 before(async () => {
-  const app = createClassroomApp({ store: createMemoryDocStore(), llm: fakeLLM, env: { COOKIE_SECURE: 'off' }, siteDir: site, setupToken: SETUP, logger: { error() {} }, clock: () => Date.now() + skew });
+  const app = createClassroomApp({ store: createMemoryDocStore(), llm: fakeLLM, env: { COOKIE_SECURE: 'off', AI_CLASS_DAILY_TOKENS: '2000000', AI_CLASS_TOTAL_TOKENS: '9000000' }, siteDir: site, setupToken: SETUP, logger: { error() {} }, clock: () => Date.now() + skew });
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}`;
 });

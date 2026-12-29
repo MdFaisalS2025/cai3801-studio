@@ -284,7 +284,8 @@ test('every route is public, about the signed-in person, or added with staffRout
   for (const r of routesOf(w.app.router).filter((x) => ['/', '/studio.html'].includes(x.path))) assert.ok(r.stack.every((h) => h.staffAction), r.key + ' carries the class list');
   assert.ok(!all.some((r) => r.path === '/students/:uid/state/:app'));
 });
-test('every staff route refuses a TA from another group or shows none of its students, and leaves a log row', async () => {
+test('every staff route refuses a TA from another group or shows none of its students, and leaves a log row', async (t) => {
+  const was = time; t.after(() => { time = was; }); // each route moves the clock, and the next test needs the first day
   const w = await twoGroups(), ann = w.S.ann, ta = w.b.c;
   assert.equal((await ann.c.post('/me/submissions', { key: 'w3-build', text: 'Ann wrote this forecast note for the class.' })).status, 201);
   await ann.c.post('/report', { text: 'Ann says the menu is stuck.' });

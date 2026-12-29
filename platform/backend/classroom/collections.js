@@ -60,6 +60,9 @@ export const COLLECTIONS = Object.freeze([
   { name: 'bank', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'packs', owner: 'none', student: false, klass: true, erase: 'keep' },
   { name: 'changes', owner: 'none', student: false, klass: true, erase: 'keep' },
+  // One code per student, week and topic, deleted with its key when the week closes. packs.js adds an erase hook for them.
+  { name: 'topiccodes', owner: 'none', student: false, klass: false, erase: 'keep' },
+  { name: 'topickeys', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'doublemarks', owner: 'list', student: false, klass: true, erase: 'unlink' },
 ]);
 export const collectionsWhere = (test) => COLLECTIONS.filter(test).map((c) => c.name);

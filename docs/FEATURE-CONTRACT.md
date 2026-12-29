@@ -54,7 +54,10 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `goals` | `{classId}:w{n}` | day, course and groups `{n, band, base}`, opened. Worked out once a day; a band moves only when at least 3 people's work has changed. Not in any export |
 | `momententries` | `{momentId}:{userId}` | week, data |
 | `canvasdata` | `{classId}:{kind}` | imported column IDs, missing work, lab outcomes |
-| `packs`, `changes`, `doublemarks` | id | |
+| `packs` | `{classId}:w{n}` | title, points, items, reads, editedBy, signed `{by, at}` or null, rev. Students get signed packs only, and any edit sets signed to null |
+| `changes` | `{classId}:w{n}` | text, by, at, rev: one change to the course each week |
+| `topiccodes`, `topickeys` | `{classId}:w{n}:{topic}:{code}`, `{classId}:w{n}` | Count each student once per tutor topic. Deleted when the week closes |
+| `doublemarks` | id | |
 
 ## Shared functions other modules may rely on
 

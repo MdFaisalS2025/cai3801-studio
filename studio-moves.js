@@ -186,11 +186,12 @@ if(window.CLS&&CLS.boot.practice)for(const [w,p] of Object.entries(CLS.boot.prac
 const typed=r=>r.fields?MV.FIELDS.map(([k,l])=>`${l}: ${r.fields[k]||""}`).join("\n"):r.text||r.own||r.why||"";
 async function send(w,id,stage,response,after){const s=DRAFT.get(id);if(BUSY[id])return false;
   if(!s.send)s.send={stage,response,sendId:newId()};delete s.err;delete s.fail;DRAFT.put(id);BUSY[id]=true;draw();
-  let ok=false;
+  let ok=false,stale=false;
   try{const r=await API.answer(Object.assign({itemId:id},s.send));put(w,r);DRAFT.drop(id);ok=true;}
-  catch(e){if(e.retry){s.fail=e.message;}else{const mine=typed(s.send.response);delete s.send;if(e.view){put(w,{view:e.view});DRAFT.drop(id);Object.assign(DRAFT.get(id),{err:e.message},mine?{kept:mine}:{});}else s.err=e.message;}DRAFT.put(id);}
+  catch(e){if(e.retry){s.fail=e.message;}else{const mine=typed(s.send.response);delete s.send;if(e.view){put(w,{view:e.view});DRAFT.drop(id);Object.assign(DRAFT.get(id),{err:e.message},mine?{kept:mine}:{});}else s.err=e.message;if(e.status===403||e.status===409)stale=true;}DRAFT.put(id);}
   delete BUSY[id];redraw(w);
   if(ST.view==="moves"&&cur().w===w)focusOn(ok?(after||"#mvfb"):"#mverr");
+  if(stale&&!API.local){SEEN[w]=0;ensure(w,true);}// the deadline or another tab moved on: get the week again
   return ok;}
 function put(w,r){const d=WK[w];if(!d)return;const v=r.view,i=d.items.findIndex(x=>x.id===v.id);
   if(i>=0)d.items[i]=v;else for(const k of MV.WRITTEN)if(d.written&&d.written[k]&&d.written[k].id===v.id)d.written[k]=v;
@@ -244,7 +245,7 @@ addView({id:"moves",title:"This week's moves",roles:["student"],nav:false,html:(
 function mark(){const a=document.activeElement;if(!a||!a.closest||!a.closest("#mvroot"))return null;const key=a.id?"#"+CSS.escape(a.id):a.dataset.mvx?`[data-mvx="${CSS.escape(a.dataset.mvx)}"]`:null;if(!key)return null;let sel=null;try{sel=[a.selectionStart,a.selectionEnd];}catch(e){}return {key,sel,text:a.value};}
 function back(f){if(!f)return;const el=q("#mvroot "+f.key);if(!el||el.disabled)return;el.focus({preventScroll:true});if(f.sel&&f.sel[0]!=null)try{el.setSelectionRange(...f.sel);}catch(e){}}
 function draw(){const root=q("#mvroot");if(!root||ST.view!=="moves")return;const f=mark();root.innerHTML=pageHTML();bindCounts();back(f);}
-function focusOn(sel,top){const el=q("#mvroot "+sel)||q("#mvh");if(!el)return;el.focus({preventScroll:true});if(top)scrollTo(0,0);else el.scrollIntoView({block:"nearest"});}
+function focusOn(sel,top){const el=q("#mvroot "+sel)||q("#mvh");if(!el)return;el.focus({preventScroll:true});if(top)scrollTo(0,0);else el.scrollIntoView({block:el.offsetHeight>innerHeight-180?"start":"nearest"});}
 {const _r=render;render=function(){const f=ST.view==="moves"?mark():null;_r();if(f&&ST.view==="moves"&&!q("#mvroot :focus"))back(f);};}
 
 /* ---- shared pieces ---- */

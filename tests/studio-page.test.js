@@ -332,3 +332,6 @@ test("the portfolio has its own link on My progress, and Check my file shows on 
   c.run('go("labs",{labw:5})'); await c.settle(); assert.ok(c.$("#fc"), "Labs, week 5"); c.run('go("week",{week:5,labw:null,opened:{5:"w5-build"}})'); await c.settle(); assert.ok(c.$("#fc"), "the week 5 assignment");
   assert.ok(c.$("#fc").closest('[data-apsec="1"]'), "in the first stage, next to the lab");
 });
+test("no staff menu lists a page twice", async () => {
+  for (const persona of ["ta", "faculty"]) { const p = open({ persona }); await p.settle(); const t = p.$$("#side button").map((b) => b.textContent.trim()); assert.equal(new Set(t).size, t.length, persona + ": " + t.filter((x, i) => t.indexOf(x) !== i)); }
+});

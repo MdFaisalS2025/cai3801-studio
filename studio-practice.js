@@ -249,7 +249,7 @@ const FEATURES=[
  ["Grading","Calibration","AI vs TA agreement per criterion; bar κ ≥ 0.70.","Simulated","Faculty"],
  ["Grading","Human review on request","Any grade, no penalty.","Live","Student"],
  ["Grading","Bulk grader","Grades a Canvas submissions zip on your computer.","Live","Faculty"],
- ["Insight","Class activity","Heatmap of work done each week.","Simulated","TA"],
+ ["Insight","Student activity","Heatmap of work done each week.","Simulated","TA"],
  ["Insight","Students to check on","Readable rules and a drafted check-in.","Simulated","TA"],
  ["Insight","Course plan","Which skills each week builds.","Live","Faculty"],
  ["Insight","Cohort insights","Weekly activity, skill bands, tutor topics.","Simulated","Faculty"],

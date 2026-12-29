@@ -742,7 +742,7 @@ if(SRV)(function(){
   /* no named prompts in this class: the cards that would list them are left out */
   if(!PROMPTS_ON){const cut=(f,h)=>()=>swap(f(),new RegExp('<section class="card"><div class="hd"><h3>'+h+'</h3>[\\s\\S]*?</section>'),"");
     vCohort=cut(vCohort,"How the class prompts AI");vFacHome=cut(vFacHome,"How the class prompts AI");vTaHome=cut(vTaHome,"What students asked the tutor");}
-  const _vAct=vActivity;vActivity=()=>COHORT.length?_vAct():`<div class="page"><h2>Class activity</h2><section class="card"><p class="soft">No students yet.</p></section></div>`;
+  const _vAct=vActivity;vActivity=()=>COHORT.length?_vAct():`<div class="page"><h2>Student activity</h2><section class="card"><p class="soft">No students yet.</p></section></div>`;
 
   /* ---- due dates follow the class's start date ---- */
   LESSONS.forEach(l=>{const d=weekEnd(l.w);if(isFinite(d))l.due=d.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});});

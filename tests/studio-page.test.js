@@ -357,3 +357,12 @@ test("the prompt note says who keeps prompts, and it is true for a student's own
   assert.ok((await note({}, { provider: "server" }, false)).includes(KEPT));
   const shared = await note({}, { provider: "server" }, true); assert.ok(!shared.includes("doesn't save")); assert.match(shared, /can see the prompts you write/); assert.doesNotMatch(shared, /isn't saved/);
 });
+test("the log of what students did is called Student activity, apart from Class activities, and its old address works", async () => {
+  const p = open({ persona: "ta", hash: "#activity" }); await p.settle(); assert.equal(p.run("ST.view"), "activity"); assert.equal(p.$("#view h2").textContent, "Student activity"); assert.match(p.doc.title, /^Student activity/);
+  const names = p.$$("#side button").map((b) => b.textContent.trim()); assert.ok(names.includes("Student activity") && names.includes("Class activities")); assert.ok(!names.includes("Class activity"));
+  const c = open({ boot: inMode("ta", "canvas"), hash: "#activity", api: queueApi([]) }); await c.settle(); assert.equal(c.$("#view h2").textContent, "Student activity");
+});
+test("a TA's group card comes under the page title on Overview and My students", async () => {
+  const b = inMode("ta", "canvas"); b.class.features.groups = true; b.snapshot.groups = [{ id: "g1", name: "Group 1", n: 2, joined: 2, via: "own" }]; const p = open({ boot: b, api: queueApi([]) }); await p.settle();
+  for (const v of ["tahome", "roster"]) { p.run(`go("${v}")`); await p.settle(); const t = p.$$("#view h2, #view h3").map((h) => h.tagName + h.textContent); assert.match(t[0], /^H2/, v); assert.ok(t.includes("H3Your group"), v); }
+});

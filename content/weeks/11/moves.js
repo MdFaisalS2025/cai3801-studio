@@ -48,13 +48,13 @@ module.exports = {
     steps: [
       "Minutes 0 to 5. Tournament review. Look at your own results from last week: deals made, deals refused, and money left on the table. Your classmates don't see them.",
       "Minutes 5 to 9. Read two agent briefs written by staff, one that did well and one that overpaid. In pairs, find the one line that made the difference.",
-      "Minutes 9 to 12. Read two answers to the same customer question. Both are right. Vote on your own: which one cost more to make?",
-      "Minutes 12 to 16. Before the result shows, tell your partner what you looked at. Change your vote if they convince you.",
-      "Minutes 16 to 20. See the result and the token counts. Work out both costs from the prices on screen.",
+      "Minutes 9 to 12. Read the two answers to each task. Both are right. Vote on your own: which one cost more to make?",
+      "Minutes 12 to 16. Tell your partner what you looked at. Then your instructor presses Vote again, and you vote a second time. Your first vote is kept.",
+      "Minutes 16 to 20. See both votes side by side, and the token counts. Work out both costs from the prices on screen.",
       "Minutes 20 to 25. Class question: what would you ask to see before you trust any claim that an AI tool is cheap?",
     ],
-    online: "Open your tournament results if you entered. Then vote, and write one sentence on why for yourself. The vote closes after 5 days. The token counts show then, and the totals show once at least 10 people have voted.",
-    backup: "Show both answers on a slide and vote by raised hands with eyes closed. Then show the token counts and the two prices. Pairs work out each cost on paper, and one pair explains it at the board.",
+    online: "Open your tournament results if you entered. Then vote once, and write one sentence on why for yourself. The vote closes after 5 days. The token counts show then, and the totals show once at least 10 people have voted.",
+    backup: "Show both answers on a slide and vote by raised hands with eyes closed. Let partners talk, and vote again the same way. Then show the token counts and the two prices. Pairs work out each cost on paper, and one pair explains it at the board.",
     data: {
       title: "Which answer cost more?",
       prompt: "A customer asked: \"Can I return an opened desk lamp after 20 days?\" Two setups answered, and both answers are right. Prices: $0.80 per million tokens read and $3.20 per million written. Which answer cost more? (Examples written for this exercise.)",

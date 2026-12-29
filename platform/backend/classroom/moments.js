@@ -6,6 +6,8 @@
 //   open    in class
 //   online  open for 5 days for online students and anyone absent, then it closes by itself
 //   closed  no more entries
+// In weeks 3 and 11 staff can start a second vote while the activity is open (round 2 on the state). Each student gets one
+// more vote, the first is kept, and nobody sees a count before the answers are released.
 // One flag, released, decides whether answers, reveals, debriefs, twists and class results may be shown. It is true once
 // faculty closed the week, or it closed with at least minCell entries, or faculty pressed Release. Every view reads it
 // through shown(): students, TAs and the big screen alike. Faculty see their own files at any time.
@@ -65,26 +67,31 @@ export function register(api, ctx) {
     });
   }
   const save = (s) => store.put('momentstate', stateKey(s.classId, s.week), s);
-  const publicState = (s) => ({ status: s.status, released: shown(s), until: s.status === 'online' ? new Date(s.until).toISOString() : null });
+  /** 2 while a second vote is running in class. The online version has one vote. */
+  const roundOf = (s) => (s.status === 'open' && s.round === 2 ? 2 : 1);
+  const publicState = (s) => ({ status: s.status, released: shown(s), round: roundOf(s), until: s.status === 'online' ? new Date(s.until).toISOString() : null });
 
-  // Entries of a week. Staff pages poll, so the class list is kept for a few seconds.
-  const seen = new Map();
+  // Entries of a week. Staff pages poll, so the list is kept for a few seconds.
+  const seen = new Map(), forget = (classId) => { for (const k of seen.keys()) if (k.startsWith(classId + ':')) seen.delete(k); };
   async function entriesOf(classId, week, fresh) {
-    const hit = seen.get(classId);
-    if (!fresh && hit && Date.now() - hit.at < 5000) return hit.list.filter((e) => e.week === week);
-    const list = (await store.find('momententries', { classId })).map(cleanEntry);
-    seen.set(classId, { at: Date.now(), list });
-    return list.filter((e) => e.week === week);
+    const key = stateKey(classId, week), hit = seen.get(key);
+    if (!fresh && hit && Date.now() - hit.at < 5000) return hit.list;
+    // Ids start with the week, so the store reads this week's rows by id and not the whole term.
+    const list = (await store.find('momententries', { classId, week }, { prefix: `${pad(week)}:` })).map(cleanEntry);
+    seen.set(key, { at: Date.now(), list });
+    return list;
   }
   const entryKey = (week, userId) => `${pad(week)}:${userId}`;
 
+  /** After a second vote, votes from the online days are kept but not added: those students had one vote. */
+  const tally = (s, it, votes, minCell) => (s.round === 2 ? M.tallyTwo(it.data.options, votes.filter((v) => v.round !== 'online').map((v) => ({ first: v.option, second: v.again?.option || null })), { minCell }) : M.tallyVotes(it.data.options, votes.map((v) => v.option).filter(Boolean), { minCell }));
   /** Closes a week. by is the person closing it, or nothing when its online days ran out. Counts whatever has not been counted yet, from the entries there are now. */
   async function finish(s, by) {
     const cls = await store.get('classes', s.classId), minCell = settingsOf(cls).minCell;
     const entries = await entriesOf(s.classId, s.week, true), list = await ctx.bankList(s.classId, { week: s.week });
     const r = s.results || { votes: {}, flaws: {}, contest: {} };
     for (const it of list) {
-      if (it.kind === 'vote' && !r.votes[it.id]?.ready) r.votes[it.id] = M.tallyVotes(it.data.options, entries.map((e) => e.votes?.[it.id]?.option).filter(Boolean), { minCell });
+      if (it.kind === 'vote' && !r.votes[it.id]?.ready) r.votes[it.id] = tally(s, it, entries.map((e) => e.votes?.[it.id]).filter(Boolean), minCell);
       if (it.kind === 'flaws' && !r.flaws[it.id]?.ready) {
         const got = entries.map((e) => e.flaws?.[it.id]).filter(Boolean);
         r.flaws[it.id] = got.length < minCell ? { ready: false, need: minCell } : { ready: true, tagged: Object.fromEntries(it.data.segments.map((x) => [x.id, M.safeShare(got.filter((g) => g.tags.some((t) => t.id === x.id)).length, got.length)])), clean: M.safeShare(got.filter((g) => !g.tags.length).length, got.length) };
@@ -103,7 +110,7 @@ export function register(api, ctx) {
   const ready = (it) => it.kind !== 'vote' || !M.voteMissing(it.data).length;
   function voteView(it, s, mine) {
     const out = sees(s, mine), d = it.data;
-    return { id: it.id, title: d.title, prompt: d.prompt, label: String(d.label || ''), options: d.options.map((o) => ({ id: o.id, text: o.text, ...(out ? { reveal: String(o.reveal || '') } : {}) })), mine: mine ? mine.option : null, ...(out ? { debrief: String(d.debrief || ''), result: s.results?.votes?.[it.id] || { ready: false } } : {}) };
+    return { id: it.id, title: d.title, prompt: d.prompt, label: String(d.label || ''), options: d.options.map((o) => ({ id: o.id, text: o.text, ...(out ? { reveal: String(o.reveal || '') } : {}) })), mine: mine ? mine.option : null, again: mine?.again?.option || null, ...(out ? { debrief: String(d.debrief || ''), result: s.results?.votes?.[it.id] || { ready: false } } : {}) };
   }
   function flawsView(it, s, mine) {
     const out = { id: it.id, ...M.publicFlaws(it.data), mine: mine ? { tags: mine.tags, why: mine.why, at: mine.at } : null };
@@ -189,7 +196,15 @@ export function register(api, ctx) {
     const it = await item(req, week, 'vote'), option = String(req.body?.option || '');
     if (!it.data.options.some((o) => o.id === option)) throw bad('Pick one of the options.');
     e.votes ??= {};
-    if (e.votes[it.id]) throw new HttpError(409, 'voted', 'You have already voted.');
+    const had = e.votes[it.id];
+    // The page says which vote it was showing, so a first vote that arrives late is never taken as the second.
+    if (req.body?.round && req.body.round !== roundOf(s)) throw new HttpError(409, 'round', roundOf(s) === 2 ? 'The second vote just started. Look again, then vote.' : 'The second vote has ended.');
+    if (roundOf(s) === 2) {
+      if (had?.again) throw new HttpError(409, 'voted', 'You have already voted a second time.');
+      e.votes[it.id] = { option: null, at: null, round: 'open', ...had, again: { option, at: iso() } };
+      return;
+    }
+    if (had) throw new HttpError(409, 'voted', 'You have already voted.');
     e.votes[it.id] = { option, at: iso(), round: s.status };
   });
   entry('/me/moments/:week/flaws', async (req, e, s, week) => {
@@ -260,7 +275,7 @@ export function register(api, ctx) {
       });
     }
     await store.put('momentjobs', id, { classId: doc.classId, week: 10, group: doc.group, name: doc.name, run: doc.run, status: 'done', matches: job.total, startedAt: doc.startedAt, doneAt: iso() });
-    seen.delete(doc.classId);
+    forget(doc.classId);
     return false;
   }
   /** Plays a job in small steps and saves after each, so a restart picks up where it stopped. */
@@ -329,12 +344,19 @@ export function register(api, ctx) {
     const week = weekIn(req), classId = req.user.classId, act = String(req.body?.action || '');
     const denied = () => new HttpError(403, 'forbidden', 'Only faculty can open or close this. They can also name you for this week.');
     if (!mayRun(req.user, await stateOf(classId, week))) throw denied();
-    if (!['open', 'online', 'close', 'lock', 'release', 'everyone'].includes(act)) throw bad('Choose open, online, close, lock, release or everyone.');
+    if (!['open', 'again', 'online', 'close', 'lock', 'release', 'everyone'].includes(act)) throw bad('Choose open, again, online, close, lock, release or everyone.');
     const s = await withLock('moment:' + stateKey(classId, week), async () => {
       const cur = await store.get('momentstate', stateKey(classId, week)) || blank(classId, week);
       if (!mayRun(req.user, cur)) throw denied();
       const list = await ctx.bankList(classId, { week }), contest = list.some((i) => i.kind === 'contest');
       if (act === 'close') { if (cur.status !== 'open' && cur.status !== 'online') throw new HttpError(409, 'not_open', 'This activity isn\'t open.'); return finish(cur, req.user); }
+      if (act === 'again') {
+        if (!M.TWO_VOTES.includes(week)) throw bad('This week has one vote.');
+        if (cur.status !== 'open' || shown(cur)) throw new HttpError(409, 'not_open', 'Open it in class first.');
+        if (cur.round === 2) throw new HttpError(409, 'second', 'The second vote is already open.');
+        if (!list.some((i) => i.kind === 'vote' && ready(i))) throw bad('This week has no vote yet.');
+        const out = { ...cur, round: 2, againAt: iso() }; await save(out); return out;
+      }
       if (act === 'release') {
         if (req.user.role !== 'faculty') throw new HttpError(403, 'forbidden', 'Only faculty can release the answers.');
         if (cur.status !== 'closed') throw new HttpError(409, 'not_closed', 'Close it first.');
@@ -357,7 +379,7 @@ export function register(api, ctx) {
       const out = { ...cur, status: act, openedAt: cur.openedAt || iso(), until: act === 'online' ? now() + ONLINE_DAYS * DAY : null };
       await save(out); return out;
     });
-    seen.delete(classId); totals.delete(classId);
+    forget(classId); totals.delete(classId);
     res.json({ week, state: publicState(s) });
   });
   /** Everything staff need to run a week: what is ready, how many took part, and the frozen results. */
@@ -367,12 +389,12 @@ export function register(api, ctx) {
     const people = (n) => (n >= minCell ? { n } : { n: null, under: minCell });
     // Keys go to faculty, and to TAs once the activity has really run and they lead the debrief.
     const key = faculty || shown(s);
-    const out = { week, state: publicState(s), everyone: s.everyone === true, key, note: s.status === 'closed' && !shown(s) ? 'Closed. Faculty can release the answers.' : '', canRun: mayRun(req.user, s), minCell, taken: people(entries.length), missing: [], votes: [], flaws: [], contest: null };
+    const out = { week, state: publicState(s), everyone: s.everyone === true, second: s.round === 2, canVoteAgain: M.TWO_VOTES.includes(week) && s.status === 'open' && s.round !== 2 && !shown(s), key, note: s.status === 'closed' && !shown(s) ? 'Closed. Faculty can release the answers.' : '', canRun: mayRun(req.user, s), minCell, taken: people(entries.length), missing: [], votes: [], flaws: [], contest: null };
     for (const it of list) {
       const d = it.data;
       if (it.kind === 'vote') {
         const missing = M.voteMissing(d); out.missing.push(...missing.map((m) => `${d.title}: ${m}`));
-        out.votes.push({ id: it.id, title: d.title, prompt: d.prompt, ready: !missing.length, taken: people(entries.filter((e) => e.votes?.[it.id]).length), options: d.options.map((o) => ({ id: o.id, text: o.text, ...(key ? { reveal: String(o.reveal || '') } : {}) })), ...(key ? { debrief: String(d.debrief || '') } : {}), result: shown(s) ? s.results?.votes?.[it.id] || null : null });
+        out.votes.push({ id: it.id, title: d.title, prompt: d.prompt, ready: !missing.length, taken: people(entries.filter((e) => e.votes?.[it.id]?.option).length), ...(s.round === 2 ? { again: people(entries.filter((e) => e.votes?.[it.id]?.again).length) } : {}), options: d.options.map((o) => ({ id: o.id, text: o.text, ...(key ? { reveal: String(o.reveal || '') } : {}) })), ...(key ? { debrief: String(d.debrief || '') } : {}), result: shown(s) ? s.results?.votes?.[it.id] || null : null });
       }
       if (it.kind === 'flaws') out.flaws.push({ id: it.id, title: d.title, taken: people(entries.filter((e) => e.flaws?.[it.id]).length), segments: d.segments.map((x) => ({ id: x.id, text: x.text, ...(key ? { flaw: x.flaw } : {}) })), result: shown(s) ? s.results?.flaws?.[it.id] || null : null });
       if (it.kind === 'contest') out.contest = { id: it.id, ...M.publicContest(d), taken: people(entries.filter((e) => e.contest?.[it.id]).length), ...(key ? { ...M.contestAnswer(d), baselineError: M.scoreContest(d, d.baseline).baseline } : {}), result: shown(s) ? s.results?.contest?.[it.id] || null : null };
@@ -423,7 +445,7 @@ export function register(api, ctx) {
       });
     }
     for (const e of await store.find('momententries', { userId: user.id })) { await withLock('moment:' + e.id, () => store.del('momententries', e.id)); n.momententries += 1; }
-    seen.delete(user.classId);
+    forget(user.classId);
     return n;
   });
 

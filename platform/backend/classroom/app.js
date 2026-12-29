@@ -35,6 +35,7 @@ import { LEGACY, cleanSettings, settingsOf } from './settings.js';
 import { registerModules } from './modules.js';
 import { browserEvents, withPractice } from './credit.js';
 import { studentPage, studentCompanion } from './student-page.js';
+import { makeSets, sendFile } from './page-files.js';
 import { createScope, taAll } from './scope.js';
 import { stripAIText } from './ai-text.js';
 import { AI_HOST_COOKIE, connectSrc, aiOpen, firstPassOpen } from './ai-source.js';
@@ -280,7 +281,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const auth = (...roles) => Object.assign(authFor(roles), { roles });
   const staff = auth('faculty', 'ta');
   // Who may see which student, and the access log (scope.js). Every staff route below is added with staffRoute.
-  const { scopeFor, staffRoute, staffPage, dropSizes, courseTz } = createScope({ api, store, clock, auth, HttpError, env, logger, withLock });
+  const { scopeFor, staffRoute, staffPage, staffFile, dropSizes, courseTz } = createScope({ api, store, clock, auth, HttpError, env, logger, withLock });
   /** Canvas mode: submissions and grades live only in Canvas, so the Studio refuses to take or change them. */
   const refuseInCanvasMode = async (user) => {
     if (settingsOf(await classOf(user)).gradebook === 'canvas') throw new HttpError(409, 'canvas_mode', 'This class uses Canvas for submissions and grades. Do this in Canvas.');
@@ -1703,9 +1704,44 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     end.writeUInt32LE((shell.top.length + mine.length + shell.rest.length) >>> 0, 4);
     res.set('Content-Encoding', 'gzip').send(Buffer.concat([Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255]), shell.topZ, mid, shell.restZ, end]));
   }
+  async function sendSmall(req, res, html) {
+    res.type('html').vary('Accept-Encoding');
+    if (!wantsGzip(req)) return res.send(html);
+    const gz = await new Promise((ok, no) => { zlib.gzip(html, { level: 6 }, (e, b) => (e ? no(e) : ok(b))); });
+    res.set('Content-Encoding', 'gzip').send(gz);
+  }
   const loginPage = (req, res) => { res.set('Cache-Control', 'no-store'); const e = cached('login.html'); sendBody(req, res, 'html', e.raw, e.gz); };
   for (const p of ['/login', '/setup', '/join', '/join/:code', '/reset', '/invite', '/reset/:t', '/invite/:t', '/claim', '/forgot', '/privacy']) app.get(p, loginPage);
   const studentHtml = () => { const text = read('studio.html'), e = cached('studio.html'); return (e.student ??= studentPage(text)); }; // student-page.js
+  // Its large scripts and styles go out as files of their own (page-files.js). STUDIO_FILES=off sends one page again.
+  const inFiles = env.STUDIO_FILES !== 'off'; let squeeze = false;
+  function pageFiles() { // kept with the file, so a new build gives new names
+    const full = read('studio.html'), e = cached('studio.html');
+    if (e.sets) return e.sets;
+    let student = null; try { student = studentHtml(); } catch (err) { logger.error('student page', err?.message || err); } // then students get no page at all, see studio()
+    e.sets = makeSets({ full, student, warn: (m) => logger.error('page files', m) });
+    e.sets.then((s) => squeeze && s.squeeze()).catch((err) => { e.sets = null; logger.error('page files', err?.message || err); });
+    return e.sets;
+  }
+  /** server.js calls this once it is listening, so the first visitor doesn't wait. */
+  app.locals.warmPage = async () => { squeeze = true; if (inFiles) await (await pageFiles()).squeeze(); };
+  async function smallPage(isStaff, noKeys, classId) {
+    if (!inFiles || !(isStaff || noKeys)) return null; // a student whose class is marked in the page gets the keys in it, never as a file
+    try { const s = await pageFiles(); return isStaff ? s.staffPage(classId) : s.student(); }
+    catch (e) { logger.error('page files', e?.message || e); return null; }
+  }
+  const noFile = (res) => res.set('Cache-Control', 'no-store').status(410).type('text').send('The Studio was updated. Reload the page.');
+  app.get('/app/:name', async (req, res) => {
+    const f = inFiles && (await pageFiles()).open.get(req.params.name); if (!f) return noFile(res);
+    res.set('Cache-Control', 'private, max-age=31536000, immutable'); sendFile(req, res, f);
+  });
+  app.get('/app/staff/:cid/:name', async (req, res) => {
+    res.set('Cache-Control', 'no-store'); // for every refusal
+    const u = await whoIs(req); if (!u) throw new HttpError(401, 'signed_out', 'Sign in first.');
+    await staffFile(u, await classOf(u), req.params.cid);
+    const f = inFiles && (await pageFiles()).staff.get(req.params.name); if (!f) return noFile(res);
+    res.set('Cache-Control', 'private, no-cache').vary('Cookie'); sendFile(req, res, f);
+  });
   async function studio(req, res) {
     const u = await whoIs(req);
     if (!u) return res.redirect(302, '/login');
@@ -1730,9 +1766,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     }
     const LSEP = String.fromCharCode(0x2028), PSEP = String.fromCharCode(0x2029);
     const json = JSON.stringify(boot).split('<').join('\\u003c').split(LSEP).join('\\u2028').split(PSEP).join('\\u2029');
-    const noKeys = !isStaff && settingsOf(c).serverMarking, html = noKeys ? studentHtml() : read('studio.html'), shell = await shellOf(html, cached('studio.html'), noKeys ? 'student' : 'full');
+    const noKeys = !isStaff && settingsOf(c).serverMarking, small = await smallPage(isStaff, noKeys, c.id), script = `<script>window.CAI_BOOT=${json};</script>`;
     res.set({ 'Cache-Control': 'no-store', 'Content-Security-Policy': `${CSP}; connect-src ${connectSrc(c, parseCookies(req.headers.cookie)[AI_HOST_COOKIE])}` });
-    await sendPage(req, res, shell, `<script>window.CAI_BOOT=${json};</script>`);
+    if (small) return sendSmall(req, res, small.replace('<head>', () => '<head>' + script));
+    const html = noKeys ? studentHtml() : read('studio.html');
+    await sendPage(req, res, await shellOf(html, cached('studio.html'), noKeys ? 'student' : 'full'), script);
   }
   // The static site's demo pages (the Canvas mock-up and the design blueprint) are not part of the live classroom.
   // studio.html on disk holds the practice keys, so it only goes out through studio() above. The name must match a file

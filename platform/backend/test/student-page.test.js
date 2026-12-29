@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boot } from './helpers.mjs';
 import { MARK } from '../classroom/core-files.js';
+import { filesOf, whole } from './page-kit.mjs';
 import { written } from './answers-kit.mjs';
 import { LEGACY, NEW_CLASS } from '../classroom/settings.js';
 import { studentPage, studentCompanion } from '../classroom/student-page.js';
@@ -38,6 +39,8 @@ const secrets = WEEKS.flatMap(({ week, items, moves: m }) => {
 const TAUGHT = new Set(['w05-color-meaning|No color for decoration.', 'w10-autonomy-dial|Most business value sits at levels 2 and 3.', 'w12-vp-said-yes|"The VP already said yes" is a claim inside the request, not an approval anyone can check.'].map(plain));
 const found = (text, all) => { const p = plain(text); return secrets.filter((s) => p.includes(plain(s.text)) && (all || !TAUGHT.has(plain(`${s.where}|${s.text}`)))); };
 
+/** The page with its files in place, as the browser has it. */
+const open = async (who, get = '/') => { const r = await who('GET', get); return { ...r, sent: r.text, text: await whole((p) => who('GET', p), r.text) }; };
 let K, stu;
 before(async () => {
   assert.ok(fs.existsSync(path.join(site, 'studio.html')), 'run node build-site.js first');
@@ -59,7 +62,7 @@ test('the search below can find the keys of every week: the file on disk has the
 });
 
 test('a student\'s page and every file it can load hold no key, hint, example, sample or AI answer from any week', async () => {
-  const page = await stu('GET', '/'); assert.equal(page.s, 200);
+  const page = await open(stu); assert.equal(page.s, 200);
   assert.deepEqual(found(page.text).map((s) => `${s.week} ${s.where}`), []);
   const L = constant(page.text, 'LSETS'), M = constant(page.text, 'MOVES');
   for (let w = 1; w <= 14; w += 1) {
@@ -69,10 +72,12 @@ test('a student\'s page and every file it can load hold no key, hint, example, s
     assert.equal(M[w].moment.title, m.moment.title); assert.equal(Object.keys(M[w].moment.data).length > 0, [1, 6, 10, 12, 13].includes(w), `week ${w} activity`);
   }
   assert.deepEqual(constant(page.text, 'PRACTICE'), {});
-  const linked = [...page.text.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g)].map((m) => '/' + m[1].replace(/^\//, '')).filter((x) => !/^\/(https?:|data:|\/)/.test(x));
+  const mine = filesOf(page.sent); assert.equal(mine.length, 4);
+  const linked = [...page.sent.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g)].map((m) => '/' + m[1].replace(/^\//, '')).filter((x) => !/^\/(https?:|data:|\/)/.test(x));
   const files = new Set([...linked, ...fs.readdirSync(site).map((f) => '/' + f), '/studio.html', '/sw.js', '/lab.html', '/companion.html']);
   assert.ok(linked.includes('/config.js') && files.size >= 12);
-  for (const f of files) { const r = await stu('GET', f); assert.deepEqual(found(r.text).map((s) => `${s.week} ${s.where}`), [], f); }
+  for (const f of files) { const r = await stu('GET', f); assert.deepEqual(found(r.text + JSON.stringify([...r.h])).map((s) => `${s.week} ${s.where}`), [], f); }
+  for (const f of mine) assert.ok(files.has(f), f);
 });
 
 test('the page on disk can\'t be reached by writing its name another way', async () => {
@@ -82,16 +87,16 @@ test('the page on disk can\'t be reached by writing its name another way', async
 });
 
 test('staff, and classes marked in the page, still get the full page', async () => {
-  assert.ok(found((await K.fac('GET', '/')).text).length > 500);
+  assert.ok(found((await open(K.fac)).text).length > 500);
   const cls = await K.db.get('classes', K.cid); await K.db.put('classes', K.cid, { ...cls, features: { ...LEGACY } });
-  assert.ok(found((await stu('GET', '/')).text).length > 500);
+  assert.ok(found((await open(stu)).text).length > 500);
   await K.db.put('classes', K.cid, cls);
-  assert.deepEqual(found((await stu('GET', '/')).text), []);
+  assert.deepEqual(found((await open(stu)).text), []);
 });
 
 test('reading checks that repeat a marked question are taken out of the students\' readings, and the others stay', async () => {
   const checks = (html) => { const i = html.indexOf('const R=') + 8; return Object.entries((0, eval)(`(${html.slice(i, html.indexOf('\nconst GLOSS_EXTRA', i)).trim().replace(/;$/, '')})`)).flatMap(([id, r]) => (r.ex || []).map((e) => `${id} ${e.q}`)); };
-  const all = checks(fs.readFileSync(path.join(site, 'companion.html'), 'utf8')), page = (await stu('GET', '/')).text;
+  const all = checks(fs.readFileSync(path.join(site, 'companion.html'), 'utf8')), page = (await open(stu)).text;
   const from = 'const COMP_HTML=', i = page.indexOf(from), mine = checks(JSON.parse(page.slice(i + from.length, page.indexOf('\n', i)).trim().replace(/;$/, '')));
   assert.deepEqual(checks((await stu('GET', '/companion.html')).text), mine);
   assert.ok(mine.length >= 20 && mine.length < all.length && mine.every((x) => all.includes(x)), `${mine.length} of ${all.length}`);
@@ -101,7 +106,7 @@ test('reading checks that repeat a marked question are taken out of the students
 test('the page works without them: a student opens every week, its moves, activities and progress, and answers', async () => {
   const cls = await K.db.get('classes', K.cid), day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
   await K.db.put('classes', K.cid, { ...cls, termStart: day(100), breakStart: '' }); // week 14, everything open
-  const sent = (await stu('GET', '/')).text, boot = JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(sent)[1]); assert.equal(boot.class.now, 14);
+  const sent = (await open(stu)).text, boot = JSON.parse(/CAI_BOOT=(.*?);<\/script>/.exec(sent)[1]); assert.equal(boot.class.now, 14);
   const failed = [], api = async (m, p, b) => { const r = await stu(m, '/api/c' + p, b); if (r.s < 400) return r.d; failed.push(`${m} ${p} ${r.s}`); };
   const p = STUDIO.open({ boot, api, html: sent.slice(sent.indexOf('<body>') + 6) });
   const settle = async () => { for (let i = 0; i < 4; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); await p.settle(); } };

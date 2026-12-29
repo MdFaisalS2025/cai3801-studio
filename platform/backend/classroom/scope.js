@@ -66,13 +66,15 @@ export function createScope({ api, store, clock, auth, HttpError, env = {}, logg
     Object.defineProperty(user, 'scope', { value: out, configurable: true, writable: true, enumerable: false });
     return out;
   }
+  /** A TA in a class with groups needs a training date before anything opens. */
+  const untrained = (user, cls) => user.role === 'ta' && settingsOf(cls).groups && !trained(user, clock(), tz);
   async function build(user, cls) {
     if (!cls) return make({});
     if (user.role === 'faculty') return make({ all: true, basis: 'class' });
     if (user.role !== 'ta') return make({ userIds: new Set([user.id]), basis: 'self' });
     if (settingsOf(cls).groups) {
       const now = clock();
-      if (!trained(user, now, tz)) return make({ basis: 'training' });
+      if (untrained(user, cls)) return make({ basis: 'training' });
       const groups = (await store.find('tagroups', { classId: cls.id }))
         .map((g) => ({ g, via: g.ownerTaId === user.id ? 'owner' : coverActive(g.cover, now, tz) && g.cover.taId === user.id ? 'cover' : null }))
         .filter((x) => x.via).sort((a, b) => (a.g.id < b.g.id ? -1 : 1));
@@ -193,6 +195,17 @@ export function createScope({ api, store, clock, auth, HttpError, env = {}, logg
     await mustLog(user, scope, { action: 'open page', method: 'GET', route: '/', allowed: ok, ...(ok ? {} : { why: 'training' }), kind: 'list', count: await sizeOf(scope, user.classId) });
     return scope;
   }
+  /**
+   * May this person have the staff page's own files (scripts with the answer keys)? The same rule as the page, asked on every
+   * request. Opening one is not logged: it says nothing about any student, and the page it belongs to has its row already.
+   * A refusal is logged, because nobody gets there from a page of theirs.
+   */
+  async function staffFile(user, cls, classId) {
+    const why = user.role === 'student' ? 'role' : !cls || user.classId !== classId ? 'missing' : untrained(user, cls) ? 'training' : null;
+    if (!why) return;
+    await mustLog(user, null, { action: 'open page file', method: 'GET', route: '/app/staff/:cid/:name', allowed: false, why, kind: 'class' });
+    throw why === 'missing' ? new HttpError(404, 'not_found', 'No such file.') : DENY[why]();
+  }
   // The log, for faculty: ?staff=<id>&refused=1&limit=&cursor=, newest first. Reading it is logged like anything else.
   staffRoute('get', '/class/accesslog', { action: 'read access log', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const classId = req.user.classId, staffId = typeof req.query.staff === 'string' ? req.query.staff.slice(0, 40) : '';
@@ -210,5 +223,5 @@ export function createScope({ api, store, clock, auth, HttpError, env = {}, logg
       })),
     });
   });
-  return { scopeFor, staffRoute, staffPage, courseTz: tz, dropSizes: (classId) => sizes.delete(classId) };
+  return { scopeFor, staffRoute, staffPage, staffFile, courseTz: tz, dropSizes: (classId) => sizes.delete(classId) };
 }

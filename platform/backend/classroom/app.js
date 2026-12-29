@@ -1306,6 +1306,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // Each section is split into 4-person Study Pods. Before submitting their weekly work, students
   // post their reflection + a compressed WIP screenshot to unlock podmates' work, reply/tag each
   // other, earn +25 Pod XP when >= 3 members check in, or post a "Ping Pod" help request.
+  /** The accounts a person's group can come from: their own section, not the whole class. */
+  const sectionMates = (u) => store.find('users', { classId: u.classId, ...(typeof u.section === 'string' ? { section: u.section } : {}) });
   // Every pod route is closed when the class doesn't use pods. Posts and earned Pod XP are kept.
   const podsOn = async (req, res, next) => { if (!settingsOf(await classOf(req.user)).pods) throw new HttpError(404, 'not_found', 'No such page.'); next(); };
   const podsOff = (req) => (settingsOf(req.cls).pods ? null : new HttpError(404, 'not_found', 'No such page.')); // the same rule for staff routes
@@ -1336,7 +1338,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       const fresh = await store.get('users', u.id);
       if (!fresh || fresh.disabled || fresh.section !== u.section) throw new HttpError(409, 'changed', 'Your enrollment changed. Refresh your page.');
       if (assigned(fresh.dgroup)) return fresh.dgroup;
-      const classmates = await store.find('users', { classId: u.classId });
+      const classmates = await sectionMates(u);
       const counts = new Map();
       for (const mate of classmates) {
         if (mate.role === 'student' && mate.section === u.section && mate.dgroup) {
@@ -1374,7 +1376,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const posted = checkins.some((p) => p.userId === req.user.id);
     const ssPosted = checkins.some((p) => p.userId === req.user.id && !!p.screenshot);
     const activeCheckinUsers = new Set(checkins.filter((p) => !!p.screenshot).map((p) => p.userId));
-    const podMembers = (await store.find('users', { classId: req.user.classId }))
+    const podMembers = (await sectionMates(req.user))
       .filter((x) => x.role === 'student' && !x.disabled && x.section === req.user.section && x.dgroup === group)
       .map((x) => ({ id: x.id, name: x.name }));
     const visible = posts

@@ -103,6 +103,18 @@ test('the full export is read a page at a time and still has every record', asyn
   assert.deepEqual(seen.filter((x) => ['evlog', 'subs', 'posts', 'progress'].includes(x.coll) && x.where?.classId), []);
   for (const c of ['evlog', 'subs', 'progress', 'tamembers']) assert.deepEqual(out[c].map((d) => d.id).sort(), (await base.find(c, { classId: cls.id })).map((d) => d.id).sort(), c);
 });
+test('a class that opens the closing screen or the discussion together does not read the whole class each time', async () => {
+  // Only these pages are asked here, so every other setting stays as the class has it.
+  const group = by('student').slice(0, 12); seen = [];
+  const closing = await Promise.all(group.map((u) => ask(u, 'GET', '/api/c/me/closing')));
+  assert.deepEqual([...new Set(closing.map((r) => r.status + ' ' + r.json().open + ' ' + JSON.stringify(r.json().total)))].length, 1);
+  assert.deepEqual(wholeClass().map((x) => x.coll).sort(), closing[0].json().open ? ['progress', 'users'] : []);
+  assert.equal(closing[0].json().open, true, 'the seeded class is in week 14');
+  const was = await base.get('classes', cls.id); await base.put('classes', cls.id, { ...was, features: { ...was.features, pods: true } });
+  seen = []; for (const u of group.slice(0, 4)) assert.equal((await ask(u, 'GET', '/api/c/me/discuss/14')).status, 200);
+  assert.deepEqual(wholeClass(), [], 'a pod is read from its own section');
+  await base.put('classes', cls.id, was);
+});
 test('password hashing leaves a worker thread free for everything else', () => {
   assert.deepEqual([1, 2, 3, 4, 16].map(hashSlots), [1, 1, 2, 3, 3]);
 });

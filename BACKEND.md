@@ -221,8 +221,9 @@ call and corrected after it. A call that timed out or was stopped stays counted,
   the page asks the TA to read the work. Check the phone numbers before each term.
 
 **What is kept:** how many requests each person made today, and per class and day the number of requests,
-tokens and time for each task. Never the text. The log holds the task and an error code only. Faculty see the
-class counts in Class settings, not who asked.
+tokens and time for each task. Never the text. The log holds the task and an error code only. In Class settings,
+faculty see how close the limits are, in words, and the day before in bands, if at least the smallest group of
+students used the AI. There is no live count, because a number that moves when one person asks gives that person away.
 
 **How to switch it off at once**
 - Faculty: Class settings > AI help > **No AI**, then save. Requests still waiting are refused, and calls already

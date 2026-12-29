@@ -129,7 +129,7 @@ function forgot(){form("Forgot your password?","Enter the email you joined with.
 function privacy(){$("#card").style.maxWidth="720px";$("#card").innerHTML=`<h1>Privacy</h1><p class="sub">What the CAI 3801 Studio keeps about students, who sees it and for how long.</p>
   <h2>The short version</h2>
   <p>Your instructor sees the whole class. A TA sees the students in their own group or sections. Classmates never see your answers, grades or progress. They see only what you post in a Study Pod, and class totals.</p>
-  <p>The course doesn't save what you type to an AI or what it answers.</p>
+  <p>The course doesn't save what you type to an AI or what it answers. There is one exception: some classes ask to keep the prompts you write, and only if you say yes.</p>
   <h2>What is kept</h2><p>Open a line to read more.</p>
   ${KEEPS.map(keepHTML).join("")}
   <h2>How long it is kept</h2>
@@ -144,7 +144,7 @@ function privacy(){$("#card").style.maxWidth="720px";$("#card").innerHTML=`<h1>P
   <p>AI is optional, and you never need it to finish the course. Your instructor chooses one of three ways.</p>
   <ul><li><b>No AI.</b> Nothing is sent to an AI company.</li>
   <li><b>Your own key.</b> Your key and your messages go from your browser straight to the company you chose. Our server never sees them. The company sees what you type. Some free plans may use it to improve their products, and some need you to be 18 or older.</li>
-  <li><b>The course's own AI.</b> What you type passes through our server to the AI model your instructor chose. The server first takes out names, emails, phone numbers and USF ID numbers that it can recognize. It can miss some. It doesn't save the text. The AI provider's own rules decide what the provider keeps. If your class turns on the AI first pass, work you submit is sent the same way.</li></ul>
+  <li><b>The course's own AI.</b> What you type passes through our server to the AI model your instructor chose. The server first takes out names, emails, phone numbers and USF ID numbers that it can recognize. It can miss some. It doesn't save the text, apart from prompts you agreed to share. The AI provider's own rules decide what the provider keeps. If your class turns on the AI first pass, work you submit is sent the same way.</li></ul>
   <p>Never type names, grades or private information to an AI.</p>
   <h2>Cookies and other companies</h2>
   <p>One cookie keeps you signed in. If you connect a custom AI address, a second one remembers that address. There are no ads, and the Studio doesn't track you on other sites.</p>

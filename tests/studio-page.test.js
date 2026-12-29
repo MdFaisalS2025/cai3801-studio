@@ -197,3 +197,7 @@ test("a message on screen is inside the main landmark, and the page names its la
   assert.ok(p.$("#content").contains(p.$(".toast"))); assert.match(p.$(".toast").textContent, /Saved/);
   assert.match(fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8"), /^<html lang="en">/);
 });
+test("a class that keeps no prompts has no card about them, and TA help fits TA groups", async () => {
+  const b = boot("faculty"); b.class.features = { serverMarking: true }; const f = open({ boot: b }); await f.settle(); f.run('go("fhome")'); assert.ok(!/How the class prompts AI/.test(f.text()));
+  const t = boot("ta"); t.class.features = { groups: true, serverMarking: true }; const p = open({ boot: t }); await p.settle(); p.run('go("help")'); assert.match(p.text(), /Your instructor sends password reset links/);
+});

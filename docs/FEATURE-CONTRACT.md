@@ -163,3 +163,19 @@ Item ids are those in `core/item-index.js`, plus up to six per week: `wNN-creati
 - Server functions: `ctx.recordAnswer(user, body)`, `ctx.weekView(user, week)`, `ctx.progressOf(userId)`, `ctx.creditFor(userId, week)`, which returns `{ week, required, moves, credited, late, corrected, at }`, and `ctx.rebuildProgress(userId)`.
 - With `serverMarking` a student's page comes from `studentPage()` in `classroom/student-page.js`: `LSETS[w]` is `[]`, `PRACTICE` is `{}`, `MOVES[w]` is only `{ story: { act, title, text }, boss: { title, prompt, checks, client } or null, moment: { type, title, minutes, steps, online, data } }` (`data` is `{}` for votes, planted errors and the contest, which come from the server), and reading checks that repeat a marked question are gone. A screen that needs more of a week file must get it from the server.
 - The student's page gets `practice: { [week]: { done, score } }` in its boot data. The server drops browser events that claim practice.
+
+## Rubric versions and term evidence
+
+- With `metRubric` on, new `wN-build` work gets rubric version 4: four rows, met (1) or not met (0). `rubricStamp(key, met)` returns what to store. The submission and its `subver` copy keep the rows word for word in `rubric`. Read rows only with `rubricFor(sub)`. Versions 1 to 3 never read a stored `rubric`.
+- `evidence.js` holds the routes and `evidence-math.js` the sums and the small-group rules. `test-results.js` reads the week 1 and 14 files, for the page and for `scripts/analyze-tests.mjs`.
+- `doublemarks`: `{ classId, userId, subId, ver, week, code, source, rubric, first, second, settled, to, cross, drawnAt, drawnBy, rev }`. It holds marks and never the student's work. No answer from the server includes the first mark until the second is saved. `cross` is true when faculty chose a marker who can't otherwise see that student; opening such a piece writes an `accesslog` row with basis `assigned`, and nothing opens if that fails.
+- `changes`: `{classId}:report` holds `{ notes: { [competency]: text } }`, and `{classId}:tests` holds the test totals only.
+- The term report uses weekly Canvas copies if there are any, and otherwise released version 4 grades. It never mixes them. Practice and labs are separate fields everywhere and are never added together.
+
+| Call | Who | Answer |
+|---|---|---|
+| `GET /class/evidence/competencies`, `GET /students/:uid/competencies` | faculty, TAs in scope | 15 lines. `enough: false` when evidence is thin. `lab` is separate |
+| `GET /class/evidence/report`, `POST /class/evidence/change`, `POST /class/evidence/tests` | faculty | term report, one change made, week 1 and 14 totals |
+| `GET /class/doublemarks`, `GET /class/doublemarks/:id`, `POST .../:id/mark` | faculty, assigned TA | the marker's own pieces. Faculty also get the full list |
+| `POST /class/doublemarks/draw`, `.../:id/assign`, `/first`, `/settle`, `/remove` | faculty | |
+| `GET /me/closing` | student | `{ open, total, mine: { calls, caught, trusted } }`. `total` is rounded, worked out once a day, and null under `minCell` people |

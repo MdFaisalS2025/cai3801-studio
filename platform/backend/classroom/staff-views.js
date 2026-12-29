@@ -7,7 +7,7 @@
 // limited to what the signed-in staff member may see, so TA section limits carry over unchanged.
 // Pure functions, no database access.
 
-import { oldTitle, RUBRICS, rubricRef } from './rubrics.js';
+import { oldTitle, RUBRICS, rubricFor, rubricRef } from './rubrics.js';
 
 export const HIGH_CONF = 0.75; // the Studio's Q_CHECK
 export const QUEUE_MAX = 200;
@@ -20,10 +20,12 @@ const isHigh = (s) => isTodo(s) && !!s.ai && !(s.ai.flags || []).length && minCo
 
 /** One queue row: enough for the list, the filters and the routing hints; the text comes with GET /subs/:id. */
 export function queueRow(s) {
+  // Frozen words that no longer match the current ones travel with the row; the rest come from the shared list.
+  const rows = rubricFor(s), frozen = JSON.stringify(rows) !== JSON.stringify(RUBRICS[rubricRef(s)]);
   return {
     id: s.id, userId: s.userId, name: s.name, section: s.section || null, ...(s.groupId === undefined ? {} : { groupId: s.groupId }), key: s.key, week: s.week, status: s.status,
     submittedAt: s.submittedAt, aiuse: s.aiuse, rev: s.rev || 0, version: s.version || 1, why: s.why || null,
-    reviewedBy: s.reviewedBy || null, textLen: s.textLen ?? (s.text || '').length, text: null, rubricRef: rubricRef(s), title: oldTitle(s) || undefined,
+    reviewedBy: s.reviewedBy || null, textLen: s.textLen ?? (s.text || '').length, text: null, rubricRef: rubricRef(s), rubric: frozen ? rows : undefined, title: oldTitle(s) || undefined,
     // AI scores and confidence without the quoted evidence (that comes with the full record)
     ai: s.ai ? { crit: (s.ai.crit || []).map((c) => ({ id: c.id, ai: c.ai, conf: c.conf, evidence: '' })), flags: s.ai.flags || [], by: s.ai.by || null } : null,
     ta: s.ta || null, appeal: s.appeal || null, checks: s.checks ? { objective: s.checks.objective, flags: s.checks.flags, error: s.checks.error } : null,

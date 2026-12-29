@@ -27,7 +27,7 @@ import { courseZone, localDate, realDate, validZone } from './courseTime.js';
 import { READING, cleanEvent } from './events.js';
 import { eraseRecords, studentRecords, streamClassExport } from './people-data.js';
 import { cleanEntry } from './moments.js';
-import { rubricFor, oldTitle, RUBRIC_VERSION, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
+import { rubricFor, oldTitle, rubricStamp, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
 import { createNotifier, pushEndpointOk, KINDS as NOTE_KINDS } from './notify.js';
 import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
 import { PART_DEFAULT, cleanParticipation, participation, cleanActivities, partMax, answerOK, studentActs, canvasUrlOk } from './participation.js';
@@ -147,6 +147,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   // A gradebook export of a full course is larger than anything else the Studio is sent.
   app.use('/api/c/canvas-files', express.json({ limit: '4mb' }));
+  app.use('/api/c/class/evidence/tests', express.json({ limit: '8mb' })); // two test files for the whole course
   app.use(express.json({ limit: '1mb' }));
   // A request without a JSON object as its body reads as an empty one, so a route can say what is missing.
   app.use((req, res, next) => { if (!req.body || typeof req.body !== 'object') req.body = {}; next(); });
@@ -679,16 +680,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       // The same work again (a double click, or a retry after the answer was lost) is not a new version.
       if (prev && sameWork(prev, text, str(req.body.aiuse, 20) || 'None', kase)) return prev;
       const version = (prev?.version || 0) + 1, at = new Date().toISOString();
+      const stamp = rubricStamp(key, settingsOf(await classOf(req.user)).metRubric);
       const next = {
         ...(prev || {}), userId: req.user.id, classId: req.user.classId, name: me.name, section: me.section || null, key, week: Number(key.slice(1).split('-')[0]),
         text, aiuse: str(req.body.aiuse, 20) || 'None', submittedAt: at, status: 'submitted', ai: null, ta: null, comment: prev?.comment || '',
-        case: kase, checks, version, rubricVer: RUBRIC_VERSION, rev: (prev?.rev || 0) + 1,
+        case: kase, checks, version, ...stamp, rev: (prev?.rev || 0) + 1,
         history: [...(prev?.history || []), { at, by: req.user.id, role: 'student', action: 'submitted', version }].slice(-40),
       };
       // Each version is written once and never changed, so what was submitted can always be shown.
       // If this version number is already there, it came from a try that failed before the submission was
       // saved (the student was never told it worked), so it is replaced with what is being saved now.
-      const ver = { userId: req.user.id, classId: req.user.classId, key, version, at, text, aiuse: next.aiuse, case: kase, checks };
+      const ver = { userId: req.user.id, classId: req.user.classId, key, version, at, text, aiuse: next.aiuse, case: kase, checks, ...stamp };
       if (!await store.create('subver', `${id}:v${version}`, ver)) await store.put('subver', `${id}:v${version}`, ver);
       await store.put('subs', id, next);
       return next;
@@ -1198,8 +1200,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const rubric = rubricFor(s);
     const scores = {};
     for (const c of rubric) {
-      const v = Number(req.body?.scores?.[c.id]);
+      const given = req.body?.scores?.[c.id], v = given == null || given === '' ? NaN : Number(given);
       const lo = c.min ?? 1;
+      if (c.scale === 'met' && v !== 0 && v !== 1) throw bad(`Choose met or not met for ${c.name}.`);
       if (!Number.isInteger(v) || v < lo || v > c.max) throw bad(`Score for ${c.name} must be ${lo} to ${c.max}.`);
       scores[c.id] = v;
     }
@@ -1207,10 +1210,12 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (comment.length < 10) throw bad('Add feedback for the student.');
     s.ta = scores; s.comment = comment; s.reviewedBy = req.user.name; s.reviewedAt = new Date().toISOString(); s.acceptedAI = !!req.body.acceptedAI;
     const lowConf = (s.ai?.crit || []).some((c) => c.conf < 0.6);
-    const gap = (s.ai?.crit || []).some((c) => Math.abs((scores[c.id] ?? c.ai) - c.ai) >= 2);
+    // On met or not met rows the largest gap is 1, so two rows that differ count as one big gap.
+    const off = (s.ai?.crit || []).map((c) => Math.abs((scores[c.id] ?? c.ai) - c.ai)), met = rubric.every((c) => c.scale === 'met');
+    const gap = met ? off.filter(Boolean).length >= 2 : off.some((d) => d >= 2);
     const flagged = (s.ai?.flags?.length || 0) > 0 || !!graderInjection(s.text);
     const idFlag = (s.checks?.identity?.length || 0) > 0;
-    const why = req.user.role === 'faculty' ? null : (idFlag ? 'lab case may not be this student\'s' : flagged ? 'flagged' : lowConf ? 'low AI confidence' : gap ? 'TA and AI differ by 2+' : null);
+    const why = req.user.role === 'faculty' ? null : (idFlag ? 'lab case may not be this student\'s' : flagged ? 'flagged' : lowConf ? 'low AI confidence' : gap ? (met ? 'TA and AI differ on 2 or more rows' : 'TA and AI differ by 2+') : null);
     s.status = why ? 'faculty' : 'released'; s.why = why; if (!why) s.releasedAt = new Date().toISOString();
     s.rubricId = rubric.map((c) => c.id + ':' + c.name).join('|');
     record(req, s, why ? 'sent to faculty: ' + why : 'reviewed and released');

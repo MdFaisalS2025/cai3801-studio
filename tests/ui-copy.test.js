@@ -21,7 +21,7 @@ test("each staff page has one name in the menu, the heading and help", () => {
 test("the header holds no AI setup and the reader names the real class", () => {
   assert.ok(!server.includes(">Connect AI<"));
   assert.ok(!/eyebrow">Fall 2026/.test(companion), "no fixed term in the reader");
-  assert.match(companion, /☰ Contents/);
+  assert.match(companion, /☰ <span class="ctx">Contents/);
   assert.ok(!desk.includes("by Friday"), "a scenario date must not read like a due date");
 });
 

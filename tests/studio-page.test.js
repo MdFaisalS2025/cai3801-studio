@@ -234,6 +234,7 @@ test("in Canvas mode the last stage keeps Copy, Download and the tick, and saved
   const b = inMode("student", "canvas"); b.state = { studio: { view: "week", week: 6, opened: { 6: "w6-build" }, done: { "w6-build": true }, reflect: { "w6-build": LONG } } };
   const p = open({ boot: b, api: queueApi([]) }); await p.settle();
   for (const s of ["[data-cvcopy]", "[data-cvdown]", "[data-cvsave]", "[data-cvhand]"]) { const e = p.$(s); assert.ok(e, s); const sec = e.closest("[data-apsec]"); assert.equal(sec.dataset.apsec, "3"); assert.equal(sec.hidden, false); }
+  assert.match(p.$("#ap3").textContent, /Check and hand in/);
 });
 
 const side = (p) => p.$$("#side .nv span").map((s) => s.textContent.replace(/ Week \d+$/, "").trim());

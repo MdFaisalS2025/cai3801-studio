@@ -68,6 +68,7 @@ if(window.CLS&&CLS.features.gradebook==="canvas")(function(){
 
   if(!student)return;
   /* ---- the student's hand-in panel ---- */
+  APPLY_STAGES[2]="Check and hand in";
   const linkFor=id=>{const u=actSet(id).canvasUrl;return /^https:\/\//.test(u||"")?u:"";};
   const openBtn=id=>linkFor(id)?`<a class="btn alt" href="${esc(linkFor(id))}" target="_blank" rel="noopener noreferrer">Open in Canvas<span class="sr-only"> (new tab)</span></a>`:"";
   function handBox(id){return `<div class="cvbox"><label><input type="checkbox" data-cvhand="${id}" ${ST.done[id]?"checked":""}> <b>I handed this in on Canvas</b></label><p class="tiny soft">This tick is for your own to-do list. The Studio can't see Canvas, and Canvas is the record of what you handed in and when.</p></div>`;}

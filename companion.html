@@ -51,8 +51,8 @@ html.embedded .top .course{display:none}
 html.embedded .top .wk{display:none}
 /* in the Studio this bar is the only one: Back and Next come from the Studio, and points and streak wait under Progress */
 html.embedded .top :is(.stats,.pts){display:none}#hostBar{display:inline-flex;gap:8px;align-items:center;min-width:0}#hostBar:empty{display:none}
-html.embedded .top .pill{min-height:44px;height:auto}#hostBar .main{background:#dbe442;border-color:#dbe442;color:#10241c;font-weight:700}#hostBar .lim{border:0;padding:0}
-@media (max-width:640px){#hostBar .more{display:none}}
+html.embedded .top .pill{min-height:44px;height:auto}#hostBar .pill{gap:5px}#hostBar .hostgo{background:#dbe442;border-color:#dbe442;color:#10241c;font-weight:700}#hostBar .lim{border:0;padding:0}
+@media (max-width:640px){#hostBar .more,html.embedded .navbtn .ctx{display:none}html.embedded .top{flex-wrap:wrap!important;gap:6px;padding-inline:10px}html.embedded .top .pill{padding:0 10px}#hostBar{gap:6px}}
 .pill.stats .streak{display:inline-flex;align-items:center;gap:6px}
 .wkdots{display:inline-flex;gap:3px}.wkdots i{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--bar-ink) 25%,transparent)}.wkdots i.on{background:#cfc493}.wkdots i.today{outline:1.5px solid #cfc493;outline-offset:1px}
 .badges{display:inline-flex;gap:3px}.badges b{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font:700 13px/1 var(--ui);background:color-mix(in srgb,var(--bar-ink) 12%,transparent);color:color-mix(in srgb,var(--bar-ink) 45%,transparent)}.badges b.on{background:#cfc493;color:#003d2a}
@@ -346,7 +346,7 @@ mark.note{background:var(--yellow-soft);color:inherit}
 <div class="app">
   <header class="top">
     <span id="hostBar"></span>
-    <button class="pill navbtn" id="navBtn" aria-label="Open contents">☰ Contents</button>
+    <button class="pill navbtn" id="navBtn" aria-label="Open contents">☰ <span class="ctx">Contents</span></button>
     <span class="course"><b>CAI 3801</b><span class="long"> · AI &amp; Analytics for Organizations</span></span>
     <span class="hi" id="hello"></span>
     <span class="grow"></span>
@@ -1465,7 +1465,7 @@ function fromHash(h){const m=/^#r-([1-9][a-h])(?:-s(\d))?(?:-lab([0-6]))?$/.exec
   FROM_LAB=m[3]!=null?{id:m[1],stage:+m[3]}:null;go("read",m[1]);
   if(m[2]!=null)setTimeout(()=>{const el=$("#s-"+m[1]+"-"+m[2]);if(el){el.scrollIntoView({block:"start"});const h=el.querySelector("h3");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}}},60);return true;}
 addEventListener("hashchange",()=>fromHash());
-window.CompanionAPI={bar:items=>{const h=$("#hostBar");h.textContent="";for(const x of items){const b=document.createElement(x.run?"button":"span");b.className="pill "+(x.run?(x.main?"main":""):"lim");if(x.run)b.onclick=x.run;b.append(x.t);if(x.more){const m=document.createElement("span");m.className="more";m.textContent=x.more;b.append(m);b.setAttribute("aria-label",x.t+" "+x.more);}h.append(b);}},open:(h,opts={})=>{weeklyFocusWeek=EMBED?Math.max(0,+opts.week||0):0;if(!h){go("home");return;}fromHash("#"+h);}};
+window.CompanionAPI={bar:items=>{const h=$("#hostBar");h.textContent="";for(const x of items){const b=document.createElement(x.run?"button":"span");b.className="pill "+(x.run?(x.main?"hostgo":""):"lim");if(x.run)b.onclick=x.run;b.append(x.t);if(x.more){const m=document.createElement("span");m.className="more";m.textContent=x.more;b.append(m);b.setAttribute("aria-label",x.t+" "+x.more);}h.append(b);}},open:(h,opts={})=>{weeklyFocusWeek=EMBED?Math.max(0,+opts.week||0):0;if(!h){go("home");return;}fromHash("#"+h);}};
 tutorMode();if(!fromHash())show();
 initAI();
 </script>

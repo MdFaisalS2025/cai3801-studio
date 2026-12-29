@@ -101,6 +101,6 @@ module.exports = {
     "w07-dot-blames-product": "One sentence jumps from a pattern to a cause. What other explanation fits the same pattern? See Section 7.3.",
     "w07-fair-comparison": "What else could make one state's orders smaller? Look for the comparison that holds it still. See Section 7.3.",
     "w07-guess-as-fact": "For each sentence, try to point to the evidence in the order data. Is it there, or did the writer add it?",
-    "w07-margin-reversal": "Compare each group's margin with its own margin last year. Then look at the sales columns and see what moved. See Section 7.2."
+    "w07-margin-reversal": "Compare each row with its own figure last year, one row at a time. Then compare how big the rows are. See Section 7.2."
   }
 };

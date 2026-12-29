@@ -15,6 +15,7 @@ import { clearAIText } from '../classroom/ai-text.js';
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-set-'));
 fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head><title>S</title></head><body>studio</body></html>');
 fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
+fs.writeFileSync(path.join(site, 'ai-course.json'), JSON.stringify({ parts: {}, prompts: [], facts: [], projects: [], weeks: [] }));
 const PW = 'pw-' + Math.random().toString(36).slice(2, 12) + '-long';
 const servers = [];
 after(() => { servers.forEach((s) => s.close()); });
@@ -148,14 +149,16 @@ test('AI first pass off: refused for faculty and TAs, with or without an AI on t
   for (const c of [K.fac, K.ta1]) for (const body of [{}, { json: { criteria: [] } }]) assert.equal((await c.post(`/subs/${id}/ai`, body)).status, 403);
   assert.equal(llm.calls, n); assert.equal((await K.store.get('subs', `${K.stu.id}:w1-build`)).ai, null);
   assert.equal(boot((await K.fac.page('/')).text).aiGrade, false);
-  await K.fac.post('/class/features', { aiGrading: true, aiSource: 'off' });
-  assert.equal((await K.ta1.post(`/subs/${id}/ai`)).status, 403, 'AI off means no first pass either');
+  for (const aiSource of ['off', 'student']) {
+    await K.fac.post('/class/features', { aiGrading: true, aiSource });
+    assert.equal((await K.ta1.post(`/subs/${id}/ai`)).status, 403, 'the server\'s model runs only when faculty chose it: ' + aiSource);
+  }
   await K.fac.post('/class/features', { aiSource: 'usf' });
   assert.equal((await K.ta1.post(`/subs/${id}/ai`)).status, 200);
 });
 
 test('a TA\'s own AI key is never used on student work: a result made in the browser is refused', async () => {
-  const K = await klass({ newClass: LEGACY });
+  const K = await klass({ newClass: { ...LEGACY, aiSource: 'usf' } });
   await K.stu.post('/me/submissions', { key: 'w1-build', text: 'The policy decides, and unclear cases go to a person.' });
   for (const c of [K.ta1, K.fac]) { const r = await c.post(`/subs/${encodeURIComponent(K.stu.id + ':w1-build')}/ai`, { json: { criteria: [{ id: 'c1', score: 5, evidence: 'x', confidence: 1 }] } }); assert.equal(r.status, 403); assert.equal(r.data.error, 'own_key'); }
   assert.equal((await K.store.get('subs', `${K.stu.id}:w1-build`)).ai, null);
@@ -171,7 +174,7 @@ test('no class standing anywhere: only the student\'s own points', async () => {
 });
 
 const say = { messages: [{ role: 'user', content: 'hi' }] };
-test('the open AI relay answers only when the class uses the course\'s own AI', async () => {
+test('the open AI relay is closed for every class that chose an AI source; the course AI answers named tasks', async () => {
   const K = await klass({ llm }), n = llm.calls;
   for (const aiSource of ['student', 'off']) {
     assert.equal((await K.fac.post('/class/features', { aiSource })).data.settings.aiSource, aiSource);
@@ -180,7 +183,8 @@ test('the open AI relay answers only when the class uses the course\'s own AI', 
   }
   assert.equal(llm.calls, n);
   await K.fac.post('/class/features', { aiSource: 'usf' });
-  assert.equal((await K.stu.post('/ai', say)).data.text, 'hello');
+  assert.equal((await K.stu.post('/ai', say)).status, 403);
+  assert.equal((await K.stu.post('/ai/task', { task: 'general', fields: { question: 'What is a pivot table?' } })).data.text, 'hello');
   assert.equal(boot((await K.stu.page('/')).text).ai, true);
 });
 

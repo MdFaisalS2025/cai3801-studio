@@ -91,7 +91,8 @@ Things to tell students, also shown on the Account page:
 | `CLASS_DB` | `./data/classroom.db` | SQLite or local libSQL file. Back it up. |
 | `CLASS_BANK_DIR` | off | Local use only: a folder of private week files (`week-01.json` to `week-14.json`), read at startup. Uploads in Class activities win over it |
 | `SITE_DIR` | `../../site` | Built site (`node build-site.js`) |
-| `LLM_PROVIDER` | none | Leave unset for the free setup (everyone uses their own key). Set `vertex-gemini` only if the course pays for a shared model; `openai-compatible` for Ollama on a laptop. |
+| `LLM_PROVIDER` | none | Leave unset for the free setup (everyone uses their own key). Set `vertex-gemini` only if the course pays for a shared model that USF has approved; `openai-compatible` for Ollama on a laptop. Read "The course's own AI" in `BACKEND.md` first. |
+| `AI_CLASS_DAILY_TOKENS`, `AI_CLASS_TOTAL_TOKENS`, `AI_BURST_PER_MINUTE`, `AI_STAFF_DAILY`, `AI_CONCURRENCY`, `AI_QUEUE`, `AI_TIMEOUT_MS` | see `BACKEND.md` | Limits for the course's own AI |
 | `GEMINI_MODEL`, `GOOGLE_CLOUD_PROJECT` | | For `vertex-gemini` |
 | `SETUP_TOKEN` | random, printed once | First-run code. Only works while there are no accounts. |
 | `COOKIE_SECURE` | off locally, on in the Docker image | Must be on behind HTTPS |
@@ -114,7 +115,7 @@ Things to tell students, also shown on the Account page:
 
 ## Known limits
 
-- Rate limits and AI counts are kept in memory: run one instance (Cloud Run `--max-instances=1`)
+- Rate limits are kept in memory: run one instance (Cloud Run `--max-instances=1`)
   or move them to the database before scaling out.
 - Class averages on a student's skills page are not shown yet.
 - Staff pages load graded work's text only when it is opened, to keep the class view small.

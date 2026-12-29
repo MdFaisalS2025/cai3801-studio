@@ -3,11 +3,15 @@
 // Every call to a model goes through run(): burst and daily limits per person, a daily budget for the class, a fair
 // queue, one time limit, one retry at most. What people type and what the model answers are never logged or stored.
 // What is kept: how many requests a person made today (for their limit), and counts per class and day.
+// Staff never see today's counts: a number that moves when one person asks gives that person away. They see the day
+// before, worked out once, in bands, and only when enough different students asked.
 import fs from 'node:fs';
 import path from 'node:path';
 import { aiOpen, relayOpen, aiChosen } from './ai-source.js';
 import { TASKS, FieldError, buildTask, scrub } from './ai-tasks.js';
 import { SAFETY } from './core-files.js';
+import { settingsOf } from './settings.js';
+import { answersBand, leastOf, share } from './week-totals.js';
 
 /** Takes turns between people: whoever has waited longest goes first, one request at a time each, then back in line. */
 export function fairQueue({ running, waiting, perPerson = 2 }) {
@@ -78,8 +82,13 @@ export function register(api, ctx) {
   const countPerson = (user, max, n = 1) => whileActive(user.id, () => withLock('aiuse:' + user.id, async () => {
     const day = today(), was = await store.get('aiuse', user.id), used = was?.day === day ? was.n : 0;
     if (n > 0 && !(used < max)) throw new HttpError(429, 'ai_limit', `You have used today's ${max} AI requests. It resets tomorrow.`);
-    await store.put('aiuse', user.id, { classId: user.classId, userId: user.id, day, n: Math.max(0, used + n) });
+    await store.put('aiuse', user.id, { classId: user.classId, userId: user.id, day, n: Math.max(0, used + n), ...(was?.day === day && was.asked ? { asked: true } : {}) });
   }));
+  /** True once per student and day: their first request that reached the model. The day then counts one more student. */
+  const firstToday = (user, day) => whileActive(user.id, () => withLock('aiuse:' + user.id, async () => {
+    const was = await store.get('aiuse', user.id); if (was?.day !== day || was.asked) return false;
+    await store.put('aiuse', user.id, { ...was, asked: true }); return true;
+  })).catch(() => false);// the account was turned off meanwhile
   const changeDay = (cid, day, fn) => withLock('aibudget:' + cid, async () => {
     const id = `${cid}:${day}`, sum = `${cid}:total`;
     const [d, t] = [await store.get('aibudget', id) || { classId: cid, day, tokens: 0, tasks: {} }, await store.get('aibudget', sum) || { classId: cid, day: 'total', tokens: 0 }];
@@ -143,12 +152,13 @@ export function register(api, ctx) {
     } finally {
       clearTimeout(timer); signal?.removeEventListener('abort', onLeft); release?.();
       try {
-        const took = Date.now() - t0;
+        const took = Date.now() - t0, kid = user.role === 'student', first = called && kid && await firstToday(user, day);
         await changeDay(cls.id, day, (d) => {
           d.tokens = Math.max(0, d.tokens + spent - aside);
           if (!called) return;
           const x = d.tasks[task] || (d.tasks[task] = { n: 0, ok: 0, failed: 0, tokens: 0, ms: 0 });
           x.n += 1; x[ok ? 'ok' : 'failed'] += 1; x.tokens += spent; x.ms += took;
+          if (kid) { const s = d.students || (d.students = { people: 0, n: 0, ok: 0 }); s.people += first ? 1 : 0; s.n += 1; s.ok += ok ? 1 : 0; }
         });
         if (!called) await back();
       } catch (e) { logger.error('ai count not saved', e?.code || 'store error'); }
@@ -212,13 +222,22 @@ export function register(api, ctx) {
     if (!res.destroyed) res.json(out);
   });
 
-  // Faculty: today's use, in counts. Nothing here says who asked, or what.
+  /** How much of a limit is used, in three words. One question can't be read from it. A damaged count reads as used up. */
+  const level = (used, limit) => (!(used < limit * 0.95) ? 'almost out' : used >= limit * 0.8 ? 'high' : 'low');
+  /** The day before, for staff. Saved the first time it is asked for and never worked out again. */
+  async function dayBefore(cls) {
+    const day = new Date(Date.parse(today() + 'T12:00:00Z') - 86_400_000).toISOString().slice(0, 10), id = `${cls.id}:${day}:shown`, min = settingsOf(cls).minCell;
+    let out = await store.get('aibudget', id);
+    if (!out) {
+      const s = (await store.get('aibudget', `${cls.id}:${day}`))?.students;
+      out = { classId: cls.id, day: 'shown', min, ...(s && s.people >= min ? { least: leastOf(s.people), requests: answersBand(s.n), answered: share(s.ok, s.n).replace('everyone', 'all').replace('no one', 'none') } : {}) };
+      if (!await store.create('aibudget', id, out)) out = await store.get('aibudget', id);
+    }
+    return out.requests && (min <= out.min || out.least >= min) ? { day, requests: out.requests, answered: out.answered } : { day, few: true };
+  }
+  // Faculty: is it on, is a limit close, and what the day before looked like. Nothing here says who asked, or what.
   staffRoute('get', '/class/ai-use', { action: 'AI use counts', roles: ['faculty'], kind: 'class' }, async (req, res) => {
-    const cls = req.cls, day = today(), d = await store.get('aibudget', `${cls.id}:${day}`), all = await store.get('aibudget', `${cls.id}:total`);
-    const label = { relay: 'Other AI requests', firstpass: 'First passes on submissions' };
-    const tasks = Object.entries(d?.tasks || {}).map(([t, x]) => ({ task: TASKS[t]?.label || label[t] || 'Other', n: x.n, ok: x.ok, failed: x.failed })).sort((a, b) => b.n - a.n);
-    const sum = (k) => tasks.reduce((a, x) => a + x[k], 0);
-    res.json({ on: !missing.length && aiOpen(cls), missing, day, requests: sum('n'), answered: sum('ok'), failed: sum('failed'), tasks,
-      budget: { used: d?.tokens || 0, daily: L.day, total: L.total, totalUsed: all?.tokens || 0 }, perStudent: studentDay(cls) });
+    const cls = req.cls, d = await store.get('aibudget', `${cls.id}:${today()}`), all = await store.get('aibudget', `${cls.id}:total`);
+    res.json({ on: !missing.length && aiOpen(cls), missing, today: level(d ? d.tokens : 0, L.day), term: level(all ? all.tokens : 0, L.total), perStudent: studentDay(cls), last: await dayBefore(cls) });
   });
 }

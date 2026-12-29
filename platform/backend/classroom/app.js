@@ -743,9 +743,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
    *  AI text a page saved before the rule existed is taken out here as well. */
   const visibleIn = (cls, own = false) => {
     const { pods, serverMarking } = settingsOf(cls);
+    // How many questions a student asked the tutor is for the student. Staff get class bands (packs.js, ai-gateway.js).
+    const noTutor = { stats: ({ tutorQ: _q, ...d }) => d, evlog: (d) => { const events = (d.events || []).filter((e) => e.verb !== 'asked'); return events.length ? { ...d, events } : null; } };
     return {
       skip: new Set([...(pods ? [] : ['posts', 'podevents']), ...(serverMarking && !own ? ['prompts'] : [])]),
-      view: (coll, d) => (coll === 'state' ? { ...d, data: stripAIText(d.app, d.data) } : coll === 'momententries' ? cleanEntry(d) : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
+      view: (coll, d) => (!own && noTutor[coll] ? noTutor[coll](d) : coll === 'state' ? { ...d, data: stripAIText(d.app, d.data) } : coll === 'momententries' ? cleanEntry(d) : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
     };
   };
   api.get('/me/export', auth(), async (req, res) => {
@@ -931,7 +933,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       const last = [st.lastTs, u.lastSeen, u.createdAt].filter(Boolean).sort().pop();
       return {
         id: u.id, name: u.name, email: u.email, section: u.section || null, ...(owned ? { groupId: groupOf.get(u.id) || null } : {}), disabled: !!u.disabled, createdAt: u.createdAt, lastSeen: u.lastSeen || null,
-        weeks, lastActive: Math.floor((Date.now() - Date.parse(last)) / DAY), tutorQ: st.tutorQ || 0, quiz: st.quiz || {},
+        weeks, lastActive: Math.floor((Date.now() - Date.parse(last)) / DAY), quiz: st.quiz || {}, // how often someone asks the tutor is left out: it is theirs
         part: (() => { const p = participation(st, now, P); return { weeks: p.weeks.map((x) => x.pts), readMin: p.weeks.map((x) => x.readMin), total: p.total, max: p.max }; })(),
       };
     });

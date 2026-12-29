@@ -158,7 +158,7 @@ if(SRV)(function(){
   /* A submission this page can't open or grade any more (moved to another section, or changed): reload the class data and the queue page, at most every 10 seconds. */
   function staleQueue(){if(Date.now()-staleAt<10000)return;staleAt=Date.now();QS.key=null;refreshSnap(true);}
   function applySnapshot(S){SRV.snapshot=S;snapAt=Date.now();SRV.class=S.class;
-    const real=S.students.filter(s=>!s.disabled).map(s=>{const weeks=padWeeks(s.weeks);return {id:s.id,name:s.name,email:s.email,weeks,lastActive:s.lastActive,tutorQ:s.tutorQ,
+    const real=S.students.filter(s=>!s.disabled).map(s=>{const weeks=padWeeks(s.weeks);return {id:s.id,name:s.name,email:s.email,weeks,lastActive:s.lastActive,tutorQ:0,
       missed:weeks.slice(Math.max(0,joinWeek(s.createdAt)-1),NOW-1).filter(x=>x<2).length,drop:0,lastSeen:s.lastSeen,createdAt:s.createdAt,comps:compsFrom(weeks,w=>s.quiz["w"+w+"-practice"])};});
     COHORT.length=0;COHORT.push(...real);
     // The lite snapshot has no submission list: the queue loads a page at a time from /class/queue.
@@ -736,7 +736,8 @@ if(SRV)(function(){
   const KMIN=5;const _vFac=vFacHome;vFacHome=()=>{const n=Math.min(...calibData().map(x=>x.n));return swap(_vFac(),/(AI–TA agreement \(κ\)<\/span><b>)([^<]*)/,(m,a,b)=>n<KMIN||/NaN|Infinity/.test(b)?a+"–":m);};
   const _vCoh=vCohort;vCohort=function(){if(!COHORT.length)return `<div class="page"><h2>Cohort insights</h2><section class="card"><p class="soft">No students yet. This fills in as your class joins and works.</p></section></div>`;
     const th=tutorThemes(allPrompts()).out.slice(0,3).map(x=>x.n.toLowerCase()).join(", ");
-    return swap(_vCoh(),"Most asked: workflows vs agents, MASE, prompt injection.",!PROMPTS_ON?"What they asked isn't collected.":th?"Most asked: "+esc(th)+".":"No tutor questions yet.");};
+    // no count: a number that moves when one student asks gives that student away
+    return swap(_vCoh(),/<h3>Tutor use<\/h3>[\s\S]*?<\/section>/,`<h3>Tutor use</h3><p class="small">${!PROMPTS_ON?"What students ask isn't collected. The Weekly summary shows which readings they asked about, in rounded numbers.":th?"Most asked: "+esc(th)+".":"No tutor questions yet."}</p></section>`);};
   /* no named prompts in this class: the cards that would list them are left out */
   if(!PROMPTS_ON){const cut=(f,h)=>()=>swap(f(),new RegExp('<section class="card"><div class="hd"><h3>'+h+'</h3>[\\s\\S]*?</section>'),"");
     vCohort=cut(vCohort,"How the class prompts AI");vTaHome=cut(vTaHome,"What students asked the tutor");}

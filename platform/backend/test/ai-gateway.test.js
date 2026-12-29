@@ -155,7 +155,7 @@ test('nothing typed or answered is logged or stored, also when the model fails; 
   const r = await K.stu.task('general', { question: 'What is SECRETWORD?' }); assert.equal(r.status, 503); assert.equal(r.data.error, 'ai_error');
   let all = K.logs.join('\n'); for (const c of ['aiuse', 'aibudget', 'state', 'stats', 'evlog', 'prompts', 'subs', 'audit', 'notes', 'users', 'classes', 'meta']) all += JSON.stringify(await K.store.find(c));
   assert.ok(!/SECRETWORD|REPLYWORD/.test(all), all.match(/.{40}(SECRET|REPLY)WORD/)?.[0]); assert.match(K.logs.join(), /general 400/);
-  assert.deepEqual(Object.keys(await K.store.get('aiuse', K.stu.id)).sort(), ['classId', 'day', 'id', 'n', 'userId']);
+  assert.deepEqual(Object.keys(await K.store.get('aiuse', K.stu.id)).sort(), ['asked', 'classId', 'day', 'id', 'n', 'userId']);
   const d = (await K.store.find('aibudget')).find((x) => x.day !== 'total'); assert.equal(d.tokens, 70, 'a refused call costs nothing'); assert.deepEqual([d.tasks.general.n, d.tasks.general.ok, d.tasks.general.failed], [2, 1, 1]); assert.ok(!JSON.stringify(d).includes(K.stu.id));
 });
 
@@ -220,7 +220,7 @@ test('the term limit reached in the middle of a term: closed for everyone, also 
   assert.deepEqual(out, ['ok', 'ok', 'ai_budget', 'ai_budget'].slice(0, 4)); assert.ok(await total() <= 8500);
   now += 86_400_000; assert.equal((await K.stu.task('general', { question: 'hi' })).data.error, 'ai_budget', 'a new day has a new daily limit but the same term');
   const again = client(await K.restart()); await again.post('/login', { email: K.stu.email, password: PW }); const r = await again.task('general', { question: 'hi' }); assert.equal(r.data.error, 'ai_budget'); assert.match(r.data.message, /works without it/);
-  assert.equal(K.llm.seen.length, 2); const u = await K.fac.get('/class/ai-use'); assert.equal(u.data.budget.totalUsed, 8000); assert.equal(u.data.budget.total, 8500);
+  assert.equal(K.llm.seen.length, 2); assert.equal(await total(), 8000); assert.equal((await K.fac.get('/class/ai-use')).data.term, 'high');
   await K.store.put('aibudget', K.cls.id + ':total', { classId: K.cls.id, day: 'total', tokens: 'broken' }); assert.equal((await K.stu.task('general', { question: 'hi' })).data.error, 'ai_budget', 'a damaged count closes it');
 });
 test('many requests at once near the term limit stay within it, and a restart during a call keeps what was set aside', async () => {
@@ -230,7 +230,7 @@ test('many requests at once near the term limit stay within it, and a restart du
   const used = (await K.store.get('aibudget', K.cls.id + ':total')).tokens; assert.equal(used, K.llm.seen.length * 3000); assert.ok(used <= 9000 + 4 * 3000, String(used)); assert.ok(K.llm.seen.length < 12);
   let hold = false; const H = await klass({ llm: fake(() => { hold = true; return new Promise(() => {}); }) }); H.stu.task('general', { question: 'hi' }).catch(() => {}); await until(() => hold);
   const aside = (await H.store.get('aibudget', H.cls.id + ':total')).tokens; assert.ok(aside > 300); const c = client(await H.restart()); await c.post('/login', { email: 'quinn@example.edu', password: PW });
-  assert.equal((await c.get('/class/ai-use')).data.budget.totalUsed, aside, 'the server that starts next still counts it');
+  assert.equal((await H.store.get('aibudget', H.cls.id + ':total')).tokens, aside, 'the server that starts next still counts it');
 });
 test('a refusal is not asked twice and not shown', async () => {
   const K = await klass({ llm: fake(() => ({ text: 'half', refused: true, tokens: 9 })) }); assert.equal((await K.stu.task('general', { question: 'hi' })).data.error, 'ai_error'); assert.equal(K.llm.seen.length, 1); assert.ok(K.logs.some((l) => /refused/.test(l)));
@@ -292,10 +292,37 @@ test('switching to No AI stops requests that are still waiting', async () => {
   await K.fac.post('/class/features', { aiSource: 'off' }); open(); await first; assert.equal((await second).data.error, 'ai_off'); assert.equal(K.llm.seen.length, 1); assert.equal((await K.store.get('aiuse', b.id)).n, 0);
 });
 
-test('faculty see today\'s counts and nothing about who or what; others see nothing', async () => {
-  const K = await klass(); await K.stu.task('general', { question: 'What is SECRETWORD?' }); await K.stu.task('tutor', Q());
-  const r = await K.fac.get('/class/ai-use'); assert.equal(r.data.requests, 2); assert.equal(r.data.answered, 2); assert.equal(r.data.budget.used, 200); assert.deepEqual(r.data.tasks.map((t) => [t.task, t.n]).sort(), [['Questions outside the readings', 1], ['Tutor questions', 1]]);
-  assert.ok(!r.text.includes('SECRETWORD') && !r.text.includes(K.stu.id) && !/maya|ortiz/i.test(r.text)); assert.equal((await K.stu.get('/class/ai-use')).status, 403);
+test('faculty never see today\'s counts, so one more question changes nothing they can open', async () => {
+  let now = Date.parse('2027-02-10T17:00:00Z'); const K = await klass({ clock: () => now, env: { AI_BURST_PER_MINUTE: '99' } }), kids = [K.stu];
+  for (let i = 0; i < 11; i++) kids.push(await K.join('Kid Number' + 'abcdefghijk'[i]));
+  const see = async () => { const r = await K.fac.get('/class/ai-use'); assert.equal(r.status, 200); return r; };
+  const none = (await see()).data; assert.deepEqual(none.last, { day: '2027-02-09', few: true }, 'nobody looks the same as a few'); assert.equal(none.today, 'low');
+  for (const k of kids) { const was = (await see()).text; await k.task('general', { question: 'What is SECRETWORD?' }); assert.equal((await see()).text, was); }
+  assert.ok(!/"n"|requests|tasks|tokens|used/.test((await see()).text), 'no live figure of any kind');
+  assert.equal((await K.stu.get('/class/ai-use')).status, 403);
+  // the day after: worked out once, in words and bands
+  now += 86_400_000; const first = await see(), d = first.data.last;
+  assert.deepEqual(d, { day: '2027-02-10', requests: '10 to 19', answered: 'almost all' });
+  assert.ok(!first.text.includes('SECRETWORD') && !/maya|ortiz|usr_/i.test(first.text));
+  // a request that ends after midnight, a deleted account, and today's questions leave it as it is
+  const id = `${K.cls.id}:2027-02-10`, doc = await K.store.get('aibudget', id); doc.students.n = 45; await K.store.put('aibudget', id, doc);
+  await K.fac.post(`/students/${kids[3].id}/delete`, { confirm: 'kid.numberc@example.edu' }); await K.stu.task('general', { question: 'hi' });
+  assert.equal((await see()).text, first.text);
+});
+test('a day with fewer students than the smallest group says only that, however many questions they asked', async () => {
+  let now = Date.parse('2027-02-10T17:00:00Z'); const K = await klass({ clock: () => now, env: { AI_BURST_PER_MINUTE: '99' } });
+  for (let i = 0; i < 15; i++) await K.stu.task('general', { question: 'hi' });
+  for (let i = 0; i < 3; i++) await K.fac.task('general', { question: 'hi' });
+  now += 86_400_000; assert.deepEqual((await K.fac.get('/class/ai-use')).data.last, { day: '2027-02-10', few: true });
+});
+test('the limits show as three words, so faculty know when the course AI is about to stop', async () => {
+  const K = await klass(), put = (tokens) => K.store.put('aibudget', K.cls.id + ':total', { classId: K.cls.id, day: 'total', tokens }), term = async () => (await K.fac.get('/class/ai-use')).data.term;
+  for (const [t, w] of [[0, 'low'], [7_100_000, 'low'], [7_300_000, 'high'], [8_700_000, 'almost out'], ['broken', 'almost out']]) { await put(t); assert.equal(await term(), w, String(t)); }
+});
+test('staff can\'t see how many questions one student asked the tutor: not in the class list, not in the class download', async () => {
+  const K = await klass(); const r = await K.stu.post('/me/events', { events: [{ verb: 'asked', object: 'tutor', week: 1 }] }); assert.equal(r.status, 200); assert.equal((await K.store.get('stats', K.stu.id)).tutorQ, 1);
+  for (const p of ['/class/snapshot', '/class/snapshot?view=lite', '/class/export.json']) { const x = await K.fac.get(p); assert.equal(x.status, 200); assert.ok(!/tutorQ|"asked"/.test(x.text), p); }
+  assert.match((await K.stu.get('/me/export')).text, /tutorQ/, 'the student\'s own download keeps it');
 });
 test('adapters pass on the limit and the stop signal, report tokens, and never repeat a provider\'s error text', async () => {
   let init; const reply = (ok) => async (u, i) => { init = i; return ok ? new Response(JSON.stringify({ choices: [{ message: { content: 'hi' } }], usage: { total_tokens: 42 } })) : new Response('your prompt was SECRETWORD', { status: 400 }); };

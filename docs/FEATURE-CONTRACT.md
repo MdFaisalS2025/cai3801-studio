@@ -168,9 +168,9 @@ Item ids are those in `core/item-index.js`, plus up to six per week: `wNN-creati
 
 - With `metRubric` on, new `wN-build` work gets rubric version 4: four rows, met (1) or not met (0). `rubricStamp(key, met)` returns what to store. The submission and its `subver` copy keep the rows word for word in `rubric`. Read rows only with `rubricFor(sub)`. Versions 1 to 3 never read a stored `rubric`.
 - `evidence.js` holds the routes and `evidence-math.js` the sums and the small-group rules. `test-results.js` reads the week 1 and 14 files, for the page and for `scripts/analyze-tests.mjs`.
-- `doublemarks`: `{ classId, userId, subId, ver, week, code, source, rubric, first, second, settled, to, cross, drawnAt, drawnBy, rev }`. It holds marks and never the student's work. No answer from the server includes the first mark until the second is saved. `cross` is true when faculty chose a marker who can't otherwise see that student; opening such a piece writes an `accesslog` row with basis `assigned`, and nothing opens if that fails.
+- `doublemarks`: `{ classId, userId, subId, ver, week, code, source, rubric, first, second, settled, to, cross, drawnAt, drawnBy, rev }`. It holds marks and never the student's work. The second marker is blind by rule: until their mark is saved, nothing the server sends them has the first one (queue, `/subs/:id`, snapshot, exports, student page). Grading, sign-off and the AI pass answer 409 `second_marker`, and so does the Canvas import file, because a file with a grade missing looks complete. A new route that sends marks to staff must ask `ctx.blindFor(user)` (`sub(s)`, `week(userId, week)`, `piece(p)`) and send `blindView(s)`. Canvas itself still shows the first mark. `cross` is true when faculty chose a marker who can't otherwise see that student; opening such a piece writes an `accesslog` row with basis `assigned`, and nothing opens if that fails.
 - `changes`: `{classId}:report` holds `{ notes: { [competency]: text } }`, and `{classId}:tests` holds the test totals only.
-- The term report uses weekly Canvas copies if there are any, and otherwise released version 4 grades. It never mixes them. Practice and labs are separate fields everywhere and are never added together.
+- The term report uses weekly Canvas copies if there are any, and otherwise released version 4 grades. It never mixes them. A TA's marks go to faculty when 2 or more version 4 rows differ from the AI's (`SIGNOFF_RULE` has the words). Practice and labs are separate fields everywhere and are never added together.
 
 | Call | Who | Answer |
 |---|---|---|
@@ -178,4 +178,4 @@ Item ids are those in `core/item-index.js`, plus up to six per week: `wNN-creati
 | `GET /class/evidence/report`, `POST /class/evidence/change`, `POST /class/evidence/tests` | faculty | term report, one change made, week 1 and 14 totals |
 | `GET /class/doublemarks`, `GET /class/doublemarks/:id`, `POST .../:id/mark` | faculty, assigned TA | the marker's own pieces. Faculty also get the full list |
 | `POST /class/doublemarks/draw`, `.../:id/assign`, `/first`, `/settle`, `/remove` | faculty | |
-| `GET /me/closing` | student | `{ open, total, mine: { calls, caught, trusted } }`. `total` is rounded, worked out once a day, and null under `minCell` people |
+| `GET /me/closing` | student | `{ open, total, mine: { calls, caught, trusted } }`. `total` is rounded, worked out once a day, and null under `minCell` people. There is one class total: `ctx.classTotal(cls)`, with the words in `EV_TOTAL`. `/me/moments/closing` uses it too |

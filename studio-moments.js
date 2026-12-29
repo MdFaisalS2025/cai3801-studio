@@ -52,13 +52,13 @@
     }
     const st=remote()?srv[w].state:null,shut=st&&st.status==="closed";
     return `${st&&st.status==="online"?`<div class="note">Online version. Open until ${esc(localDay(st.until))}.</div>`:""}${shut?`<div class="note">This activity is closed.${st.released?" You can still read it.":" The answers aren't out yet."}</div>`:""}
-      <div class="mo-body">${BODY[a.type](w,a)}</div>${w===14&&(isDone(w)||shut)?closing():""}
+      <div class="mo-body">${BODY[a.type](w,a)}</div>${w===14&&staffer()&&shut?closing():""}
       ${more("How this runs in class",`<ol class="mo-list">${a.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>${a.online?`<h4>Online version</h4><p>${esc(a.online)}</p>`:""}${!remote()&&["vote","flaws","contest"].includes(a.type)?`<p class="small muted">In this practice version nobody has to close anything. The answers show as soon as you finish.</p>`:""}`)}`;
   }
   function closing(){
     if(!live())return "";const s=S(14),out=((states[14]||{}).released===true);
     if(out&&!s.asked){s.asked=true;CLS.get("/me/moments/closing").then(r=>{if(r&&r.ready){s.closing=r;paint();}});}
-    return s.closing?`<div class="board mo-total"><span>Together, this class finished</span><b>${num(s.closing.total)}</b><span>calls, designs, briefs and ideas this term.</span></div>`:"";
+    return s.closing?`<div class="board mo-total"><span>${EV_TOTAL[0]}</span><b>${num(s.closing.total)}</b><span>${EV_TOTAL[1]}</span></div>`:"";
   }
   /* Private versions come from the server. The practice version is the week's public data, scored in this page. */
   function pick(w,a,kind){
@@ -266,7 +266,7 @@
     if(a.type==="teach"){const t=script(a);put("The mix-up",lines(t.scenario));put("Write three sentences",`<p>${esc(t.prompt||"")}</p>`);}
     if(a.type==="brief"){const b=brief(a);put(b.title||a.title,lines(b.prompt)+list(C.textList(b.checks||[])));}
     if(a.type==="portfolio"){put("Pick four",list(picksOf(a).map(p=>p.ask).filter(Boolean)));put(a.data.question||"What would prove you wrong?","<p>90 seconds each, then swap.</p>");}
-    if(w===14&&shut&&S(14).closing)put("Together, this class finished",`<p class="mo-huge">${num(S(14).closing.total)}</p><p>calls, designs, briefs and ideas this term.</p>`);
+    if(w===14&&shut&&S(14).closing)put(EV_TOTAL[0],`<p class="mo-huge">${num(S(14).closing.total)}</p><p>${EV_TOTAL[1]}</p>`);
     return out;
   }
   const move=n=>{const all=slides(W());slideAt=Math.max(0,Math.min(all.length-1,slideAt+n));drawSlide();};

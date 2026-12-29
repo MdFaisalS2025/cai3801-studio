@@ -64,6 +64,8 @@ test("in a class, pieces come from the server, only for weeks with work, and a f
 test("week 14 shows the class total only when the server sends one, with the student's own line", async () => {
   const see = async (total) => { const b = boot("student"); b.class.now = 14; b.class.features = { serverMarking: true }; const p = open({ boot: b, api: (m, u) => (u === "/me/closing" ? { open: true, total, mine: { calls: 41, caught: 9, trusted: 1 } } : undefined) }); await p.settle(); p.run('go("week",{week:14})'); await p.settle(2000); return p.text(); };
   const t = await see(3900); assert.match(t, /3,900final calls/); assert.match(t, /41 were yours\. You caught the AI's mistake 9 times and kept a good answer once\./);
+  assert.equal((t.match(/3,900/g) || []).length, 1, 'the class activity does not repeat it');
+  assert.match(read("studio-moments.js"), /put\(EV_TOTAL\[0\]/, "the projector uses the same words"); assert.doesNotMatch(read("studio-moments.js"), /this class finished/);
   const s = await see(null); assert.doesNotMatch(s, /all of us|null/); assert.match(s, /41 were yours/);
 });
 

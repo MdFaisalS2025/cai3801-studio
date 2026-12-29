@@ -184,10 +184,12 @@ const evToday=()=>new Date().toLocaleDateString("en-US",{month:"long",day:"numer
     return C;}
   const times=n=>n.toLocaleString("en-US");
   addSlot({view:"week",role:"student",after:"#mvBoard",html(){const d=closing();if(!d)return "";const m=d.mine;
-    return `<section class="evclose" aria-labelledby="evCl"><h3 id="evCl">${d.total?"Look what this class did":"Look what you did"}</h3>${d.total?`<p class="evbig"><b>${times(d.total)}</b><span>final calls on an AI's answer, all of us together. Rounded.</span></p>`:""}
+    return `<section class="evclose" aria-labelledby="evCl"><h3 id="evCl">${d.total?EV_TOTAL[0]:"Look what you did"}</h3>${d.total?`<p class="evbig"><b>${times(d.total)}</b><span>${EV_TOTAL[1]}</span></p>`:""}
       <p class="evmine">${m.calls?`<b>${times(m.calls)} ${m.calls===1?"was":"were"} yours.</b> ${m.caught?`You caught the AI's mistake ${m.caught===1?"once":times(m.caught)+" times"}`:""}${m.caught&&m.trusted?" and k":m.trusted?"K":""}${m.trusted?`ept a good answer ${m.trusted===1?"once":times(m.trusted)+" times"}`:""}${m.caught||m.trusted?".":""}`:"You can still make a call of your own in Judge it."}</p><p class="tiny">${d.sample?"Sample numbers for this demo.":"Only you see your own line."}</p></section>`;}});
 
 })();
+/* The words around the one class total of week 14, here and on the class activity's screen. */
+const EV_TOTAL=["Look what this class did","final calls on an AI's answer, all of us together. Rounded."];
 /* Both briefs bargain for the week 10 chairs. A test runs them against the five house agents and checks these results. */
 const EVBRIEFS={list:[
   {name:"Brief A",tag:"Did well",set:{first:1900,max:2500,pace:.2,tone:"even",walk:8},plan:"The lot is worth $2,600 to us, so stop at $2,500 and keep at least $100. Give ground slowly. If the seller won't go below our limit by round 8, leave. No deal is a fine result.",good:4,kept:1019,line:"\"Stop at $2,500.\" The limit sits below what the chairs are worth, so no deal can lose money."},

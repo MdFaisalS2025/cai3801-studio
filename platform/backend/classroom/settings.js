@@ -15,6 +15,7 @@ export const LEGACY = Object.freeze({
   contactSize: 12,          // students on a TA's weekly contact list
   firstWeek: 1,             // the first week run in the Studio (earlier weeks ran in Canvas)
   caughtItWeek: 6,          // "Caught it" marks appear from this week
+  fileCheck: false,         // "Check my file" in the week 5 lab. Off until staff have checked 30 real files by hand
 });
 export const NEW_CLASS = Object.freeze({ ...LEGACY, gradebook: 'canvas', serverMarking: true, pods: false, aiGrading: false, groupGoal: true, courseGoal: true });
 

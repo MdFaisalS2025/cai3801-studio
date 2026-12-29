@@ -28,6 +28,8 @@ const CLASS_SETTINGS=[
     {k:"minCell",name:"Smallest group a total can describe",unit:"people",does:"Students never see a total that covers fewer people than this.",range:[10,50],warn:(a,b)=>b>a?`Totals that cover fewer than ${b} people disappear.`:""},
     {k:"commonIdea",name:"Common idea note",does:"After \"Stretch it\", students may be told that their idea was one of the most common that week.",warn:(a,b)=>b?"":"Students no longer get the common idea note."},
     {k:"caughtItWeek",name:"\"Caught it\" marks start in week",does:"Students can earn a mark for catching an AI mistake from this week on.",range:[1,14],warn:(a,b)=>b>a?`"Caught it" marks from before week ${b} are hidden.`:""},
+    {k:"fileCheck",name:"Check my file, week 5 lab",does:"Students can check their Tableau export for common mistakes before they hand it in.",note:"The file is read in the student's browser and never uploaded, and the result isn't graded. Leave this off until staff have compared its results with 30 real files checked by hand. You and your TAs can try it on the week 5 lab page.",
+      warn:(a,b)=>b?"Students will rely on this check. Turn it on only if staff have compared its results with 30 real files checked by hand.":"Students no longer see the file check."},
     {k:"pods",name:"Study Pods",does:"Students discuss the week in small groups in the Studio.",warn:(a,b)=>b?"":"Study Pods close, and students can't see their posts. The posts are kept, and so are points already earned."}]}];
 /* What a change takes away from people who already use it, one line each. */
 function settingWarnings(cur,change){return CLASS_SETTINGS.flatMap(g=>g.items).filter(s=>s.k in change&&s.warn&&change[s.k]!==cur[s.k]).map(s=>s.warn(cur[s.k],change[s.k])).filter(Boolean);}

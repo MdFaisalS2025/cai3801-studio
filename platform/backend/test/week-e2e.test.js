@@ -38,7 +38,7 @@ const termStart = new Date(Date.now() - (11 * 7 + 2) * 86400000).toISOString().s
 let server, base;
 const llm = { id: 'fake', answer: null, async complete() { return { json: this.answer, text: '{}' }; } };
 async function start() {
-  const app = createClassroomApp({ store, llm, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
+  const app = createClassroomApp({ store, llm, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test', AI_CLASS_DAILY_TOKENS: '2000000', AI_CLASS_TOTAL_TOKENS: '9000000' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}`;
 }
@@ -74,7 +74,7 @@ const boot = (html) => JSON.parse(/window\.CAI_BOOT=(.*?);<\/script>/.exec(html)
 const subIds = (snap) => snap.subs.map((s) => s.id).sort();
 
 test('setup: faculty, two sections, a TA for each, a student in each', async () => {
-  const r = await prof.post('/api/c/setup', { setupToken: SETUP, name: 'Dr. Ada Quinn', email: 'quinn@example.edu', password: PW, termStart, sections: '001, 002' });
+  const r = await prof.post('/api/c/setup', { setupToken: SETUP, name: 'Dr. Ada Quinn', email: 'quinn@example.edu', password: PW, termStart, sections: '001, 002', features: { aiSource: 'usf' } });
   assert.equal(r.status, 201);
   assert.equal(weekOf(termStart), 12);
   P.code = r.data.class.joinCode;

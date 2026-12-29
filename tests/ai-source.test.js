@@ -14,7 +14,7 @@ function page(aiSource, { ai = false, fetch = async () => { throw new Error("no 
   const ctx = vm.createContext({ URL, AbortSignal, setTimeout: () => 0, clearTimeout, ST: {}, sampleOK: false, document: { querySelectorAll: () => [] },
     sessionStorage: store(), localStorage: store(), fetch: async (u, o) => { calls.push([String(u), o && o.body ? JSON.parse(o.body) : null]); return fetch(String(u), o); },
     window: { CAI_BOOT: { user: { id: "s1" }, class: { features: aiSource ? { aiSource } : {} }, ai } } });
-  vm.runInContext(read("studio-ai.js"), ctx);
+  vm.runInContext("const SAFETY=(()=>{const module={exports:{}};" + read("core/safety.js") + ";return module.exports;})();\n" + read("studio-ai.js"), ctx);
   return { calls, run: (s) => vm.runInContext(s, ctx) };
 }
 const connect = "setProvider('groq');setKey('gsk_test',false,'groq');setModelPref('m1','groq')";
@@ -35,21 +35,49 @@ test("course AI and no AI: a saved personal key is ignored and nothing is called
 
 test("course AI: sends a named task, and never to another host", async () => {
   const p = page("usf", { ai: true, fetch: async () => json({ text: "from the task" }) }); await p.run("detectAI()");
-  assert.equal((await p.run("makeAI()('hi',{task:'tutor'})")).text, "from the task");
-  assert.deepEqual(JSON.parse(JSON.stringify(p.calls)), [["/api/c/ai/task", { task: "tutor", fields: { messages: [{ role: "user", content: "hi" }], json: false } }]]);
+  assert.equal((await p.run("makeAI()('hi',{task:'tutor',fields:{question:'hi'}})")).text, "from the task");
+  assert.deepEqual(JSON.parse(JSON.stringify(p.calls)), [["/api/c/ai/task", { task: "tutor", fields: { question: "hi" } }]]);
 });
 
-test("course AI without named tasks (404) uses the older route and remembers it", async () => {
-  const p = page("usf", { ai: true, fetch: async (u) => (u.endsWith("/task") ? json({ error: "not_found" }, 404) : json({ text: "relay", json: { a: 1 } })) }); await p.run("detectAI()");
-  assert.equal((await p.run("makeAI()('hi')")).text, "relay");
-  assert.equal((await p.run("makeAI().json('hi')")).a, 1);
-  assert.deepEqual(p.calls.map((c) => c[0]), ["/api/c/ai/task", "/api/c/ai", "/api/c/ai"]);
+test("course AI: a request that names no task sends nothing, and there is no way back to the open route", async () => {
+  const p = page("usf", { ai: true, fetch: async () => json({ error: "not_found" }, 404) }); await p.run("detectAI()");
+  await assert.rejects(p.run("makeAI()('hi')"), (e) => e.code === "no_task"); assert.equal(p.calls.length, 0);
+  await assert.rejects(p.run("makeAI()('hi',{task:'tutor',fields:{}})")); assert.deepEqual(p.calls.map((c) => c[0]), ["/api/c/ai/task"]);
+});
+
+test("task and fields go only to the course AI, never to a personal key's provider", () => {
+  const p = page("usf", { ai: true });
+  const f = () => JSON.parse(p.run("JSON.stringify(forThis({modelTier:'quick',task:'tutor',fields:{question:'q'}}))"));
+  p.run("AI.provider='server'"); assert.equal(f().task, "tutor");
+  p.run("AI.provider='byok'"); assert.deepEqual(f(), { modelTier: "quick" });
+});
+
+test("every AI call on the course pages names a task the server knows, with fields it takes", async () => {
+  const { TASKS } = await import("../platform/backend/classroom/ai-tasks.js"), found = new Set();
+  for (const f of ["tutor-engine.js", "studio-practice.js", "studio-build.js", "studio-prompts.js", "studio.src.html", "desk.src.html"])
+    for (const m of read(f).matchAll(/task:"(\w+)",fields:\{([^\n]{0,700})/g)) {
+      assert.ok(TASKS[m[1]], f + " " + m[1]); found.add(m[1]);
+      for (const k of Object.keys(TASKS[m[1]].fields)) if (!["code", "plan", "guess"].includes(k)) assert.ok(new RegExp("\\b" + k + ":").test(m[2]), m[1] + " sends " + k);
+    }
+  for (const m of read("tutor-engine.js").matchAll(/,"(quiz|check)",\{(\w+):/g)) { assert.ok(TASKS[m[1]].fields[m[2]]); found.add(m[1]); }
+  assert.deepEqual([...found].sort(), Object.keys(TASKS).sort());
+});
+
+test("the course text for the server has every week and no answers", () => {
+  const { course } = require("../build-ai-course.js"), C = course();
+  assert.equal(C.weeks.length, 14); assert.ok(Object.keys(C.parts).length > 200); assert.ok(C.prompts.length && C.facts.length && C.projects.length);
+  const names = new Set(); JSON.parse(JSON.stringify({ ...C, projects: C.projects.map((p) => ({ ...p, data: null })), parts: Object.values(C.parts) }), function (k, v) { names.add(k); return v; });
+  for (const k of ["tests", "expect", "example", "answerKey", "allowed", "why", "a"]) assert.ok(!names.has(k), k);
 });
 
 test("course AI down (503): the tools go back to what they show without AI", async () => {
   const p = page("usf", { ai: true, fetch: async () => json({ error: "no_ai" }, 503) }); await p.run("detectAI()");
-  await assert.rejects(p.run("makeAI()('hi')"), (e) => e.code === "no_ai");
+  const ask = "makeAI()('hi',{task:'general',fields:{question:'hi'}})";
+  await assert.rejects(p.run(ask), (e) => e.code === "no_ai");
   await p.run("detectAI()"); assert.equal(p.run("AI.provider"), null);
+  // busy or slow: only this request falls back
+  const b = page("usf", { ai: true, fetch: async () => json({ error: "ai_busy", message: "The course AI is busy." }, 503) }); await b.run("detectAI()");
+  await assert.rejects(b.run(ask), (e) => e.code === "ai_busy" && /busy/.test(e.message)); await b.run("detectAI()"); assert.equal(b.run("AI.provider"), "server");
 });
 
 test("Google AI Studio keys: both kinds are recognized", () => {

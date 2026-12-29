@@ -3,7 +3,7 @@
 //   2  Fall 2026: critical thinking, critical design and communication, 5 points each (week-skills-fall2026.js)
 //   3  the same three rows in the Spring 2027 week order (week-skills-spring2027.js). The default for new work
 //   4  met or not met, one skill in each row: critical, design, communication and creativity. The words are this week's lines in
-//      content/weeks. Freeze them in a file of their own, like versions 2 and 3, before changing them once classes use it.
+//      content/weeks. Each submission keeps its own copy of them, so changing the lines never changes work already handed in.
 // Versions 1 to 3 are frozen here: test/rubric-version.test.js compares them with a saved copy.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +22,7 @@ const { weekRubric4, SKILL_TESTS } = skills.exports;
 
 /** Stamped on each new submission, so a later rubric change never relabels work already handed in. */
 export const RUBRIC_VERSION = 3;
-/** The four met or not met rows. A class setting can stamp this instead; it is never the default. */
+/** The four met or not met rows. Stamped when the class setting metRubric is on (see rubricStamp). */
 export const RUBRIC_VERSION_MET = 4;
 /** The three skills without a week's detail: agreement between AI and TA scores is pooled across weeks on these. */
 export const RUBRIC_SKILLS = [
@@ -79,7 +79,14 @@ export function rubricRef(sub) {
   if (m && set && RUBRICS[set + m[1]]) return set + m[1];
   return key.startsWith('w11-') ? 'w11' : 'weekly';
 }
-export const rubricFor = (sub) => RUBRICS[rubricRef(sub)];
+/** Version 4 is read from the submission, which keeps the exact words of the day it was handed in. */
+export const rubricFor = (sub) => { const ref = rubricRef(sub); return sub.rubricVer === RUBRIC_VERSION_MET && isWeekly(sub.key) && Array.isArray(sub.rubric) && sub.rubric.length ? sub.rubric : RUBRICS[ref]; };
+const isWeekly = (key) => /^w\d+-build$/.test(String(key));
+/** What a submission handed in now is stamped with. met: the class setting metRubric. Labs and reflections have no version 4. */
+export function rubricStamp(key, met) {
+  if (!met || !isWeekly(key)) return { rubricVer: RUBRIC_VERSION, rubric: undefined };
+  return { rubricVer: RUBRIC_VERSION_MET, rubric: structuredClone(rubricFor({ key, rubricVer: RUBRIC_VERSION_MET })) };
+}
 
 /** True for the met or not met rows of version 4. */
 const met = (rubric) => rubric.every((c) => c.scale === 'met');

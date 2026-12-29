@@ -27,6 +27,7 @@ export function faultyStore(inner = createMemoryDocStore()) {
 
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-hard-'));
 fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head></head><body>studio</body></html>');
+fs.writeFileSync(path.join(site, 'ai-course.json'), JSON.stringify({ parts: {}, prompts: [], facts: [], projects: [], weeks: [] }));
 fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
 export const PW = 'fictional pass phrase 1';
 
@@ -34,7 +35,7 @@ export async function boot({ llm = null, env = {}, clock, inner, siteDir = site,
   const { store, ctl } = faultyStore(inner);
   const logs = [];
   const logger = Object.fromEntries(['error', 'warn', 'log'].map((k) => [k, (...a) => logs.push(a.map(String).join(' '))]));
-  const app = createClassroomApp({ store, llm, env: { NODE_ENV: 'test', COOKIE_SECURE: 'off', ...env }, siteDir, setupToken: 's', logger, ...(clock ? { clock } : {}) });
+  const app = createClassroomApp({ store, llm, env: { NODE_ENV: 'test', COOKIE_SECURE: 'off', AI_CLASS_DAILY_TOKENS: '2000000', AI_CLASS_TOTAL_TOKENS: '9000000', ...env }, siteDir, setupToken: 's', logger, ...(clock ? { clock } : {}) });
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const client = () => {

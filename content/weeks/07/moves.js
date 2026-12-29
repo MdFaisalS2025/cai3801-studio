@@ -54,7 +54,7 @@ module.exports = {
       "Submit, then go through the key. Spend the most time on the lines people flagged that were fine. (6 min)",
       "Rewrite the worst line so it's honest and still useful to Dana. Read two aloud. (4 min)"
     ],
-    online: "Open for 5 days. Flag, explain and fix on your own, then submit. You see the key and your false alarms at the end. Rewrite one line for Dana.",
+    online: "Open for 5 days. Flag, explain and fix on your own, then submit. Rewrite one line for Dana. You see the key and your false alarms when the class activity closes.",
     backup: "One printed page, with the table on top and the numbered memo below. Students mark it in pen, and swap papers for the key.",
     data: {
       title: "Why do Tables lose money?",
@@ -101,6 +101,6 @@ module.exports = {
     "w07-dot-blames-product": "One sentence jumps from a pattern to a cause. What other explanation fits the same pattern? See Section 7.3.",
     "w07-fair-comparison": "What else could make one state's orders smaller? Look for the comparison that holds it still. See Section 7.3.",
     "w07-guess-as-fact": "For each sentence, try to point to the evidence in the order data. Is it there, or did the writer add it?",
-    "w07-margin-reversal": "Compare each group's margin with its own margin last year. Then look at the sales columns and see what moved. See Section 7.2."
+    "w07-margin-reversal": "Compare each row with its own figure last year, one row at a time. Then compare how big the rows are. See Section 7.2."
   }
 };

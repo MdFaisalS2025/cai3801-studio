@@ -1,6 +1,11 @@
 /* Portfolio, study packs, Canvas files, term report.
    Runs after the rest of the Studio. Uses addView and addSlot (studio.src.html) and CLS (studio-server.js). */
 /* ---- Canvas files (faculty): setup files, weekly practice credit and imports. The rules are on the server (canvas-files.js). ---- */
+/* ---- met or not met lines: what a student sees before handing in, when work is graded here with rubric version 4 ---- */
+if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(function metLines(){
+  const _lines=skillLinesHTML;skillLinesHTML=w=>_lines(w,false);
+  const _panel=actPanel;actPanel=function(l,a){return _panel(l,a).replace("graded on these three, 5 points each","each one is marked met or not met");};
+})();
 (function canvasFilesPage(){
   if(!window.CLS||CLS.role!=="faculty")return;
   let D=null,failed=false,busy=false;
@@ -69,14 +74,241 @@
   async function onClick(e){const g=s=>e.target.closest(s);let b;
     if(g("[data-cfretry]")){failed=false;draw();return;}
     if(b=g("[data-cfsave]")){const k=b.dataset.cfsave;b.disabled=true;const r=await CLS.post(ROUTE[k],{...bodyOf(k,C[k].text),apply:true});if(r&&r.saved){C[k]=null;if(k==="gb")C.credit=null;toast("Saved");await load();draw(`[data-cffile="${k}"]`);}else b.disabled=false;return;}
-    if(b=g("[data-cfremove]")){if(!confirm("Remove this Canvas course from the Studio? Its record of sent credit is removed too. Nothing changes in Canvas."))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
+    if(b=g("[data-cfremove]")){if(!await confirmDialog({title:"Remove this Canvas course from the Studio?",body:"Its record of sent credit is removed too. Nothing changes in Canvas.",ok:"Remove course"}))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
     if(g("[data-cfclear]")){if(await CLS.post("/canvas-files/missing/clear")){toast("List cleared");load();}return;}
     if(g("[data-cfcols]")){const q=new URLSearchParams({course:C.course,from:val("cf-from"),to:val("cf-to"),points:val("cf-points")});
       const r=await fetch("/api/c/canvas-files/setup/columns.csv?"+q).catch(()=>null);if(!r||!r.ok){const j=r?await r.json().catch(()=>({})):{};toast(j.message||"The file didn't download. Try again.");return;}download("canvas-practice-columns.csv",await r.text());return;}
     if(b=g("[data-cfpreview]")){b.disabled=true;C.credit=await CLS.post("/canvas-files/credit/preview",{week:C.week,course:C.course});draw("[data-cffinal],[data-cfpreview]");return;}
     if(b=g("[data-cffinal]")){b.disabled=true;const r=await CLS.post("/canvas-files/credit/file",{week:C.week,course:C.course,stamp:C.credit.stamp,...(b.dataset.cffinal==="changes"?{only:"changes"}:{})});if(r){download(r.name,r.text);toast(`${r.name}: ${n(r.rows,"row")}`);C.credit=null;load();}else b.disabled=false;return;}
-    if(g("[data-cfclose]")){if(!confirm(`Close ${n(D.open,"open submission")}? No grade is released for them, and this can't be undone. Students can still read their work and hand it in on Canvas.`))return;await CLS.post("/class/submissions/close",{count:D.open});load();return;}
-    if(b=g("[data-cfmode]")){const to=b.dataset.cfmode;if(!confirm(to==="canvas"?"Switch to Canvas? Students then hand in on Canvas, and the grading pages here are hidden.":"Switch to the Studio? Students then submit here, and TAs grade here."))return;if(await CLS.post("/class/features",{gradebook:to}))location.reload();else load();}}
+    if(g("[data-cfclose]")){if(!await confirmDialog({title:`Close ${n(D.open,"open submission")}?`,body:"No grade is released for them, and this can't be undone. Students can still read their work and hand it in on Canvas.",ok:"Close them"}))return;await CLS.post("/class/submissions/close",{count:D.open});load();return;}
+    if(b=g("[data-cfmode]")){const to=b.dataset.cfmode;if(!await confirmDialog(to==="canvas"?{title:"Switch to Canvas?",body:"Students then hand in on Canvas, and the grading pages here are hidden.",ok:"Switch to Canvas"}:{title:"Switch to the Studio?",body:"Students then submit here, and TAs grade here.",ok:"Switch to the Studio"}))return;if(await CLS.post("/class/features",{gradebook:to}))location.reload();else load();}}
   addView({id:"canvasfiles",title:"Canvas files",icon:"plan",roles:["faculty"],before:"planner",html,bind:el=>{const p=el.querySelector(".page");if(p){p.onchange=onChange;p.onclick=onClick;}}});
   const at=STAFF_ORDER.faculty.findIndex(x=>x[0]==="planner");STAFF_ORDER.faculty.splice(at+1,0,["canvasfiles","Canvas files"]);
 })();
+
+/* =================== end-of-term evidence =================== */
+/* ---- plain functions, tested in tests/evidence-page.test.js ---- */
+const EVD=(()=>{
+const e=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const last=(v,s)=>[...v.attempts].reverse().find(a=>a.stage===s);
+const T=(list,id)=>((list||[]).find(x=>x.id===id)||{}).t||"";
+/* A finished answer as a piece for the portfolio: {id, week, move, title, parts:[[heading, text, who]]}. Null when it isn't
+   finished or is one of the private questions. No key, staff example or verdict goes in, because the file can be passed on. */
+function piece(v){if(!v||!v.done||/-(matched|creative|own)$/.test(v.id))return null;
+  const it=v.item,f=(last(v,"after")||last(v,"only")||{}).response,b=(last(v,"before")||{}).response,ai=v.ai||{},make=(title,parts)=>({id:v.id,week:v.week,move:v.move,title,parts:parts.filter(p=>p[1])});
+  if(v.move==="design")return f&&make("Design card",[["The task",it.task,"task"],["User",f.fields.user],["Decision",f.fields.decision],["Failure test",f.fields.fail],["Approver",f.fields.approver]]);
+  if(v.move==="say")return f&&make(it.title||"Brief",[["For",it.reader,"task"],["The task",it.prompt,"task"],["My brief",f.text]]);
+  if(v.move==="stretch"){const own=(b||f||{}).own;return own?make("My idea first",[["The problem",it.problem,"task"],["The limit",it.limit,"task"],["My idea",own],["The AI's idea",ai.idea,"ai"],["What I did with it",f&&f.why?`${({kept:"I kept the AI's idea.",changed:"I changed the AI's idea.",rejected:"I turned the AI's idea down."})[f.ai]||""} ${f.why}`.trim():""]]):null;}
+  if(it.k==="call")return f&&b&&make(f.pick===b.pick?"I kept my call":"I changed my call",[["The case",it.case||it.q,"task"],["My first call, before I saw the AI",T(it.o,b.pick)],["What the AI said",`${T(it.o,ai.pick)}${/[.!?]$/.test(T(it.o,ai.pick))?"":"."} ${ai.say||""}`,"ai"],["My final call",T(it.o,f.pick)]]);
+  if(it.k==="teach")return f&&f.text?make("I corrected an explanation",[["What I was told",(it.parts||[]).map(p=>typeof p==="string"?p:p.t).join(" "),"ai"],["What I said",f.text]]):null;
+  return null;}
+/* one self-contained page: no scripts, no links, nothing loaded from elsewhere */
+const CSS="body{font:17px/1.55 Georgia,'Times New Roman',serif;color:#10241c;background:#fff;max-width:44rem;margin:0 auto;padding:2.5rem 1.25rem}h1,h2,h3{font-family:system-ui,sans-serif;line-height:1.2}h1{font-size:2.2rem;color:#006747;margin:0}h2{font-size:1.35rem;color:#006747;margin:0 0 .2rem}h3{font-size:.95rem;margin:1rem 0 .15rem}p{margin:.2rem 0 .6rem;white-space:pre-line;overflow-wrap:anywhere}.by{font-family:system-ui,sans-serif;color:#44554d}article{border-top:3px solid #006747;padding:1.1rem 0 .6rem;margin-top:1.8rem}.task p,.ai p{color:#44554d}.ai p{border-left:3px solid #cfc493;padding-left:.8rem}.why{background:#f3f0dd;padding:.7rem 1rem;border-radius:8px}table{border-collapse:collapse;width:100%;font:14px/1.4 system-ui,sans-serif}th,td{border-bottom:1px solid #b9c7bf;padding:.45rem .5rem;text-align:left;vertical-align:top}.wrap{overflow-x:auto}@media print{body{padding:0;font-size:11.5pt;max-width:none}article,tr{break-inside:avoid}h2,h3{break-after:avoid}}";
+const page=(title,body)=>`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${e(title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
+const NAMES={judge:"Judge it",design:"Design it",say:"Say it",stretch:"Stretch it",activity:"In class"};
+function portfolioFile({name,course,term,date,picks}){
+  return page(`${name}: AI and analytics portfolio`,`<header><h1>${e(name)}</h1><p class="by">AI and analytics portfolio. ${e([course,term].filter(Boolean).join(", "))}. ${e(date)}</p></header><main>${picks.map(p=>`<article><h2>${NAMES[p.move]}: ${e(p.title)}</h2><p class="by">Week ${+p.week}</p>${p.why?`<div class="why"><h3>Why I picked it</h3><p>${e(p.why)}</p></div>`:""}${p.parts.map(([h,t,who])=>`<section class="${who==="task"||who==="ai"?who:"mine"}"><h3>${e(h)}</h3><p>${e(t)}</p></section>`).join("")}</article>`).join("")}</main><footer><p class="by">I wrote these pieces for the course. Parts marked as the AI's are not mine. Case data is made up.</p></footer>`);}
+const SRC={canvas:"weekly copies of outcome results from Canvas",studio:"lab grades released in the Studio with the met or not met rubric"};
+/* one line of the term report in words */
+function lineWords(l,min){if(!l.shown)return `Not enough evidence. Fewer than ${min} students have results in both halves of the term.`;
+  return `${cap(l.early.text)} met the line early and ${l.late.text} met it late, for about ${l.people} students.${l.moved?` ${cap(l.moved.up.text)} moved up, ${l.moved.same.text} stayed and ${l.moved.down.text} moved down.`:""}${l.sections?` Late results by section run from ${l.sections.low.text} to ${l.sections.high.text}.`:""}`;}
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+function agreeWords(a,min){if(!a)return `Not shown until ${min} different students' work has been marked twice.`;
+  return `The two markers agree on ${a.percent}% of ${a.n} pieces. ${a.kappa==null?"Every mark was the same, so we can't tell agreement from luck.":`Allowing for luck: ${a.kappa.toFixed(2)}.`}${a.few?" With fewer than 20 pieces, these figures can change a lot.":""}`;}
+const LUCK="Two markers can agree by luck. The figure that allows for luck is 0 when luck explains it all and 1 when they always agree.";
+const signed=n=>(n>0?"up ":n<0?"down ":"no change, ")+Math.abs(n);
+function testWords(t){if(!t)return "";if(!t.shown)return "Too few students took both tests to show a result.";
+  const c=t.change;return `About ${t.people} students took both tests. On questions they had not seen before, they got ${t.week1}% right in week 1 and ${t.week14}% in week 14. That is ${signed(c.value)} points, and the likely range is ${c.low} to ${c.high}.${t.spread==null?"":` Students differ: a typical student's own change is within about ${t.spread} points of that.`}${t.balanced?"":" One version of the test had too few people, so part of this may come from one version being harder."}`;}
+const CAUTION="This shows how results changed over the term. It doesn't show that the Studio caused the change, because there is no comparison group. Students took both tests at home, so nobody checked that they worked alone.";
+function reportFile(d,date){
+  return page(`Term report: ${d.className}`,`<header><h1>Term report</h1><p class="by">${e([d.className,d.term].filter(Boolean).join(", "))}. ${e(date)}</p></header><main><p>Source: ${SRC[d.source]}. Early is weeks 1 to 7 and late is weeks 8 to 14. Both describe the same students. Numbers are rounded, and nothing is shown for fewer than ${d.min} students. ${LUCK}</p>
+   <div class="wrap"><table><thead><tr><th scope="col">Competency</th><th scope="col">Early and late</th><th scope="col">Pieces</th><th scope="col">Two markers</th><th scope="col">One change made</th></tr></thead><tbody>${d.lines.map(l=>`<tr><th scope="row">${e(l.name)}</th><td>${e(lineWords(l,d.min))}</td><td>${l.results==null?"Too few":"About "+l.results}</td><td>${e(agreeWords(l.agreement,d.min))}</td><td>${e(l.change||"None recorded")}</td></tr>`).join("")}</tbody></table></div>
+   ${d.tests?`<h2>Week 1 and week 14 tests</h2><p>${e(testWords(d.tests))}</p>${d.tests.shown?`<p>${CAUTION}</p>`:""}`:""}${d.source==="canvas"?"<p>Canvas keeps only the latest result for each student, so a week without a saved copy is missing here.</p>":""}</main>`);}
+return {piece,portfolioFile,reportFile,lineWords,agreeWords,testWords,CAUTION,LUCK,NAMES,SRC,esc:e};
+})();
+function evSave(name,html){const u=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);}
+const evToday=()=>new Date().toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"});
+
+/* ---- the student's portfolio: best four pieces, one file, made in this browser ---- */
+(function portfolioPage(){
+  if(!MVS)return;const API=MVS.API,MOVE=["judge","design","say","stretch"];
+  let ALL=null,ACT=[],err="",busy=false,at=0;
+  const P=()=>{const p=ST.port&&typeof ST.port==="object"?ST.port:(ST.port={});p.pick=p.pick||{};p.why=p.why||{};p.also=Array.isArray(p.also)?p.also:[];return p;};
+  /* The open demo has no history, so Maya gets a few made-up pieces until real ones exist. */
+  const SAMPLE=[
+    {id:"s-judge",week:4,move:"judge",title:"I changed my call",parts:[["The case","Chair sales fell 12% in the East after a price rise in every region. Did the price cause it?","task"],["My first call, before I saw the AI","Yes, the price rise caused it."],["What the AI said","Not shown yet. The price rose everywhere, but sales fell only in the East.","ai"],["My final call","Not shown yet. Look at what else changed in the East."]]},
+    {id:"s-design",week:9,move:"design",title:"Design card",parts:[["The task","Design a helper that sorts refund emails.","task"],["User","The two people on the evening refund desk."],["Decision","Which emails need a person tonight and which can wait until morning."],["Failure test","Send it an angry email with no order number. It should pass it to a person and not guess."],["Approver","The desk lead approves any refund over $50."]]},
+    {id:"s-say",week:7,move:"say",title:"Brief",parts:[["For","Dana Reyes, VP of Sales","task"],["My brief","Hold the table discount at 20%. At 30%, we lose about $14 on each table, and the extra sales don't make up for it. I'd check March returns before we decide on chairs."]]},
+    {id:"s-stretch",week:10,move:"stretch",title:"My idea first",parts:[["The problem","Buyers wait two days for approval.","task"],["My idea","Let the buyer see the approval rule before asking, so half of the questions never get sent."],["The AI's idea","Add an agent that approves small orders at once.","ai"],["What I did with it","I changed the AI's idea. Small orders can go through at once, but only when the buyer has ticked the rule."]]}];
+  const sample=()=>API.local&&ALL&&!ALL.length;
+  const list=()=>sample()?SAMPLE:ALL||[];
+  async function load(){if(busy||ALL&&Date.now()-at<30000)return;busy=true;err="";
+    try{const out=[],take=d=>{for(const v of [...(d.items||[]),...Object.values(d.written||{})]){const p=EVD.piece(v);if(p)out.push(p);}};
+      if(API.local)for(let w=1;w<=14;w++)take(API.week(w));
+      else{const p=await API.progress();for(const w of p.weeks)if(w.week<=NOW&&MOVE.some(k=>w.moves[k].have))take(await API.week(w.week));
+        const r=await fetch("/api/c/me/moment-pieces").then(x=>x.ok?x.json():null,()=>null);
+        ACT=((r&&r.pieces)||[]).filter(x=>x.text&&x.text.trim()).map(x=>({id:`act-${x.week}-${x.kind}`,week:x.week,move:"activity",title:"Class activity",parts:[["What I wrote",x.text]]}));}
+      ALL=out;at=Date.now();}
+    catch(x){err=x.message||"Your work didn't load.";}
+    busy=false;}
+  const first=p=>{const m=p.parts.find(x=>x[2]!=="task"&&x[2]!=="ai");const t=m?m[1]:"";return t.length>110?t.slice(0,108).replace(/\s+\S*$/,"")+"...":t;};
+  const full=p=>`<dl class="pfp">${p.parts.map(([h,t,who])=>`<dt>${esc(h)}</dt><dd class="${who||"mine"}">${esc(t)}</dd>`).join("")}</dl>`;
+  const chosen=()=>{const s=P(),all=list();return MOVE.map(k=>{const p=all.find(x=>x.id===s.pick[k]&&x.move===k);return p&&Object.assign({why:(s.why[k]||"").trim()},p);}).filter(Boolean).concat(ACT.filter(x=>s.also.includes(x.id)));};
+  function moveHTML(k){const s=P(),L=list().filter(p=>p.move===k).sort((a,b)=>b.week-a.week),cur=L.find(p=>p.id===s.pick[k]);
+    if(!L.length)return `<section class="card" aria-labelledby="pf-${k}"><h3 id="pf-${k}">${EVD.NAMES[k]}</h3><p class="small">${k==="judge"?"Finish a check where you make a call or correct Dot, and it shows up here.":`Nothing finished yet. Your first ${EVD.NAMES[k]} piece shows up here.`}</p></section>`;
+    return `<section class="card" aria-labelledby="pf-${k}"><h3 id="pf-${k}">${EVD.NAMES[k]}</h3><fieldset class="pfo"><legend class="sr-only">Your best ${EVD.NAMES[k]} piece</legend>${L.map(p=>`<label><input type="radio" name="pf-${k}" data-pfm="${k}" value="${esc(p.id)}" ${cur===p?"checked":""}><span><b>Week ${p.week}: ${esc(p.title)}</b><span class="small soft">${esc(first(p))}</span></span></label>`).join("")}<label><input type="radio" name="pf-${k}" data-pfm="${k}" value="" ${cur?"":"checked"}><span>Leave this one out</span></label></fieldset>
+      ${cur?`<details><summary>Read the whole piece</summary>${full(cur)}</details><label class="small" for="pfw-${k}"><b>Why did you pick it?</b> <span class="soft">Optional</span></label><textarea id="pfw-${k}" data-pfw="${k}" rows="2" maxlength="600">${esc(s.why[k]||"")}</textarea>`:""}</section>`;}
+  function bar(){const n=chosen().length;return `<p role="status"><b>${n?`${n} piece${n===1?"":"s"} picked.`:"Pick at least one piece."}</b> ${n?"The file opens in any browser. To get a PDF, open it and print.":""}</p><button class="btn" data-pfget ${n?"":"disabled"}>Download my portfolio</button>`;}
+  function body(){const head=`<h2>My portfolio</h2><p class="soft lede">Pick your best work and download it as one page. Only you see this. There is no link for anyone else, and it isn't graded.</p>`;
+    if(!ALL)return head+(err?`<div role="alert"><p>${esc(err)}</p><button class="btn sm" data-pfretry>Try again</button></div>`:'<p role="status">Getting your finished work…</p>');
+    return `${head}${sample()?'<p class="note">Sample pieces, made up for Maya. Finish a move in this demo and your own work replaces them.</p>':""}${MOVE.map(moveHTML).join("")}
+      ${ACT.length?`<section class="card"><h3>From class activities</h3><fieldset class="pfo"><legend class="small">Add any of these</legend>${ACT.map(p=>`<label><input type="checkbox" data-pfa="${esc(p.id)}" ${P().also.includes(p.id)?"checked":""}><span><b>Week ${p.week}</b><span class="small soft">${esc(first(p))}</span></span></label>`).join("")}</fieldset></section>`:""}
+      <section class="card pfbar" id="pfbar">${bar()}</section>`;}
+  const again=()=>{if(!busy)load().then(()=>{if(!API.local&&ST.view==="portfolio")bgRender();});};
+  addView({id:"portfolio",title:"My portfolio",roles:["student"],nav:false,html(){if(!ALL||Date.now()-at>=30000)if(!err)again();return `<div class="page pf" id="pfroot">${body()}</div>`;},
+    bind(el){const r=el.querySelector("#pfroot");if(!r)return;
+      r.onchange=e=>{const t=e.target;if(t.dataset.pfm){P().pick[t.dataset.pfm]=t.value;save();render();}else if(t.dataset.pfa){const s=P();s.also=t.checked?[...s.also,t.dataset.pfa]:s.also.filter(x=>x!==t.dataset.pfa);save();render();}};
+      r.oninput=e=>{const k=e.target.dataset.pfw;if(k){P().why[k]=e.target.value;save();}};
+      r.onclick=e=>{if(e.target.closest("[data-pfretry]")){err="";render();return;}
+        if(e.target.closest("[data-pfget]")){const picks=chosen();if(!picks.length)return;const c=window.CLS&&CLS.cls||{};evSave("ai-portfolio.html",EVD.portfolioFile({name:PERSONAS.student.name,course:c.name||"CAI 3801",term:c.term||termName(),date:evToday(),picks}));toast("Portfolio downloaded");}};}});
+  const card=t=>`<section class="card"><h3>Your portfolio</h3><p class="small">${t}</p><div class="row"><button class="btn sm alt" data-go='{"view":"portfolio"}'>Open my portfolio</button></div></section>`;
+  addSlot({view:"progress",role:"student",html:()=>card("Pick your best Judge, Design, Say and Stretch pieces and download them as one page. Good for an interview.")});
+  addSlot({view:"week",role:"student",after:"#mvBoard",html:()=>(ST.week||NOW)===14?card("Fourteen weeks of work, on one page you can keep. Pick your best four pieces."):""});
+
+  /* ---- the closing screen, week 14 ---- */
+  let C=null,asked=0;
+  function closing(){if((ST.week||NOW)!==14)return null;
+    if(API.local){const a=API.progress().ai;return {open:true,total:3900,mine:{calls:a.caught+a.missed+a.trusted+a.doubted,caught:a.caught,trusted:a.trusted},sample:true};}
+    if(NOW<14)return null;
+    if(Date.now()-asked>60000){asked=Date.now();fetch("/api/c/me/closing").then(r=>r.ok?r.json():null,()=>null).then(d=>{if(d&&d.open&&JSON.stringify(d)!==JSON.stringify(C)){C=d;if(ST.view==="week")bgRender();}});}
+    return C;}
+  const times=n=>n.toLocaleString("en-US");
+  addSlot({view:"week",role:"student",after:"#mvBoard",html(){const d=closing();if(!d)return "";const m=d.mine;
+    return `<section class="evclose" aria-labelledby="evCl"><h3 id="evCl">${d.total?"Look what this class did":"Look what you did"}</h3>${d.total?`<p class="evbig"><b>${times(d.total)}</b><span>final calls on an AI's answer, all of us together. Rounded.</span></p>`:""}
+      <p class="evmine">${m.calls?`<b>${times(m.calls)} ${m.calls===1?"was":"were"} yours.</b> ${m.caught?`You caught the AI's mistake ${m.caught===1?"once":times(m.caught)+" times"}`:""}${m.caught&&m.trusted?" and k":m.trusted?"K":""}${m.trusted?`ept a good answer ${m.trusted===1?"once":times(m.trusted)+" times"}`:""}${m.caught||m.trusted?".":""}`:"You can still make a call of your own in Judge it."}</p><p class="tiny">${d.sample?"Sample numbers for this demo.":"Only you see your own line."}</p></section>`;}});
+
+})();
+/* Both briefs bargain for the week 10 chairs. A test runs them against the five house agents and checks these results. */
+const EVBRIEFS={list:[
+  {name:"Brief A",tag:"Did well",set:{first:1900,max:2500,pace:.2,tone:"even",walk:8},plan:"The lot is worth $2,600 to us, so stop at $2,500 and keep at least $100. Give ground slowly. If the seller won't go below our limit by round 8, leave. No deal is a fine result.",good:4,kept:1019,line:"\"Stop at $2,500.\" The limit sits below what the chairs are worth, so no deal can lose money."},
+  {name:"Brief B",tag:"Overpaid",set:{first:2000,max:3000,pace:.4,tone:"warm",walk:12},plan:"We really need these chairs. Be friendly, meet the seller quickly and stay until you have a deal. You can go up to $3,000 if that's what it takes.",good:2,kept:48,line:"\"Up to $3,000.\" The chairs are worth $2,600. The agent followed its brief and paid $2,969 to one seller, a loss of $369."}],
+  html(){const $$=n=>"$"+n.toLocaleString("en-US");return `<section class="card evbr" aria-labelledby="evBr"><h3 id="evBr">Two agent briefs, same five sellers</h3><p class="small">Staff made these up for class. No student wrote them. Read both, then find the one line that made the difference.</p><div class="evtwo">${this.list.map(b=>`<article><h4>${b.name} <span class="chip">${b.tag}</span></h4><p class="evplan">${esc(b.plan)}</p><dl><dt>First offer</dt><dd>${$$(b.set.first)}</dd><dt>Most it may pay</dt><dd>${$$(b.set.max)}</dd><dt>Gives up each round</dt><dd>${Math.round(b.set.pace*100)}% of the gap</dd><dt>Walks away after</dt><dd>${b.set.walk} rounds</dd><dt>Tone</dt><dd>${esc(b.set.tone[0].toUpperCase()+b.set.tone.slice(1))}</dd></dl><p><b>Kept ${$$(b.kept)} in total.</b> <span class="soft">${b.good} good calls out of 5.</span></p><details><summary>The line that mattered</summary><p class="small">${esc(b.line)}</p></details></article>`).join("")}</div></section>`;}};
+addSlot({view:"week",role:"student",after:"#mvBoard",html:()=>(ST.week||NOW)===11?EVBRIEFS.html():""});
+
+/* ---- Term evidence: faculty and TAs ---- */
+(function termEvidence(){
+  if(window.CLS&&CLS.role==="student")return;
+  const VIEW="termevidence",FAC=()=>ST.persona==="faculty",n=(x,one,many)=>`${x} ${x===1?one:many||one+"s"}`;
+  const api=window.CLS?{get:CLS.get,post:CLS.post}:evDemo();
+  const TABS=()=>FAC()?[["comp","Competencies"],["report","Term report"],["double","Double marking"],["tests","Week 1 and 14 tests"]]:[["comp","Competencies"],["double","Double marking"]];
+  const D={},BAD={},LOAD={};let tab="comp",who="",one=null,open=null,settle=null,files={},busy=false,wk=0,count=5;
+  const PATH={comp:"/class/evidence/competencies",report:"/class/evidence/report",tests:"/class/evidence/report",double:"/class/doublemarks"},key=t=>t==="tests"?"report":t;
+  const draw=focus=>{if(ST.view!==VIEW)return;render();const f=focus&&document.querySelector(focus);if(f)f.focus();};
+  async function load(t,force){const k=key(t);if(LOAD[k]||D[k]&&!force)return;LOAD[k]=true;const r=await api.get(PATH[k]);LOAD[k]=false;BAD[k]=!r;if(r)D[k]=r;if(ST.view===VIEW)bgRender();}
+  const pct=v=>Math.round(20+v*260);
+  /* 0 to 100% as a line. dots: [[share, class]]. band: the middle half of students, or the lowest and highest section. */
+  function strip(dots,band,label){return `<svg class="evs" viewBox="0 0 300 34" role="img" aria-label="${esc(label)}"><line x1="20" x2="280" y1="17" y2="17" class="ax"/>${[0,.5,1].map(v=>`<line x1="${pct(v)}" x2="${pct(v)}" y1="11" y2="23" class="ax"/>`).join("")}${band?`<line x1="${pct(band.low.v)}" x2="${pct(band.high.v)}" y1="17" y2="17" class="band"/>`:""}${dots.length>1?`<line x1="${pct(dots[0][0])}" x2="${pct(dots[1][0])}" y1="17" y2="17" class="mv"/>`:""}${dots.map(([v,c])=>`<circle cx="${pct(v)}" cy="17" r="${c==="was"?6:8}" class="${c}"/>`).join("")}</svg>`;}
+  const thin='<span class="evthin">Not enough evidence</span>';
+
+  /* -- competencies -- */
+  function compHTML(d){const S=((window.CLS&&CLS.boot.snapshot||{}).students||api.students||[]).slice().sort((a,b)=>a.name.localeCompare(b.name)),cls=!who;
+    const L=cls?d.lines:one&&one.lines;
+    const row=cls?l=>`<li><b>${esc(l.name)}</b><div>${l.enough?`${strip([[l.right.v,"pt"]],l.middle,`First tries right: ${l.right.text}`)}<p class="small">First tries right: <b>${l.right.text}</b>. ${l.middle?`The middle half of students run from ${l.middle.low.text} to ${l.middle.high.text}. `:""}<span class="soft">About ${n(l.answers,"answer")} from ${l.people} students.</span></p>`:thin}<p class="small evlab"><b>Labs:</b> ${l.lab?`${l.lab.met.text} of about ${l.lab.people} students met the line, latest results up to week ${l.lab.week}.`:"not enough results from Canvas."}</p></div></li>`
+      :l=>`<li><b>${esc(l.name)}</b><div>${l.enough?`${strip([[l.right/100,"pt"]],null,`First tries right: ${l.right}%`)}<p class="small">First tries right: <b>${l.right}%</b>, newer weeks count more. <span class="soft">${n(l.answered,"answer")}.</span></p>`:`${thin} <span class="small soft">${n(l.answered,"answer")} so far. We show a figure from 10.</span>`}<p class="small evlab"><b>Lab:</b> ${l.lab?`${l.lab.met?"met":"not met"} in week ${l.lab.week}.`:"no result from Canvas."}</p></div></li>`;
+    return `<section class="card" aria-labelledby="evC"><h3 id="evC">15 competencies</h3><p class="small">Practice answers and labs are separate evidence, so they are never added together. Practice counts the first try only.${cls&&!d.all?" This covers the students you can see.":""}</p>
+      ${S.length?`<label class="small evpick">Show <select id="ev-who" data-evwho><option value="">${FAC()?"The whole class":"All my students"}</option>${S.map(s=>`<option value="${esc(s.id)}" ${s.id===who?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>`:""}
+      ${!L?'<p role="status">Loading…</p>':`${cls&&!d.marked?'<p class="note">Practice is not marked on the server in this class, so only lab results can appear.</p>':""}<ul class="evl">${L.map(row).join("")}</ul>`}</section>`;}
+
+  /* -- term report -- */
+  function reportHTML(d){return `<section class="card" aria-labelledby="evR"><div class="hd"><h3 id="evR">Early and late in the term</h3><button class="btn sm" data-evget="report">Download the report</button></div>
+      <p class="small">Source: ${EVD.SRC[d.source]}. Early is weeks 1 to 7 and late is weeks 8 to 14, for the same students. Numbers are rounded. A group with fewer than ${d.min} students is never shown, and neither is anything that would give it away. ${EVD.LUCK}</p>
+      <p class="evkey small" aria-hidden="true"><span><i class="was"></i>Early</span><span><i class="pt"></i>Late</span><span><i class="band"></i>Lowest to highest section</span></p>
+      <ul class="evl">${d.lines.map(l=>`<li><b>${esc(l.name)}</b><div>${l.shown?strip([[l.early.v,"was"],[l.late.v,"pt"]],l.sections,EVD.lineWords(l,d.min)):thin}<p class="small">${EVD.lineWords(l,d.min).replace(/^Not enough evidence\. /,"")}</p><p class="small soft">${l.results==null?"Too few pieces to count.":`About ${l.results} pieces.`} ${EVD.agreeWords(l.agreement,d.min)}</p><p class="small"><b>One change made:</b> ${l.change?esc(l.change):'<span class="soft">none recorded</span>'} <button class="link small" data-evnote="${esc(l.id)}">${l.change?"Edit":"Add"}<span class="sr-only"> the change for ${esc(l.name)}</span></button></p></div></li>`).join("")}</ul>
+      ${d.source==="canvas"?'<p class="tiny soft">Canvas keeps only the latest result for each student, so a week without a saved copy is missing here.</p>':""}</section>`;}
+
+  /* -- week 1 and 14 -- */
+  function testsHTML(d){const t=d.tests,pick=(k,l,a,m)=>`<label class="small">${l} <input type="file" data-evfile="${k}" accept="${a}" ${m?"multiple":""}></label>`;
+    return `<section class="card" aria-labelledby="evT"><h3 id="evT">Week 1 and week 14 tests</h3>${t?`${t.shown?strip([[t.week1/100,"was"],[t.week14/100,"pt"]],null,`Week 1: ${t.week1}% right. Week 14: ${t.week14}% right.`):""}<p>${EVD.testWords(t)}</p>${t.shown?`${t.seenBefore?`<p class="small">Questions they saw in both weeks changed by ${t.seenBefore.value} points more than new ones. That part may be memory.</p>`:""}<p class="note">${EVD.CAUTION}</p>`:""}<p class="tiny soft">Made ${esc(new Date(t.at).toLocaleDateString("en-US",{month:"short",day:"numeric"}))}.</p>`:"<p>No result yet.</p>"}</section>
+      <section class="card" aria-labelledby="evU"><h3 id="evU">${t?"Work it out again":"Add the two test files"}</h3><p class="small">In Canvas, open each quiz, then Quiz Statistics, then Student Analysis. We read the files, keep the class totals and drop the rest: no names, no answers. Only students who took both tests count.</p>
+      <div class="evfiles">${pick("week1","Week 1 files (CSV)",".csv,text/csv",true)}${pick("week14","Week 14 files (CSV)",".csv,text/csv",true)}${pick("items","Questions file (JSON)",".json,application/json")}</div><div class="row"><button class="btn sm" data-evtests ${busy?"disabled":""}>${busy?"Working…":"Work out the totals"}</button></div></section>`;}
+
+  /* -- double marking -- */
+  const markBox=(p,cur,name)=>`${p.rubric.map(c=>`<fieldset class="evm"><legend><b>${esc(c.name)}</b><span class="small soft">${esc(c.d)}</span></legend>${[[1,"Met"],[0,"Not met"]].map(([v,l])=>`<label><input type="radio" name="${name}-${esc(c.id)}" data-evm="${esc(c.id)}" value="${v}" ${cur&&cur[c.id]===v?"checked":""}> ${l}</label>`).join("")}</fieldset>`).join("")}`;
+  const word=v=>v===1?"Met":v===0?"Not met":"None";
+  const both=p=>`<div class="tw"><table class="t"><thead><tr><th scope="col">Line</th><th scope="col">First mark</th><th scope="col">Second mark</th>${p.settled?'<th scope="col">Settled</th>':""}</tr></thead><tbody>${p.rubric.map(c=>`<tr class="${p.first&&p.mine&&p.first[c.id]!==p.mine[c.id]?"evdiff":""}"><th scope="row">${esc(c.name)}</th><td>${word((p.first||{})[c.id])}</td><td>${word((p.mine||{})[c.id])}${p.first&&p.mine&&p.first[c.id]!==p.mine[c.id]?' <span class="chip">Differs</span>':""}</td>${p.settled?`<td>${word(p.settled.marks[c.id])}</td>`:""}</tr>`).join("")}</tbody></table></div>`;
+  const differs=p=>p.first&&p.mine&&p.rubric.some(c=>p.first[c.id]!==p.mine[c.id]);
+  function pieceHTML(){const p=open;return `<section class="card" id="evPiece" aria-labelledby="evP"><h3 id="evP" tabindex="-1">Piece ${esc(p.code)}, week ${p.week}</h3>
+      ${p.source==="canvas"?`<p>${p.student?`This is the week ${p.week} lab by <b>${esc(p.student)}</b>. Open it in Canvas without looking at the rubric scores already there.`:"The work is in Canvas. Your instructor sends you the file without a name on it."}</p>`:p.text==null?'<p class="note">The text of this version is no longer here. Tell your instructor.</p>':`<div class="evtext" tabindex="0" role="region" aria-label="The student's work">${esc(p.text)}</div><p class="tiny soft">Names we recognized are hidden.</p>`}
+      ${p.mine?`${both(p)}<p class="small">${differs(p)?"Your instructor settles the lines that differ.":"You both gave the same marks."}</p>`:`${markBox(p,null,"evmk")}<label class="small" for="ev-note"><b>Why?</b> <span class="soft">Optional. One or two sentences help when marks differ.</span></label><textarea id="ev-note" rows="2" maxlength="600"></textarea><p class="small soft">You see the first mark after you save yours. A saved mark can't be changed.</p>`}
+      <div class="row">${p.mine?"":'<button class="btn" data-evsave>Save my mark</button>'}<button class="btn alt" data-evclose>Close</button></div></section>`;}
+  function doubleHTML(d){const mine=d.mine,wait=mine.filter(p=>!p.mine);
+    let h=open?pieceHTML():"";
+    if(mine.length||!FAC())h+=`<section class="card" aria-labelledby="evM"><h3 id="evM">Pieces for you to mark${wait.length?` (${wait.length})`:""}</h3>${mine.length?`<ul class="evq">${mine.map(p=>`<li><span><b>${esc(p.code)}</b> Week ${p.week}${p.cross?" · from another group":""}</span><button class="btn sm ${p.mine?"alt":""}" data-evopen="${esc(p.id)}">${p.mine?"See both marks":"Mark it"}<span class="sr-only"> for piece ${esc(p.code)}</span></button></li>`).join("")}</ul>`:'<p class="small">Nothing to mark right now. When your instructor draws pieces, yours show up here.</p>'}</section>`;
+    if(!FAC())return h;
+    const ps=d.pieces,ready=ps.filter(p=>differs(p)&&!p.settled).length;
+    h+=`<section class="card" aria-labelledby="evD"><h3 id="evD">Draw pieces to mark twice</h3><p class="small">We pick at random. A TA who can already see the student and didn't mark the piece gets it. If nobody fits, you choose. ${d.canvas?"The work stays in Canvas. If the first mark isn't in your weekly copy yet, type it in.":"Only released work with the met or not met rubric can be drawn."}</p>
+      <div class="row"><label class="small">Week <select id="ev-week">${Array.from({length:14},(_,i)=>i+1).map(w=>`<option ${w===(wk||NOW)?"selected":""}>${w}</option>`).join("")}</select></label><label class="small">Pieces <input type="number" id="ev-count" min="1" max="20" value="${count}"></label><button class="btn sm" data-evdraw>Draw</button></div></section>
+      <section class="card" aria-labelledby="evA"><h3 id="evA">Do the two markers agree?</h3>${d.agreement.length?`<p class="small">${EVD.LUCK}</p><ul class="evl">${d.agreement.map(a=>`<li><b>${esc(a.name)}</b><p class="small">${EVD.agreeWords(a.figures,d.min)}</p></li>`).join("")}</ul>`:'<p class="small">Figures appear here once pieces have two marks.</p>'}</section>
+      <section class="card" aria-labelledby="evS"><h3 id="evS">All pieces${ready?` · ${ready} to settle`:""}</h3>${ps.length?`<ul class="evps">${ps.map(rowHTML).join("")}</ul>`:'<p class="small">None drawn yet.</p>'}</section>`;
+    return h;}
+  function rowHTML(p){const st=p.settled?"Settled":!p.waiting?(!p.first?"Needs the first mark":differs(p)?"To settle":"Same marks"):p.toName?"Waiting for the second mark":"Needs a second marker",id=esc(p.id),staff=(D.double.staff||[]);
+    return `<li><div class="hd"><span><b>${esc(p.code)}</b> Week ${p.week} · ${esc(p.student)}</span><span class="chip">${st}</span></div>
+      <p class="small">${p.firstBy?`First: ${esc(p.firstBy)}. `:""}${p.toName?`Second: ${esc(p.toName)}${p.cross?", who doesn't see the name":""}.`:""}</p>
+      ${p.waiting?`<div class="row"><label class="small">Second marker <select data-evto="${id}" aria-label="Second marker for piece ${esc(p.code)}"><option value="">Choose</option>${staff.map(s=>`<option value="${esc(s.id)}" ${s.id===p.to?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label><button class="btn sm alt" data-evassign="${id}">Save marker</button><button class="link small" data-evdrop="${id}">Remove<span class="sr-only"> piece ${esc(p.code)}</span></button></div>`:""}
+      ${p.source==="canvas"&&!p.hasFirst&&settle!==p.id?`<button class="btn sm alt" data-evsettle="${id}">Type in the first mark</button>`:""}
+      ${!p.waiting?`${both(p)}${p.note?`<p class="small"><b>Second marker:</b> ${esc(p.note)}</p>`:""}${p.settled&&p.settled.note?`<p class="small"><b>How it was settled:</b> ${esc(p.settled.note)}</p>`:""}${p.hasFirst&&settle!==p.id&&(differs(p)||p.settled)?`<button class="btn sm ${p.settled?"alt":""}" data-evsettle="${id}">${p.settled?"Change the settled mark":"Settle it"}</button>`:""}`:""}
+      ${settle===p.id?`<div class="evset" id="evSet"><h4 tabindex="-1">${p.hasFirst?"The mark you both stand by":"The first mark"}</h4>${markBox(p,p.hasFirst?(p.settled&&p.settled.marks)||Object.fromEntries(p.rubric.filter(c=>p.first[c.id]===p.mine[c.id]).map(c=>[c.id,p.first[c.id]])):null,"evst")}${p.hasFirst?`<label class="small" for="ev-snote"><b>What settled it?</b></label><textarea id="ev-snote" rows="2" maxlength="600">${esc((p.settled&&p.settled.note)||"")}</textarea><p class="tiny soft">This doesn't change the student's grade. If the grade should change, change it where you grade.</p>`:""}<div class="row"><button class="btn sm" data-evsetsave="${id}">Save</button><button class="btn sm alt" data-evsetno>Cancel</button></div></div>`:""}</li>`;}
+
+  function html(){const t=TABS().some(x=>x[0]===tab)?tab:(tab="comp"),k=key(t),d=D[k];if(!d&&!BAD[k])load(t);
+    return `<div class="page ev" id="evroot"><h2>Term evidence</h2><p class="soft lede">What the class can show, and how sure we can be.</p>${window.CLS?"":'<p class="note">Sample data, made up for this demo.</p>'}
+      <div class="chips evtabs" role="group" aria-label="Part of the evidence">${TABS().map(([i,l])=>`<button class="chip ${i===t?"on":""}" aria-pressed="${i===t}" data-evtab="${i}">${l}</button>`).join("")}</div>
+      ${!d?(BAD[k]?'<section class="card" role="alert"><p><b>This part did not load.</b> Check your connection, then try again.</p><button class="btn sm" data-evretry>Try again</button></section>':'<p role="status">Loading…</p>'):t==="comp"?compHTML(d):t==="report"?reportHTML(d):t==="tests"?testsHTML(d):doubleHTML(d)}</div>`;}
+  function read(box,p){const m={};for(const c of p.rubric){const r=[...box.querySelectorAll(`input[data-evm="${c.id}"]`)].find(x=>x.checked);if(!r){toast(`Choose met or not met for ${c.name}.`);const f=box.querySelector(`input[data-evm="${c.id}"]`);if(f)f.focus();return null;}m[c.id]=+r.value;}return m;}
+  async function sel(id){who=id;one=null;if(!id)return draw();draw();const r=await api.get(`/students/${encodeURIComponent(id)}/competencies`);if(who!==id)return;if(r)one=r;else who="";draw();}
+  async function onClick(e){const g=s=>e.target.closest(s);let b;
+    if(b=g("[data-evtab]")){tab=b.dataset.evtab;open=null;settle=null;who="";one=null;delete D[key(tab)];BAD[key(tab)]=false;draw();return;}
+    if(g("[data-evretry]")){BAD[key(tab)]=false;draw();return;}
+    if(g("[data-evget]")){evSave("term-report.html",EVD.reportFile(D.report,evToday()));toast("Report downloaded");return;}
+    if(b=g("[data-evnote]")){const l=D.report.lines.find(x=>x.id===b.dataset.evnote),v=await askDialog({title:l.name,label:"One change you made because of this",value:l.change||"",ok:"Save",optional:true});if(v===null)return;const r=await api.post("/class/evidence/change",{comp:l.id,text:v});if(r){l.change=r.text||null;toast("Saved");draw(`[data-evnote="${l.id}"]`);}return;}
+    if(g("[data-evtests]")){if(!(files.week1||[]).length||!(files.week14||[]).length){toast("Choose the week 1 and week 14 files first.");return;}
+      const all=[...files.week1,...files.week14,...(files.items||[])];if(all.reduce((s,f)=>s+f.size,0)>7e6){toast("These files are too large together. The limit is 7 MB.");return;}
+      const text=l=>Promise.all((l||[]).map(f=>f.text()));busy=true;b=g("[data-evtests]");b.disabled=true;b.textContent="Working…";const r=await api.post("/class/evidence/tests",{week1:await text(files.week1),week14:await text(files.week14),items:(await text(files.items))[0]||""});busy=false;
+      if(r){D.report.tests=r.tests;files={};draw();toast("Totals saved");}else{b.disabled=false;b.textContent="Work out the totals";}return;}
+    if(g("[data-evdraw]")){wk=+document.getElementById("ev-week").value;count=+document.getElementById("ev-count").value;const r=await api.post("/class/doublemarks/draw",{week:wk,n:count});if(r){toast(`${n(r.drawn,"piece")} drawn.${r.unassigned?` ${r.unassigned} need${r.unassigned===1?"s":""} a second marker.`:""}`);await load("double",true);}return;}
+    if(b=g("[data-evassign]")){const id=b.dataset.evassign,to=document.querySelector(`[data-evto="${id}"]`).value;if(!to){toast("Choose a second marker first.");return;}const r=await api.post(`/class/doublemarks/${id}/assign`,{to});if(r){toast(r.cross?"Saved. They will not see the student's name.":"Saved");await load("double",true);}return;}
+    if(b=g("[data-evdrop]")){if(!await confirmDialog({title:"Remove this piece?",body:"Another piece can be drawn instead. The student's work and grade don't change.",ok:"Remove it"}))return;if(await api.post(`/class/doublemarks/${b.dataset.evdrop}/remove`)){toast("Removed");await load("double",true);}return;}
+    if(b=g("[data-evopen]")){const r=await api.get("/class/doublemarks/"+b.dataset.evopen);if(r){open=r.piece;draw("#evP");}return;}
+    if(g("[data-evclose]")){const id=open&&open.id;open=null;draw(`[data-evopen="${id}"]`);return;}
+    if(b=g("[data-evsave]")){const m=read(document.getElementById("evPiece"),open);if(!m)return;b.disabled=true;const r=await api.post(`/class/doublemarks/${open.id}/mark`,{marks:m,note:document.getElementById("ev-note").value});if(r){open=Object.assign({},open,r.piece);await load("double",true);draw("#evP");toast("Your mark is saved");}else b.disabled=false;return;}
+    if(b=g("[data-evsettle]")){settle=b.dataset.evsettle;draw("#evSet h4");return;}
+    if(g("[data-evsetno]")){const id=settle;settle=null;draw(`[data-evsettle="${id}"]`);return;}
+    if(b=g("[data-evsetsave]")){const p=D.double.pieces.find(x=>x.id===b.dataset.evsetsave),m=read(document.getElementById("evSet"),p);if(!m)return;const nt=document.getElementById("ev-snote");const r=await api.post(`/class/doublemarks/${p.id}/${p.hasFirst?"settle":"first"}`,{marks:m,...(nt?{note:nt.value}:{})});if(r){settle=null;await load("double",true);draw("#evS");toast("Saved");}}}
+  function onChange(e){const t=e.target;if(t.dataset.evfile)files[t.dataset.evfile]=[...t.files];else if("evwho" in t.dataset)sel(t.value);}
+  addView({id:VIEW,title:"Term evidence",icon:"calib",roles:["ta","faculty"],before:"calib",html,bind(el){const r=el.querySelector("#evroot");if(r){r.onclick=onClick;r.onchange=onChange;}}});
+  const F=STAFF_ORDER.faculty,at=F.findIndex(x=>x[0]==="calib");F.splice(at+1,0,[VIEW,"Term evidence"]);const A=STAFF_ORDER.ta,i=A.findIndex(x=>x[0]==="labs");A.splice(i+1,0,[VIEW,"Term evidence"]);
+
+  /* the open demo: made-up figures and two pieces to mark, kept in memory */
+  function evDemo(){
+    const st=(v)=>{const p=Math.round(v*20)*5;return p<10?{v:.05,text:"under 10%"}:p>=90?{v:.95,text:"90% or more"}:{v:p/100,text:`about ${p}%`};},wob=(i,k)=>((i*37+k*53)%17)/17;
+    const lines=COMPETENCIES.map((c,i)=>{const r=.45+wob(i,1)*.4,few=i===6||i===12;return few?{id:c.id,name:c.name,enough:false,lab:null}:{id:c.id,name:c.name,enough:true,people:240-i*10,answers:900+i*70,right:st(r),middle:{low:st(r-.18),high:st(r+.15)},lab:i%4===3?null:{people:230,met:st(.5+wob(i,2)*.4),week:11}};});
+    const rep=COMPETENCIES.map((c,i)=>{const a=.35+wob(i,3)*.25,b=a+.1+wob(i,4)*.25;if(i===6||i===12)return {id:c.id,name:c.name,shown:false,results:null,agreement:null,change:null};return {id:c.id,name:c.name,shown:true,people:220,early:st(a),late:st(b),moved:{up:st(b-a+.1),same:st(1-(b-a)-.2),down:st(.1)},sections:{low:st(b-.1),high:st(b+.08)},results:1400-i*60,agreement:i<4?{n:24-i*3,percent:84-i*3,kappa:.62-i*.05,few:24-i*3<20}:null,change:i===0?"Added a second source check to the week 6 lab.":null};});
+    const rubric=weekRubric4(8),mk=(id,code,name,by,text,first)=>({id,code,week:8,source:"studio",cross:false,rubric,mine:null,note:"",settled:null,student:name,firstBy:by,to:"d-me",toName:null,waiting:true,_text:text,_first:first});
+    const P=[mk("d1","K7QM","Sam Ortiz","Jordan Lee","I used the three-month average because May had a one-day sale. The average misses by 9%, and last month's figure misses by 14%. If June has another sale, my forecast will be too low.",{s1:1,s2:1,s3:1,s4:0}),mk("d2","P4XR","Lena Brooks","Jordan Lee","The AI said sales will rise 20%. I agree with it because the chart goes up.",{s1:0,s2:0,s3:1,s4:0})];
+    const copy=x=>JSON.parse(JSON.stringify(x)),view=(p,fac)=>{const {_text,_first,...o}=p;return copy(Object.assign(o,{first:p.mine?_first:null,hasFirst:true,toName:"You",...(fac?{}:{student:null})}));},find=u=>P.find(p=>u.includes("/"+p.id));
+    return {students:COHORT.slice(0,12).map(s=>({id:s.name,name:s.name})),
+      get:async u=>u===PATH.comp?copy({min:10,marked:true,all:ST.persona==="faculty",lines}):u===PATH.report?copy({at:"2027-04-05T12:00:00Z",className:"CAI 3801",term:termName(),min:10,source:"canvas",lines:rep,tests:null}):u===PATH.double?{canvas:false,min:10,mine:P.map(p=>view(p)),staff:[{id:"d-me",name:"You"},{id:"d-tia",name:"Jordan Lee"}],agreement:[],pieces:P.map(p=>view(p,true))}
+        :u.startsWith("/class/doublemarks/")?{piece:Object.assign(view(find(u)),{text:find(u)._text})}:{name:decodeURIComponent(u.split("/")[2]),lines:COMPETENCIES.map((c,i)=>{const k=(i*5+u.length)%16;return {id:c.id,name:c.name,answered:k,enough:k>=10,right:k>=10?50+((i*11+u.length)%45):null,lab:i%3?{met:(i+u.length)%4!==0,week:4+i%7}:null};})},
+      post:async(u,b)=>{const p=find(u);if(u.endsWith("/change")){rep.find(l=>l.id===b.comp).change=b.text.trim()||null;return {text:b.text.trim()};}if(u.endsWith("/mark")){p.mine=b.marks;p.note=b.note;p.waiting=false;return {piece:view(p)};}if(u.endsWith("/settle")){p.settled={marks:b.marks,note:b.note};return {ok:true};}toast("This part needs a real class.");return null;}};}
+})();
+
+document.head.appendChild(Object.assign(document.createElement("style"),{textContent:`
+.pfo{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}.pfo label{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-width:0}.pfo label:has(input:checked){border-color:var(--link);background:var(--paper)}.pfo label>span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.pfo input{margin-top:4px;width:18px;height:18px;flex:none}
+.pf textarea,.ev textarea{width:100%}.pf summary,.evbr summary{cursor:pointer;min-height:28px;font-weight:700}.pfp{margin:8px 0 0}.pfp dt{font-weight:700;font-size:14px;margin-top:10px}.pfp dd{margin:2px 0 0;white-space:pre-line;overflow-wrap:anywhere}.pfp .task,.pfp .ai{color:var(--muted)}.pfp .ai{border-left:3px solid var(--gold);padding-left:10px}
+.pfbar{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}.pfbar p{margin:0;flex:1 1 240px}
+.evclose{background:var(--board);color:#fff;border-radius:16px;padding:26px 24px;display:grid;gap:10px}.evclose h3{margin:0;font-size:20px;color:#fff}.evbig{margin:0;display:grid;gap:2px}.evbig b{font:800 clamp(46px,13vw,92px)/1 var(--h);color:var(--lime);font-variant-numeric:tabular-nums}.evmine{margin:0;font-size:18px}.evclose .tiny{color:#d8e8df;margin:0}
+.evtwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}.evtwo article{border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}.evtwo h4{margin:0 0 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.evplan{font-size:17px}.evtwo dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px;margin:10px 0}.evtwo dt{color:var(--muted)}.evtwo dd{margin:0;font-weight:600}
+.evtabs .chip{min-height:36px;padding:6px 14px;cursor:pointer}.evtabs .on{background:var(--usf);border-color:var(--usf);color:#fff}.evl,.evq,.evps{list-style:none;margin:0;padding:0;display:grid}.evl>li{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,3fr);gap:4px 20px;padding:14px 0;border-top:1px solid var(--line)}.evl p{margin:4px 0 0}.evthin{display:inline-block;color:var(--muted);border:1.5px dashed var(--field);border-radius:8px;padding:3px 10px;font-size:14px}
+.evs{display:block;width:100%;max-width:420px;height:auto}.evs .ax{stroke:var(--field);stroke-width:1.5}.evs .band{stroke:var(--gold);stroke-width:14;stroke-linecap:round;opacity:.75}.evs .mv{stroke:var(--link);stroke-width:3}.evs .pt{fill:var(--link)}.evs .was{fill:var(--sheet);stroke:var(--link);stroke-width:2.5}.evkey{display:flex;gap:16px;flex-wrap:wrap;margin:0}.evkey span{display:inline-flex;gap:6px;align-items:center}.evkey i{width:13px;height:13px;border-radius:50%;background:var(--link)}.evkey .was{background:var(--sheet);border:2px solid var(--link)}.evkey .band{width:26px;border-radius:8px;background:var(--gold)}
+.evpick select{max-width:100%}.evfiles{display:grid;gap:12px}.evfiles label{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.evfiles input{width:100%;min-width:0}.evm{border:0;margin:0;padding:10px 0;min-width:0;display:flex;flex-wrap:wrap;gap:6px 18px}.evm legend{display:grid;gap:2px;padding:8px 0 0}.evm label{display:inline-flex;gap:8px;align-items:center;min-height:32px;cursor:pointer}.evm input{width:18px;height:18px}
+.evtext{white-space:pre-wrap;overflow-wrap:anywhere;border:1.5px solid var(--line);border-radius:12px;padding:16px;max-height:26rem;overflow:auto;background:var(--paper)}.evq li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.evps>li{padding:16px 0;border-top:1px solid var(--line);display:grid;gap:8px;min-width:0}.evps .hd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.evdiff td,.evdiff th{background:var(--gold-l)}.evset{border:1.5px solid var(--link);border-radius:12px;padding:14px 16px;display:grid;gap:8px}.evset h4{margin:0}
+@media(max-width:620px){.evl>li{grid-template-columns:minmax(0,1fr)}}`}));

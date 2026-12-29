@@ -85,7 +85,7 @@ module.exports = {
       "Close the vote and show the result once. Open the notes on each reply. (4 min)",
       "Agree as a class on two questions you'd ask of any AI tool before you rely on it. Keep them for the boss brief. (4 min)"
     ],
-    online: "Open for 5 days. Write your own answer, then vote, then read the notes. Post nothing with your name on it. If your section has no class this week, everyone uses this version.",
+    online: "Open for 5 days. Write your own answer, then vote. The notes on each reply open when the vote closes. Post nothing with your name on it. If your section has no class this week, everyone uses this version.",
     backup: "Print the three replies on colored paper. Students hold up the color they'd send. Count twice: before and after the notes are read aloud.",
     data: {
       title: "Which answer would you send to Dana?",

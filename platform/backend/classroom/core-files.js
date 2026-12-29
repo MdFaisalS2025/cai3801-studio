@@ -15,6 +15,7 @@ function core(name) {
   return m.exports;
 }
 export const MARK = core('item-mark.js');
+export const SAFETY = core('safety.js');
 export const { BY_ID, WEEKS } = core('item-index.js');
 export const { COMPETENCIES, SKILL_LINES, isCompetency, lineOf } = core('competencies.js');
 /** Each week's moves.js by week number. */

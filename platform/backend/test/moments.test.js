@@ -91,7 +91,7 @@ test('an ordinary TA can not change a week, and faculty can name TAs for one wee
 });
 
 /** Every place an answer, reveal, debrief, twist or class result could show, whatever its value. */
-const LEAK = /CANARY-(?!pending-(?:title|prompt|text))|722(11|33|55)|7010[123]|"(?:flaw|reveal|debrief|twist|answers|hits|missed|falseAlarms|rows|tagged|dealRate|staff)"/;
+const LEAK = /CANARY-(?!pending-(?:title|prompt|text))|722(11|33|55)|7010[123]|"(?:flaw|reveal|debrief|twist|answers|hits|missed|falseAlarms|found|alarms|right|reasons|rows|tagged|dealRate|staff)"|"(?:error|baseline)":\d|"result":(?!null)/;
 test('a TA closing early releases nothing, to any role, in any week; then faculty release it', async () => {
   const s2 = await boot({ CLASS_BANK_DIR: fixtures }, createMemoryDocStore()), at = `http://127.0.0.1:${s2.address().port}`, f = client(), t = client(), c = client(), idle = client();
   try {
@@ -108,6 +108,7 @@ test('a TA closing early releases nothing, to any role, in any week; then facult
       for (const [q, text] of [['close', JSON.stringify(shut.data)], ...await looks(w)]) assert.ok(!LEAK.test(text), `week ${w} ${q}: ${LEAK.exec(text)?.[0]}`);
       assert.equal((await t.get(m(w, '/staff'), at)).data.note, 'Closed. Faculty can release the answers.');
       assert.equal((await t.post(m(w, '/state'), { action: 'release' }, at)).status, 403, 'only faculty release');
+      assert.equal((await t.post(m(w, '/state'), { action: 'everyone' }, at)).status, 403); assert.equal((await f.post(m(w, '/state'), { action: 'everyone' }, at)).status, 409, 'not before release');
       assert.equal((await c.post(m(w, '/state'), { action: 'release' }, at)).status, 403);
     }
     // Late online entries after an unreleased close don't open it up either.
@@ -115,9 +116,47 @@ test('a TA closing early releases nothing, to any role, in any week; then facult
     assert.equal((await f.post(m(3, '/state'), { action: 'release' }, at)).status, 409, 'close it first');
     skew += 5 * 86400000 + 1000; for (const [q, text] of await looks(3)) assert.ok(!LEAK.test(text), `ran out by itself: ${q}`);
     for (const w of [3, 7, 8]) assert.equal((await f.post(m(w, '/state'), { action: 'release' }, at)).data.state.released, true);
-    assert.equal((await c.get(m(3), at)).data.votes[0].debrief, 'CANARY-vote-debrief'); assert.deepEqual((await c.get(m(7), at)).data.flaws[0].mine.hits, ['f2']); assert.equal((await c.get(m(8), at)).data.contest.debrief.length, 2);
+    assert.equal((await c.get(m(3), at)).data.votes[0].debrief, 'CANARY-vote-debrief'); assert.deepEqual((await c.get(m(7), at)).data.flaws[0].mine.hits, ['f2']); assert.ok((await c.get(m(7), at)).data.flaws[0].reasons.f5); assert.equal((await idle.get(m(7), at)).data.flaws[0].reasons, undefined); assert.equal((await c.get(m(8), at)).data.contest.debrief.length, 2);
     assert.match(JSON.stringify((await t.get(m(7, '/staff'), at)).data), /CANARY-f2-why/);
     assert.equal((await f.post(m(8, '/state'), { action: 'open' }, at)).status, 409, 'the contest answers are out');
+  } finally { s2.close(); }
+});
+test('no student route holds a private field or an exact score before release: open, closed, and entries saved in the old shape', async () => {
+  const st = createMemoryDocStore(), s2 = await boot({ CLASS_BANK_DIR: fixtures }, st), at = `http://127.0.0.1:${s2.address().port}`, f = client(), t = client(), c = client();
+  try {
+    const s = await f.post('/api/c/setup', { setupToken: SETUP, email: 'p5@example.edu', name: 'Prof Five', password: PW }, at);
+    const me = (await c.post('/api/c/join', { code: s.data.class.joinCode, email: 's5@example.edu', name: 'Solo Five', password: PW, consent: true }, at)).data.user.id;
+    const inv = await f.post('/api/c/class/ta-invite', { all: true }, at), made = await t.post('/api/c/link/use', { token: inv.data.link.split('#')[1], email: 't5@example.edu', name: 'Tee Five', password: PW }, at);
+    // Every GET a signed-in student has, read from the router, so a new one is covered without touching this test.
+    const app = createClassroomApp({ store: createMemoryDocStore(), llm: null, env: { NODE_ENV: 'test' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
+    const gets = app.locals.api.stack.filter((l) => l.route?.methods.get && l.route.path.startsWith('/me')).map((l) => '/api/c' + l.route.path);
+    assert.ok(gets.includes('/api/c/me/export') && gets.includes('/api/c/me/moments/:week') && gets.length > 8, gets.join());
+    const words = 'Totals hide the store count here. Sales per store is a fairer number to use. Check one full year before anyone acts on it.', why = 'I carried on the trend of two more mugs every month.';
+    const vals = [70000, 71000, 72000], exact = M.scoreContest(JSON.parse(fs.readFileSync(path.join(fixtures, 'week-08.json'), 'utf8')).entries[0].data, vals), acts = {
+      3: ['/vote', { id: 'w03-vote', option: 'a' }], 7: ['/flaws', { id: 'w07-flaws-1', tags: [{ id: 'f2', why: 'the math is off', fix: 'use ten percent' }] }], 8: ['/contest', { id: 'w08-contest', values: vals, why }], 10: ['/agent', { settings: {}, plan: 'I stay calm and leave when the price passes what the whole lot is worth to me.' }] };
+    const look = async (when) => {
+      for (let w = 1; w <= 14; w++) for (const p of [...gets.map((g) => g.replace(':week', w).replace(/:\w+/g, 'studio')), '/', '/studio.html']) {
+        const text = JSON.stringify((await c.get(p, at)).data).replace('"answers":[]', ''); assert.ok(!LEAK.test(text), `${when}: ${p} has ${LEAK.exec(text)?.[0]}`);
+        for (const n of [exact.error, exact.baseline]) assert.ok(!text.includes(String(n)), `${when}: ${p} has the score ${n}`);
+      }
+    };
+    for (let w = 1; w <= 14; w++) {
+      await f.post(m(w, '/tas'), { ids: [made.data.user.id] }, at); await t.post(m(w, '/state'), { action: 'open' }, at);
+      const [p, b] = acts[w] || ['/text', { part: 'teach', text: words }]; assert.equal((await c.post(m(w, p), b, at)).status, 200, `week ${w}`);
+    }
+    await look('open');
+    for (const e of await st.find('momententries', { userId: me })) assert.ok(!LEAK.test(JSON.stringify(e)), `stored in week ${e.week}: ${LEAK.exec(JSON.stringify(e))?.[0]}`);
+    // Their own words are in their own file, with the reasons they gave.
+    const mine = JSON.stringify((await c.get('/api/c/me/export', at)).data.momententries); for (const x of [words, why, 'the math is off', 'use ten percent']) assert.ok(mine.includes(x), x);
+    for (let w = 1; w <= 14; w++) assert.equal((await t.post(m(w, '/state'), { action: 'close' }, at)).data.state.released, false);
+    await look('closed');
+    // An entry saved before scores were left out of the record.
+    const old = await st.get('momententries', `w08:${me}`), band = 'Ahead of the simple guess';
+    await st.put('momententries', old.id, { ...old, contest: { 'w08-contest': { used: 2, why, best: { ...exact, values: vals, band }, last: { error: exact.error, band } } } });
+    await look('old shape'); assert.equal((await c.get(m(8), at)).data.contest.mine.band, band);
+    assert.ok(!LEAK.test(JSON.stringify((await f.get('/api/c/class/export.json', at)).data.momententries)), 'the class export too');
+    await f.post(m(8, '/state'), { action: 'release' }, at);
+    const out = (await c.get(m(8), at)).data.contest.mine; assert.deepEqual([out.error, out.baseline, out.values], [exact.error, exact.baseline, vals]);
   } finally { s2.close(); }
 });
 test('only faculty are sent the class code', async () => {
@@ -191,19 +230,31 @@ test('the online window: vote first, totals never move, and it closes by itself'
   assert.equal((await stu[1].post(m(3, '/vote'), { id: 'w03-vote', option: 'c' })).status, 409);
 });
 
-test('planted errors: the count at once, the lines after closing, the reasons never', async () => {
+test('planted errors: no count before release; then reasons for those who sent flags, and for the rest only when faculty say so', async () => {
   heard = []; await state(7, 'open');
   assert.equal((await stu[0].get(m(7))).data.flaws.length, 2);
   const send = (c, id, body) => c.post(m(7, '/flaws'), { id, ...body }), tag = (...ids) => ({ tags: ids.map((x) => ({ id: x, why: 'the math is off here', fix: 'write ten percent' })) });
   assert.equal((await send(stu[0], 'w07-flaws-1', { tags: [{ id: 'f2' }] })).status, 400);
   const r = (await send(stu[0], 'w07-flaws-1', tag('f2', 'f3', 'f1'))).data.flaws[0].mine;
-  assert.deepEqual([r.found, r.of, r.alarms, r.right, r.hits, r.missed], [2, 3, 1, true, undefined, undefined]);
+  assert.deepEqual(Object.keys(r).sort(), ['at', 'tags', 'why'], 'their own flags, and no count that classmates could put together');
   assert.equal((await send(stu[0], 'w07-flaws-1', tag('f5'))).status, 409, 'one try');
-  const c = (await send(stu[0], 'w07-flaws-2', { tags: [], clean: true, why: 'both counts match the source table' })).data.flaws[1].mine; assert.equal(c.right, true);
+  await state(7, 'lock'); await state(7, 'open'); assert.equal((await send(stu[0], 'w07-flaws-1', tag('f5'))).status, 409, 'also after it was hidden and opened again');
+  const c = (await send(stu[0], 'w07-flaws-2', { tags: [], clean: true, why: 'both counts match the source table' })).data.flaws[1].mine; assert.equal(c.right, undefined);
   for (let i = 1; i < 11; i++) await send(stu[i], 'w07-flaws-1', tag('f2', 'f5'));
-  clean(); await state(7, 'close');
-  const d = (await stu[0].get(m(7))).data.flaws[0].mine; assert.deepEqual([d.hits, d.missed, d.falseAlarms], [['f2', 'f3'], ['f5'], ['f1']]);
-  clean();
+  clean(); assert.equal((await state(7, 'everyone')).status, 409, 'release first'); await state(7, 'close'); heard = [];
+  const f = (await stu[0].get(m(7))).data.flaws[0], d = f.mine; assert.deepEqual([d.found, d.of, d.alarms, d.right, d.hits, d.missed, d.falseAlarms], [2, 3, 1, true, ['f2', 'f3'], ['f5'], ['f1']]);
+  assert.deepEqual(Object.keys(f.reasons).sort(), ['f2', 'f3', 'f5']); assert.match(f.reasons.f2.why, /CANARY-f2-why/); assert.deepEqual(Object.keys(f.reasons.f2), ['why', 'fix']);
+  clean('CANARY-f'); heard = [];
+  // Someone who sent nothing: the text and the class result, no reasons.
+  const none = (await stu[12].get(m(7))).data.flaws[0]; assert.equal(none.reasons, undefined); assert.equal(none.mine, null); assert.equal(none.result.ready, true); assert.ok(none.result.tagged.f2.label); clean();
+  // Online days after the release: they take part first.
+  await state(7, 'online'); const wait = (await stu[12].get(m(7))).data.flaws[0]; assert.deepEqual([wait.reasons, wait.result], [undefined, undefined]); await state(7, 'close');
+  for (const who of [ta, stu[0]]) assert.equal((await state(7, 'everyone', who)).status, 403);
+  assert.equal((await stu[12].get(m(7))).data.flaws[0].reasons, undefined);
+  assert.equal((await state(3, 'everyone')).status, 400, 'a vote has nothing more to show');
+  assert.equal((await state(7, 'everyone')).status, 200); assert.equal((await prof.get(m(7, '/staff'))).data.everyone, true);
+  heard = []; assert.match((await stu[12].get(m(7))).data.flaws[0].reasons.f5.why, /CANARY/); clean('CANARY-f');
+  for (const x of ['open', 'online', 'lock']) assert.equal((await state(7, x)).status, 409, x);
   const s = (await prof.get(m(7, '/staff'))).data.flaws; assert.equal(s[0].result.ready, true); assert.equal(s[0].result.tagged.f3.pct, null, 'one person is never shown'); assert.equal(s[1].result.ready, false);
   assert.match(JSON.stringify((await ta.get(m(7, '/staff'))).data), /CANARY-f2-why/);
 });
@@ -214,10 +265,19 @@ test('contest: limited tries, best kept, words not ranks, no debrief until it cl
   const send = (values, w = why) => stu[0].post(m(8, '/contest'), { id: 'w08-contest', values, why: w });
   const view = (await stu[0].get(m(8))).data.contest; assert.deepEqual(view.periods, ['M7', 'M8', 'M9']); assert.equal(view.left, 2);
   assert.equal((await send([1, 2])).status, 400); assert.equal((await send([1, 2, 'x'])).status, 400); assert.equal((await send([1, 2, 3], 'short')).status, 400);
-  const a = (await send([72000, 72000, 72000])).data.contest; assert.equal(a.left, 1); assert.match(a.mine.band, /ahead/i);
-  const b = (await send([1, 2, 3])).data.contest; assert.equal(b.left, 0); assert.equal(b.mine.error, a.mine.error, 'the best try counts');
+  const a = (await send([72000, 72000, 72000])).data.contest; assert.equal(a.left, 1); assert.match(a.mine.band, /ahead/i); assert.deepEqual([Object.keys(a.mine).sort(), Object.keys(a.mine.last)], [['band', 'last', 'why'], ['band']], 'words, no numbers');
+  const b = (await send([1, 2, 3])).data.contest; assert.equal(b.left, 0); assert.equal(b.mine.band, a.mine.band, 'the best try counts'); assert.match(b.mine.last.band, /behind/i);
+  await state(8, 'lock'); await state(8, 'open'); assert.equal((await stu[0].get(m(8))).data.contest.left, 0, 'tries do not come back');
   assert.equal((await send([1, 2, 3])).status, 409);
-  clean(); await state(8, 'close');
+  // Forecasts built to measure one hidden month: the answer never says more than one of four phrases.
+  const told = new Set(); let i = 1;
+  for (const probe of [[1e12, 0, 0], [0, 1e12, 0], [-1e12, 0, 0], [72000, 1e9, 1e9], [72211, 0, 0], [72212, 0, 0]]) {
+    const r = await stu[i].post(m(8, '/contest'), { id: 'w08-contest', values: probe, why }); i += 1;
+    const { why: _, ...said } = r.data.contest.mine; told.add(JSON.stringify(said));
+  }
+  assert.equal(told.size, 1, [...told].join());
+  clean(); for (const h of heard) assert.ok(!LEAK.test(h.text), h.p); await state(8, 'close'); heard = [];
+  const end = (await stu[0].get(m(8))).data.contest.mine; assert.ok(end.error > 0 && end.baseline > 0 && end.values.length === 3); heard = [];
   assert.deepEqual((await stu[0].get(m(8))).data.contest.debrief, ['CANARY-contest-debrief', 'CANARY-contest-twist']);
   clean('CANARY-contest-debrief', 'CANARY-contest-twist');
   for (const x of ['open', 'online', 'lock']) assert.equal((await state(8, x)).status, 409, x);

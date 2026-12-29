@@ -280,7 +280,7 @@ test("Home has a line with all 14 weeks, and each opens its week", async () => {
 test("the menu, Home, first call, Practice and This week work in the page a server-marked class gets", async () => {
   const { studentPage } = await import("../platform/backend/classroom/student-page.js");
   const html = studentPage(fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8")), b = boot("student"); b.class.features = { serverMarking: true, moves: true };
-  const q = queueApi([]), p = open({ boot: b, html, api: (m, u, x) => (/progress|moves|moments/.test(u) ? undefined : q(m, u, x)) }); await p.settle();
+  const q = queueApi([]), p = open({ boot: b, html, api: (m, u, x) => (/progress|moves|moments|packs|goal|portfolio/.test(u) ? undefined : q(m, u, x)) }); await p.settle();
   assert.equal(p.run("LSETS[12].length"), 0, "no practice data in this page");
   assert.ok(p.$(".ux-first")); p.click('[data-firstpick="counter"]'); assert.match(p.$(".ux-first").textContent, /Good call/); p.click('.ux-first [data-act="hidestart"]');
   for (const v of p.run("PERSONAS.student.nav.map(n=>n[0])").concat(["week", "review", "prompt", "trainer", "agent", "role", "verify"])) { p.run(`go("${v}")`); await p.settle(); if (v !== "tutor") assert.ok(p.html().length > 100, v); assert.doesNotMatch(p.text(), /undefined|NaN/, v); }
@@ -299,4 +299,36 @@ test("one word per idea on student pages", async () => {
   const p = open({ persona: "student" }); await p.settle();
   for (const v of p.run("PERSONAS.student.nav.map(n=>n[0])").concat("week", "review")) { if (v === "tutor") continue; p.run(`go("${v}")`); await p.settle(); assert.doesNotMatch(p.text() + p.$("#side").textContent, /Course schedule|Desk Tutor|Course companion|weekly build|Practice tools/, v); }
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8"), /Desk Tutor/);
+});
+
+/* Every student page has to be in the menu, in the links above a page, or behind a button on a page that is. */
+const lost = async (p) => {
+  const all = [...new Set([...p.run("SPAGES"), ...p.run("PERSONAS.student.nav.map(n=>n[0])"), ...p.run('Object.values(EXTRA_VIEWS).filter(v=>v.roles.includes("student")).map(v=>v.id)'), ...p.run('SLOTS.filter(s=>!s.role||s.role==="student").map(s=>s.view)')])].map((v) => p.run(`sPage(${JSON.stringify(v)})`));
+  const seen = new Set(["home"]), todo = ["home"], links = () => [...p.$$("#side button"), ...p.$$("#view button")].map((b) => b.dataset.v || (b.dataset.go && JSON.parse(b.dataset.go).view) || (/^w12-lab$/.test(b.dataset.open || "") && "lab")).filter(Boolean);
+  const add = (v) => { v = p.run(`sPage(${JSON.stringify(v)})`); if (!seen.has(v)) { seen.add(v); todo.push(v); } };
+  while (todo.length) { const v = todo.shift(); if (v === "tutor" || v === "lab") continue; p.run(`go("${v}",${v === "week" ? "{week:NOW}" : "{}"})`); await p.settle(); links().forEach(add); }
+  for (const v of new Set(all)) if (!seen.has(v)) for (const from of [...seen]) { // a page a feature opens with its own button
+    if (from === "tutor" || from === "lab" || seen.has(v)) continue; p.run(`go("${from}",${from === "week" ? "{week:NOW}" : "{}"})`); await p.settle(); const n = p.$$("#view button[data-mvx], #view button[data-pf], #view button[data-pgopen]").length;
+    for (let i = 0; i < n && !seen.has(v); i++) { const b = p.$$("#view button[data-mvx], #view button[data-pf], #view button[data-pgopen]")[i]; if (!b) break; b.click(); await p.settle(); if (p.run("ST.view") === v) seen.add(v); else if (p.run("ST.view") !== from) { p.run(`go("${from}")`); await p.settle(); } }
+  }
+  // a Canvas class with no old grades has no grades page to link to; its old address says where grades are
+  return [...new Set(all)].filter((v) => !seen.has(v) && !(v === "grades" && !p.run('PERSONAS.student.nav.some(n=>n[0]==="grades")')));
+};
+test("no student page is out of reach, in the demo and in a Studio, Canvas and server-marked class", async () => {
+  const demo = open({ persona: "student" }); await demo.settle(); const week = (n) => JSON.parse(demo.run(`JSON.stringify(answersApi().week(${n}))`)); // the same shape the server sends
+  const q = queueApi([]), api = (m, u, x) => (/^\/me\/weeks\//.test(u) ? week(+u.split("/").pop()) : /progress|moves|moments|packs|goal|portfolio/.test(u) ? undefined : q(m, u, x));
+  const { studentPage } = await import("../platform/backend/classroom/student-page.js");
+  const on = inMode("student", "canvas"); Object.assign(on.class.features, { serverMarking: true, groupGoal: true, courseGoal: true, fileCheck: true, groups: true, pods: false });
+  for (const o of [{ persona: "student" }, { boot: boot("student"), api }, { boot: inMode("student", "canvas"), api }, { boot: on, api, html: studentPage(fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8")) }]) {
+    const p = open(o); await p.settle(); assert.deepEqual([...await lost(p)], []);
+  }
+  const p = open({ persona: "student" }); await p.settle(); p.run('addView({id:"orphan",title:"Orphan",roles:["student"],nav:false,html:()=>"<div class=page><h2>Orphan</h2></div>"})');
+  assert.deepEqual([...await lost(p)], ["orphan"], "the check notices a page nobody links to");
+});
+test("the portfolio has its own link on My progress, and Check my file shows on Labs and the week 5 page", async () => {
+  const p = open({ persona: "student" }); await p.settle(); p.run('go("progress")'); await p.settle(); p.click('.subnav [data-v="portfolio"]'); await p.settle();
+  assert.equal(p.run("ST.view"), "portfolio"); assert.equal(p.$('#side [data-v="progress"]').getAttribute("aria-current"), "true");
+  const b = boot("student"); b.class.features = { fileCheck: true }; const q = queueApi([]), c = open({ boot: b, api: (m, u, x) => (/progress|moves|moments|packs|goal/.test(u) ? undefined : q(m, u, x)) }); await c.settle();
+  c.run('go("labs",{labw:5})'); await c.settle(); assert.ok(c.$("#fc"), "Labs, week 5"); c.run('go("week",{week:5,labw:null,opened:{5:"w5-build"}})'); await c.settle(); assert.ok(c.$("#fc"), "the week 5 assignment");
+  assert.ok(c.$("#fc").closest('[data-apsec="1"]'), "in the first stage, next to the lab");
 });

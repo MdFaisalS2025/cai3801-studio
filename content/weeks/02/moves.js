@@ -53,7 +53,7 @@ module.exports = {
       "Go through the reply one line at a time by show of hands. Reveal each answer after the vote. (5 min)",
       "Ask which error would cost the most if it were sent, and why. (3 min)"
     ],
-    online: "Open for 5 days. Mark each line and give a reason for every one you flag. You see the answers after you submit. Then name the error you think would cost Dana the most.",
+    online: "Open for 5 days. Mark each line and give a reason for every one you flag. You see the answers when the class activity closes. Then name the error you think would cost Dana the most.",
     backup: "One printed page: the question and policy on top, the numbered reply below. Students mark it with a pen. The instructor reads the key aloud.",
     data: {
       title: "The reply that almost went out",

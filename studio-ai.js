@@ -188,21 +188,23 @@ async function reconnectAI(){await detectAI();sampleOK=!!AI.provider;
   if(ST.persona)render();return AI;}
 
 /* The course's own AI, by named task: the server holds the rules for each task and this page sends only its fields.
-   If the server has no named tasks (404) the older open route answers. If the course AI is down (503) the tools
-   switch to what they show without AI. */
-let courseDown=false,noTasks=false;
+   A request without a task is refused here. If the course AI is off or over a limit, the tools switch to what they
+   show without AI. Classes from before AI settings existed use the older open route (serverChat). */
+let courseDown=false;
 async function aiTask(task,fields,opts){opts=opts||{};let r;
   try{r=await fetch("/api/c/ai/task",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({task,fields}),signal:opts.signal});}
   catch(e){if(e&&e.name==="AbortError")throw e;throw {code:"upstream_error",message:"AI unreachable"};}
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:r.status===404?"no_task":r.status===503?"no_ai":j.error||"upstream_error",message:j.message||"The course AI didn't answer."};return j;}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:j.error||(r.status===503?"no_ai":"upstream_error"),message:j.message||"The course AI didn't answer."};
+  if(j.help){SAFETY.showHelp(document);throw {code:"help",message:j.text};}return j;}
 async function courseChat(input,opts){opts=opts||{};
-  try{
-    if(!noTasks)try{const j=await aiTask(opts.task||"chat",{messages:toMessages(input),json:!!opts.json},opts);const text=String(j.text||"");
-      if(opts.json)return j.json!=null?j.json:parseLooseJSON(text);if(!text.trim())throw {code:"empty_completion",message:"No text"};
-      if(typeof opts.onText==="function")try{opts.onText({text,delta:text});}catch(e){}return {text,truncated:false};}
-    catch(e){if(!e||e.code!=="no_task")throw e;noTasks=true;}
-    return await serverChat(input,opts);
-  }catch(e){if(e&&e.code==="no_ai"){courseDown=true;setTimeout(reconnectAI,0);}throw e;}}
+  if(!opts.task)throw {code:"no_task",message:"The course AI doesn't do this."};
+  try{const j=await aiTask(opts.task,opts.fields||{},opts),text=j.json!=null?JSON.stringify(j.json):String(j.text||"");
+    if(opts.json)return j.json!=null?j.json:parseLooseJSON(text);if(!text.trim())throw {code:"empty_completion",message:"No text"};
+    if(typeof opts.onText==="function")try{opts.onText({text,delta:text});}catch(e){}return {text,truncated:false};
+  }catch(e){if(e&&COURSE_OFF.includes(e.code)){courseDown=true;setTimeout(reconnectAI,0);}throw e;}}
+/* off, over the day's limit, or not set up: the tools show their no-AI version until the page is opened again.
+   Busy or slow: only this request falls back. */
+const COURSE_OFF=["no_ai","ai_off","ai_budget","ai_limit"];
 /* Classroom server: the model and its key stay on the server; this page only sends the messages. */
 async function serverChat(input,opts){opts=opts||{};let r;
   try{r=await fetch("/api/c/ai",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({messages:toMessages(input),json:!!opts.json}),signal:opts.signal});}
@@ -214,9 +216,17 @@ async function serverChat(input,opts){opts=opts||{};let r;
    JSON replies (grading evidence) are left exactly as the model quoted them. */
 const noDash=t=>String(t).replace(/\s*\u2014\s*/g,", ");
 function makeAI(){const f=makeAIRaw();if(!f)return f;
-  const g=async(input,opts)=>{const o=Object.assign({},opts||{});const on=o.onText;if(typeof on==="function")o.onText=x=>on(Object.assign({},x,{text:noDash(x.text||""),delta:noDash(x.delta||"")}));
+  const g=async(input,opts)=>{helpCheck(opts);const o=forThis(opts);const on=o.onText;if(typeof on==="function")o.onText=x=>on(Object.assign({},x,{text:noDash(x.text||""),delta:noDash(x.delta||"")}));
     const r=await f(input,o);if(r&&typeof r.text==="string")r.text=noDash(r.text);return r;};
-  g.json=f.json;return g;}
+  g.json=async(input,opts)=>{helpCheck(opts);return f.json(input,forThis(opts));};return g;}
+/* Text that may mean someone is in danger is never sent to an AI, whichever one answers: the course AI, your own key or
+   local AI (core/safety.js). The tools ask helpFirst() with everything the student typed, before anything is logged,
+   counted or cleared. helpCheck() catches any request that didn't. */
+function helpFirst(text){if(!SAFETY.needsHelp(text))return false;SAFETY.showHelp(document);return true;}
+function helpCheck(opts){const mine=Object.values((opts&&opts.fields)||{}).flatMap(v=>Array.isArray(v)?v.filter(x=>x&&x.who==="me").map(x=>x.t):typeof v==="string"?[v]:[]);
+  if(mine.some(t=>SAFETY.needsHelp(t))){SAFETY.showHelp(document);throw {code:"help",message:SAFETY.HELP_TEXT};}}
+/* task and fields are for the course's own AI. No other connection gets them. */
+function forThis(o){o=Object.assign({},o||{});if(AI.provider!=="server"){delete o.task;delete o.fields;}return o;}
 function makeAIRaw(){if(AI.provider==="claude")return AI.sample;
   if(AI.provider==="byok"){const f=(input,opts)=>byokChat(input,Object.assign({},opts||{},{json:false}));f.json=async(input,opts)=>parseLooseJSON((await byokChat(input,Object.assign({},opts||{},{json:true,onText:null}))).text);return f;}
   if(AI.provider==="server"){const ask=aiSource()==="usf"?courseChat:serverChat;const f=(input,opts)=>ask(input,Object.assign({},opts||{},{json:false}));f.json=(input,opts)=>ask(input,Object.assign({},opts||{},{json:true,onText:null}));return f;}if(AI.provider!=="ollama")return null;

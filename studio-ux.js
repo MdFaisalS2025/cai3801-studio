@@ -61,10 +61,10 @@ function stateChip([c,t]){return `<span class="ux-state ${c}">${esc(t)}</span>`;
 /* ---- student menu: seven places. Each opens its first page, and the page shows links to the others in its group. ----
    A page with no group here (addView without `menu`) gets its own line, so nothing a feature adds is lost. */
 const SMENU=[["home","Home","home",["home"]],["week","This week","week",["week","lessons","moves"]],["practice","Practice","practice",["practice","review","library","build","prompt","trainer","agent","role","verify"]],
-  ["labs","Labs","lab",["labs","lab"]],["class","Class activities","discuss",["moments","discuss"]],["tutor","Readings &amp; tutor","tutor",["tutor"]],["progress","My progress","skills",["progress","skills","grades","myactivity","myprompts"]]];
-const STAB={week:"This week",lessons:"Schedule",labs:"Labs",moments:"Class activities",discuss:"Study Pod",practice:"Practice",review:"Review what you missed",library:"Prompt library",build:"App Builder",progress:"My progress",skills:"My skills",grades:"Grades &amp; feedback",myactivity:"My activity",myprompts:"My prompting"};
+  ["labs","Labs","lab",["labs","lab"]],["class","Class activities","discuss",["moments","discuss"]],["tutor","Readings &amp; tutor","tutor",["tutor"]],["progress","My progress","skills",["progress","skills","grades","portfolio","myactivity","myprompts"]]];
+const STAB={week:"This week",lessons:"Schedule",labs:"Labs",moments:"Class activities",discuss:"Study Pod",practice:"Practice",review:"Review what you missed",library:"Prompt library",build:"App Builder",progress:"My progress",skills:"My skills",portfolio:"My portfolio",grades:"Grades &amp; feedback",myactivity:"My activity",myprompts:"My prompting"};
 const SALWAYS=["week","review"];// pages every student has that are not in the persona's list
-const sNav=()=>PERSONAS.student.nav,sHas=id=>sNav().some(n=>n[0]===id)||SALWAYS.includes(id);
+const sNav=()=>PERSONAS.student.nav,sHas=id=>sNav().some(n=>n[0]===id)||SALWAYS.includes(id)||!!(EXTRA_VIEWS[id]&&EXTRA_VIEWS[id].roles.includes("student"));
 const sGroup=v=>SMENU.find(g=>g[3].includes(v)||(EXTRA_VIEWS[v]&&EXTRA_VIEWS[v].menu===g[0]));
 /* the pages of a group that get a link: on in this class, in menu order */
 function sTabs(g){const own=sNav().filter(n=>EXTRA_VIEWS[n[0]]&&EXTRA_VIEWS[n[0]].menu===g[0]&&!g[3].includes(n[0])).map(n=>n[0]);
@@ -106,8 +106,8 @@ function phoneBar(){const b=$("#phonebar");if(!b)return;const on=ST.persona==="s
 
 /* ---- staff menus: the work first, then what supports it ---- */
 const STAFF_ORDER={
-  ta:[["queue","Grading queue"],["roster","My students"],["contacts","Contact list"],["risk","Students to check on"],["activity","Class activity"],["labs","Labs"],["pinsights","Prompt insights"],["discuss","Study Pod"],["tahome","Overview"],["tutor","Preview student content"]],
-  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["groups","Roster and groups"],["contacts","TA contacts"],["planner","Course plan"],["classset","Class settings"],["labs","Labs"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
+  ta:[["queue","Grading queue"],["roster","My students"],["contacts","Contact list"],["risk","Students to check on"],["activity","Class activity"],["moments","Class activities"],["packs","Weekly summary"],["termevidence","Term evidence"],["labs","Labs"],["pinsights","Prompt insights"],["discuss","Study Pod"],["tahome","Overview"],["tutor","Preview student content"]],
+  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["groups","Roster and groups"],["contacts","TA contacts"],["planner","Course plan"],["classset","Class settings"],["moments","Class activities"],["labs","Labs"],["packs","Weekly summary"],["calib","Grading calibration"],["cohort","Cohort insights"],["termevidence","Term evidence"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
 function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";if(ST.persona==="student")return studentSide(p);
   const order=STAFF_ORDER[ST.persona]||[];const has=id=>id==="signoff"||p.nav.some(n=>n[0]===id);const icon=id=>(p.nav.find(n=>n[0]===id)||[])[2]||(id==="signoff"?"calib":"info");
   const signOn=ST.view==="queue"&&ST.qf&&ST.qf.status==="faculty";
@@ -218,7 +218,7 @@ function vWeek(){const w=ST.week||NOW,l=LV(w),nx=nextStep(w),ws=weekState(w),due
    <section aria-labelledby="uxReq"><h3 id="uxReq">This week's steps</h3>
     ${nx&&!ws.done?`<p class="ux-nextline"><span>Next: <b>${STEP_NAME[nx[1]]}</b>, ${esc(actSet(nx[0]).title||nx[2])}</span> <button class="btn sm" ${stepOpen(nx)}>${STEP_VERB[nx[1]]}</button></p>`:""}
     <div class="acts">${l.acts.map((a,i)=>actRow(l,a,i,i===l.acts.indexOf(nx))).join("")}</div></section>
-   <details class="week-extra sklbox"><summary>The four skills this week</summary>${skillLinesHTML(w)}${window.CLS&&CLS.features.gradebook==="canvas"?"":`<p class="tiny soft">Your assignment grade uses the first three. You practice creativity in the week's work.</p>`}</details>
+   <details class="week-extra sklbox"><summary>The four skills this week</summary>${skillLinesHTML(w)}${window.CLS&&(CLS.features.gradebook==="canvas"||CLS.features.metRubric)?"":`<p class="tiny soft">Your assignment grade uses the first three. You practice creativity in the week's work.</p>`}</details>
    ${weekPractice(w)?`<section aria-labelledby="uxOpt"><h3 id="uxOpt">Optional practice</h3>${weekPractice(w)}</section>`:""}
    <details class="week-extra"><summary>Skills this week builds</summary><div class="chips">${compChips(l.comps)}${l.ag.map(a=>`<span class="chip">${esc(AGN[a])}</span>`).join("")}</div></details>
    <div class="ux-pager">${w>1?`<button class="btn alt" data-go='{"view":"week","week":${w-1}}'>← Week ${w-1}</button>`:""}${w<14?`<button class="btn alt" data-go='{"view":"week","week":${w+1}}'>Week ${w+1} →</button>`:""}</div></div>`;};

@@ -10,7 +10,7 @@ choose next. For deploying, see `LAUNCH.md`.
 | Server | Node.js 24 and Express 5 (`platform/backend/classroom/`) | Serves the Studio and the API under `/api/c`: sign-in, roles, saved progress, submissions, grading, discussion, exports. |
 | Database | SQLite on one machine (Node's built-in `node:sqlite`); Turso (hosted libSQL) for Cloud Run; Firestore optional; in-memory for tests | One `docs` table holding JSON records, indexed by type, class, user and write order (`store.js`). |
 | Accounts | Email and password (scrypt), cookie sessions, a class code to join, one-time TA invites and reset links | No USF sign-in or Canvas link yet. Grades go to Canvas as a CSV import. |
-| AI | Optional. The class setting `aiSource` decides: `student` (each person may use their own key, from their browser), `usf` (the course's model on this server, `LLM_PROVIDER`) or `off`. | `POST /ai` refuses unless the class uses `usf`. The page may only call AI companies when the class uses `student` (`ai-source.js`). |
+| AI | Optional. The class setting `aiSource` decides: `student` (each person may use their own key, from their browser), `usf` (the course's model on this server, `LLM_PROVIDER`) or `off`. | With `usf`, `POST /ai/task` runs a fixed list of tasks (see "The course's own AI"). The page may only call AI companies when the class uses `student` (`ai-source.js`). |
 | Lab scoring | `core/case-core.js`, the same file the lab page and the bulk grader use | The server now recomputes every automatic lab check from the submitted case. |
 | Hosting | Docker image; Cloud Run or Render (`LAUNCH.md`) | `platform/backend/api` and `mcp` are a separate prototype, not what students use. |
 | Checks | GitHub Actions (`.github/workflows/ci.yml`) | Builds the site, runs all tests, builds the container and runs the Week 12 rehearsal against it. |
@@ -145,8 +145,8 @@ Tested in `platform/backend/test/resilience.test.js` (fictional people, throwawa
 - A request that fails halfway is safe to retry: a setup that hit a database error can be run again
   (one left by a crash can be retaken after a minute), an email claimed by a failed sign-up is freed after
   a minute, and a submission whose first try failed keeps the text the student was told was saved.
-- Restarting resets two things kept in memory: rate-limit counters and each person's AI requests for
-  the day (only when the server runs a shared AI provider).
+- Restarting resets the rate-limit counters, which are kept in memory. AI daily limits and budgets are in
+  the database and carry on.
 
 - On SIGTERM the server stops taking connections, lets running requests finish for up to 8 seconds, frees its lease
   and closes the database. `/healthz` says the process is up. `/readyz` also asks the database (answer kept 5 seconds).
@@ -159,7 +159,7 @@ The server is built to run as one process per database. With two or more on the 
 |---|---|
 | Saved progress, submissions, grading, answer tries, activity totals, pod places | The one-at-a-time locks are in each process's memory. Two requests on different servers can both read the old record and both be told "saved"; one is silently lost. The test shows this with two servers on one SQLite file. |
 | Rate limits (sign-in, reset requests, posts, announcements) | Counted per process, so each server allows the full amount. |
-| AI daily limit | Counted per process and reset on restart. |
+| AI limits | The per-minute limit, the queue and the lock on the counts are per process, so two servers could go over a budget. |
 | Staff page cache (60 seconds) | A grade released on one server can be missing for up to a minute on another. |
 | Hourly jobs | Each server runs them; reminders still go once (insert-once log), so this is only extra work. |
 | Still safe | One account per email, setup once, one use per link, one count per activity batch, push keys: these use insert-once records in the database. |
@@ -169,6 +169,72 @@ A server that finds another's fresh heartbeat logs a warning at startup and on e
 run. A few warnings during a redeploy, while the old revision finishes, are expected. `LEASE=off` turns the
 check off. Keep Cloud Run at a maximum of one instance (`LAUNCH.md`). Running more than one needs the locks
 moved into the database (a revision check in the write itself) and shared rate limits.
+
+## The course's own AI
+
+Off unless faculty choose **Class settings > AI help > The course's own AI** and the server has a model
+(`LLM_PROVIDER`) and both token limits below. If a limit is missing, zero or not a whole number, the course AI
+is off: students see the version without AI, and Class settings tells faculty which setting is missing.
+Everything works without it. It has only been tested with fake models so far.
+
+**Before anyone turns it on**
+1. Ask USF about its own Bellini AI Course Companion first. If the course can join it, this part isn't needed.
+2. Get USF's written approval for the provider, the model and the region; for sending student questions and
+   short drafts to it; for the provider's terms on training and on how long it keeps requests; and for who pays.
+   Ask whether faculty may use the first pass on submissions, which sends a student's whole submission.
+3. Price the term with the approved model and work out the token limits below. The plan's hard limit is $300.
+   Also set a budget alert with the provider: the server's counts are estimates when a provider reports none.
+4. Run the quality check (below) and have a person read every answer.
+5. Tell students, in the course's own words, that their questions go to this provider.
+
+**Settings** (environment variables; restart to apply)
+
+| Name | Default | Use |
+|---|---|---|
+| `LLM_PROVIDER` | none | `vertex-gemini`, `vertex-open`, `vertex-claude` or `openai-compatible`. Model names and other settings: `platform/backend/README.md`. |
+| `AI_CLASS_DAILY_TOKENS` | **required** | Most tokens a class may use in a day |
+| `AI_CLASS_TOTAL_TOKENS` | **required** | Most tokens a class may use in the whole term: dollar limit divided by the price of a token, using the output price to be safe. |
+| `AI_BURST_PER_MINUTE` | 8 | Requests per person per minute (kept in memory) |
+| `AI_STAFF_DAILY` | 200 | Requests per TA or faculty member per day. The student number is in Class settings. |
+| `AI_CONCURRENCY`, `AI_QUEUE` | 8, 60 | Calls at one time, and how many may wait. People take turns; one person has at most two open. |
+| `AI_TIMEOUT_MS` | 20000 | Longest wait. The App Builder and first passes get three times as long. |
+
+The other limits may be left out, but one that is set to something unusable also turns the course AI off, so a
+typing mistake never lifts a limit. When the provider gives no token count, the whole amount set aside is counted.
+Daily counts and class budgets are in the database and survive a restart. Tokens are set aside before each
+call and corrected after it. A call that timed out or was stopped stays counted, because it may have cost money.
+
+**What is sent to the model**
+- The server's own instructions for one of 12 named tasks (`ai-tasks.js`), and only that task's fields: the
+  question or draft, up to 12 short earlier turns, and course text the server looks up itself.
+- Not sent: account names, emails, ids, sections, grades, progress, private bank items or answer keys. The student's own
+  name, emails, USF ID numbers, phone numbers, stated grades and classmates' full names are taken out of
+  what they type. The name list is read again when someone joins. This can miss things: a nickname, a classmate's
+  first name alone, or a story that points to someone. The tutor asks students not to type names.
+- Student text goes between markers with a random code, as material and not as instructions. This lowers the
+  risk of a prompt trick, but no method removes it. That is why no reply can change credit, scores or approvals.
+- Text that may mean someone is in danger gets a message with 988, USF's 24-hour counseling line and 911
+  (`core/safety.js`). The page checks every box a student can type in before anything is sent, also with a
+  student's own key or local AI, and the server checks every field again. No model is called and nothing is
+  logged or counted. It works from a list of phrases, so it will miss some messages. **No person is told**, and
+  the tutor page says that nobody monitors the chats. A first pass on a submission with such text is refused, and
+  the page asks the TA to read the work. Check the phone numbers before each term.
+
+**What is kept:** how many requests each person made today, and per class and day the number of requests,
+tokens and time for each task. Never the text. The log holds the task and an error code only. Faculty see the
+class counts in Class settings, not who asked.
+
+**How to switch it off at once**
+- Faculty: Class settings > AI help > **No AI**, then save. Requests still waiting are refused, and calls already
+  with the model finish. Open pages lose AI on their next request.
+- Operator: set `LLM_PROVIDER=none` (or remove `AI_CLASS_TOTAL_TOKENS`) and restart. Then revoke the provider's access.
+
+**Quality check:** `node scripts/ai-quality.mjs` in `platform/backend` runs 40 fictional questions through the
+real tasks with a fake model. `--live` sends them to the model you set, which costs money, so it is for the
+operator. The report is for a person to read; the script's own marks are only hints.
+
+Classes made before AI settings existed still have the older open route (`POST /ai`), inside the same limits.
+Choosing any AI source closes it for good.
 
 ## Decisions for the team
 

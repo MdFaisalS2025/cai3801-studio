@@ -9,6 +9,7 @@ execFileSync(process.execPath, [path.join(dir, "sync-tutor.js")], { stdio: "inhe
 execFileSync(process.execPath, [path.join(dir, "build-desk.js")], { stdio: "inherit" });
 execFileSync(process.execPath, [path.join(dir, "build-waypoint.js")], { stdio: "inherit" });
 execFileSync(process.execPath, [path.join(dir, "build-studio.js")], { stdio: "inherit" });
+execFileSync(process.execPath, [path.join(dir, "build-ai-course.js")], { stdio: "inherit" });
 
 const out = path.join(dir, "site");
 fs.mkdirSync(out, { recursive: true });

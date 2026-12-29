@@ -174,7 +174,7 @@ test('an announcement answers quickly, and sending it twice tells people once', 
 
 test('AI first pass: an answer without scores is an error, and a slow model gives up', async () => {
   let answer = { json: null };
-  const x = await boot({ llm: { id: 'f', complete: () => answer }, env: { AI_TIMEOUT_MS: '60' } });
+  const x = await boot({ llm: { id: 'f', complete: () => answer }, env: { AI_TIMEOUT_MS: '60' }, setup: { features: { aiSource: 'usf' } } });
   const s = await submitted(x);
   const ask = () => x.fac('POST', `/api/c/subs/${s.sub}/ai`, {});
   assert.equal((await ask()).s, 502);
@@ -188,8 +188,15 @@ test('AI first pass: an answer without scores is an error, and a slow model give
   await x.close();
 });
 
+test('AI first pass: work that may mean someone is in danger goes to a person, not to the model', async () => {
+  let calls = 0; const x = await boot({ llm: { id: 'f', complete: async () => { calls += 1; return { json: GOOD }; } }, setup: { features: { aiSource: 'usf' } } });
+  const s = await submitted(x); await s('POST', '/api/c/me/submissions', { key: 'w1-build', text: WORK + ' I don\u2019t want to be alive.' });
+  const r = await x.fac('POST', `/api/c/subs/${s.sub}/ai`, {}); assert.equal(r.s, 409); assert.equal(r.d.error, 'read_first'); assert.match(r.d.message, /read it yourself now/); assert.equal(calls, 0);
+  assert.equal((await x.db.get('subs', s.sub)).status, 'submitted'); await x.close();
+});
+
 test('AI first pass: the student can resubmit while the model thinks, and the old answer is dropped', async () => {
-  let go; const x = await boot({ llm: { id: 'f', complete: () => new Promise((r) => { go = () => r({ json: GOOD }); }) } });
+  let go; const x = await boot({ llm: { id: 'f', complete: () => new Promise((r) => { go = () => r({ json: GOOD }); }) }, setup: { features: { aiSource: 'usf' } } });
   const s = await submitted(x);
   const p = x.fac('POST', `/api/c/subs/${s.sub}/ai`, {});
   while (!go) await later(5);
@@ -320,7 +327,7 @@ test('AI counts restart on the course calendar day, and old days are dropped', a
   await x.fac('POST', '/api/c/class/settings', { aiDailyLimit: 1 });
   await x.fac('POST', '/api/c/class/features', { aiSource: 'usf' });
   const s = await x.join();
-  const ask = async () => (await s('POST', '/api/c/ai', { messages: [{ role: 'user', content: 'hi' }] })).s;
+  const ask = async () => (await s('POST', '/api/c/ai/task', { task: 'general', fields: { question: 'hi' } })).s;
   assert.deepEqual([await ask(), await ask()], [200, 429]);
   now += 50 * 60_000; assert.equal(await ask(), 429, 'still Feb 1 in the course');
   now += 20 * 60_000; assert.equal(await ask(), 200);

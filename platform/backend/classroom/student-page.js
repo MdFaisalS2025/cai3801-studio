@@ -24,6 +24,7 @@ const PARTS = [
   ['const LSETS=', '\nconst MISSIONS=', () => each(() => [])],
   ['const MOVES=', '\nconst WEEK_MOVES=', () => each(openParts)],
   ['const PRACTICE=', '\n', () => ({})],
+  ['const CASE_SAMPLE=', '\n', () => null], // the extra case a class opens by meeting its goal
 ];
 
 /* Some checks inside the readings are the same question as a marked one, with its answer. Students don't get those.

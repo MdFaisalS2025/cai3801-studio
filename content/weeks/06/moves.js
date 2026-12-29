@@ -125,7 +125,7 @@ module.exports = {
   },
   hints: {
     "w06-context-pack": "Ask two things of every source. Who has the right to set this rule, and is it in force today? Then plan for sources that clash. See Section 6.1.",
-    "w06-which-policy": "Two documents are in force. Read what each one covers, then look at the purchase date.",
+    "w06-which-policy": "Read the dates and the scope of each document, then look at when and what the customer bought.",
     "w06-policy-gap-reply": "The rep needs what you know, where it comes from, what's still open and what happens next. Which reply has all four?",
     "w06-join-check": "You won't always be there to notice. Which rule compares two things that should match every time? See Section 6.3.",
     "w06-zip-join": "Write the sales next to each code, once for every matching row. Then ask what a fix has to change so next month is right too. See Section 6.3.",

@@ -216,12 +216,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     ...(code ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
   });
 
-  // Expired sessions and one-time links are removed once an hour.
+  // Expired sessions and one-time links are removed once an hour. ctx.sweeps: feature modules add async (cls) => {}.
+  const sweeps = [];
   async function sweep() {
     const now = Date.now();
     for (const coll of ['sessions', 'tokens', 'tokenuse', 'nudgelog']) for (const d of await store.find(coll)) if (d.exp < now - DAY) await store.del(coll, d.id);
     // the bell keeps 60 days of notes
     for (const d of await store.find('notes')) if (Date.parse(d.at) < now - 60 * DAY) await store.del('notes', d.id);
+    // Feature jobs, one class at a time. One that fails is logged and the rest still run.
+    for (const cls of await store.find('classes')) for (const job of sweeps) await job(cls).catch((e) => logger.error('sweep', job.name, e?.message || e));
   }
   // emails/<address> says which account owns an address. It is created in one step, so two sign-ups with
   // the same email at the same moment can't both win. Accounts made before this existed are added once.
@@ -1612,7 +1615,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
 
   // Feature modules (one file each) add their routes here. bootParts lets a module add data to the page it is served with.
   const bootParts = []; app.locals.bootParts = bootParts; app.locals.onErase = onErase;
-  const ctx = { store, env, llm, caseCore: CASE, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks: onErase };
+  const ctx = { sweeps, store, env, llm, caseCore: CASE, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks: onErase };
   registerModules(api, ctx);
   app.locals.api = api; // for the test that walks every route
   app.use('/api/c', api);

@@ -1,5 +1,6 @@
 // Server behavior behind the redesigned Studio: instructor-set due dates, and what each role gets on
 // first load. Fictional people and @example.edu emails.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

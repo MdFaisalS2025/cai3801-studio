@@ -1,4 +1,5 @@
 // Canvas mode: Canvas is the only place for submissions and grades. Fictional people and @example.edu emails.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

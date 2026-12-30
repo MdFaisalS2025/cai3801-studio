@@ -1,5 +1,6 @@
 // The class roster, account links, TA groups, the one access rule and the access log.
 // Fictional people, made-up logins and @example.edu emails.
+import '../scripts/account-fetch.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

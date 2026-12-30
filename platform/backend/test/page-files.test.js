@@ -1,5 +1,6 @@
 // The Studio page in pieces: who gets which file, for how long a browser may keep it, and what happens when the page changes.
 // Uses the real built site. Run node build-site.js first. Fictional people only.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

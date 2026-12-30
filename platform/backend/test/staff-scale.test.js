@@ -1,5 +1,6 @@
 // Staff pages on a seeded late-term class: the paged grading queue, server counts with filters,
 // TA section limits, the lite snapshot and the grade exports. Uses scripts/seed-term.mjs on a memory store.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

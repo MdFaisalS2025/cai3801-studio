@@ -1,4 +1,5 @@
 // Answers marked on the server: attempts, retries, locks, deadlines, credit, leaks. Fictional people and @example.edu only.
+import '../scripts/account-fetch.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

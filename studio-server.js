@@ -9,9 +9,8 @@ if(SRV)(function(){
   let warned=false;
   async function call(method,path,body){
     try{const r=await fetch("/api/c"+path,{method,headers:H,body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));
-      if(r.status===401){location.href="/login";return null;}
       if(!r.ok){toast(j.message||"Something went wrong. Try again.");return null;}return j;}
-    catch(e){toast("You seem to be offline. Try again.");return null;}}
+    catch(e){if(!ACCOUNT.stopped)toast("You seem to be offline. Try again.");return null;}}
   const post=(p,b)=>call("POST",p,b||{});
 
   /* ---- who you are, and a clean state for this account ---- */
@@ -23,16 +22,20 @@ if(SRV)(function(){
   const VIEWS=new Set(PERSONAS[ROLE].nav.map(n=>n[0]).concat(ROLE==="student"?["prompt","trainer","agent","role","verify","lab","week","build","myprompts","myactivity","library","review"]:[]));
   /* ---- what you type to an AI, and what it answers, stays in this browser ----
      core/ai-text.js lists where that text sits. It is taken out of every save and kept here under this account's
-     own name. Signing out clears it, and so does another person signing in on this browser (shared computers). */
+     own name. Signing out clears it, and so does another person signing in on this browser (shared computers).
+     Answers to the weekly moves are the student's own work, not AI text, so those wait for them (studio-account.js). */
   const TEXT="cai-aitext:",myText=TEXT+U.id+":";let signedOut=false;
-  try{for(const k of Object.keys(localStorage))if(k.startsWith(TEXT)&&!k.startsWith(myText)||k==="tutorLog")localStorage.removeItem(k);}catch(e){}
+  try{for(const k of Object.keys(localStorage))if(k.startsWith(TEXT)&&!k.startsWith(myText)&&!k.includes(":move:")||k==="tutorLog")localStorage.removeItem(k);}catch(e){}
   function readText(app){try{return JSON.parse(localStorage.getItem(myText+app)||"null");}catch(e){return null;}}
   let textFull=false;
   function keepText(app,ai){if(signedOut)return;try{if(Object.keys(ai).length)localStorage.setItem(myText+app,JSON.stringify(ai));else localStorage.removeItem(myText+app);textFull=false;}
     catch(e){if(!textFull){textFull=true;toast("This browser can't keep your AI chats and app code. Copy anything you need before you close the page.");}}}
-  function clearText(){signedOut=true;dispatchEvent(new Event("cai-signedout"));try{for(const k of Object.keys(localStorage))if(k.startsWith(myText))localStorage.removeItem(k);}catch(e){}
+  function clearText(){signedOut=true;dispatchEvent(new Event("cai-signedout"));try{for(const k of Object.keys(localStorage))if(k.startsWith(myText)&&!(k.includes(":move:")&&/"send":/.test(localStorage.getItem(k))))localStorage.removeItem(k);}catch(e){}// an answer still on its way waits for them
     // a key you didn't ask this browser to remember goes too
     Object.keys(PROVIDERS).forEach(p=>{try{sessionStorage.removeItem(keySlot(p));}catch(e){}});}
+  /* SAVED: what the server has, by app. Work it never took waits in this browser (studio-account.js) and is put back here. */
+  const APPS=["studio","companion","lab"],SAVED=Object.fromEntries(APPS.map(a=>[a,JSON.stringify(SRV.state[a]||{})]));
+  APPS.forEach(a=>{SRV.state[a]=ACCOUNT.open(a,SRV.state[a]);});
   SRV.state.studio=AITEXT.join("studio",SRV.state.studio||{},readText("studio"));
   if(SRV.state.lab)SRV.state.lab=AITEXT.join("lab",SRV.state.lab,readText("lab"));
   const FEAT=window.CLS.features,SOURCE=aiSource();
@@ -48,16 +51,16 @@ if(SRV)(function(){
   if(ROLE==="student")(SRV.grades||[]).forEach(g=>{ST.done[g.key]=true;ST.reflect=ST.reflect||{};
     if(/-(build|reflect)$/.test(g.key)&&g.text&&!String(ST.reflect[g.key]||"").trim())ST.reflect[g.key]=String(g.text).split("\n\n---\n")[0];});
 
-  /* ---- saving: to the server, never to this browser (shared computers), except AI text (above) ----
+  /* ---- saving: to the server, not to this browser (shared computers), except AI text (above) and work the server didn't take ----
      Each save says which revision it builds on. If another tab or device saved since, the server refuses
      and this page stops saving and asks for a reload, so it never overwrites the newer copy. */
-  const REV=Object.assign({studio:0,companion:0,lab:0},SRV.revs||{});let staleShown=false;const chains={};
-  function showStale(other){if(staleShown)return;staleShown=true;const b=document.createElement("div");b.className="stalebar";b.setAttribute("role","alert");
-    b.innerHTML=other?'<span><b>Someone signed in with another account in this browser.</b> This page is no longer saved. Reload to go on.</span><button class="btn sm" type="button">Reload</button>':'<span><b>This course was saved in another tab or on another device.</b> Reload to get the latest. '+(ROLE==="student"&&CLS.features.serverMarking?"Your answers to the weekly moves still save. Other changes on this page don\'t.":"Changes on this page are no longer saved.")+'</span><button class="btn sm" type="button">Reload</button>';
+  const REV=Object.assign({studio:0,companion:0,lab:0},SRV.revs||{});let staleShown=false;const chains={},failing={},turn={},kept={},LOST={};
+  function showStale(){if(staleShown)return;staleShown=true;const b=document.createElement("div");b.className="stalebar";b.setAttribute("role","alert");
+    b.innerHTML='<span><b>This course was saved in another tab or on another device.</b> Reload to get the latest. '+(ROLE==="student"&&CLS.features.serverMarking?"Your answers to the weekly moves still save. ":"")+"What else you write here waits in this browser and is added when you reload."+'</span><button class="btn sm" type="button">Reload</button>';
     b.querySelector("button").onclick=()=>location.reload();document.body.appendChild(b);document.body.classList.add("stale");
     const a=document.activeElement;if(a&&a!==document.body&&a.scrollIntoView)a.scrollIntoView({block:"nearest"});}
   /* Browsers refuse a keepalive request over 64 KB. A bigger save goes as a normal request, sent before the page leaves. */
-  const fitsKeepalive=d=>new TextEncoder().encode(JSON.stringify(d)).length<60000;
+  const fitsKeepalive=s=>new TextEncoder().encode(s).length<60000;
   /* Leaving the page sends whatever is unsaved. A reload can still load before that save lands, so the page
      leaves a note (revision numbers only, no student work) and the next load waits for the newer copy. */
   const LEFT="cai-left:"+U.id;const pending={},busy={};
@@ -71,17 +74,32 @@ if(SRV)(function(){
       for(const a of late){const r=await fetch("/api/c/me/state/"+a,{headers:H}).catch(()=>null);const j=r&&r.ok?await r.json().catch(()=>null):null;
         if(j&&j.rev>REV[a]){if(touched)showStale();else{staleShown=true;location.reload();}return;}}}})();
     late.forEach(a=>{chains[a]=check;});})();// saves wait for the check, so an old copy never goes first
-  function putState(app,all,keep){if(staleShown)return Promise.resolve(false);
-    const {data,ai}=AITEXT.split(app,all||{});keepText(app,ai);
-    const run=async()=>{if(staleShown)return false;const r=await fetch("/api/c/me/state/"+app,{method:"PUT",headers:H,body:JSON.stringify({data,baseRev:REV[app],owner:U.id}),keepalive:!!keep&&fitsKeepalive(data)});
-      if(r.status===401){location.href="/login";return false;}if(r.status===409){const j=await r.json().catch(()=>({}));showStale(j.error==="other_account");return false;}if(!r.ok)throw 0;const j=await r.json().catch(()=>({}));if(Number.isInteger(j.rev))REV[app]=j.rev;return true;};
+  function putState(app,all,keep){
+    const {data,ai}=AITEXT.split(app,all||{});keepText(app,ai);const n=turn[app]=(turn[app]||0)+1,txt=JSON.stringify(data);
+    // the newest copy the server hasn't taken waits in this browser
+    const wait=()=>{failing[app]=true;if(!signedOut&&n>=(kept[app]||0)){kept[app]=n;ACCOUNT.keep(app,{data:JSON.parse(txt),was:JSON.parse(SAVED[app])});}};
+    if(staleShown||ACCOUNT.stopped){wait();return Promise.resolve(false);}
+    if(failing[app]||navigator.onLine===false)wait();
+    const run=async()=>{if(staleShown||ACCOUNT.stopped){wait();return false;}
+      let r;try{r=await fetch("/api/c/me/state/"+app,{method:"PUT",headers:H,body:`{"data":${txt},"baseRev":${REV[app]}}`,keepalive:!!keep&&fitsKeepalive(txt)});}catch(e){if(!ACCOUNT.stopped)LOST[app]=txt;wait();if(ACCOUNT.stopped)return false;throw e;}
+      const took=j=>{if(Number.isInteger(j.rev))REV[app]=j.rev;SAVED[app]=txt;if(n>=(kept[app]||0)){failing[app]=false;ACCOUNT.saved(app);}return true;};
+      const j=await r.json().catch(()=>({}));
+      // a save that arrived but whose answer was lost: the server already has exactly this, or what an earlier try sent
+      if(r.status===409){if(j.data&&ACCOUNT.same(j.data,JSON.parse(txt)))return took(j);if(j.data&&LOST[app]&&ACCOUNT.same(j.data,JSON.parse(LOST[app]))){REV[app]=j.rev;SAVED[app]=LOST[app];LOST[app]=null;return run();}wait();showStale();return false;}
+      if(!r.ok){wait();throw 0;}return took(j);};
     // one save at a time per app, so two quick saves from this page don't look like two tabs
     const p=(chains[app]||Promise.resolve()).catch(()=>{}).then(run);chains[app]=p;busy[app]=(busy[app]||0)+1;const done=()=>{busy[app]--;};p.then(done,done);return p;}
   const SKIP=new Set(["queue","persona","sel"]);let tSave=null;
   function payload(){const o={};for(const k in ST)if(!SKIP.has(k))o[k]=ST[k];if(Array.isArray(o.events)&&o.events.length>600)o.events=o.events.slice(-600);if(Array.isArray(o.plog)&&o.plog.length>400)o.plog=o.plog.slice(-400);return o;}
   async function push(keep){clearTimeout(tSave);tSave=null;
-    try{await putState("studio",payload(),keep);warned=false;}
-    catch(e){if(!warned){warned=true;toast("Your progress didn't save. Check your connection; we'll retry.");}tSave=setTimeout(push,15000);}}
+    try{if(await putState("studio",payload(),keep))warned=false;return !failing.studio;}
+    catch(e){if(!warned){warned=true;toast("Your progress didn't save. It waits in this browser and we'll retry.");}clearTimeout(tSave);tSave=setTimeout(push,15000);return false;}}
+  /* back online, or signed in again in another tab: send what waited. When the page stops, keep everything first. */
+  window.CLS.waits=()=>!!(failing.studio||ACCOUNT.stopped||staleShown||navigator.onLine===false);
+  const sendAll=()=>{if(ACCOUNT.stopped||staleShown)return;if(failing.studio||tSave)push();if(failing.companion)sendComp();if(failing.lab)sendLab();sendEv();};
+  addEventListener("online",sendAll);addEventListener("cai-back",sendAll);
+  addEventListener("cai-stopped",()=>{UX.flush();push();if(tComp||failing.companion)sendComp();if(tLab||failing.lab)sendLab();keepEv();});
+  setTimeout(()=>{APPS.forEach(a=>{if(ACCOUNT.waiting(a))failing[a]=true;});sendAll();ACCOUNT.showClash();},0);
   save=function(){clearTimeout(tSave);tSave=setTimeout(push,1500);};
   pending.studio=()=>{if(!tSave)return false;push(true);return true;};
   addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAll();});
@@ -97,13 +115,17 @@ if(SRV)(function(){
   pending.companion=()=>{if(!tComp)return false;sendComp();return true;};
 
   /* ---- events, prompts and submissions go to the class record ---- */
-  const evq=[];let tEv=null;const _logEvent=logEvent;
-  let evOut=null;
-  async function sendEv(keep){const b=evOut;if(!b)return;
-    try{const r=await fetch("/api/c/me/events",{method:"POST",headers:H,body:JSON.stringify(b),keepalive:!!keep});if(r.status===401)return;if(r.status>=500)throw 0;
-      evq.splice(0,b.events.length);evOut=null;if(evq.length)setTimeout(flushEv,300);}
-    catch(e){if(!keep)setTimeout(()=>sendEv(),10000);}}
-  const flushEv=(keep)=>{if(evOut){if(keep===true)sendEv(true);return;}if(!evq.length)return;evOut={events:evq.slice(0,50),bid:"b"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)};sendEv(keep===true);};
+  const evq=[],evId=()=>"b"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);let tEv=null;const _logEvent=logEvent;
+  let evOut=null,evBusy=false;
+  /* batches that never arrived wait in this browser with their ids, so each one counts once */
+  const keepEv=()=>{if(!signedOut&&evq.length)ACCOUNT.keep("events",{out:evOut,q:evq.slice(evOut?evOut.events.length:0)});};
+  const evOld=ACCOUNT.takeAll("events").flatMap(r=>[r.out,...(r.q||[]).length?[{events:r.q.slice(0,50),bid:evId()}]:[]]).filter(Boolean);
+  if(evOld.length){evOut=evOld.shift();evq.push(...evOut.events);}
+  async function sendEv(keep){const b=evOut;if(!b||evBusy)return;evBusy=true;
+    try{const r=await fetch("/api/c/me/events",{method:"POST",headers:H,body:JSON.stringify(b),keepalive:!!keep});if(r.status>=500||r.status===429)throw 0;
+      evBusy=false;evq.splice(0,b.events.length);evOut=evOld.shift()||null;if(evOut){evq.unshift(...evOut.events);keepEv();sendEv();}else{ACCOUNT.saved("events");if(evq.length)setTimeout(flushEv,300);}}
+    catch(e){evBusy=false;keepEv();if(!keep&&!ACCOUNT.stopped)setTimeout(()=>sendEv(),10000);}}
+  const flushEv=(keep)=>{if(evOut){if(keep===true)sendEv(true);return;}if(!evq.length)return;evOut={events:evq.slice(0,50),bid:evId()};sendEv(keep===true);};
   logEvent=function(verb,object,week,result){_logEvent(verb,object,week,result);evq.push({verb,object,week,score:result&&typeof result.score==="number"?result.score:undefined});clearTimeout(tEv);tEv=setTimeout(flushEv,1500);};
   addEventListener("pagehide",()=>flushEv(true));
   const _logPrompt=logPrompt;
@@ -333,7 +355,8 @@ if(SRV)(function(){
   /* ---- clicks that need the server; run before the demo handlers ---- */
   document.addEventListener("click",async e=>{
     const t=e.target;const stop=()=>{e.preventDefault();e.stopImmediatePropagation();};
-    if(t.closest('[data-act="signout"]')){stop();if(aiTextHere()&&!(await askSignOut()))return;await flushAll();await push();await post("/logout");clearText();location.href="/login";return;}
+    if(t.closest('[data-act="signout"]')){stop();if(aiTextHere()&&!(await askSignOut()))return;if(ACCOUNT.stopped){location.href="/login";return;}
+      await flushAll();const all=await push();if(!(await post("/logout")))return;/* still signed in, so nothing is cleared */ACCOUNT.leave(all&&!staleShown&&!failing.companion&&!failing.lab);clearText();location.href="/login";return;}
     if(t.closest('[data-act="switch"],[data-tour],[data-persona]')){stop();return;}
     const sv=t.closest("[data-savetxt]");
     if(sv&&ROLE==="student"&&sv.dataset.savetxt.endsWith("-build")){

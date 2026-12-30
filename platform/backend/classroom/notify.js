@@ -30,6 +30,9 @@ export function pushEndpointOk(endpoint) {
 }
 
 /* Words, in two tones the student picks. Fun is short and specific, never guilt. */
+const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** What a week still needs: its steps and its required moves, the two things Home asks for. */
+const toGo = (d) => [d.left && count(d.left, 'step'), d.moves && count(d.moves, 'move')].filter(Boolean).join(' and ');
 const T = {
   grades: (u, d) => (u.notify?.tone === 'plain'
     ? { title: `Feedback released: Week ${d.week}`, body: 'Your TA has reviewed your work. Open Grades & feedback to see it.' }
@@ -45,8 +48,8 @@ const T = {
   contactnudge: (u, d) => ({ title: `Week ${d.week} contact list`, body: 'Nothing is recorded yet this week. If you already wrote to people, tick them off.' }),
   appeal: (u, d) => ({ title: 'Review requested', body: `${d.from} asked for a full review of Week ${d.week}.` }),
   due: (u, d) => (u.notify?.tone === 'plain'
-    ? { title: `Week ${d.week} is due tomorrow`, body: `${d.left} of 4 steps left.` }
-    : { title: `${first(u)}, Week ${d.week} wraps up tomorrow`, body: `${d.left} step${d.left > 1 ? 's' : ''} to go. Dana's waiting on the case file.` }),
+    ? { title: `Week ${d.week} is due tomorrow`, body: `${toGo(d)} left.` }
+    : { title: `${first(u)}, Week ${d.week} wraps up tomorrow`, body: `${toGo(d)} to go. Dana's waiting on the case file.` }),
   plan: (u, d) => (u.notify?.tone === 'plain'
     ? { title: 'Your planned practice day', body: `You planned Week ${d.week}'s practice set for today.` }
     : { title: "It's the day you picked", body: `Week ${d.week} practice set, as planned. Ten minutes, and future you says thanks.` }),
@@ -138,7 +141,7 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
     return { ...doc, id };
   }
   /** The hourly reminder job: push only, for students who turned push on (the bell works these out itself). */
-  async function nudges(weekOf) {
+  async function nudges(weekOf, movesLeft = async () => 0) {
     const now = clock();
     let sent = 0;
     for (const cls of await store.find('classes')) {
@@ -161,7 +164,9 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
         // Any week can be due tomorrow: the instructor may have moved its date into another week.
         for (let k = 1; k <= 14; k += 1) {
           const left = Math.max(0, 4 - (stats?.weeks?.[k] || []).length);
-          if (left && due[k - 1] !== null && dayNumber(at.dateOf(due[k - 1])) === tomorrow) await tryOnce(`due:w${k}`, 'due', { week: k, left });
+          if (due[k - 1] === null || dayNumber(at.dateOf(due[k - 1])) !== tomorrow) continue;
+          const moves = await movesLeft(u, cls, k);
+          if (left || moves) await tryOnce(`due:w${k}`, 'due', { week: k, left, moves });
         }
         if ((stats?.weeks?.[w] || []).length >= 4) continue;
         const st = await store.get('state', `${u.id}:studio`);

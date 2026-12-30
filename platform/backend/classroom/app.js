@@ -11,7 +11,7 @@
 //   GET /login, /join/:code, /reset, /invite (token after #), /setup   the sign-in page
 //   everything else in SITE_DIR is static (lab, companion, blueprint)
 //
-// API (all under /api/c, JSON). State-changing calls need the header x-cai-csrf: 1.
+// API (all under /api/c, JSON). State-changing calls need the header x-cai-csrf: 1 and, once signed in, x-cai-user (NO_PAGE).
 
 import express from 'express';
 import fs from 'node:fs';
@@ -86,6 +86,8 @@ export function caseChecks(x, account) {
 const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found · CAI 3801 Studio</title><style>:root{color-scheme:light dark}html{background:#fff;color:#10241c}@media (prefers-color-scheme:dark){html{background:#13261e;color:#e6efe9}}body{font:18px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 20px}a{color:#006747}@media (prefers-color-scheme:dark){a{color:#7fd1a8}}</style></head><body><main><h1>Page not found</h1><p>Check the address, or go back to the course.</p><p><a href="/">Open CAI 3801 Studio</a></p></main></body></html>`;
 const COOKIE = 'cai_s';
 const SESSION_DAYS = 14;
+/** The only writes that work without saying whose page they come from: signing in and out, joining, links and setup. */
+export const NO_PAGE = [/^\/setup$/, /^\/login$/, /^\/logout$/, /^\/join$/, /^\/reset-request$/, /^\/token\/[^/]+$/, /^\/link\/(info|use)$/, /^\/claim\/(info|use)$/];
 const DAY = 86400000;
 const STATE_APPS = new Set(['studio', 'companion', 'lab']);
 const MAX_STATE_BYTES = 900_000;
@@ -257,7 +259,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const background = new Set(); app.locals.background = background;
   const later = (p) => { const q = p.catch((e) => logger.error('background', e?.message || e)).finally(() => background.delete(q)); background.add(q); };
   // Students' reminders, then the TAs' contact list reminders (caseload.js).
-  const remind = async () => (await notes.nudges(weekOf)) + (await ctx.contactReminders());
+  const remind = async () => (await notes.nudges(weekOf, ctx.movesLeft)) + (await ctx.contactReminders());
   if (env.NODE_ENV !== 'test' && env.NUDGES !== 'off') setInterval(() => remind().catch((e) => logger.error('nudges', e?.message || e)), 3600_000).unref();
 
   // ---------- API ----------
@@ -271,8 +273,21 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.set('Cache-Control', 'no-store');
     next();
   });
+  // On a shared computer a page can stay open after someone else signs in, and its requests then carry the new
+  // sign-in's cookie. So a page says whose it is (x-cai-user, the account's id), and a request from one person's page
+  // never reads or writes another person's account. Every write must say it, apart from the ones that work without
+  // an account. Links (downloads) and the sign-in page only read, and can't or needn't say it.
+  api.use(async (req, res, next) => {
+    const page = req.get('x-cai-user'), read = req.method === 'GET' || req.method === 'HEAD';
+    if (page === undefined && (read || NO_PAGE.some((p) => p.test(req.path)))) return next();
+    req.who = await whoIs(req);
+    if (!req.who) return next(); // not signed in: the route answers that
+    if (page === undefined) throw new HttpError(409, 'old_page', 'This page is out of date. Reload it and try again.');
+    if (page !== req.who.id) throw new HttpError(409, 'other_account', 'Someone else signed in in this browser. Sign in again.');
+    next();
+  });
   const authFor = (roles) => async (req, res, next) => {
-    const u = await whoIs(req);
+    const u = req.who || await whoIs(req);
     if (!u) return next(new HttpError(401, 'unauthenticated', 'Please sign in.'));
     if (roles.length && !roles.includes(u.role)) return next(new HttpError(403, 'forbidden', 'You do not have access to that.'));
     req.user = u;
@@ -545,9 +560,6 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.put('/me/state/:app', auth(), async (req, res) => {
     if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
     if (!req.body?.data || typeof req.body.data !== 'object' || Array.isArray(req.body.data)) throw bad('No data.');
-    // On a shared computer a page can stay open after someone else signs in. Its saves carry the new sign-in's
-    // cookie, so the page says whose it is, and work never lands in another person's account.
-    if (req.body.owner !== undefined && req.body.owner !== req.user.id) throw new HttpError(409, 'other_account', 'Someone signed in with another account in this browser. Reload the page.');
     // AI chats, prompts and replies stay in the student's browser, for every class and whatever they chose at
     // sign-up. The page leaves them out; the server drops them again in case a page is old (core/ai-text.js).
     const data = stripAIText(req.params.app, req.body.data);

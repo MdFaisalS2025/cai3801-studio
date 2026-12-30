@@ -1,5 +1,6 @@
 // Data handling and resilience: one-time links, racing requests, personal data and deletion,
 // recovery after a crash, and what the single-process design assumes. Fictional people only.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

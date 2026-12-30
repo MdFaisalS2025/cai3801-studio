@@ -12,6 +12,7 @@
 //
 // Safety: it only ever talks to this machine. --url http://127.0.0.1:8080 uses a server you started (everyone then signs
 // in, and there are no database or memory numbers). Any other host is refused, and so is a shell with hosted database settings.
+import zlib from 'node:zlib';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -93,22 +94,23 @@ async function main() {
   const times = new Map(), sizes = new Map(), errors = new Map(); let sent = 0;
   // Its own agent: Node's fetch would queue on a few sockets and measure itself.
   const agent = new http.Agent({ keepAlive: true, maxSockets: 700 });
+  const plain = (r) => { const b = Buffer.concat(r.chunks); return r.headers['content-encoding'] === 'gzip' ? zlib.gunzipSync(b) : b; };
   async function call(me, label, method, p, body, okay = [200, 201]) {
     const t = performance.now(), data = body ? Buffer.from(JSON.stringify(body)) : null; sent += 1;
     try {
       const r = await new Promise((ok, no) => {
-        const q = http.request(base + p, { agent, method, timeout: 60_000, headers: { 'accept-encoding': 'gzip', ...(data ? { 'content-type': 'application/json', 'content-length': data.length } : {}), ...(method === 'GET' ? {} : { 'x-cai-csrf': '1' }), ...(me.token ? { cookie: 'cai_s=' + me.token } : {}) } }, (res) => {
-          const chunks = []; let n = 0; res.on('data', (c) => { n += c.length; if (label === 'TA: queue') chunks.push(c); }); res.on('end', () => ok({ status: res.statusCode, n, headers: res.headers, chunks })); res.on('error', no);
+        const q = http.request(base + p, { agent, method, timeout: 60_000, headers: { 'accept-encoding': 'gzip', ...(data ? { 'content-type': 'application/json', 'content-length': data.length } : {}), ...(method === 'GET' ? {} : { 'x-cai-csrf': '1', ...(me.uid || me.id ? { 'x-cai-user': me.uid || me.id } : {}) }), ...(me.token ? { cookie: 'cai_s=' + me.token } : {}) } }, (res) => {
+          const chunks = []; let n = 0; res.on('data', (c) => { n += c.length; if (label === 'TA: queue' || /sign in/.test(label)) chunks.push(c); }); res.on('end', () => ok({ status: res.statusCode, n, headers: res.headers, chunks })); res.on('error', no);
         });
         q.on('error', no); q.on('timeout', () => q.destroy(new Error('60 s timeout'))); q.end(data);
       });
       if (!okay.includes(r.status)) throw new Error('status ' + r.status);
-      const m = /cai_s=([^;]+)/.exec(String(r.headers['set-cookie'] || '')); if (m) me.token = m[1];
+      const m = /cai_s=([^;]+)/.exec(String(r.headers['set-cookie'] || '')); if (m) { me.token = m[1]; me.uid = JSON.parse(plain(r)).user.id; }
       if (!times.has(label)) times.set(label, []); times.get(label).push(performance.now() - t); sizes.set(label, r.n);
       return r;
     } catch (e) { const k = `${label}: ${e.message}`; errors.set(k, (errors.get(k) || 0) + 1); return null; }
   }
-  const signIn = (me) => { me.token = null; return call(me, 'student: sign in', 'POST', '/api/c/login', { email: me.email, password: SEED_PASSWORDS[me.role] }); };
+  const signIn = (me) => { me.token = me.uid = null; return call(me, 'student: sign in', 'POST', '/api/c/login', { email: me.email, password: SEED_PASSWORDS[me.role] }); };
   const students = who.filter((u) => u.role === 'student').slice(0, N), tas = who.filter((u) => u.role === 'ta'), [fac] = who.filter((u) => u.role === 'faculty');
   let seed = 11; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   /** Everyone starts at a time of their own within ms, whether or not earlier requests are back. */
@@ -116,7 +118,6 @@ async function main() {
   if (url) for (const s of [...tas, fac]) await signIn(s);
   let staffOn = true;
   const loopOf = async (me, wait, steps) => { await sleep(rand() * wait); while (staffOn) for (const s of steps) { if (!staffOn) return; await s(me); await sleep(wait * (0.7 + 0.6 * rand())); } };
-  const zlib = await import('node:zlib');
   const queue = async (me) => { const r = await call(me, 'TA: queue', 'GET', '/api/c/class/queue?status=todo&limit=50'); if (r) { let b = Buffer.concat(r.chunks); if (r.headers['content-encoding'] === 'gzip') b = zlib.gunzipSync(b); me.open = JSON.parse(b).items?.[0]?.id; } };
   const staff = [
     ...tas.map((t) => loopOf(t, 1500, [(m) => call(m, 'TA: page', 'GET', '/'), queue, (m) => m.open && call(m, 'TA: open work', 'GET', `/api/c/subs/${m.open}`), (m) => call(m, 'TA: contact list', 'GET', '/api/c/class/contacts')])),

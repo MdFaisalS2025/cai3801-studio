@@ -345,7 +345,7 @@ bindView=function(){_uxBind();const w=$(".work");if(w&&!w.hasAttribute("tabindex
   const tx=$("#txt"),sv=$("[data-savetxt]");UX.keep=null;if(!tx||!sv)return;const id=sv.dataset.savetxt,ev=$("#gev"),prev=tx.oninput;
   const keep=UX.keep=()=>{const use=[...document.querySelectorAll('input[name="aiuse"]')].find(x=>x.checked);keepDraft(id,Object.assign({txt:tx.value},ev?{gev:ev.value.trim()}:{},use?{aiuse:use.value}:{}));
     const u=$("#unsent"),wc=$("#wc"),un=!!(ST.rev||{})[id];if(u)u.hidden=!un;
-    if(wc&&tx.value.trim())wc.textContent=words(tx.value)+" words · "+(un?"changes":"draft")+" saved "+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});};
+    if(wc&&tx.value.trim())wc.textContent=words(tx.value)+" words · "+(un?"changes":"draft")+(window.CLS&&CLS.waits&&CLS.waits()?" kept in this browser ":" saved ")+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});};
   const soon=()=>{clearTimeout(UX.dt);UX.dt=setTimeout(()=>{UX.dt=null;keep();},700);};
   tx.oninput=e=>{if(prev)prev(e);soon();};if(ev)ev.oninput=soon;document.querySelectorAll('input[name="aiuse"]').forEach(x=>{x.onchange=keep;});};
 /* what was just typed is kept before a redraw, and before the page is left */

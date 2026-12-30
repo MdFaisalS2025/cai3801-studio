@@ -128,3 +128,16 @@ test('push only goes to the browsers\' push services, never to another address',
   assert.deepEqual(sent, [], 'an old record pointing elsewhere is not sent to');
   assert.equal(await store.get('pushsubs', 'x'), null, 'and it is removed');
 });
+
+test('the "due tomorrow" reminder counts steps and required moves, and never says the week counts', async () => {
+  const store = createMemoryDocStore(), termStart = '2026-12-01', now = Date.parse('2026-12-06T20:00:00Z'); // 3 pm Eastern, the day before week 1 is due
+  const n = createNotifier({ store, clock: () => now, logger: { error() {} } }), four = ['w1-read', 'w1-practice', 'w1-build', 'w1-reflect'];
+  const say = async (data, tone) => (await n.event(user('w', { notify: { tone } }), 'reminders', 'due', { week: 1, ...data })).body;
+  assert.equal(await say({ left: 0, moves: 2 }, 'plain'), '2 moves left.'); assert.equal(await say({ left: 1, moves: 1 }, 'plain'), '1 step and 1 move left.');
+  assert.match(await say({ left: 0, moves: 1 }), /^1 move to go\./); assert.match(await say({ left: 3, moves: 0 }), /^3 steps to go\./);
+  for (const tone of ['plain', 'playful']) assert.ok(!/credit|counts/i.test(await say({ left: 0, moves: 2 }, tone)));
+  await store.put('classes', 'c1', { termStart, classId: 'c1' });
+  for (const id of ['moves', 'done']) { await store.put('users', id, user(id, { notify: { push: true, tz: 300 } })); await store.put('stats', id, { userId: id, classId: 'c1', weeks: { 1: four } }); }
+  await n.nudges(weekOf, async (u, cls, w) => { assert.equal(cls.id, 'c1'); return u.id === 'moves' && w === 1 ? 2 : 0; });
+  assert.deepEqual((await store.find('nudgelog')).map((x) => x.id), ['moves:due:w1'], 'steps done but moves open is reminded; a finished week is not');
+});

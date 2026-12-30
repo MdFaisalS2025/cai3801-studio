@@ -1,5 +1,6 @@
 // The course's own AI: named tasks, privacy, instructions kept apart from student text, limits and the queue.
 // Fake models only: no test here calls a provider. Fictional people, @example.edu emails.
+import '../scripts/account-fetch.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

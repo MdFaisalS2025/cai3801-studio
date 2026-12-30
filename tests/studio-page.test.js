@@ -448,10 +448,3 @@ test("the readings frame says its language, and the readings' lists have heading
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "studio.src.html"), "utf8"), comp = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "companion.html"), "utf8");
   assert.match(src, /f\.srcdoc=COMP_HTML\.replace\([^;]*<html lang="en">/); assert.ok(!/class="it"[^\n]*<h4/.test(comp));
 });
-test("a save says whose page it is, and a page from another sign-in says so and stops", async () => {
-  const b = boot("student"), base = queueApi([]); let puts = [];
-  const p = open({ boot: b, api: (m, u, x) => { if (m === "PUT" && u === "/me/state/studio") { puts.push(x); return { status: 409, body: { error: "other_account" } }; } return base(m, u, x); } });
-  await p.settle(); p.run("save()"); await p.settle(1600);
-  assert.ok(puts.length); assert.equal(puts[0].owner, b.user.id); assert.match(p.$(".stalebar").textContent, /signed in with another account/);
-  const n = puts.length; p.run("save()"); await p.settle(1600); assert.equal(puts.length, n);
-});

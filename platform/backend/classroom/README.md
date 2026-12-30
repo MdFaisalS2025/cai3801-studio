@@ -106,6 +106,7 @@ Things to tell students, also shown on the Account page:
 - AI keys stay in each person's browser (this tab only, unless they tick "remember on this device") and go only to the AI company they chose. A TA's key is never used on student work: the AI first pass runs only on the server's own model.
 - Sessions: 256-bit random tokens, stored only as SHA-256 hashes; cookie is HttpOnly, SameSite=Lax, Secure on HTTPS; 14 days.
 - CSRF: every state-changing call needs the `x-cai-csrf` header and a same-host Origin.
+- Shared computers: a page says whose it is with `x-cai-user` (the account's id), set in one place, `studio-account.js`. If someone else is signed in by then, every call gets 409 `other_account`, with nothing read or written. A write without the header gets 409 `old_page`. The writes that work without it are in `NO_PAGE` (app.js), and `test/account.test.js` checks every route. Scripts and tests import `scripts/account-fetch.mjs`.
 - Login is rate limited (8 tries per 15 minutes per email and network, and 3,000 per network); sign-ups per network too.
 - Students can only read and write their own data; every staff route checks the class.
 - AI requests are capped per student per day (faculty sets the number). Messages are size-limited.

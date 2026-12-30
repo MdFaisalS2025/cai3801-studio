@@ -2,6 +2,7 @@
 //   node scripts/measure-staff.mjs http://localhost:8822 [runs=5]
 // For faculty and for a section-limited TA it times each request the staff pages make, and reports
 // bytes on the wire, raw bytes and gzip bytes. Never point this at the real course.
+import './account-fetch.mjs';
 import zlib from 'node:zlib';
 import { SEED_PASSWORDS } from './seed-term.mjs';
 

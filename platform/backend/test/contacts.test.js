@@ -1,5 +1,6 @@
 // The weekly contact list, what TAs record, the reminders, the instructor's counts, and freeing a taken email.
 // Fictional people and made-up logins. Practice records are written the way the answers module saves them.
+import '../scripts/account-fetch.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

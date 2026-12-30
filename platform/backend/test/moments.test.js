@@ -1,4 +1,5 @@
 // Class activities and private files, end to end: who can see what, and when.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

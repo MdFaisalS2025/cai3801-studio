@@ -1,6 +1,7 @@
 // TA reach is explicit: the invite says which sections, "all sections" is its own choice, and a TA
 // with no sections sees no students. Invite tokens travel after '#' and in request bodies, never in
 // a URL path the host logs. Fictional people and @example.edu emails.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

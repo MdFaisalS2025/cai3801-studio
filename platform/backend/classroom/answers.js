@@ -12,7 +12,7 @@ import { MARK, BY_ID, WEEKS, WEEK_MOVES, isCompetency } from './core-files.js';
 import { newToken } from './security.js';
 import {
   MOVES, GRACE_MS, MAX_TRIES, MAX_SAVES, AFTER_END_MS, RULES, opensAt, textProblem, emptyProgress, fold, foldAnswer,
-  weekCredit, updateWeek, progressLines, aiRecord, aiOutcome,
+  weekMoves, weekCredit, updateWeek, progressLines, aiRecord, aiOutcome,
 } from './credit.js';
 
 const NN = (w) => String(w).padStart(2, '0');
@@ -315,6 +315,13 @@ export function register(api, ctx) {
     const weeks = await Promise.all(Array.from({ length: now }, async (_, i) => { const { def } = await weekOfClass(cls, i + 1); return creditView(def, weekCredit(p, def, dueAt(cls, i + 1))); }));
     res.json({ lines: progressLines(p, now), weeks, ai: aiRecord(p), ended: clock() > when(cls, 14).end });
   });
+
+  /** How many of a week's required moves a student still has to do, as Home counts them. Credit is not looked at. */
+  ctx.movesLeft = async (user, cls, week) => {
+    if (!settingsOf(cls).serverMarking) return 0;
+    const [{ def }, p] = await Promise.all([weekOfClass(cls, week), ctx.progressOf(user.id)]), m = weekMoves(p, def);
+    return def.required.filter((k) => !m[k].done).length;
+  };
 
   // Faculty only: give or take away a week's credit by hand, with a reason. credited null goes back to the rule.
   // Each correction is a new record in "creditfixes", which is never changed.

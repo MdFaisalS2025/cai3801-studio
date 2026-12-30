@@ -1,5 +1,6 @@
 // Saving answers over HTTP to a server in another process, with a database file: two tabs, retries, and a server that
 // dies in the middle of a save. Fictional people only.
+import '../scripts/account-fetch.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -59,7 +60,7 @@ test('the same sendId over HTTP is saved once: five at once, after a lost reply,
   const five = await Promise.all(Array.from({ length: 5 }, () => send(body))); for (const r of five) { assert.equal(r.status, 200); assert.deepEqual(r.data, five[0].data); }
   // The connection drops as soon as the answer is on its way.
   const say = { itemId: 'w01-say', stage: 'only', response: written.say, sendId: sid() }, u = new URL(K.S.base + '/me/answers');
-  await new Promise((done) => { const text = JSON.stringify(say), r = http.request(u, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(text), 'x-cai-csrf': '1', cookie: K.cookie } }); r.on('error', done); r.on('close', done); r.end(text, () => setTimeout(() => r.destroy(), 1)); });
+  await new Promise((done) => { const text = JSON.stringify(say), r = http.request(u, { method: 'POST', headers: { 'x-cai-user': K.id, 'content-type': 'application/json', 'content-length': Buffer.byteLength(text), 'x-cai-csrf': '1', cookie: K.cookie } }); r.on('error', done); r.on('close', done); r.end(text, () => setTimeout(() => r.destroy(), 1)); });
   const again = await send(say); assert.equal(again.status, 200); assert.equal(again.data.answer.attempt, 1);
   await K.S.stop();
   const later = await start(db, { NOW: String(LATE) }), late = await send(say, later);

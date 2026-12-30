@@ -1,5 +1,6 @@
 // What the server refuses or leaves out, by class setting: AI text, saved prompts, Study Pods, the AI first
 // pass, the AI source and its page rule, and who may close reports. Fictional people, @example.edu emails.
+import '../scripts/account-fetch.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -282,13 +283,4 @@ test('discussion posts follow the student\'s section now, not the one they poste
   assert.deepEqual([await sees(K.ta1), await sees(K.ta2), await shot(K.ta1), await shot(K.ta2)], [false, true, 404, 200]);
   assert.equal((await K.ta1.post('/class/discuss/remove', { id: p.id })).status, 404);
   assert.equal((await K.ta2.post('/class/discuss/remove', { id: p.id })).status, 200);
-});
-test('a page left open from one account never saves into the account signed in now', async () => {
-  const K = await klass(), a = boot((await K.stu.page('/')).data).user.id;
-  // Riley signs in on the same computer; Maya's old page saves with Riley's cookie, and Riley has nothing saved yet
-  const r = await K.stu2.put('/me/state/studio', { data: { note: 'MAYA' }, baseRev: 0, owner: a });
-  assert.equal(r.status, 409); assert.equal(r.data.error, 'other_account'); assert.ok(!('data' in r.data), 'it does not hand over the other account\'s work');
-  assert.equal((await K.stu2.get('/me/state/studio')).data.data, null);
-  const b = boot((await K.stu2.page('/')).data).user.id;
-  assert.equal((await K.stu2.put('/me/state/studio', { data: { note: 'RILEY' }, baseRev: 0, owner: b })).status, 200);
 });

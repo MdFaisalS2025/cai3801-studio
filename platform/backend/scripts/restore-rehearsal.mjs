@@ -9,6 +9,7 @@
 // with SQLite's online backup -> start a SECOND server on the copy and check sign-in, submission
 // history, the released grade and the Canvas import file. Prints timings. Deletes its files at the end.
 
+import './account-fetch.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';

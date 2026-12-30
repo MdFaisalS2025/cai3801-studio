@@ -1,4 +1,5 @@
 // End-to-end tests for the classroom server: setup, join, roles, state, grading, CSV, AI limits.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

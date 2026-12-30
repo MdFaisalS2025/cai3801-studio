@@ -123,7 +123,7 @@ return {TRIES,MIN,ALL,WRITTEN,STAGED,FIELDS,ApiError,wordsIn,shortfall,buildView
 /* ---------- the two worlds ---------- */
 const DRAFT=(()=>{
   if(!window.CLS)return MV.drafts({get:k=>(ST.mvdraft||{})[k],set(k,v){const o=ST.mvdraft||(ST.mvdraft={});if(v)o[k]=v;else delete o[k];save();},keys:()=>Object.keys(ST.mvdraft||{})});
-  /* Same prefix as the AI text: signing out clears it, and so does another person signing in on this browser. */
+  /* Same prefix as the AI text, so signing out clears it. When the sign-in ends without that, it waits for its owner (studio-account.js). */
   const pre="cai-aitext:"+CLS.user.id+":move:";let full=false;
   return MV.drafts({get(k){try{return JSON.parse(localStorage.getItem(pre+k)||"null");}catch(e){return null;}},
     set(k,v){try{if(v)localStorage.setItem(pre+k,JSON.stringify(v));else localStorage.removeItem(pre+k);}catch(e){if(!full){full=true;toast("This browser can't keep drafts. Save your work before you leave the page.");}}},
@@ -135,10 +135,9 @@ function mvSample(){const first={},ai={},weeks={},r=rng(41),miss={7:["stretch"],
     for(const it of LSETS[w]){const x=r(),y=r();if(it.measured)first[it.id]=x<.52+w*.03;if(it.k==="call"){const right=it.ai.pick===it.a;ai[it.id]=MV.callKind(right,y<(right?.85:.62),true);}}}
   return {first,ai,weeks};}
 const answersApi=(()=>{let api;
-  const http=async(method,path,body)=>{let r;const net=()=>new MV.ApiError("You seem to be offline.",{retry:true});
+  const http=async(method,path,body)=>{let r;const net=()=>new MV.ApiError(window.CAI_ACCOUNT&&CAI_ACCOUNT.why()||"You seem to be offline.",{retry:true});
     try{r=await fetch("/api/c"+path,{method,headers:{"content-type":"application/json","x-cai-csrf":"1"},body:body?JSON.stringify(body):undefined});}catch(e){throw net();}
     const j=await r.json().catch(()=>null);if(r.ok&&j)return j;
-    if(r.status===401){location.href="/login";throw new MV.ApiError("Sign in again to go on.",{retry:true});}
     throw new MV.ApiError((j&&j.message)||"The class server didn't answer.",{status:r.status,retry:r.ok||r.status>=500||r.status===429,view:j&&j.view});};
   function demo(){const db=()=>ST.answers||(ST.answers={});
     for(const it of Object.values(LSETS).flat())if(!db()[it.id]){const a=MV.fromOld(MARK,it,(ST.lwork||{})[it.id]);if(a.length)db()[it.id]=a;}
@@ -199,7 +198,7 @@ function put(w,r){TICK.n++;const d=WK[w];if(!d)return;const v=r.view,i=d.items.f
   if(i>=0)d.items[i]=v;else for(const k of MV.WRITTEN)if(d.written&&d.written[k]&&d.written[k].id===v.id)d.written[k]=v;
   if(r.moves)d.moves=r.moves;if(r.credited!=null)d.credited=r.credited;SEEN[w]=Date.now();markStep(w);}
 function resend(w){for(const id of DRAFT.ids())if(+id.slice(1,3)===w){const s=DRAFT.get(id);if(s.send)send(w,id,s.send.stage,s.send.response,"#mvh");}}
-addEventListener("online",()=>Object.keys(WK).forEach(w=>resend(+w)));
+const resendAll=()=>Object.keys(WK).forEach(w=>resend(+w));addEventListener("online",resendAll);addEventListener("cai-back",resendAll);
 
 /* ---- the four moves as points on a line, with Dot on the open one ---- */
 const Y=[78,66,54,42];
@@ -478,6 +477,8 @@ window.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("
  lsProgress=function(w){const d=API.local?API.week(w):WK[w];return d&&d.moves?{n:d.moves.judge.need,done:d.moves.judge.have,ok:0}:API.local?_p(w):{n:0,done:0,ok:0};};
  vMyActivity=function(){return _m().replace(/(\d+ of \d+ done), \d+ right/g,"$1");};}
 
+/* an answer that was still on its way when the page closed goes out as soon as this person is back */
+if(!API.local)setTimeout(()=>new Set(DRAFT.ids().filter(id=>DRAFT.get(id).send).map(id=>+id.slice(1,3))).forEach(w=>ensure(w,true)),0);
 /* ---- signing out clears this device, so work that was never saved gets one warning first ---- */
 function unsaved(){return DRAFT.ids().filter(id=>!id.endsWith("-meet")&&hasDraft(id));}
 addEventListener("cai-signedout",()=>DRAFT.shut(true));

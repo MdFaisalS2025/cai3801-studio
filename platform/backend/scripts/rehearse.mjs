@@ -7,6 +7,7 @@
 //
 // It creates test accounts and work, so it refuses to run on a server that is already set up.
 
+import './account-fetch.mjs';
 import { createRequire } from 'node:module';
 const C = createRequire(import.meta.url)('../../../core/case-core.js');
 const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');

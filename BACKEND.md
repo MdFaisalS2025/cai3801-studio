@@ -88,6 +88,7 @@ the cron route each hour:
 gcloud scheduler jobs create http cai3801-nudges --schedule="5 * * * *"   --uri="https://YOUR-SERVICE/api/c/cron/nudges" --http-method=POST   --headers="x-cron-token=YOUR_CRON_TOKEN"
 ```
 
+The due reminder counts the steps and the required weekly moves that are left, by the same rule as Home.
 Each reminder is sent once per student per week (the `nudgelog` records, kept 30 days).
 
 ## Data handling and recovery

@@ -1,4 +1,5 @@
 // A classroom server for tests, on a store that can be slowed down or made to fail.
+import '../scripts/account-fetch.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

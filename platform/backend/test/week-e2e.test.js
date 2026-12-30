@@ -1,6 +1,7 @@
 // One course week end to end, as four people with their own sessions: the professor, the TA for
 // section 001, the TA for section 002, and two students in different sections. Each step checks what
 // the API returns to each person and what the store holds. Fictional people and @example.edu emails.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

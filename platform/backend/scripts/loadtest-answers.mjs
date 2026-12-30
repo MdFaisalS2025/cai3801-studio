@@ -56,7 +56,7 @@ if (!isMainThread) {
   const { port } = await reply(), agent = new http.Agent({ keepAlive: true, maxSockets: 200 }), times = {}, errors = [];
   const call = (i, name, method, p, body) => new Promise((done) => {
     const t = performance.now(), data = body && JSON.stringify(body);
-    const req = http.request({ host: '127.0.0.1', port, method, path: '/api/c' + p, agent, headers: { cookie: `cai_s=${token(i)}`, 'x-cai-csrf': '1', ...(data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {}) } }, (r) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: '/api/c' + p, agent, headers: { cookie: `cai_s=${token(i)}`, 'x-cai-csrf': '1', 'x-cai-user': i ? `usr_load_${i}` : 'usr_fac', ...(data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {}) } }, (r) => {
       let s = ''; r.setEncoding('utf8'); r.on('data', (d) => { s += d; }); r.on('end', () => { (times[name] ??= []).push(performance.now() - t); if (r.statusCode !== 200) errors.push(`${name} ${r.statusCode} ${s.slice(0, 120)}`); done(s); });
     });
     req.on('error', (e) => { errors.push(`${name} ${e.message}`); done(''); });

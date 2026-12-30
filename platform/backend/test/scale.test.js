@@ -34,7 +34,7 @@ after(() => { server.close(); server.closeAllConnections(); });
 /** One request as someone, with the bytes as they were sent. */
 const ask = (user, method, p, body, gzip = false) => new Promise((ok, no) => {
   const data = body ? JSON.stringify(body) : null;
-  const q = http.request({ host: '127.0.0.1', port, method, path: p, headers: { cookie: 'cai_s=t-' + user.id, 'x-cai-csrf': '1', ...(gzip ? { 'accept-encoding': 'gzip' } : {}), ...(data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {}) } }, (r) => {
+  const q = http.request({ host: '127.0.0.1', port, method, path: p, headers: { cookie: 'cai_s=t-' + user.id, 'x-cai-csrf': '1', 'x-cai-user': user.id, ...(gzip ? { 'accept-encoding': 'gzip' } : {}), ...(data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {}) } }, (r) => {
     const c = []; r.on('data', (d) => c.push(d)); r.on('end', () => { const raw = Buffer.concat(c); ok({ status: r.statusCode, headers: r.headers, raw, json: () => JSON.parse(raw) }); });
   }); q.on('error', no); q.end(data);
 });

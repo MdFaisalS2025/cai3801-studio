@@ -56,7 +56,8 @@ must(!/<\/script/i.test(weeksJs), "week data contains a closing script tag");
 const practiceJs = read(path.join(dir, "studio-practice.js"));
 const aiJs = read(path.join(dir, "studio-ai.js"));
 const promptsJs = read(path.join(dir, "studio-prompts.js"));
-const serverJs = read(path.join(dir, "studio-server.js"));
+// studio-account.js first: every call to the class server goes through it
+const serverJs = read(path.join(dir, "studio-account.js")) + "\n" + read(path.join(dir, "studio-server.js"));
 const buildJs = read(path.join(dir, "studio-build.js"));
 const lessonsJs = read(path.join(dir, "studio-lessons.js"));
 const notifyJs = read(path.join(dir, "studio-notify.js"));

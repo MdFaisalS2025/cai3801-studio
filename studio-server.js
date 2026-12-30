@@ -85,12 +85,13 @@ if(SRV)(function(){
   function putState(app,all,keep){
     const {data,ai}=AITEXT.split(app,all||{});keepText(app,ai);const n=turn[app]=(turn[app]||0)+1,txt=JSON.stringify(data);
     // the newest copy the server hasn't taken waits in this browser
-    const wait=()=>{failing[app]=true;if(!signedOut&&n>=(kept[app]||0)){kept[app]=n;ACCOUNT.keep(app,{data:JSON.parse(txt),was:JSON.parse(SAVED[app])});}};
+    const label=(a,b)=>{const c=app==="studio"&&$("#wc");if(c)c.textContent=c.textContent.replace(a,b);};
+    const wait=()=>{failing[app]=true;label(" saved "," kept in this browser ");if(!signedOut&&n>=(kept[app]||0)){kept[app]=n;ACCOUNT.keep(app,{data:JSON.parse(txt),was:JSON.parse(SAVED[app])});}};
     if(staleShown||ACCOUNT.stopped){wait();return Promise.resolve(false);}
     if(failing[app]||navigator.onLine===false)wait();
     const run=async()=>{if(staleShown||ACCOUNT.stopped){wait();return false;}
       let r;try{r=await fetch("/api/c/me/state/"+app,{method:"PUT",headers:H,body:`{"data":${txt},"baseRev":${REV[app]}}`,keepalive:!!keep&&fitsKeepalive(txt)});}catch(e){if(!ACCOUNT.stopped)LOST[app]=txt;wait();if(ACCOUNT.stopped)return false;throw e;}
-      const took=j=>{if(Number.isInteger(j.rev))REV[app]=j.rev;SAVED[app]=txt;if(n>=(kept[app]||0)){failing[app]=false;ACCOUNT.saved(app);}return true;};
+      const took=j=>{if(Number.isInteger(j.rev))REV[app]=j.rev;SAVED[app]=txt;if(n>=(kept[app]||0)){failing[app]=false;ACCOUNT.saved(app);label(" kept in this browser "," saved ");}return true;};
       const j=await r.json().catch(()=>({}));
       // a save that arrived but whose answer was lost: the server already has exactly this, or what an earlier try sent
       if(r.status===409){if(j.data&&ACCOUNT.same(j.data,JSON.parse(txt)))return took(j);if(j.data&&LOST[app]&&ACCOUNT.same(j.data,JSON.parse(LOST[app]))){REV[app]=j.rev;SAVED[app]=LOST[app];LOST[app]=null;return run();}wait();showStale();return false;}
@@ -376,7 +377,7 @@ if(SRV)(function(){
       const receipt=await post("/me/submissions",{key:id,text:composeSubmission(id),aiuse:draft.aiuse});
       if(receipt){const now=$("#txt"),typed=now&&now.value.trim()!==draft.txt?now.value:null;gradesAt=0;finishActivity(draft);if(typed!=null)keepDraft(id,{txt:typed});/* written while it was sending */toast("Submitted. Your TA will review it.");}
       else if((SRV.grades=(await call("GET","/me/grades"))?.subs||SRV.grades)&&isReleased(id)){render();}
-      else{sv.disabled=false;sv.textContent="Retry submission";(sv.closest(".row")||sv).insertAdjacentHTML("afterend",'<p class="small bad" id="subErr" role="alert"><b>Not submitted.</b> Your draft is saved on this device. Check your connection and retry.</p>');}
+      else{sv.disabled=false;sv.textContent="Retry submission";(sv.closest(".row")||sv).insertAdjacentHTML("afterend",'<p class="small bad" id="subErr" role="alert"><b>Not submitted.</b> Your draft is saved on this device. '+(ACCOUNT.stopped?"Sign in again, then retry.":"Check your connection and retry.")+'</p>');}
       return;
     }
     const page=t.closest("[data-rpage]");

@@ -75,3 +75,10 @@ test("old AI text from the server is kept under its owner's name, and the server
   const i = p.calls.findIndex(([m, u]) => m === "POST" && u === "/me/state/studio/kept"); assert.ok(i >= 0); assert.equal(p.heads[i]["x-cai-user"], "maya");
   assert.ok(Object.keys(box(p)).filter((k) => box(p)[k].includes("OLDTEXT")).join() === "cai-aitext:maya:studio");
 });
+test("the draft line says where the words are, and a hand-in while signed out asks for a sign-in", async () => {
+  const w = world(), p = await w.load("maya"); p.run('go("week",{week:10,opened:{10:"w10-build"}})'); p.click('[data-apstage="w10-build|2"]'); await p.settle();
+  w.down = true; if (p.$("#gev")) p.type("#gev", "https://example.edu/work"); p.type("#txt", TEXT); await p.settle(16000); assert.match(p.$("#wc").textContent, /kept in this browser/);
+  w.down = false; p.win.dispatchEvent(new p.win.Event("online")); await p.settle(1600); assert.match(p.$("#wc").textContent, / saved /);
+  p.click('[data-apstage="w10-build|3"]'); p.$('input[name="aiuse"][value="None"]').click(); w.who = null; p.click('[data-savetxt="w10-build"]'); await p.settle();
+  assert.match(p.$("#subErr").textContent, /Sign in again, then retry/); assert.equal(p.run('!!ST.done["w10-build"]'), false);
+});

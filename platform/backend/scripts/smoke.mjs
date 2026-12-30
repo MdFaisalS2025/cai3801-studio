@@ -25,6 +25,10 @@ await check('security headers', async () => {
 });
 await check('API refuses requests without the CSRF header', async () => { const r = await fetch(base + '/api/c/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); must(r.status === 403, `status ${r.status}`); });
 await check('API needs a session', async () => { const r = await fetch(base + '/api/c/session'); must(r.status === 401, `status ${r.status}`); });
+await check('a made-up address is not believed (TRUST_PROXY)', async () => {
+  const j = await (await fetch(base + '/api/c/my-address', { headers: { 'x-forwarded-for': '203.0.113.77' } })).json();
+  must(j.address && j.address !== '203.0.113.77', 'the server believed it: TRUST_PROXY is too high'); console.log(`      you are ${j.address}, proxies trusted: ${j.proxies || 'none'}. Is that your public address?`);
+});
 await check('setup state', async () => { const r = await fetch(base + '/api/c/setup'); const j = await r.json(); console.log(`      ${j.needsSetup ? 'needs setup: open /setup' : 'course is set up'}`); });
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');

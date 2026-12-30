@@ -57,7 +57,7 @@ jobs:
         run: docker build -t cai3801-classroom .
       - name: Start it (throwaway, in-memory)
         run: |
-          docker run -d --name cls -p 8080:8080 -e CLASS_STORE=memory -e COOKIE_SECURE=off -e SETUP_TOKEN=ci-setup-code cai3801-classroom
+          docker run -d --name cls -p 8080:8080 -e CLASS_STORE=memory -e COOKIE_SECURE=off -e TRUST_PROXY=off -e SETUP_TOKEN=ci-setup-code cai3801-classroom
           for i in $(seq 1 30); do curl -fs localhost:8080/healthz && break; sleep 1; done
       - name: Smoke checks
         working-directory: platform/backend

@@ -79,6 +79,7 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 | TURSO_DATABASE_URL (required) | Hosted database URL |
 | TURSO_AUTH_TOKEN, SETUP_TOKEN (required) | Bind each variable to a Secret Manager secret version. Give the service identity access to those secrets. |
 | COOKIE_SECURE (required) | on |
+| TRUST_PROXY (required) | 1. The number of proxies in front of the server. The included Dockerfile and `render.yaml` already set it. See **Check the addresses** below. |
 | LLM_PROVIDER | none |
 | PUBLIC_URL (required) | The service's public HTTPS origin. Once the URL is assigned, update the revision before copying invitation links. |
 | STUDENT_EMAIL_DOMAIN (required) | usf.edu. Students must join with that email, so the Canvas export matches the roster. |
@@ -89,6 +90,18 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 Google documents deployment permissions, Dockerfile detection and secret binding. [Source deployments](https://cloud.google.com/run/docs/deploying-source-code) · [Cloud Run secrets](https://cloud.google.com/run/docs/configuring/services/secrets)
 
 **Render.** Keep it at one instance, for the same reason. Import the repository using `render.yaml`, select the pilot branch you tested and fill in the same database, setup and public URL settings. Check the selected plan's sleep behavior and resource limits before scheduling class.
+
+### Check the addresses
+
+The limits on wrong passwords and sign-ups count tries for each address. Behind a proxy the server must be told so, or everyone looks like one address. Without a proxy it must not be, or anyone can make up an address. `TRUST_PROXY` says how many proxies stand in front. If it is not set, the server trusts none. An existing service that does not use the included Dockerfile must set it before the next update.
+
+Do this after the first deploy, and again whenever you add a custom domain, a load balancer or Cloudflare:
+
+1. Open `https://YOUR-SERVICE/api/c/my-address` on a computer, and on a phone with Wi-Fi off. It shows only your own address. Each must match what a "what is my IP" page shows on that same device, and the two must differ.
+2. Run `node platform/backend/scripts/smoke.mjs https://YOUR-SERVICE`. It sends a made-up address and fails if the server believes it.
+3. If both devices show the same address, or one that starts with 10. or 169.254., there is another proxy: raise `TRUST_PROXY` by 1 and try again. A load balancer or Cloudflare in front usually makes it 2. If the made-up address was believed, the number is too high: lower it by 1. If you can reach the server directly, with no proxy at all, use `off`.
+
+The log says `WARNING: a request came through a proxy, but TRUST_PROXY is not set` once if the setting is missing.
 
 ## Verify the hosted pilot
 

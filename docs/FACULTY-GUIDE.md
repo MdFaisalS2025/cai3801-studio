@@ -27,7 +27,7 @@ This guide is for a class that hands in and grades work in Canvas, which is how 
 - **Weekly summary**: read what the class missed. Check the study pack, then **Sign off and show students**. Students see nothing before that.
 
 **In class**
-- **Class activities**: open the week, then **Open in class**. **Show on the big screen** has the slides and a timer. Press **Close it** when time is up. If few people took part, the answers wait until you press **Release the answers**.
+- **Class activities**: open the week, then **Open in class**. **Show on the big screen** has the slides and a timer. Press **Close it** when time is up. Students then see the answers. If a TA closes it, or the online time runs out, and few people took part, the answers wait until you press **Release the answers**.
 - For online students and anyone absent, use **Open online for 5 days**. It closes by itself.
 - To let a TA run a week, tick their name under **Teaching assistants who may run this week**.
 
@@ -46,9 +46,9 @@ This guide is for a class that hands in and grades work in Canvas, which is how 
 
 ## End of term
 
-1. Send the last practice credit file, and save the last Learning Mastery export.
+1. The day after week 14 is due, send the last practice credit file for each Canvas course, and save the last Learning Mastery exports. Late work is taken for two more weeks and gets no credit unless you correct it, so send a changes file if you do.
 2. **Term evidence**, **Week 1 and 14 tests**: add the two quiz exports, then **Work out the totals**. Only class totals are kept.
-3. Finish the pieces waiting under **Double marking**. Then open **Term report** and **Download the report**.
-4. **Roster & invitations**: **Export class records (JSON)**. This file has names, answers and TA notes. Keep it only where USF allows student records. It can't be used to restore the class.
-5. Tell students the last day they can use **Download my data** on their Account page.
-6. After the date your retention rules set, delete the accounts, then the database and its backups. The Studio doesn't delete anything by itself when the term ends. The privacy page (`/privacy`) says what stays after one account is deleted.
+3. Finish the pieces under **Double marking**: choose a marker where it says "Needs a second marker", and settle the ones that differ. Then open **Term report** and **Download the report**.
+4. **Roster & invitations**, **Exports and settings**: **Export class records (JSON)**. This file has names, answers and TA notes. Keep it only where USF allows student records. It can't be used to restore the class.
+5. Tell students the last day they can use **Download my data** on their Account page. It works for as long as the server runs.
+6. After the date your retention rules set, have the person who runs the server delete the database and its backups. That removes every account and record, so you don't delete accounts one by one. Delete the files you downloaded too, unless your rules say to keep them. The Studio doesn't delete anything by itself when the term ends. The privacy page (`/privacy`) says what stays after one account is deleted.

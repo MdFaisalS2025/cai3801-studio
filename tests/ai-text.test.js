@@ -76,5 +76,36 @@ test("the built page loads the list before it saves anything", () => {
   assert.ok(src.indexOf("/*__AITEXT_JS__*/") > 0 && src.indexOf("/*__AITEXT_JS__*/") < src.indexOf("/*__SERVER_JS__*/"));
   const put = server.slice(server.indexOf("function putState("), server.indexOf("busy[app]--"));
   assert.match(put, /AITEXT\.split\(app,/, "every save goes through the list");
-  assert.equal((server.match(/"\/api\/c\/me\/state\/"\+app/g) || []).length, 1, "one place saves progress");
+  assert.equal((server.match(/"\/api\/c\/me\/state\/"\+app,\{method:"PUT"/g) || []).length, 1, "one place saves progress");
+});
+
+test("old and new AI text are put together without losing or repeating anything", () => {
+  const old = { plog: [{ t: 1 }, { t: 2 }], build: { discount: { versions: [{ code: "a" }] }, draft: { discount: "old draft" } }, coachDraft: { p: "x" } };
+  const here = { plog: [{ t: 2 }, { t: 3 }], build: { discount: { versions: [{ code: "a" }, { code: "b" }] }, draft: { discount: "new draft" } }, wfb: {} };
+  const both = T.combine(old, here);
+  assert.deepEqual(both, { plog: [{ t: 1 }, { t: 2 }, { t: 3 }], build: { discount: { versions: [{ code: "a" }, { code: "b" }] }, draft: { discount: "new draft" } }, coachDraft: { p: "x" } });
+  assert.deepEqual(T.combine(old, both), both, "a second time changes nothing"); assert.deepEqual([T.combine(null, here), T.combine(old, null)], [{ plog: here.plog, build: here.build }, old]);
+});
+
+/* ---- the page: text an older version kept on the server ---- */
+const { open, boot } = require("./studio-page.js");
+const OLD = { studio: { plog: [{ tool: "tutor", text: "OLD question", at: 1, week: 1 }], build: { discount: { versions: [{ prompt: "OLD v1", code: "OLD code", pass: 6 }] } } }, companion: { turns: [{ content: "OLD turn" }] } };
+const upgraded = async (o) => {
+  const b = boot("student", { oldText: OLD, state: { studio: { build: { cur: "discount", discount: { explain: ["WORK", ""], done: true } } }, companion: { notes: ["WORK"] } } }), told = [];
+  const p = open(Object.assign({ boot: b, api: (m, u, x) => { told.push([m, u, x]); return /participation/.test(u) ? undefined : { ok: true, rev: 1, notes: [], subs: [], posts: [] }; } }, o)); await p.settle(2000);
+  return { p, kept: told.filter((x) => /\/kept$/.test(x[1])).map((x) => x[1]).sort(), told };
+};
+test("old AI text from the server is kept in this browser first, and only then is the server told", async () => {
+  const { p, kept } = await upgraded({ local: { "cai-aitext:u1:studio": JSON.stringify({ plog: [{ tool: "tutor", text: "NEW question", at: 2, week: 1 }] }) } });
+  assert.deepEqual(kept, ["/me/state/companion/kept", "/me/state/studio/kept"]);
+  const saved = JSON.parse(p.win.localStorage.getItem("cai-aitext:u1:studio"));
+  assert.deepEqual(saved.plog.map((x) => x.text), ["OLD question", "NEW question"]); assert.equal(saved.build.discount.versions[0].code, "OLD code");
+  assert.deepEqual(JSON.parse(p.run("JSON.stringify([ST.build.discount.versions[0].code,ST.build.discount.explain[0],ST.plog.length,SRV.state.companion.notes[0]])")), ["OLD code", "WORK", 2, "WORK"]);
+});
+test("when the browser has no room, the server is not told, and the student is sent to their download", async () => {
+  const { p, kept, told } = await upgraded({ full: /^cai-aitext/ });
+  assert.deepEqual(kept, []); assert.equal(p.run("ST.build.discount.versions[0].code"), "OLD code", "it still works on this page");
+  p.run("ST.done.x=true;save()"); await p.settle(2000);
+  const put = told.filter((x) => x[0] === "PUT"); assert.ok(put.length); assert.ok(!JSON.stringify(put).includes("OLD"), "saves still carry no AI text");
+  p.run('go("aikey")'); await p.settle(); assert.match(p.text(), /older AI chats and app code/);
 });

@@ -33,8 +33,16 @@ if(SRV)(function(){
   function clearText(){signedOut=true;dispatchEvent(new Event("cai-signedout"));try{for(const k of Object.keys(localStorage))if(k.startsWith(myText))localStorage.removeItem(k);}catch(e){}
     // a key you didn't ask this browser to remember goes too
     Object.keys(PROVIDERS).forEach(p=>{try{sessionStorage.removeItem(keySlot(p));}catch(e){}});}
-  SRV.state.studio=AITEXT.join("studio",SRV.state.studio||{},readText("studio"));
-  if(SRV.state.lab)SRV.state.lab=AITEXT.join("lab",SRV.state.lab,readText("lab"));
+  /* AI text an older version kept on the server moves here once: it is written to this browser, read back, and only then
+     does the server delete its copy. If this browser can't keep it, the server still has it and offers it next time. */
+  const OLD=SRV.oldText||{},OLDNOTE='<p class="note">Your download also has your older AI chats and app code. This browser has no room for them, so they are still in your account.</p>';let oldStuck=false;
+  const TEXTS={};for(const app of ["studio","companion","lab"]){const here=readText(app);TEXTS[app]=here;if(!OLD[app])continue;
+    const all=TEXTS[app]=AITEXT.combine(OLD[app],here);let kept=false;try{localStorage.setItem(myText+app,JSON.stringify(all));kept=localStorage.getItem(myText+app)===JSON.stringify(all);}catch(e){}
+    if(kept)fetch("/api/c/me/state/"+app+"/kept",{method:"POST",headers:H,body:"{}"}).catch(()=>{});else oldStuck=textFull=true;}
+  if(oldStuck)setTimeout(()=>toast("This browser can't keep your older AI chats and app code. Your account still has them. Open Account and choose Download my data."),1200);
+  SRV.state.studio=AITEXT.join("studio",SRV.state.studio||{},TEXTS.studio);
+  if(SRV.state.companion||TEXTS.companion)SRV.state.companion=AITEXT.join("companion",SRV.state.companion||{},TEXTS.companion);
+  if(SRV.state.lab||OLD.lab)SRV.state.lab=AITEXT.join("lab",SRV.state.lab||{},TEXTS.lab);
   const FEAT=window.CLS.features,SOURCE=aiSource();
   /* named prompts are collected only in classes from before server marking, and only with the student's yes */
   const PROMPTS_ON=!FEAT.serverMarking,PODS=FEAT.pods!==false;
@@ -207,7 +215,7 @@ if(SRV)(function(){
         <div>${g.appeal?`<span class="chip">${g.appeal.done?"Full review done":"Full review requested"}</span>`:`<button class="link small" data-appeal2="${esc(g.key)}">Ask for a human review</button>`}</div>`
       :`<p class="small soft">Your TA has it. You can still edit and resubmit until it's graded.</p>`}</section>`;}).join("")+draftsHTML(G)
       :`<section class="card"><p class="soft">Nothing graded yet. Your weekly submissions show up here once you submit them.</p></section>`}
-    <section class="card"><h3>Your data</h3><p class="small">Download everything the Studio stores about you: progress, submissions, class activities and grades${PROMPTS_ON?", and any saved prompts":""}.</p><a class="btn sm alt" href="/api/c/me/export" download>Download my data</a></section></div>`;};
+    <section class="card"><h3>Your data</h3><p class="small">Download everything the Studio stores about you: progress, submissions, class activities and grades${PROMPTS_ON?", and any saved prompts":""}.</p>${oldStuck?OLDNOTE:""}<a class="btn sm alt" href="/api/c/me/export" download>Download my data</a></section></div>`;};
   // work written but never submitted, so students don't think a saved draft reached the TA
   function draftsHTML(G){const sent=new Set(G.map(g=>g.key));const d=LESSONS.flatMap(l=>l.acts.filter(a=>(a[1]==="build"||a[1]==="reflect")&&String(ST.reflect[a[0]]||"").trim()&&(!sent.has(a[0])&&!ST.done[a[0]]||(ST.rev||{})[a[0]]&&!isReleased(a[0]))).map(a=>[l.w,a]));
     return d.length?`<section class="card"><h3>Drafts</h3><p class="small soft">Saved in your account but not submitted. Your TA can't see these yet. They are part of the class records your instructor can download.</p><ul class="small">${d.map(([w,a])=>`<li><span class="gstate draft">${(ST.rev||{})[a[0]]?"Unsent changes":"Draft"}</span> Week ${w}: ${esc(a[2])} <button class="link small" data-go='{"view":"week","week":${w}}'>Open</button></li>`).join("")}</ul></section>`:"";}
@@ -602,7 +610,7 @@ if(SRV)(function(){
         <label class="small">Current password<input type="password" id="pwcur" autocomplete="current-password" style="width:100%"></label>
         <label class="small">New password (10+ characters)<input type="password" id="pwnew" autocomplete="new-password" style="width:100%"></label>
         <button class="btn sm" data-pwsave>Save new password</button><span class="small" id="pwmsg" role="status"></span></div></details>
-      <div class="row" style="margin-top:10px"><a class="btn sm alt" href="/api/c/me/export" download>Download my data</a><a class="link small" href="/privacy" target="_blank">What is kept, and who sees it</a></div></section></div>`);
+      ${oldStuck?OLDNOTE:""}<div class="row" style="margin-top:10px"><a class="btn sm alt" href="/api/c/me/export" download>Download my data</a><a class="link small" href="/privacy" target="_blank">What is kept, and who sees it</a></div></section></div>`);
 
   /* ---- help for each role ---- */
   const HELP={student:[["Find this week","Home shows this week, its four steps (Read, Check, Apply, Reflect) and your next step. In the menu, This week also has the Schedule (all 14 weeks), and My progress has Grades & feedback."],["Study with AI, your way","Free study tools that guide instead of answering: ChatGPT's Study mode, Gemini's Guided Learning and Claude's learning mode. NotebookLM can turn a reading you upload into flashcards, a quiz or a podcast-style audio overview. Use them to learn, not to do graded work: each activity shows its AI rule, and \"AI OK, disclose it\" means you say how you used it. Never upload classmates' work or your API key."],["What works without AI","Everything that counts: readings, practice sets, reflections, submissions, grades and the Discount Desk lab. "+({student:"If you like, connect your own AI key on your Account page for the tutor's full answers. It's optional, and no credit depends on it.",usf:"The tutor's full answers use the course's own AI. You don't need a key.",off:"This class doesn't use an AI model. The tutor finds the reading that covers your question and gives a hint."})[SOURCE]],["Submitting","Your weekly assignment goes to your TA when you submit it. In the Discount Desk lab, press Submit to TA on the last step; it says Submitted to TA once your TA has it. You can send updates until a TA grades it."],["Grades","Grades & feedback shows scores once your TA releases them. Ask for a human review on any grade; no penalty."],["AI rules","The tutor gives hints, not answers. The course doesn't save what you type to an AI or what it answers. Your browser keeps them until you sign out. "+(PROMPTS_ON?"Whether your teaching team also gets a copy of your prompts is your choice, on your Account page. ":"Your instructor and TAs can't see them. ")+"The prompt checklist never counts toward your grade."],["Problems","Use Report a problem in the menu. Forgot your password? Use the link on the sign-in page."]],

@@ -38,7 +38,7 @@ import { studentPage, studentCompanion } from './student-page.js';
 import { makeSets, sendFile } from './page-files.js';
 import { createScope, taAll } from './scope.js';
 import { SECOND_MARKER, blindView } from './evidence.js';
-import { stripAIText } from './ai-text.js';
+import { stripAIText, oldAIText, withoutAIText } from './ai-text.js';
 import { AI_HOST_COOKIE, connectSrc, aiOpen, firstPassOpen } from './ai-source.js';
 import { scrub } from './ai-tasks.js';
 import { SAFETY } from './core-files.js';
@@ -556,12 +556,19 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const out = await whileActive(req.user.id, () => withLock('state:' + id, async () => {
       const prev = await store.get('state', id);
       if (Number.isInteger(base) && prev && prev.rev !== base) return { stale: true, rev: prev.rev, data: stripAIText(req.params.app, prev.data), updatedAt: prev.updatedAt };
-      const rev = (prev?.rev || 0) + 1;
-      await store.put('state', id, { userId: req.user.id, classId: req.user.classId, app: req.params.app, data, rev, updatedAt: new Date().toISOString() });
+      const rev = (prev?.rev || 0) + 1, oldText = oldAIText(prev); // from an older version: kept until their browser has it
+      await store.put('state', id, { userId: req.user.id, classId: req.user.classId, app: req.params.app, data, rev, ...(oldText ? { oldText } : {}), updatedAt: new Date().toISOString() });
       return { rev };
     }));
     if (out.stale) return res.status(409).json({ error: 'stale', message: 'This was saved from another tab or device since you opened it.', rev: out.rev, data: out.data, updatedAt: out.updatedAt });
     res.json(out);
+  });
+  // The page has kept the older AI text (boot.oldText) in the browser, so the server's copy goes.
+  api.post('/me/state/:app/kept', auth(), async (req, res) => {
+    if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
+    const id = `${req.user.id}:${req.params.app}`;
+    await whileActive(req.user.id, () => withLock('state:' + id, async () => { const s = await store.get('state', id); if (oldAIText(s)) await store.put('state', id, withoutAIText(s)); }));
+    res.json({ ok: true });
   });
   // One request at a time per key (a student's stats, a student's answer check), so two requests sent
   // together can't both read the old record and each save their own copy. This works for one server
@@ -631,7 +638,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       for (const appName of STATE_APPS) {
         await withLock(`state:${u.id}:${appName}`, async () => {
           const st = await store.get('state', `${u.id}:${appName}`);
-          if (st?.data?.plog) { delete st.data.plog; await store.put('state', st.id, st); }
+          if (st?.data?.plog || st?.oldText?.plog) { delete st.data?.plog; delete st.oldText?.plog; await store.put('state', st.id, st); }
         });
       }
       dropSnap(u.classId);
@@ -741,15 +748,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ ok: true });
   });
   /** What a download may hold, given the class's settings: { skip: collections left out, view: changes one record }.
-   *  own: the person's own file, which keeps prompts they saved before the class changed.
-   *  AI text a page saved before the rule existed is taken out here as well. */
+   *  own: the person's own file, which keeps prompts they saved before the class changed, and has the AI text an older
+   *  version stored (oldText) until their browser has it. In any other file that text is taken out. */
   const visibleIn = (cls, own = false) => {
     const { pods, serverMarking } = settingsOf(cls);
     // How many questions a student asked the tutor is for the student. Staff get class bands (packs.js, ai-gateway.js).
     const noTutor = { stats: ({ tutorQ: _q, ...d }) => d, evlog: (d) => { const events = (d.events || []).filter((e) => e.verb !== 'asked'); return events.length ? { ...d, events } : null; } };
     return {
       skip: new Set([...(pods ? [] : ['posts', 'podevents']), ...(serverMarking && !own ? ['prompts'] : [])]),
-      view: (coll, d) => (!own && noTutor[coll] ? noTutor[coll](d) : coll === 'state' ? { ...d, data: stripAIText(d.app, d.data) } : coll === 'momententries' ? cleanEntry(d) : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
+      view: (coll, d) => (!own && noTutor[coll] ? noTutor[coll](d) : coll === 'state' ? { ...withoutAIText(d), ...(own && oldAIText(d) ? { oldText: oldAIText(d) } : {}) } : coll === 'momententries' ? cleanEntry(d) : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
     };
   };
   api.get('/me/export', auth(), async (req, res) => {
@@ -1766,6 +1773,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const f = inFiles && (await pageFiles()).staff.get(req.params.name); if (!f) return noFile(res);
     res.set('Cache-Control', 'private, no-cache').vary('Cookie'); sendFile(req, res, f);
   });
+  /** { oldText: { app: text } } when an older version stored AI text: the page moves it to the browser (studio-server.js). */
+  const oldTextOf = (records) => { const l = Object.entries(records).map(([a, s]) => [a, oldAIText(s)]).filter((x) => x[1]); return l.length ? { oldText: Object.fromEntries(l) } : {}; };
   async function studio(req, res) {
     const u = await whoIs(req);
     if (!u) return res.redirect(302, '/login');
@@ -1776,6 +1785,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const boot = {
       user: publicUser(u, c), class: publicClass(c, isStaff, u.role === 'faculty'), state: { studio: stripAIText('studio', st?.data ?? null), companion: stripAIText('companion', comp?.data ?? null), lab: stripAIText('lab', lab?.data ?? null) },
       revs: { studio: st?.rev ?? 0, companion: comp?.rev ?? 0, lab: lab?.rev ?? 0 },
+      ...oldTextOf({ studio: st, companion: comp, lab }),
       snapshot: isStaff ? liteSnapshot(await snapshot(u)) : null,
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
       podXp: isStaff ? 0 : await podXpOf(u.id),

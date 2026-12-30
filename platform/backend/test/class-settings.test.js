@@ -66,13 +66,32 @@ for (const [name, newClass] of [['a new class', NEW_CLASS], ['a class with today
   });
 }
 
-test('AI text stored before this rule is never sent out again, by any route', async () => {
+test('AI text stored before this rule goes back to its student once, and to nobody else', async () => {
   const K = await klass({ newClass: LEGACY });
   const key = `${K.stu.id}:studio`;
   await K.store.put('state', key, { userId: K.stu.id, classId: K.cls.id, app: 'studio', data: AI_STATE(), rev: 3 });
   const views = { own: await K.stu.get('/me/state/studio'), page: await K.stu.page('/'), export: await K.stu.get('/me/export'), records: await K.fac.get('/class/export.json'), stale: await K.stu.put('/me/state/studio', { data: {}, baseRev: 1 }) };
   assert.equal(views.stale.status, 409);
-  for (const [k, v] of Object.entries(views)) { assert.ok(!v.text.includes('AITEXT'), k + ' returned AI text'); assert.ok(v.text.includes('WORK'), k + ' keeps the student\'s work'); }
+  const mine = ['page', 'export']; // the page moves it to the browser, and the download has it until then
+  for (const [k, v] of Object.entries(views)) { assert.equal(v.text.includes('AITEXT'), mine.includes(k), k); assert.ok(v.text.includes('WORK'), k + ' keeps the student\'s work'); }
+  const bootOf = async (c) => JSON.parse(/window\.CAI_BOOT=(.*?);<\/script>/.exec((await c.page('/')).text)[1]), rec = () => K.store.get('state', key);
+  assert.ok(!JSON.stringify((await bootOf(K.stu)).state).includes('AITEXT'));
+  // the first save doesn't lose it, nor does the one after
+  for (const baseRev of [3, 4]) assert.equal((await K.stu.put('/me/state/studio', { data: { done: { n: baseRev } }, baseRev })).status, 200);
+  assert.ok(!JSON.stringify((await rec()).data).includes('AITEXT'));
+  const old = (await bootOf(K.stu)).oldText.studio; assert.equal(old.build.discount.versions[0].code, 'AITEXT'); assert.equal(old.plog.length, 1);
+  assert.equal((await K.stu.get('/me/export')).data.state[0].oldText.plog[0].text, 'AITEXT q');
+  for (const [who, p] of [[K.fac, '/class/export.json'], [K.fac, '/class/snapshot'], [K.ta1, '/class/snapshot'], [K.stu, '/me/state/studio'], [K.stu2, '/me/export']]) { const r = await who.get(p); assert.equal(r.status, 200, p); assert.ok(!r.text.includes('AITEXT') && !r.text.includes('oldText'), p); }
+  // saying no to saved prompts takes the old prompts too; then the page says it has kept the rest
+  await K.stu.post('/me/consent', { prompts: false }); assert.equal((await rec()).oldText.plog, undefined);
+  assert.equal((await K.stu2.post('/me/state/studio/kept')).status, 200); assert.ok((await rec()).oldText, 'only your own');
+  assert.equal((await K.stu.post('/me/state/nope/kept')).status, 400);
+  const rev = (await rec()).rev; assert.equal((await K.stu.post('/me/state/studio/kept')).status, 200);
+  assert.ok(!JSON.stringify(await rec()).includes('AITEXT')); assert.equal((await rec()).rev, rev, 'the page can go on saving');
+  assert.equal((await bootOf(K.stu)).oldText, undefined); assert.equal((await K.stu.get('/me/export')).data.state[0].oldText, undefined);
+  // also when the page says so before its first save
+  await K.store.put('state', key, { userId: K.stu.id, classId: K.cls.id, app: 'studio', data: AI_STATE(), rev: 9 });
+  await K.stu.post('/me/state/studio/kept'); assert.ok(!JSON.stringify(await rec()).includes('AITEXT')); assert.ok(JSON.stringify(await rec()).includes('WORK final prompt'));
 });
 
 test('clearing old AI text: counts first, then clears only that text', async () => {
@@ -81,12 +100,13 @@ test('clearing old AI text: counts first, then clears only that text', async () 
   await store.put('state', 'u2:studio', { userId: 'u2', classId: 'c', app: 'studio', data: { done: {} }, rev: 1 });
   await store.put('state', 'u1:lab', { userId: 'u1', classId: 'c', app: 'lab', data: { memo: { text: 'WORK', review: { verdict: 'AITEXT' } } }, rev: 2 });
   await store.put('prompts', 'prm1', { userId: 'u1', classId: 'c', text: 'said yes to saving' });
+  await store.put('state', 'u3:studio', { userId: 'u3', classId: 'c', app: 'studio', data: { done: {} }, oldText: { wfb: { a: 'AITEXT' } }, rev: 2 });
   const dry = await clearAIText(store);
-  assert.deepEqual({ ...dry, kinds: undefined }, { applied: false, records: 3, withText: 2, people: 1, cleared: 0, savedPrompts: 1, kinds: undefined });
+  assert.deepEqual({ ...dry, kinds: undefined }, { applied: false, records: 4, withText: 3, people: 2, cleared: 0, savedPrompts: 1, kinds: undefined });
   assert.equal(dry.kinds['studio.plog'], 1); assert.equal(dry.kinds['lab.memo'], 1);
   assert.ok(!JSON.stringify(dry).includes('AITEXT'));
   assert.ok(JSON.stringify(await store.get('state', 'u1:studio')).includes('AITEXT'), 'a count changes nothing');
-  assert.equal((await clearAIText(store, { apply: true })).cleared, 2);
+  assert.equal((await clearAIText(store, { apply: true })).cleared, 3);
   const s = await store.get('state', 'u1:studio');
   assert.ok(!JSON.stringify(s).includes('AITEXT')); assert.ok(JSON.stringify(s).includes('WORK final prompt')); assert.equal(s.rev, 4);
   assert.equal((await store.get('prompts', 'prm1')).text, 'said yes to saving', 'prompts saved with a yes are only counted');

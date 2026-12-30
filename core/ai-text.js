@@ -93,6 +93,18 @@
     Object.keys(from).forEach(function (k) { if (!bare(k)) out[k] = isObj(from[k]) && isObj(out[k]) ? merge(out[k], from[k]) : from[k]; });
     return out;
   }
+  /** One copy of AI text from the server's old one and the one this browser has. Nothing in either is lost: lists are
+      joined, oldest first and without repeats, and where both have a value the browser's is newer. */
+  function combine(old, here) {
+    var out = Object.assign({}, isObj(old) ? old : {});
+    Object.keys(isObj(here) ? here : {}).forEach(function (k) {
+      if (bare(k)) return; var a = out[k], b = here[k];
+      if (isObj(a) && isObj(b)) out[k] = combine(a, b);
+      else if (Array.isArray(a) && Array.isArray(b)) { var seen = {}; b.forEach(function (x) { seen[JSON.stringify(x)] = 1; }); out[k] = a.filter(function (x) { return !seen[JSON.stringify(x)]; }).concat(b); }
+      else if (!blank(b)) out[k] = b;
+    });
+    return out;
+  }
   /** Puts the text this browser kept back beside the progress the server returned. */
   function join(app, data, ai) {
     var out = isObj(data) ? data : {}, keep = isObj(ai) ? ai : {};
@@ -119,5 +131,5 @@
   /** How many places hold AI text, by kind. For counting old records. */
   function count(app, input) { var ai = split(app, input).ai, out = {}; Object.keys(ai).forEach(function (k) { out[k] = Array.isArray(ai[k]) ? ai[k].length : 1; }); return out; }
 
-  return { split: split, strip: strip, join: join, count: count, cleanUses: cleanUses, USE_TOOLS: USE_TOOLS, MAX_USES: MAX_USES };
+  return { split: split, strip: strip, join: join, combine: combine, count: count, cleanUses: cleanUses, USE_TOOLS: USE_TOOLS, MAX_USES: MAX_USES };
 });

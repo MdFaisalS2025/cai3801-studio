@@ -19,6 +19,19 @@ const LIST = load();
 export const stripAIText = (app, data) => LIST.strip(app, data);
 
 /**
+ * AI text an older version of the Studio stored with a student's progress, or null. It is theirs, so it is not dropped:
+ * a save moves it to oldText on the same record, the student's own page is given it until that page says it has kept it
+ * in the browser (POST /me/state/:app/kept), and then it is deleted. Nobody else is ever sent it.
+ */
+export function oldAIText(s) {
+  if (!s) return null;
+  const all = LIST.combine(LIST.split(s.app, s.data).ai, s.oldText);
+  return Object.keys(all).length ? all : null;
+}
+/** A saved-progress record without any AI text. */
+export const withoutAIText = ({ oldText: _t, ...s }) => ({ ...s, data: LIST.strip(s.app, s.data) });
+
+/**
  * Old AI text in saved progress: counts it, and with { apply: true } clears it. Nothing else in a record changes.
  * Returns numbers only, never the text. Prompts a student agreed to save (the prompts collection) are counted
  * and left alone. Run it with the server stopped: scripts/clear-ai-text.mjs.
@@ -28,11 +41,11 @@ export async function clearAIText(store, { apply = false } = {}) {
   const people = new Set();
   for (const s of await store.find('state')) {
     out.records += 1;
-    const n = LIST.count(s.app, s.data), kinds = Object.keys(n);
+    const n = LIST.count(s.app, { ...(s.data || {}), ...oldAIText(s) }), kinds = Object.keys(n);
     if (!kinds.length) continue;
     out.withText += 1; people.add(s.userId);
     for (const k of kinds) out.kinds[`${s.app}.${k}`] = (out.kinds[`${s.app}.${k}`] || 0) + n[k];
-    if (apply) { await store.put('state', s.id, { ...s, data: LIST.strip(s.app, s.data) }); out.cleared += 1; }
+    if (apply) { await store.put('state', s.id, withoutAIText(s)); out.cleared += 1; }
   }
   out.people = people.size;
   return out;

@@ -22,7 +22,7 @@ import {
   hashPassword, verifyPassword, passwordProblem, newToken, sha256, newId, newJoinCode, normCode,
   normEmail, validEmail, parseCookies, sessionCookie, rateLimiter, passwordQueue,
 } from './security.js';
-import { weekOf as weekIn, dueAt as dueIn, defaultBreak, calendarWarnings } from './calendar.js';
+import { weekOf as weekIn, dueAt as dueIn, defaultBreak, calendarWarnings, dueDates, dueProblem } from './calendar.js';
 import { courseZone, localDate, realDate, validZone } from './courseTime.js';
 import { READING, cleanEvent } from './events.js';
 import { eraseRecords, studentRecords, streamClassExport } from './people-data.js';
@@ -38,7 +38,7 @@ import { studentPage, studentCompanion } from './student-page.js';
 import { makeSets, sendFile } from './page-files.js';
 import { createScope, taAll } from './scope.js';
 import { SECOND_MARKER, blindView } from './evidence.js';
-import { stripAIText } from './ai-text.js';
+import { stripAIText, oldAIText, withoutAIText } from './ai-text.js';
 import { AI_HOST_COOKIE, connectSrc, aiOpen, firstPassOpen } from './ai-source.js';
 import { scrub } from './ai-tasks.js';
 import { SAFETY } from './core-files.js';
@@ -214,7 +214,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const publicClass = (c, staff, code = false) => c && ({
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, ...(c.breakStart === undefined ? {} : { breakStart: c.breakStart }), now: weekOf(c),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
-    acts: staff ? (c.acts || {}) : studentActs(c.acts, settingsOf(c).serverMarking), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
+    acts: staff ? (c.acts || {}) : studentActs(c.acts, settingsOf(c).serverMarking), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, dueDates: dueDates(c), features: settingsOf(c), // dues: what the instructor typed. dueDates: what counts
     ...(staff ? { rosterOnly: !!c.rosterOnly, warnings: calendarWarnings(c) } : {}),
     ...(code ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
   });
@@ -559,12 +559,19 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const out = await whileActive(req.user.id, () => withLock('state:' + id, async () => {
       const prev = await store.get('state', id);
       if (Number.isInteger(base) && prev && prev.rev !== base) return { stale: true, rev: prev.rev, data: stripAIText(req.params.app, prev.data), updatedAt: prev.updatedAt };
-      const rev = (prev?.rev || 0) + 1;
-      await store.put('state', id, { userId: req.user.id, classId: req.user.classId, app: req.params.app, data, rev, updatedAt: new Date().toISOString() });
+      const rev = (prev?.rev || 0) + 1, oldText = oldAIText(prev); // from an older version: kept until their browser has it
+      await store.put('state', id, { userId: req.user.id, classId: req.user.classId, app: req.params.app, data, rev, ...(oldText ? { oldText } : {}), updatedAt: new Date().toISOString() });
       return { rev };
     }));
     if (out.stale) return res.status(409).json({ error: 'stale', message: 'This was saved from another tab or device since you opened it.', rev: out.rev, data: out.data, updatedAt: out.updatedAt });
     res.json(out);
+  });
+  // The page has kept the older AI text (boot.oldText) in the browser, so the server's copy goes.
+  api.post('/me/state/:app/kept', auth(), async (req, res) => {
+    if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
+    const id = `${req.user.id}:${req.params.app}`;
+    await whileActive(req.user.id, () => withLock('state:' + id, async () => { const s = await store.get('state', id); if (oldAIText(s)) await store.put('state', id, withoutAIText(s)); }));
+    res.json({ ok: true });
   });
   // One request at a time per key (a student's stats, a student's answer check), so two requests sent
   // together can't both read the old record and each save their own copy. This works for one server
@@ -634,7 +641,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       for (const appName of STATE_APPS) {
         await withLock(`state:${u.id}:${appName}`, async () => {
           const st = await store.get('state', `${u.id}:${appName}`);
-          if (st?.data?.plog) { delete st.data.plog; await store.put('state', st.id, st); }
+          if (st?.data?.plog || st?.oldText?.plog) { delete st.data?.plog; delete st.oldText?.plog; await store.put('state', st.id, st); }
         });
       }
       dropSnap(u.classId);
@@ -744,15 +751,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ ok: true });
   });
   /** What a download may hold, given the class's settings: { skip: collections left out, view: changes one record }.
-   *  own: the person's own file, which keeps prompts they saved before the class changed.
-   *  AI text a page saved before the rule existed is taken out here as well. */
+   *  own: the person's own file, which keeps prompts they saved before the class changed, and has the AI text an older
+   *  version stored (oldText) until their browser has it. In any other file that text is taken out. */
   const visibleIn = (cls, own = false) => {
     const { pods, serverMarking } = settingsOf(cls);
     // How many questions a student asked the tutor is for the student. Staff get class bands (packs.js, ai-gateway.js).
     const noTutor = { stats: ({ tutorQ: _q, ...d }) => d, evlog: (d) => { const events = (d.events || []).filter((e) => e.verb !== 'asked'); return events.length ? { ...d, events } : null; } };
     return {
       skip: new Set([...(pods ? [] : ['posts', 'podevents']), ...(serverMarking && !own ? ['prompts'] : [])]),
-      view: (coll, d) => (!own && noTutor[coll] ? noTutor[coll](d) : coll === 'state' ? { ...d, data: stripAIText(d.app, d.data) } : coll === 'momententries' ? cleanEntry(d) : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
+      view: (coll, d) => (!own && noTutor[coll] ? noTutor[coll](d) : coll === 'state' ? { ...withoutAIText(d), ...(own && oldAIText(d) ? { oldText: oldAIText(d) } : {}) } : coll === 'momententries' ? cleanEntry(d) : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
     };
   };
   api.get('/me/export', auth(), async (req, res) => {
@@ -946,7 +953,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const groupOf = new Map(owned ? (await store.find('tamembers', { classId: cid })).filter((m) => m.active && m.userId).map((m) => [m.userId, m.groupId]) : []);
     const pupils = users.filter((u) => u.role === 'student'), place = new Map(pupils.map((u, i) => [u.id, i]));
     const studentRow = (u, progress) => {
-      const st = (named ? statOf.get(u.id) : withPractice(statOf.get(u.id), progress)) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
+      const st = (named ? statOf.get(u.id) : withPractice(statOf.get(u.id), progress, cls.markedFrom)) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
       const weeks = Array.from({ length: now }, (_, i) => Math.min(4, (st.weeks[i + 1] || []).length));
       const last = [st.lastTs, u.lastSeen, u.createdAt].filter(Boolean).sort().pop();
       return {
@@ -1110,6 +1117,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   staffRoute('post', '/class/settings', { action: 'class settings', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const termStart = dateField(req.body.termStart, 'The first day of week 1'), breakStart = dateField(req.body.breakStart, 'The week with no classes');
+    // Credit students have now stays when dates move, earlier or later (ctx.keepCredit), and work the new dates bring in time is credited.
+    const dates = Boolean(termStart) || typeof req.body.breakStart === 'string' || req.body.dues !== undefined;
+    if (dates) await ctx.keepCredit?.(req.cls);
     const c = await editClass(req.user.classId, (c) => {
       if (req.body.newCode) c.joinCode = newJoinCode();
       if (typeof req.body.joinOpen === 'boolean') c.joinOpen = req.body.joinOpen;
@@ -1118,12 +1128,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (typeof req.body.breakStart === 'string') c.breakStart = breakStart;
       if (req.body.name) c.name = oneLine(req.body.name, 120) || c.name;
       if (req.body.sections !== undefined) { const secs = cleanSections(req.body.sections); if (!secs) throw bad('Add at least one section.'); c.sections = secs; }
-      // Due dates are optional, one per week. Students only see a due date the instructor set.
-      if (req.body.dues !== undefined) c.dues = cleanDues(req.body.dues);
+      // Due dates are optional, one per week. A week without one is due on its last day. Only a date that changes is
+      // checked, so one that was stored before this rule doesn't stop other changes.
+      if (req.body.dues !== undefined) {
+        const was = c.dues || {}; c.dues = cleanDues(req.body.dues);
+        for (const w of Object.keys(c.dues)) if (c.dues[w] !== was[w]) { const p = dueProblem(c, +w); if (p) throw bad(p); }
+      }
       if (req.body.participation !== undefined) c.participation = cleanParticipation(req.body.participation, c.participation || PART_DEFAULT);
     });
+    const credited = dates ? await ctx.keepCredit?.(c) || [] : [];
     dropSnap(c.id);
-    res.json({ class: publicClass(c, true, req.user.role === 'faculty') });
+    res.json({ class: publicClass(c, true, req.user.role === 'faculty'), credited }); // credited: [{ week, n }], students the new dates gave credit
   });
 
   // Ends all open work before a class moves to Canvas. Faculty send the number they were shown, so work that arrived since is not closed unseen.
@@ -1157,6 +1172,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (n) throw new HttpError(409, 'open_work', `${n} ${n === 1 ? 'submission is' : 'submissions are'} still open here. Release or close ${n === 1 ? 'it' : 'them'} first, then switch to Canvas.`);
     };
     await openWork(req.cls);
+    // From this week practice points come from marked answers. Points for practice before it stay (withPractice in credit.js).
+    if (next.serverMarking && !settingsOf(req.cls).serverMarking) await editClass(req.user.classId, async (x) => { await openWork(x); x.markedFrom = weekOf(x); });
     const c = turn ? await ctx.switchGroups(req, next) : await editClass(req.user.classId, async (x) => { await openWork(x); x.features = { ...(x.features || {}), ...rest }; });
     dropSnap(c.id);
     res.json({ settings: settingsOf(c), class: publicClass(c, true, true) });
@@ -1167,6 +1184,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     for (const [k, a] of Object.entries(req.body?.acts && typeof req.body.acts === 'object' ? req.body.acts : {})) if (a?.canvasUrl && !canvasUrlOk(a.canvasUrl)) throw bad(`The Canvas link for week ${parseInt(k.slice(1), 10) || '?'} must start with https:// and be a Canvas address.`);
     const acts = cleanActivities(req.body?.acts);
     if (JSON.stringify(acts).length > 60_000) throw new HttpError(413, 'too_big', 'Too many settings.');
+    if (JSON.stringify(acts) !== JSON.stringify(req.cls.acts || {})) await ctx.keepCredit?.(req.cls); // a new quick check must not take credit away
     const c = await editClass(req.user.classId, (x) => { x.acts = acts; });
     dropSnap(c.id);
     res.json({ class: publicClass(c, true, req.user.role === 'faculty') });
@@ -1294,7 +1312,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const cls = await classOf(req.user);
     const P = cls.participation || PART_DEFAULT;
     let stats = await store.get('stats', req.user.id);
-    if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', req.user.id));
+    if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', req.user.id), cls.markedFrom);
     const mine = participation(stats, weekOf(cls), P);
     res.json({ ...mine, rules: P, perWeek: partMax(P) });
   });
@@ -1656,16 +1674,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // Canvas gradebook import. Canvas matches rows on SIS Login ID; at USF that is usually the NetID,
   // the part of the USF email before the @. Check a few rows in Canvas's preview before you import.
   staffRoute('get', '/class/export-canvas.csv', { action: 'export for Canvas', roles: ['faculty'] }, async (req, res) => {
-    await refuseInCanvasMode(req.user);
-    const snap = await snapshot(req.user);
+    const snap = await snapshot(req.user), canvas = settingsOf(await classOf(req.user)).gradebook === 'canvas';
     // With a grade missing, this file would look complete in Canvas and not be.
     if (snap.subs.some((s) => s.blind)) throw new HttpError(409, 'second_marker', 'You still have a second mark to give, so one of these grades is hidden from you. Save your mark in Term evidence, then make this file.');
-    const keys = gradedKeys(snap);
-    const grades = releasedGrades(snap.subs);
+    // A class that grades in Canvas can still take over the grades it released here before: those columns only, no participation.
+    const grades = releasedGrades(snap.subs), has = new Set([...grades.keys()].map((k) => k.slice(k.indexOf(':') + 1)));
+    const keys = gradedKeys(snap).filter((k) => !canvas || has.has(k)), part = canvas ? [] : [1];
+    if (canvas && !keys.length) await refuseInCanvasMode(req.user);
     const label = (k) => { const m = /^w(\d+)-(\w+)$/.exec(k); return m ? `Studio W${m[1]} ${m[2] === 'lab' ? 'lab' : m[2] === 'build' ? 'assignment' : m[2]}` : k; };
-    const head = ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', 'Studio participation', ...keys.map(label)];
-    const possible = ['    Points Possible', '', '', '', '', snap.students[0]?.part?.max ?? '', ...keys.map(() => 100)];
-    const rows = snap.students.filter((st) => !st.disabled).map((st) => [st.name, '', '', String(st.email).split('@')[0], st.section || '', st.part?.total ?? '',
+    const head = ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', ...part.map(() => 'Studio participation'), ...keys.map(label)];
+    const possible = ['    Points Possible', '', '', '', '', ...part.map(() => snap.students[0]?.part?.max ?? ''), ...keys.map(() => 100)];
+    const rows = snap.students.filter((st) => !st.disabled).map((st) => [st.name, '', '', String(st.email).split('@')[0], st.section || '', ...part.map(() => st.part?.total ?? ''),
       ...keys.map((k) => grades.get(`${st.id}:${k}`) ?? '')]);
     sendCsv(res, 'cai3801-canvas-import', [head, possible, ...rows]);
   });
@@ -1758,6 +1777,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const f = inFiles && (await pageFiles()).staff.get(req.params.name); if (!f) return noFile(res);
     res.set('Cache-Control', 'private, no-cache').vary('Cookie'); sendFile(req, res, f);
   });
+  /** { oldText: { app: text } } when an older version stored AI text: the page moves it to the browser (studio-server.js). */
+  const oldTextOf = (records) => { const l = Object.entries(records).map(([a, s]) => [a, oldAIText(s)]).filter((x) => x[1]); return l.length ? { oldText: Object.fromEntries(l) } : {}; };
   async function studio(req, res) {
     const u = await whoIs(req);
     if (!u) return res.redirect(302, '/login');
@@ -1768,6 +1789,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const boot = {
       user: publicUser(u, c), class: publicClass(c, isStaff, u.role === 'faculty'), state: { studio: stripAIText('studio', st?.data ?? null), companion: stripAIText('companion', comp?.data ?? null), lab: stripAIText('lab', lab?.data ?? null) },
       revs: { studio: st?.rev ?? 0, companion: comp?.rev ?? 0, lab: lab?.rev ?? 0 },
+      ...oldTextOf({ studio: st, companion: comp, lab }),
       snapshot: isStaff ? liteSnapshot(await snapshot(u)) : null,
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
       podXp: isStaff ? 0 : await podXpOf(u.id),

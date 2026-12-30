@@ -97,6 +97,9 @@ test('a class with open work cannot move to Canvas until faculty release or clos
   assert.deepEqual([r.status, r.data.class.features.gradebook], [200, 'canvas']);
   assert.equal((await S.stu.post('/me/submissions', { ...WORK, key: 'w6-build' })).data.error, 'canvas_mode');
   assert.deepEqual((await S.stu.get('/me/grades')).data.subs.find((x) => x.key === 'w4-build').scores, REVIEW.scores, 'released grades stay readable');
+  const file = await S.prof.get('/class/export-canvas.csv'); assert.equal(file.status, 200, 'and can still go to Canvas');
+  const [top, , ...lines] = file.data.trim().split(/\r?\n/); assert.ok(top.includes('Studio W4 assignment')); assert.ok(!/W5|participation/.test(top), 'only what was released'); assert.match(lines.find((l) => l.split(',').length > 4 && /\d$/.test(l)), /,\d+$/);
+  assert.equal((await S.prof.get('/canvas-files')).data.released, 1); assert.equal((await S.ta.get('/class/export-canvas.csv')).status, 403);
 
   assert.equal((await S.mode('studio')).status, 200);
   assert.equal((await S.stu.post('/me/submissions', { ...WORK, key: 'w5-build' })).status, 201, 'a closed submission can be sent again');

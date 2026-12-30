@@ -314,7 +314,21 @@ test('every staff route refuses a TA from another group or shows none of its stu
 });
 
 // ---------- groups in use ----------
+test('a student with an account who drops does not stop groups from being turned off and on again', async () => {
+  const w = await twoGroups();
+  await w.importRoster(gradebook([['ann', 'Ames, Ann', 'CAI3801.001S27', 1], ['cat', 'Cole, Cat', 'CAI3801.002S27', 3], ['dan', 'Dunn, Dan', 'CAI3801.002S27', 4]]));
+  assert.equal((await w.store.get('roster', `${w.cid}:bob`)).status, 'dropped');
+  assert.equal((await w.prof.post('/class/features', { groups: false })).status, 200);
+  const on = await w.prof.post('/class/features', { groups: true });
+  assert.equal(on.status, 200, on.text);
+  assert.deepEqual(await names(w.a.c), ['Ann Ames'], 'the dropped student is still in nobody\'s group');
+  // an account nobody has matched still stops it
+  await w.prof.post('/class/features', { groups: false });
+  await w.store.put('users', 'usr_loose', { classId: w.cid, role: 'student', name: 'Lou Loose', email: 'lou@example.edu' });
+  assert.match((await w.prof.post('/class/features', { groups: true })).data.message, /1 student account is not matched/);
+});
 test('groups on: a TA sees their group, the page included, and the CSV holds only that group', async () => {
+
   const w = await twoGroups();
   assert.deepEqual(await names(w.a.c), ['Ann Ames', 'Bob Boyd']); assert.deepEqual(await names(w.b.c), ['Cat Cole', 'Dan Dunn']);
   assert.equal((await names(w.prof)).length, 4);

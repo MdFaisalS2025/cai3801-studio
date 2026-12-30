@@ -36,7 +36,7 @@ The software can't do these. Give each line a name and a date. The screens are d
 - [ ] Import the roster from the Canvas gradebook export, once for each Canvas course.
 - [ ] Draw the TA groups, fix them, then turn on **TA groups decide who a TA can see** in **Class settings**. Sign in as a TA and check that only that group shows.
 - [ ] Make the students' personal links, send them, then delete the file.
-- [ ] Set the due dates in **Course plan**. Without them no week closes, so there is no practice credit and there are no class totals.
+- [ ] Check the due dates in **Course plan**. A week without one is due on its last day, counted from the first day of week 1. Without that first day, no week closes: no practice credit and no class totals.
 - [ ] Upload the **private question bank** in **Class activities**, **Private files**: `week-01.json` to `week-14.json`. These files are not in this repository and must never be added to it. Open each week and check that nothing says "Not ready for students yet".
 - [ ] Leave **Check my file, week 5 lab** off until staff have compared its results with 30 real files.
 
@@ -62,7 +62,7 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 | Item | Where | Why |
 |---|---|---|
 | Term start date and sections | `/setup`, then **Accounts & invitations** | Week numbers, reminders and due dates count from the term start. |
-| Due dates | **Course plan**, then **Due dates** | Students see a due date only for weeks you set. |
+| Due dates | **Course plan**, then **Due dates** | Optional. A week you leave empty is due on its last day. Students see the date that counts. |
 | Lab resources | The `LAB_CONFIG` block in `build-site.js`, which writes `site/config.js` | Optional. Without links, the lab uses its own charts from the course data. Add the class Tableau views and the Guardrail sheet when they exist. |
 | TA invitations | **Accounts & invitations** | Tick the TA's sections (or All sections), then create one private link per TA. A TA with no sections sees no students. Cancel unused invites from the pending list. |
 | Student join link | **Accounts & invitations** | Post it in Canvas. Close joining after the enrollment window. |

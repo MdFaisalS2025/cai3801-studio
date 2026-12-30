@@ -343,6 +343,44 @@ const LSETS={
   {k:"call",s:"communication",case:"Your briefing's first 30 seconds need one sentence with your numbers. Which opens it?",o:["\"Ohio had a strong year with some challenges.\"","\"Ohio lost $16,567 on $77,977 in sales, most of it on Machines; a 30% cap on Machines turns that product profitable.\"","\"Today I'll walk through my dashboard.\""],a:1,ai:{pick:0,say:"A balanced, positive opening builds goodwill before the bad news."},w:"Situation, cause and action, with numbers, in one sentence."},
   {k:"order",s:"communication",q:"Put the three beats of a leadership brief in order.",steps:["Situation: one number and its comparison","Evidence: the two or three facts that explain it","Recommendation: one action and who approves it"],w:"Headline first; the reader may stop after one sentence."}]};
 
+/* Reporting-only primary competency adapter. Legacy `s` values remain unchanged; this resolves one
+   primary competency at read time and does not touch practice state, scores, IDs or saved progress.
+   Items whose only legacy tag is broad or has no direct match stay unmapped for human review. */
+const PRIMARY_COMPETENCIES=[
+ {id:"critical-thinking",name:"Critical thinking",group:"Transferable skills"},
+ {id:"critical-design",name:"Critical design",group:"Transferable skills"},
+ {id:"communication",name:"Communication",group:"Transferable skills"},
+ {id:"creativity",name:"Creativity",group:"Transferable skills"},
+ {id:"ai-literacy",name:"AI literacy (including responsible AI)",group:"AI foundations"},
+ {id:"generative-ai-literacy",name:"Generative AI literacy",group:"AI foundations"},
+ {id:"llm-literacy",name:"LLM literacy",group:"AI foundations"},
+ {id:"prompt-engineering-business",name:"Prompt engineering for business",group:"Working with AI"},
+ {id:"context-engineering-business",name:"Context engineering for business",group:"Working with AI"},
+ {id:"descriptive-analytics",name:"Descriptive analytics",group:"Analytics"},
+ {id:"diagnostic-analytics",name:"Diagnostic analytics",group:"Analytics"},
+ {id:"predictive-analytics",name:"Predictive analytics",group:"Analytics"},
+ {id:"prescriptive-analytics",name:"Prescriptive analytics",group:"Analytics"},
+ {id:"data-storytelling",name:"Data storytelling",group:"Analytics"},
+ {id:"agentic-ai-business",name:"Agentic AI for business",group:"Agentic AI"},
+];
+const PRIMARY_BY_ID={
+ "zip-join":"context-engineering-business",
+ "margin-reversal":"diagnostic-analytics",
+ holdout:"predictive-analytics",
+ "campaign-control":"prescriptive-analytics",
+ "confirm-before-retry":"agentic-ai-business",
+ "approval-tests":"agentic-ai-business",
+};
+const PRIMARY_BY_KIND={prompt:"prompt-engineering-business",pack:"context-engineering-business",ledger:"llm-literacy"};
+const PRIMARY_BY_LEGACY={critical:"critical-thinking",design:"critical-design",communication:"communication",creativity:"creativity",responsible:"ai-literacy",agentic:"agentic-ai-business"};
+const PRIMARY_BY_KEY=Object.fromEntries(PRIMARY_COMPETENCIES.map(c=>[c.id,c]));
+function primaryCompetencyFor(item){
+ const id=(item&&item.primaryCompetency)||PRIMARY_BY_ID[item&&item.id]||
+   (item&&item.s==="creativity"?"creativity":item&&item.s==="agentic"?"agentic-ai-business":null)||
+   PRIMARY_BY_KIND[item&&item.k]||PRIMARY_BY_LEGACY[item&&item.s];
+ return id?PRIMARY_BY_KEY[id]||null:null;
+}
+
 /* The course moved to the Spring 2027 week order in December 2026. Saved practice answers follow their question to its
    new place: old key, new key. Questions that are no longer in a set are dropped from the saved answers. */
 const LS_ORDER="2027";
@@ -667,8 +705,19 @@ function lsDebriefHTML(it){const d=it.debrief;return `<details class="ldeb"><sum
 function lsProgress(w){const its=lsItems(w);let done=0,ok=0;its.forEach((it,i)=>{const st=lsRoot()[`${w}:${i}`];if(st&&lsFinal(it,st))done++;if(st&&st.ok)ok++;});return {n:its.length,done,ok};}
 function lsReviewKeys(beforeWeek){return (ST.lreview||[]).filter(k=>{const m=/^(\d+):/.exec(k);return m&&(beforeWeek==null||+m[1]<beforeWeek)&&lsItemAt(k);});}
 /* the "Check" step on the week page */
+let W1_PILOT_DRAFT="";
+function week1PilotEnabled(){return typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("week1pilot")==="1";}
+function week1PilotHTML(w){if(w!==1||!week1PilotEnabled())return "";
+  return `<section class="w1pilot" aria-labelledby="w1pilot-title"><div class="w1pilot-head"><div><p class="tiny soft">Week 1 pilot · ungraded</p><h3 id="w1pilot-title">Four ways to work with AI</h3></div></div>
+   <div class="w1pilot-grid">
+    <article class="w1pilot-card"><h4>Judge It</h4><p>Classify each system by how it behaves. Check all five.</p><button class="btn sm alt" type="button" data-w1pilot-jump="judge">Judge the systems</button></article>
+    <article class="w1pilot-card"><h4>Design It</h4><p>Dana wants the same five numbers every Monday. Choose the simplest design.</p><button class="btn sm alt" type="button" data-w1pilot-jump="design">Choose a design</button></article>
+    <article class="w1pilot-card"><h4>Say It</h4><p>Pick one system. Tell Dana what it does, one limit, and who approves it in three sentences.</p><button class="btn sm alt" type="button" data-open="w1-build">Write to Dana</button></article>
+    <article class="w1pilot-card w1pilot-stretch"><h4>Stretch It</h4><p>AI suggests: “Automatically approve every routine discount.” With <b>no new software</b>, propose a safer alternative in about 40 words. Which idea would you send Dana, and why?</p><label for="w1pilot-draft">Your idea <span class="tiny soft">· optional</span></label><textarea id="w1pilot-draft" data-w1pilot-draft rows="3" placeholder="Your alternative and why you would send it…">${esc(W1_PILOT_DRAFT)}</textarea><p class="tiny soft" aria-live="polite">Unsaved preview · stays in memory until you leave or reload</p></article>
+   </div></section>`;}
 function lessonPanel(w){const its=lsItems(w);const pr=lsProgress(w);const warm=lsReviewKeys(w).slice(0,2);
   return `<div class="panel inl lset"><p class="small"><b>${its.length} short items, about ${lsMinutes(w)} minutes.</b> Two tries on most; feedback every time. Anything you miss comes back later as a warm-up.</p>
+   ${week1PilotHTML(w)}
    <div class="lbar" role="progressbar" aria-valuemin="0" aria-valuemax="${pr.n}" aria-valuenow="${pr.done}" aria-label="Practice set progress"><i style="width:${pr.n?pr.done/pr.n*100:0}%"></i></div><p class="tiny soft">${pr.done} of ${pr.n} done · ${pr.ok} right</p>
    ${warm.length?`<div class="lwarm"><h4>Warm-up from earlier weeks <span class="tiny soft">(optional, doesn't count)</span></h4>${warm.map((k,j)=>lsItemHTML("r:"+k,lsItemAt(k),"↺")).join("")}</div>`:""}
    ${its.map((it,i)=>lsItemHTML(`${w}:${i}`,it,i+1)).join("")}
@@ -756,6 +805,7 @@ function backLink(w){if(!w||!LV(w))return "";return `<p class="fromwk"><span cla
  const _vt=vTrainer;vTrainer=function(){const T=ST.trainer||{};const t=TRAINERS.find(x=>x.id===(T.cur||"reconcile"));return lede(_vt(),t&&t.week);};}
 /* clicks and typing for practice sets and the library */
 document.addEventListener("click",e=>{
+  const pilot=e.target.closest("[data-w1pilot-jump]");if(pilot){const item=pilot.dataset.w1pilotJump==="design"?"li-1:7":"li-1:0",target=document.getElementById(item);if(target){target.scrollIntoView({block:"center",behavior:"smooth"});const control=target.querySelector("select:not(:disabled),button:not(:disabled)");if(control)control.focus();else{target.tabIndex=-1;target.focus({preventScroll:true});}}return;}
   const x=e.target.closest("[data-lx]");if(x){const p=x.dataset.lx.split("|");lsAct(p[0],p[1],p[2]);return;}
   const ls=e.target.closest("[data-libsave]");if(ls){const k=ls.dataset.libsave;
     if(k==="lesson"){const st=lsSt(ls.dataset.libkey),it=lsItemAt(ls.dataset.libkey);libSave(st.text,"lesson",it?"Week "+ls.dataset.libkey.replace(/^r:/,"").split(":")[0]+": "+it.q.slice(0,60):"");}
@@ -777,6 +827,7 @@ document.addEventListener("change",e=>{
   const m=e.target.closest("[data-lm]");if(m){const [k,i]=m.dataset.lm.split("|");const st=lsSt(k);st.sel=st.sel||{};if(m.value==="")delete st.sel[i];else st.sel[i]=+m.value;save();return;}
 });
 document.addEventListener("input",e=>{
+  const pilot=e.target.closest&&e.target.closest("[data-w1pilot-draft]");if(pilot){W1_PILOT_DRAFT=pilot.value;return;}
   const p=e.target.closest("[data-lp]");if(p){const k=p.dataset.lp;lsSt(k).text=p.value;const c=document.getElementById("lpc-"+k);if(c)c.innerHTML=lsChips(p.value);save();return;}
   const v=e.target.closest("[data-lv]");if(v){lsSt(v.dataset.lv).val=v.value;save();}
 });

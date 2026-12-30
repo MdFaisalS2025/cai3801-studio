@@ -16,3 +16,7 @@ export function createShutdown({ server, lease = null, store, background = () =>
   }
   return () => (running ??= run());
 }
+
+/** A proxy or a browser reuses an idle connection. If the server closes it first (Node does after 5 s), a request is lost
+ *  now and then. Hosting proxies let go after about 60 s, so the server waits longer than that. */
+export function keepOpen(server) { server.keepAliveTimeout = 75_000; server.headersTimeout = 80_000; return server; }

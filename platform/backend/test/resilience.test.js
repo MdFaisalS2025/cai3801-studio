@@ -3,6 +3,7 @@
 import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -488,4 +489,10 @@ test('the lease does not warn after a clean restart or once the old instance sto
   t += 5 * 60_000;
   assert.equal((await claimLease({ store: s2, logger, everyMs: 0, now: () => t })).conflict, false, 'stale lease (crashed instance)');
   assert.deepEqual(logs, []);
+});
+
+test('an idle connection outlives the 60 s of a hosting proxy, on the real server and in the load test', async () => {
+  const { keepOpen } = await import('../classroom/shutdown.js'), s = keepOpen(http.createServer());
+  assert.ok(s.keepAliveTimeout > 60_000); assert.ok(s.headersTimeout > s.keepAliveTimeout);
+  for (const f of ['../classroom/server.js', '../scripts/load-class.mjs']) assert.match(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), /keepOpen\(/, f);
 });

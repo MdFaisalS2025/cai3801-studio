@@ -54,6 +54,7 @@ export function meter() {
 }
 async function serve(db, sessions) {
   const { createSqliteDocStore } = await import('../classroom/store.js');
+  const { keepOpen } = await import('../classroom/shutdown.js');
   const { createClassroomApp } = await import('../classroom/app.js');
   const { sha256, newToken } = await import('../classroom/security.js');
   const m = meter(), store = m.wrap(await createSqliteDocStore(db, { onRead: m.onRead }));
@@ -66,7 +67,7 @@ async function serve(db, sessions) {
   const app = createClassroomApp({ store, llm: null, env: { COOKIE_SECURE: 'off', NODE_ENV: 'production', NUDGES: 'off' }, siteDir: process.env.SITE_DIR || path.join(here, '..', '..', '..', 'site'), setupToken: null });
   const loop = monitorEventLoopDelay({ resolution: 10 }); loop.enable();
   let peak = 0; setInterval(() => { peak = Math.max(peak, process.memoryUsage().rss); }, 200).unref();
-  const server = http.createServer(m.handler(app));
+  const server = keepOpen(http.createServer(m.handler(app)));
   server.listen(0, '127.0.0.1', () => process.send({ port: server.address().port, who, weeks: cls.termStart }));
   process.on('message', (msg) => {
     if (msg === 'take') { process.send({ routes: m.take(), rss: process.memoryUsage().rss, peak, cpu: process.cpuUsage(), delay: { p50: loop.percentile(50) / 1e6, p99: loop.percentile(99) / 1e6, max: loop.max / 1e6 } }); loop.reset(); }

@@ -11,7 +11,7 @@ import { NEW_CLASS } from './settings.js';
 import { createProvider } from '../llm/index.js';
 import { newToken } from './security.js';
 import { claimLease } from './lease.js';
-import { createShutdown } from './shutdown.js';
+import { createShutdown, keepOpen } from './shutdown.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -40,7 +40,6 @@ const server = app.listen(port, env.HOST || '0.0.0.0', () => {
       : `First run. Open /setup and use this setup code: ${setupToken}`);
   }
 });
-// A proxy or a browser reuses an idle connection. Closing it first (Node does after 5 s) drops a request now and then.
-server.keepAliveTimeout = 75_000; server.headersTimeout = 80_000;
+keepOpen(server);
 const stop = createShutdown({ server, lease, store, background: () => app.locals.background });
 for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, stop);

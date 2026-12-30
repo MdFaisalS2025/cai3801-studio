@@ -38,7 +38,8 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 
 | Collection | Key | Fields |
 |---|---|---|
-| `roster` | `{classId}:{sisLoginId}` | name, canvasId, sisUserId, sisLoginId, section, status `active`/`dropped`, userId or null, importedAt |
+| `roster` | `{classId}:{sisLoginId}` | name, canvasId, sisUserId, sisLoginId, section, status `active`/`dropped`, userId or null, importedAt, from `[{ course, name, section }]`: the Canvas sections the student came from. Rows that share a `course` came in one Canvas course's file, and a file changes only those rows (`coursesOf` in `roster.js`). Rows from before this field have none, and faculty are asked before one is dropped |
+
 | `tagroups` | id | name, ownerTaId, cover `{taId, from, until, by}` or null, rev |
 | `tamembers` | `{classId}:{sisLoginId}` | groupId, comfort 1 to 3 or null, active, userId or null, assignedAt |
 | `groupevents`, `accesslog` | id | add only |

@@ -34,9 +34,14 @@ module.exports = {
   },
   boss: null,
   stretch: {
-    problem: "In the last week of every quarter, reps hand out deep discounts to hit their targets. Customers have noticed. Many now wait for that week before they buy. Dana wants to break the habit on both sides.",
-    limit: "You can't change the discount rules or how reps are paid.",
-    sample: "Send reps a weekly dashboard that shows how close they are to their target, so they can spread sales across the quarter. Use AI to flag customers who usually wait, and contact them early with a personal offer on something useful."
+    problem: "Tables sold $15,761 in Texas from 2014 to 2017 and lost $2,217. In every meeting, someone says \"it's the discounts\" and the talk ends there. Dana wants to know what else could explain the loss.",
+    limit: "You can't mention discounts.",
+    sample: "Rising costs are the likely reason. Suppliers and shipping may both have become more expensive, so each table leaves less profit than before. Compare costs by month, then ask for better prices where they rose the most.",
+    technique: {
+      name: "Find a rival explanation",
+      how: "Find a second explanation that fits the same facts. Then name the number that would prove one of the two wrong.",
+      example: "Ice cream sales fell and everyone blamed the new flavor. The rival: the bus stop outside had moved. The number: weekday sales against weekend sales."
+    }
   },
   story: {
     act: 2,

@@ -33,9 +33,14 @@ module.exports = {
   },
   boss: null,
   stretch: {
-    problem: "In Dana's scenario, the board gets the pages two days early and almost nobody opens them. Dana wants people to walk in already curious about Texas. What could Dana send, and how?",
-    limit: "You can use only one number.",
-    sample: "Send a one-minute video the evening before. Open on a map with Texas in red and one figure, $25,729 lost over four years. End with the question the board will vote on, and link to the full pages for anyone who wants more.",
+    problem: "Dana can take one new proposal to the board. She liked several of the ideas you sent her this term and can't choose between them.",
+    limit: "It must join two of your own Stretch ideas, and one person must be able to run it.",
+    sample: "Join the held reports and the dashboard. Every report that is waiting for approval appears as a red tile next to the numbers it affects, with the name of the person who decides. One analyst checks the tiles each morning.",
+    technique: {
+      name: "Combine two ideas",
+      how: "Take two ideas from your earlier weeks and join them. The new one should do something neither could do alone.",
+      example: "\"Returns by text\" and \"a quiet hour for staff\" became one idea: text returns are all handled from 2 to 3 p.m."
+    }
   },
   story: {
     act: 4,

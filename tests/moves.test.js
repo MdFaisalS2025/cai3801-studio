@@ -70,8 +70,8 @@ test("in the demo every item of every week can be finished, and all four moves c
     const id = (k) => `w${String(w).padStart(2, "0")}-${k}`, f = (s) => s + " " + TEXT;
     api.answer({ itemId: id("design"), stage: "only", response: { fields: { user: f("a"), decision: f("b"), fail: f("c"), approver: f("d") } }, sendId: sid() });
     api.answer({ itemId: id("say"), stage: "only", response: { text: TEXT + " today, so Dana should decide now" }, sendId: sid() });
-    api.answer({ itemId: id("stretch"), stage: "before", response: { own: TEXT }, sendId: sid() });
-    last = api.answer({ itemId: id("stretch"), stage: "after", response: { ai: "rejected", why: TEXT }, sendId: sid() });
+    api.answer({ itemId: id("stretch"), stage: "before", response: { ideas: ["First " + TEXT, "Second " + TEXT, "Third " + TEXT] }, sendId: sid() });
+    last = api.answer({ itemId: id("stretch"), stage: "after", response: { better: TEXT, ground: "The $480 a month", ai: "rejected", why: TEXT }, sendId: sid() });
     assert.equal(last.credited, true, "week " + w);
   }
 });
@@ -87,7 +87,7 @@ test("before an item is finished its view carries no key, no hint and no reason"
       for (const t of [it.w, it.trap, it.hint, it.ai && it.ai.say]) if (t) assert.ok(!s.includes(JSON.stringify(t).slice(1, -1)), v.id + ": " + t.slice(0, 40));
     }
     const text = JSON.stringify(d.written);
-    for (const t of [MOVES[w].stretch.sample, MOVES[w].say.example, MOVES[w].design.example.user, MOVES[w].boss && MOVES[w].boss.example]) if (t) assert.ok(!text.includes(JSON.stringify(t).slice(1, -1)), `week ${w}: ${t.slice(0, 40)}`);
+    for (const t of [MOVES[w].stretch.sample, MOVES[w].stretch.technique.how, MOVES[w].say.example, MOVES[w].design.example.user, MOVES[w].boss && MOVES[w].boss.example]) if (t) assert.ok(!text.includes(JSON.stringify(t).slice(1, -1)), `week ${w}: ${t.slice(0, 40)}`);
   }
 });
 
@@ -120,7 +120,7 @@ test("written moves need real words, and the example comes only after the studen
   assert.equal(MV.wordsIn("good good Good 12 !!"), 1);
   throws(() => api.answer({ itemId: "w03-say", stage: "only", response: { text: "very ".repeat(60) }, sendId: sid() }), /19 more words/);
   throws(() => api.answer({ itemId: "w03-design", stage: "only", response: { fields: { user: TEXT, decision: "x" } }, sendId: sid() }), /Failure test, Approver/);
-  throws(() => api.answer({ itemId: "w03-stretch", stage: "after", response: { ai: "kept", why: TEXT }, sendId: sid() }), /own idea comes first/);
+  throws(() => api.answer({ itemId: "w03-stretch", stage: "after", response: { ai: "kept", why: TEXT }, sendId: sid() }), /own ideas come first/);
   assert.equal(api.week(3).written.say.reveal, null);
   const r = api.answer({ itemId: "w03-say", stage: "only", response: { text: TEXT + " because margin matters today for Dana" }, sendId: sid() });
   assert.equal(r.view.reveal.example, MOVES[3].say.example);

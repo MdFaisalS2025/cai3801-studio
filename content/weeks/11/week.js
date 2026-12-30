@@ -24,6 +24,14 @@ msg: "Operations likes the agent. Finance wants to know if it works and what it 
       "Submit the test table and one page for Finance: recommendation first, two or three facts, who approves it, and what would change your mind.",
     ],
   },
+  value: {
+    who: "Operations and Finance",
+    number: "Cost per usable answer",
+    cost: "Tokens, plus the time people spend checking",
+    risk: "A cheap agent whose mistakes cost more",
+  },
+  focus: ["agentic", "ailit"],
+  topicRow: "Works out the passes and the cost per usable result correctly.",
   skills: {
     critical: "Set the answers before you run, and report passes over total tests with both kinds of mistake.",
     design: "Cover normal, limit, attack and refusal cases, and set a quality floor and a budget.",

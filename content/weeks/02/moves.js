@@ -35,7 +35,12 @@ module.exports = {
   stretch: {
     problem: "When the policy has no answer, the refund assistant now passes the question to a person. That is safer, but about 30 questions a day land on one clerk's desk. Dana wants a smaller pile.",
     limit: "The assistant can't be allowed to answer anything new.",
-    sample: "Sort the incoming questions into groups by topic and mark the urgent ones first. Give the clerk short prepared replies for the most common groups, so each answer takes seconds. Review the groups every week and update the replies when needed."
+    sample: "Sort the incoming questions into groups by topic and mark the urgent ones first. Give the clerk short prepared replies for the most common groups, so each answer takes seconds. Review the groups every week and update the replies when needed.",
+    technique: {
+      name: "Worst idea first",
+      how: "Write the worst idea you can, the one most sure to fail. Then flip it into something useful.",
+      example: "A library's worst idea was to keep due dates secret. Flipped: text people the day before a book is due."
+    }
   },
   story: {
     act: 1,

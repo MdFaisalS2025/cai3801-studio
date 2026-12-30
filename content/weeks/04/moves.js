@@ -67,7 +67,12 @@ module.exports = {
   stretch: {
     problem: "New hires at Superstore lose most of their first two days to logins, access requests and setup errors. By the time everything works, they've forgotten why they were excited to start. Dana wants the first two days back.",
     limit: "No new budget, and the IT team can't take on any extra work.",
-    sample: "Build a simple onboarding checklist with links, screenshots and common error messages. Send it before the first day so new hires can start early. Pair each person with a buddy who can answer questions, and update the checklist every month."
+    sample: "Build a simple onboarding checklist with links, screenshots and common error messages. Send it before the first day so new hires can start early. Pair each person with a buddy who can answer questions, and update the checklist every month.",
+    technique: {
+      name: "Take something away",
+      how: "Remove one step from the way it works today. Then say what does its job.",
+      example: "A clinic took out the sign-in desk. Patients now check in by text from the parking lot."
+    }
   },
   story: {
     act: 1,

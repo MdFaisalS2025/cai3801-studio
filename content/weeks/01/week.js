@@ -5,7 +5,7 @@ module.exports = {
   lesson: {
     comps: ["critical", "design", "communication", "creativity", "ailit", "agentic"],
     ag: [],
-    read: { id: "1d", n: "1.1", t: "AI and Analytics: The Map", more: ["1a", "1b", "1c"] },
+    read: { id: "1d", n: "1.1", t: "AI and Analytics: The Map", more: ["1a", "1b", "1c"], optional: ["1b", "1c"] },
     build: "Classify five business systems, then sketch your final project",
     reflect: "Where have you already met AI at work or in school?",
     due: "Jan 17",
@@ -25,6 +25,14 @@ msg: "Welcome to Superstore's analytics team. Before you touch our data, I need 
       "Write me three sentences on that system: what it can do and where it must stop.",
     ],
   },
+  value: {
+    who: "The 40 store managers",
+    number: "Hours saved each week",
+    cost: "Licenses, plus the time to check the output",
+    risk: "Paying for AI where a fixed rule would do",
+  },
+  focus: ["ailit", "agentic"],
+  topicRow: "Puts each of the five systems in the right group, by who chooses the next step.",
   skills: {
     critical: "Classify each system and name the question that settles it.",
     design: "Pick one system, describe the simplest version that would still do the job, and say what it must not do without a person.",

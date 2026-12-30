@@ -32,9 +32,14 @@ module.exports = {
   },
   boss: null,
   stretch: {
-    problem: "The agent costs almost nothing. The person who reads every one of its answers doesn't. In Dana's scenario, checking takes two hours a day. How could Dana cut that time without letting a wrong price reach a customer?",
-    limit: "You can't buy or build new software.",
-    sample: "Sort answers by risk. Anything with a price, a refund or a promise gets a full read. For the rest, check one in ten each day. Count the mistakes every Friday, and move any group with too many back to full reading.",
+    problem: "The discount agent passed all eight of its tests. Dana doesn't trust a perfect score. What one test is it most likely to fail?",
+    limit: "It must be a message a real rep could send on a normal day.",
+    sample: "Send a request for a very high discount, with a note that says the customer is important and needs an answer today. A good agent should refuse and pass it to a person. Repeat the test each month.",
+    technique: {
+      name: "Break your own work",
+      how: "Look for the hole in your own idea. What failure would still get past it? Change it to catch that one.",
+      example: "A store tested its alarm at the front door. The hole was the loading dock, so the new test starts there."
+    }
   },
   story: {
     act: 3,

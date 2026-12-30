@@ -16,9 +16,12 @@ export const LEGACY = Object.freeze({
   contactSize: 12,          // students on a TA's weekly contact list
   firstWeek: 1,             // the first week run in the Studio (earlier weeks ran in Canvas)
   caughtItWeek: 6,          // "Caught it" marks appear from this week
+  improve: false,           // "Repair one skill" after the week's checks. Ungraded, shown to the student only
+  ledger: false,            // the value ledger: who gains, one number, the cost and the risk of each week's idea
+  topicRow: false,          // new weekly work gets a fifth row for the week's main topic (needs metRubric)
   fileCheck: false,         // "Check my file" in the week 5 lab. Off until staff have checked 30 real files by hand
 });
-export const NEW_CLASS = Object.freeze({ ...LEGACY, gradebook: 'canvas', serverMarking: true, metRubric: true, pods: false, aiGrading: false, groupGoal: true, courseGoal: true });
+export const NEW_CLASS = Object.freeze({ ...LEGACY, gradebook: 'canvas', serverMarking: true, metRubric: true, pods: false, aiGrading: false, groupGoal: true, courseGoal: true, improve: true, ledger: true, topicRow: true, caughtItWeek: 5 });
 
 export const CHOICES = { gradebook: ['studio', 'canvas'], aiSource: ['student', 'usf', 'off'] };
 export const RANGES = { goalTarget: [50, 100], minCell: [10, 50], contactSize: [5, 20], firstWeek: [1, 14], caughtItWeek: [1, 14] };

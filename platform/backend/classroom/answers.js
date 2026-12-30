@@ -77,7 +77,7 @@ export function register(api, ctx) {
       design: write('design', 'design', { task: d.task, fields: d.fields, checks: d.checks }, { example: d.example }),
       // A boss brief takes the place of that week's "Say it".
       say: write('say', 'communication', boss ? { boss: true, title: boss.title, reader: say.reader, prompt: boss.prompt, checks: boss.checks } : { reader: say.reader, prompt: say.prompt, checks: say.checks }, { example: boss ? boss.example : say.example }),
-      stretch: write('stretch', 'creativity', { problem: idea?.data?.problem || st.problem, limit: idea?.data?.limit || st.limit }, { idea: text }),
+      stretch: write('stretch', 'creativity', { problem: idea?.data?.problem || st.problem, limit: idea?.data?.limit || st.limit }, { idea: text, technique: st.technique || null }),
     };
     const required = week < settingsOf(cls).firstWeek ? [] : MOVES.filter((m) => (WEEKS[week]?.requiredMoves || MOVES).includes(m));
     return { list, written, notOpened, def: { week, required, judge: list.map((x) => x.id), idea: !!text } };
@@ -169,7 +169,7 @@ export function register(api, ctx) {
     if (it.kind === 'call') return MARK.aiFor(it.item);
     if (it.kind === 'eval') return { cases: MARK.evalResults(it.item) };
     if (it.kind === 'pack') return MARK.packReply(it.item, before.response.sel);
-    return it.kind === 'stretch' && it.idea ? { idea: it.idea } : null;
+    return it.kind === 'stretch' && it.idea ? { idea: it.idea, technique: it.technique } : null;
   }
   function viewOf(it, records, seed, limit) {
     const recs = [...records].sort((a, b) => a.seq - b.seq), done = isDone(it, recs), marked = !WRITTEN.includes(it.kind), staged = STAGED.includes(it.kind);
@@ -186,6 +186,8 @@ export function register(api, ctx) {
       done, locked: !!before, hint, ai: aiPart(it, before), reveal, late: !!recs.length && Date.parse(recs[0].at) > limit, ...(it.rule ? { rule: it.rule } : {}),
     };
   }
+  /** True two weeks after the last deadline, when saved work can only be read. */
+  ctx.courseEnded = (cls) => clock() > when(cls, 14).end;
   // Without a start date the course is in week 1, the same as ctx.weekOf says.
   const isOpen = (cls, week, t, now) => (t.opens === null ? week <= ctx.weekOf(cls) : now >= t.opens);
   const when = (cls, week) => ({ opens: opensAt(cls, week, zone), due: dueAt(cls, week), limit: lastCall(cls, week), end: lastCall(cls, 14) + AFTER_END_MS });
@@ -221,9 +223,13 @@ export function register(api, ctx) {
       case 'design': { if (!isObj(r.fields)) throw bad('Fill in the design card first.'); const f = Object.fromEntries(FIELDS.map((k) => [k, text(r.fields[k] ?? '', 1000, 'One of the boxes')])); enough('design', f); return { fields: f }; }
       case 'say': { const t = text(r.text, 4000, 'Your brief'); enough('say', t); return { text: t, checks: (it.item.checks || []).map((_, i) => Array.isArray(r.checks) && r.checks[i] === true) }; }
       case 'stretch': {
-        if (stage === 'before') { const own = text(r.own, 1500, 'Your idea'); enough('own', own); return { own }; }
-        if (!['kept', 'changed', 'rejected'].includes(r.ai)) throw bad('Say if you kept, changed or rejected the AI idea.');
-        const why = text(r.why, 1500, 'Your reason'); enough('why', why); return { own: locked.own, ai: r.ai, why };
+        // own keeps the three ideas as one text too: older answers have only that, and ideas.js compares it
+        if (stage === 'before') { const ideas = (Array.isArray(r.ideas) ? r.ideas : []).slice(0, 3).map((x) => text(x, 500, 'One of your ideas')); enough('idea', ideas); return { ideas, own: ideas.join('\n') }; }
+        const better = text(r.better, 1500, 'The idea you pushed further'); enough('better', better);
+        const ground = text(r.ground, 500, 'The detail from Dana\'s business'); enough('ground', ground);
+        if (!['kept', 'changed', 'rejected'].includes(r.ai)) throw bad('Choose which idea you would send.');
+        const why = text(r.why, 1500, 'Your reason'); enough('why', why);
+        return { ...(locked.ideas ? { ideas: locked.ideas } : {}), own: locked.own, better, ground, ai: r.ai, why };
       }
       case 'prompt': { const t = text(r.text, 4000, 'Your prompt'); enough('prompt', t); return { text: t }; }
       case 'teach': { const t = text(r.text, 2000, 'Your explanation'); enough('teach', t); return { pick: short(r.pick), text: t }; }

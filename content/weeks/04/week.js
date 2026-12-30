@@ -24,6 +24,14 @@ msg: "No class this week. Get your tools working at home now, so that nobody los
       "Submit the table. Share only the last four characters of your key, and check that no screenshot shows the rest.",
     ],
   },
+  value: {
+    who: "Your team, before any graded lab",
+    number: "Tools that pass a test with a known answer",
+    cost: "About an hour to set up",
+    risk: "A leaked key, or a tool that fails quietly",
+  },
+  focus: ["ailit"],
+  topicRow: "Shows a test with a known answer for every tool, and keeps the key private.",
   skills: {
     critical: "Prove each tool works with a result you can check, such as a row count or a finished run.",
     design: "Keep your key out of prompts, files and screenshots, and say what you'd do if it leaked.",

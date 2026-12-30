@@ -23,6 +23,14 @@ msg: "I set your state a monthly sales target. Will we hit it next year? I need 
       "Submit the link, both responses, one recommendation you corrected, and two sentences for me: will we hit the target, and how sure are you?",
     ],
   },
+  value: {
+    who: "Purchasing, which orders next year's stock",
+    number: "Months at or above target",
+    cost: "Stock ordered too early or too late",
+    risk: "Treating the high end as a promise",
+  },
+  focus: ["predictive", "prescriptive"],
+  topicRow: "Reads the forecast range and the MASE correctly for the state.",
   skills: {
     critical: "Judge the forecast on months it never saw, and check each recommendation against the range.",
     design: "Set a threshold and plan a response on each side of it.",

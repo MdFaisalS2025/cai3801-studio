@@ -23,6 +23,14 @@ msg: "Sales says our margin is 30%. Finance says 13.6%. They used the same table
       "Submit both margins, the contract, the two AI answers, and two sentences telling Sales and Finance which number to use.",
     ],
   },
+  value: {
+    who: "Sales and Finance, who argue every month",
+    number: "Meetings lost to two versions of margin",
+    cost: "An afternoon to write the contract",
+    risk: "Everyone agrees on a rule that nobody follows",
+  },
+  focus: ["context", "descriptive"],
+  topicRow: "The contract names the formula, what one row is, what to leave out and the owner.",
   skills: {
     critical: "Show both valid results, say what each one answers, and prove the join didn't repeat rows.",
     design: "Compare the formulas and write a contract someone else could follow without asking you.",

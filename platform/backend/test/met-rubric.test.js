@@ -16,6 +16,13 @@ test('new classes use met or not met, as the plan recommends, and older classes 
   assert.equal(NEW_CLASS.metRubric, true); assert.equal(LEGACY.metRubric, false);
 });
 
+test('the fifth row is this week\'s main topic, only with the setting on, and old work keeps four', () => {
+  assert.equal(NEW_CLASS.topicRow, true); assert.equal(LEGACY.topicRow, false);
+  assert.equal(rubricStamp('w8-build', true).rubric.length, 4); assert.deepEqual(rubricStamp('w8-build', false, true), rubricStamp('w8-build', false));
+  for (let w = 1; w <= 14; w += 1) { const r = rubricStamp(`w${w}-build`, true, true).rubric; assert.equal(r.length, 5); assert.equal(r[4].id, 's5'); assert.ok(r[4].d.length > 30 && !['critical', 'design', 'communication', 'creativity'].includes(r[4].comp)); }
+  assert.equal(rubricStamp('w8-build', true, true).rubric[4].comp, 'predictive');
+});
+
 test('only weekly work handed in after the change gets the new rows, with their words frozen', async (t) => {
   const x = await boot(); t.after(x.close);
   const s = await x.join();

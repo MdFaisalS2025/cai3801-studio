@@ -58,6 +58,11 @@ module.exports = {
     problem: "Texas Binders sold at an average of 80% off and lost $14,705. In Dana's scenario, the reps say the discount is the only reason customers call them back. Give customers another reason to call.",
     limit: "You can't change the price.",
     sample: "Offer a refill plan with every binding machine. The rep sets up a delivery of covers and combs each quarter, so the customer never runs out. Customers save time, reps get regular orders, and nobody needs an 80% discount to start a conversation.",
+    technique: {
+      name: "Find a third option",
+      how: "Don't pick a side. Join the two, or put one before the other.",
+      example: "Open late or close early? A shop opened late only on nights when the theater next door had a show."
+    }
   },
   story: {
     act: 2,

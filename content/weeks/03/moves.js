@@ -35,7 +35,12 @@ module.exports = {
   stretch: {
     problem: "Good prompts disappear at Superstore. A rep writes one that works, uses it twice, and loses it in a chat window. The next rep starts from nothing. Dana wants good prompts to spread by themselves.",
     limit: "No new app and no training session.",
-    sample: "Create a shared document where reps save their best prompts, sorted by task. Ask each team lead to add one a week and mark the most useful ones with a star. Mention the top prompt in the Friday email so people remember to look."
+    sample: "Create a shared document where reps save their best prompts, sorted by task. Ask each team lead to add one a week and mark the most useful ones with a star. Mention the top prompt in the Friday email so people remember to look.",
+    technique: {
+      name: "Change the reader",
+      how: "Rewrite one idea for a store manager who has 20 seconds. Keep only what survives.",
+      example: "A gym cut its one-page safety guide to one line on each machine: \"Stop if it clicks.\""
+    }
   },
   story: {
     act: 1,

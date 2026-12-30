@@ -149,12 +149,15 @@ test('Stretch it: the own idea is locked before the AI idea is sent', async () =
   assert.ok(!JSON.stringify(start).includes('CANARY-IDEA')); assert.deepEqual([start.written.stretch.item.problem, start.written.stretch.item.limit], ['Bank problem', 'Bank limit']);
   assert.ok(!start.notOpened.includes('w01-stretch'));
   await assert.rejects(E.send(u, 'w01-stretch', 'after', written.after), fails('own_first'));
-  await assert.rejects(E.send(u, 'w01-stretch', 'before', { own: 'more money more money' }), fails('too_short'));
+  await assert.rejects(E.send(u, 'w01-stretch', 'before', { ideas: ['more money more money', 'Open an hour earlier', 'Sell gift cards online'] }), fails('too_short'));
+  await assert.rejects(E.send(u, 'w01-stretch', 'before', { ideas: ['Open an hour earlier', 'open an hour EARLIER!', 'Sell gift cards online'] }), fails('too_short'));
+  await assert.rejects(E.send(u, 'w01-stretch', 'before', { own: 'One idea in the old shape is not three ideas' }), fails('too_short'));
   const b = await E.send(u, 'w01-stretch', 'before', written.own);
-  assert.deepEqual(b.view.ai, { idea: 'CANARY-IDEA' }); assert.deepEqual(b.moves.stretch, { done: false, need: 2, have: 1 });
-  await assert.rejects(E.send(u, 'w01-stretch', 'before', { own: 'A different idea that is much better than the first one I had' }), fails('locked'));
-  const a = await E.send(u, 'w01-stretch', 'after', { ...written.after, own: 'something else' });
-  assert.equal(a.answer.response.own, written.own.own); assert.equal(a.moves.stretch.done, true);
+  assert.deepEqual(b.view.ai, { idea: 'CANARY-IDEA', technique: b.view.ai.technique }); assert.equal(b.view.ai.technique.name, 'Reverse the question'); assert.ok(!JSON.stringify(start).includes('Reverse the question'), 'the technique comes after the own ideas'); assert.deepEqual(b.moves.stretch, { done: false, need: 2, have: 1 });
+  await assert.rejects(E.send(u, 'w01-stretch', 'before', { ideas: ['A different first idea', 'A different second idea', 'A different third idea'] }), fails('locked'));
+  for (const k of ['better', 'ground', 'why']) await assert.rejects(E.send(u, 'w01-stretch', 'after', { ...written.after, [k]: 'no' }), fails('too_short'));
+  const a = await E.send(u, 'w01-stretch', 'after', { ...written.after, own: 'something else', ideas: ['x', 'y', 'z'] });
+  assert.equal(a.answer.response.own, written.own.ideas.join('\n')); assert.deepEqual(a.answer.response.ideas, written.own.ideas); assert.equal(a.answer.response.better, written.after.better); assert.equal(a.moves.stretch.done, true);
   // no AI idea yet: the move can still be finished
   const F = await engine(), v = await F.user('u2'), own = await F.send(v, 'w01-stretch', 'before', written.own);
   assert.deepEqual([own.view.ai, own.view.done, own.moves.stretch], [null, true, { done: true, need: 1, have: 1 }]);
@@ -510,7 +513,7 @@ test('the student\'s own download has their answers in full, and an account that
   assert.equal((await K.stu.post('/me/answers', { itemId: call.id, stage: 'before', response: response(call, 'before', true), sendId: sid() })).status, 200);
   await K.stu.post('/me/answers', { itemId: 'w01-stretch', stage: 'before', response: written.own, sendId: sid() });
   const x = (await K.stu.get('/me/export')).data, own = x.answers.find((r) => r.itemId === 'w01-stretch');
-  assert.equal(own.response.own, written.own.own); assert.equal(x.answers.find((r) => r.itemId === call.id).correct, null, 'nothing about a first call before the second'); assert.equal(x.progress.length, 1);
+  assert.deepEqual(own.response.ideas, written.own.ideas); assert.equal(x.answers.find((r) => r.itemId === call.id).correct, null, 'nothing about a first call before the second'); assert.equal(x.progress.length, 1);
   await K.store.put('users', K.stu.id, { ...await K.store.get('users', K.stu.id), disabled: true });
   assert.equal((await K.stu.post('/me/answers', { itemId: 'w01-say', stage: 'only', response: written.say, sendId: sid() })).status, 401);
   assert.equal((await K.store.find('answers', {})).length, 2);

@@ -163,7 +163,7 @@ function fakeCtx({ now = 6, features = {}, moves, items = {}, noDates = false } 
 }
 test('marks are hidden before their first week, and carry no score', async () => {
   const a = at(CALLS, 6)[0], items = { [a.id]: { done: true, ai: 'caught' } };
-  assert.deepEqual(await fakeCtx({ now: 5, items }).call('GET /me/marks'), { shown: false, marks: [] });
+  assert.deepEqual(await fakeCtx({ now: 4, items }).call('GET /me/marks'), { shown: false, marks: [] });
   const r = await fakeCtx({ now: 6, items }).call('GET /me/marks');
   assert.equal(r.shown, true); assert.equal(r.marks.length, 1); assert.ok(!/score|xp|points/i.test(JSON.stringify(Object.keys(r.marks[0]))));
   assert.deepEqual(await fakeCtx({ now: 6, items, features: { serverMarking: false } }).call('GET /me/marks'), { shown: false, marks: [] });

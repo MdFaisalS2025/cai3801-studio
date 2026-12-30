@@ -23,6 +23,14 @@ msg: "Our margin dropped, and everyone has a favorite reason. Find out what real
       "Submit your workbook link, the comparison, the corrected explanation and a caption for each sheet. Keep what you saw, what you think caused it and what you'd check next apart.",
     ],
   },
+  value: {
+    who: "Dana, and the Furniture team",
+    number: "Furniture profit in your state",
+    cost: "A day of analysis",
+    risk: "Fixing the wrong cause",
+  },
+  focus: ["diagnostic", "descriptive"],
+  topicRow: "Works out each rate from its own totals and compares the size of the groups.",
   skills: {
     critical: "Compare the total with the groups inside it, and say whether the group sizes changed.",
     design: "Choose the split that answers the question, comparing like with like.",

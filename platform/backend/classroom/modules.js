@@ -8,10 +8,11 @@ import * as goals from './goals.js';
 import * as packs from './packs.js';
 import * as evidence from './evidence.js';
 import * as ideas from './ideas.js';
+import * as improve from './improve.js';
 import * as bank from './bank.js';
 import * as aiGateway from './ai-gateway.js';
 
 /** Adds every feature module's routes. Order matters only where one module uses another's ctx additions. */
 export function registerModules(api, ctx) {
-  for (const m of [bank, roster, groups, answers, caseload, canvasFiles, moments, goals, packs, ideas, evidence, aiGateway]) m.register(api, ctx);
+  for (const m of [bank, roster, groups, answers, caseload, canvasFiles, moments, goals, packs, ideas, improve, evidence, aiGateway]) m.register(api, ctx);
 }

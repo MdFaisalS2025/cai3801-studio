@@ -11,7 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, toCsv, safeCell } from './csv.js';
-import { RUBRICS } from './rubrics.js';
+import { RUBRICS, topicRow } from './rubrics.js';
 import { settingsOf } from './settings.js';
 import { asNumber } from './security.js';
 
@@ -206,12 +206,12 @@ export function outcomesCsv(comps = competencies()) {
     ...comps.map((c) => ['cai3801-' + c.id, 'outcome', c.name, c.d, 'latest', 1, group, 'active', 1, 'Met', 0, 'Not met']),
   ]);
 }
-/** Canvas's rubric import: the four rows of rubric version 4 for each week, each met (1) or not met (0). */
-export function rubricsCsv(weeks) {
+/** Canvas's rubric import: the rows of rubric version 4 for each week, with or without the week's topic, each met (1) or not met (0). */
+export function rubricsCsv(weeks, topic = false) {
   const rate = ['Rating Name', 'Rating Description', 'Rating Points'];
   return toCsv([
     ['Rubric Name', 'Criteria Name', 'Criteria Description', 'Criteria Enable Range', ...rate, ...rate],
-    ...weeks.flatMap((w) => (RUBRICS['skills-v4-' + w] || []).map((c) => [`Week ${w} lab`, c.name, c.d, 'false', 'Met', c.test, 1, 'Not met', 'The work does not show this yet.', 0])),
+    ...weeks.flatMap((w) => [...(RUBRICS['skills-v4-' + w] || []), ...(topic ? [topicRow(w)] : [])].map((c) => [`Week ${w} lab`, c.name, c.d, 'false', 'Met', c.test, 1, 'Not met', 'The work does not show this yet.', 0])),
   ]);
 }
 /**
@@ -412,7 +412,7 @@ export function register(api, ctx) {
     ]));
   });
   faculty('get', '/canvas-files/setup/outcomes.csv', 'canvas outcomes file', async (req, res) => csvFile(res, 'canvas-outcomes.csv', outcomesCsv()));
-  faculty('get', '/canvas-files/setup/rubrics.csv', 'canvas rubrics file', async (req, res) => csvFile(res, 'canvas-rubrics.csv', rubricsCsv(range(req.query))));
+  faculty('get', '/canvas-files/setup/rubrics.csv', 'canvas rubrics file', async (req, res) => csvFile(res, 'canvas-rubrics.csv', rubricsCsv(range(req.query), settingsOf(req.cls || await classOf(req.user)).topicRow)));
   faculty('get', '/canvas-files/setup/checklist.html', 'canvas checklist', async (req, res) => {
     res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
     res.type('html').send(checklistHtml(await classOf(req.user)));

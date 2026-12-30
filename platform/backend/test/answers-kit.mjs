@@ -6,8 +6,8 @@ export const WORDS = 'The store manager compares both totals, checks the policy 
 export const written = {
   design: { fields: { user: 'The returns clerk at closing time', decision: 'Which items go back on the shelf', fail: 'Put a cracked lamp in the cart and see', approver: 'The floor manager' } },
   say: { text: WORDS, checks: [true, false, true] },
-  own: { own: 'Give each new hire one small win on the first morning, before any forms.' },
-  after: { ai: 'changed', why: 'Mine is cheaper and starts on day one.' },
+  own: { ideas: ['Give each new hire one small win on the first morning', 'Pair every new cashier with a retired regular customer', 'Print the closing checklist on the back of the badge'] },
+  after: { better: 'Let each new hire fix one real complaint before lunch on day one.', ground: 'Costs nothing and starts Monday.', ai: 'changed', why: 'Mine is cheaper and starts on day one.' },
 };
 /** The answer that is right (or, with wrong, one that is accepted but not right) for a stage. */
 export function response(item, stage = 'only', wrong = false) {

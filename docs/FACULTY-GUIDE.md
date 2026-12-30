@@ -25,6 +25,7 @@ This guide is for a class that hands in and grades work in Canvas, which is how 
 - **Canvas files**, part 3: choose the week that just closed and the Canvas course, then **Preview**. Read the warnings, then **Download the file** and import it in Canvas under Grades. Check that only that column changes.
 - **Canvas files**, part 4: upload the missing work list, so TA contact lists are right. Upload one file for each Canvas course. If TA lists for this week are already made, new students and reasons are added to them.
 - **Weekly summary**: read what the class missed. Check the study pack, then **Sign off and show students**. Students see nothing before that. **How alike the ideas are** shows if "Stretch it" ideas are starting to sound the same.
+- **Class plans**: choose the week and print the page. It has the answers, so don't share it with students. The opening-check questions for weeks 5 to 14 are private files that you import into Canvas.
 
 **In class**
 - **Class activities**: open the week, then **Open in class**. **Show on the big screen** has the slides and a timer. Press **Close it** when time is up. Students then see the answers. If a TA closes it, or the online time runs out, and few people took part, the answers wait until you press **Release the answers**.

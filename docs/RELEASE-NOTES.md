@@ -12,6 +12,11 @@ The Studio for Spring 2027. How to do each thing is in the [faculty guide](FACUL
 - **Weekly reminder**: 14 ready messages to schedule as Canvas announcements, so every student gets one.
 - **Class activities**: votes, contests and other short activities, in class or online.
 - **Weekly summary**: what the class missed, and a study pack that students see after you sign it off.
+- **Class plans**: what to teach each week, on two printed pages, with poll questions, usual wrong answers and suggested replies for TAs. It also shows which weeks still need private files.
+- **Stretch it**: students write three ideas of their own first. Then they push one further with a technique that changes each week, tie it to Dana's business, and choose which idea to send.
+- **Repair one skill**: a short exercise on the skill a student needs most, with a recheck the next week. It isn't graded, and only the student sees it.
+- **Value ledger**: each week, who gains, one number, the cost and the risk. In week 14 it becomes a one-page business case.
+- A fifth rubric row for the week's main topic. It can be turned off in **Class settings**.
 - **Term evidence**: competencies, double marking, the week 1 and 14 tests, and a term report.
 
 ## What changes in a class that already exists

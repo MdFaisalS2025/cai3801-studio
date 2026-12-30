@@ -8,7 +8,7 @@
    Shapes: "Answers API" in docs/FEATURE-CONTRACT.md. The screens read questions only from what these calls return. */
 const MV=(()=>{
 const TRIES=3,WRITTEN=["design","say","stretch"],ALL=["judge",...WRITTEN],STAGED=["call","pack","eval"];
-const MIN={prompt:12,design:15,say:20,own:10,why:5,teach:8};
+const MIN={prompt:12,design:15,say:20,idea:3,better:8,ground:3,why:5,teach:8};
 const nn=w=>String(w).padStart(2,"0");
 const clone=x=>x==null?x:JSON.parse(JSON.stringify(x));
 /* different words that contain a letter: typing one word many times doesn't add up */
@@ -21,12 +21,14 @@ const FIELDS=[["user","User"],["decision","Decision"],["fail","Failure test"],["
 function shortfall(move,r){r=r||{};
   if(move==="design"){const f=r.fields||{},empty=FIELDS.filter(([k])=>!String(f[k]||"").trim());if(empty.length)return {at:empty[0][0],text:"Still empty: "+empty.map(x=>x[1]).join(", ")+"."};
     const n=wordsIn(FIELDS.map(([k])=>f[k]).join(" "));return n<MIN.design?{at:"user",text:`Say a little more. ${more(MIN.design-n)} across the card. A repeated word counts once.`}:null;}
-  const [t,min]=move==="say"?[r.text,MIN.say]:move==="own"?[r.own,MIN.own]:move==="why"?[r.why,MIN.why]:[r.text,MIN[move]||1];
+  if(move==="idea"){const l=[0,1,2].map(i=>String((r.ideas||[])[i]||"")),i=l.findIndex(x=>wordsIn(x)<MIN.idea),flat=l.map(x=>x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()),twin=[1,2].find(n=>flat.indexOf(flat[n])<n);
+    return i>=0?{at:"own"+i,text:`Idea ${i+1} needs at least ${MIN.idea} different words. Rough is fine.`}:twin?{at:"own"+twin,text:`Idea ${twin+1} is the same as another one. Write a different one.`}:null;}
+  const [t,min]=[move==="why"?r.why:r.text,MIN[move]||1];
   const n=wordsIn(t);return n<min?{text:`${n?"A little longer":"Nothing here yet"}. ${more(min-n)}. A repeated word counts once.`}:null;}
 const more=n=>`${n} more word${n===1?"":"s"} to go`;
 
 /* ---------- views, the same shape the server sends ---------- */
-const RULE={design:"Counts once all four parts are filled in.",say:"Counts once your brief is saved.",stretch:"Counts once your own idea is locked and you have decided on the AI's."};
+const RULE={design:"Counts once all four parts are filled in.",say:"Counts once your brief is saved.",stretch:"Counts once your three ideas are locked, one is pushed further, and you have chosen which to send."};
 function writtenItem(m,move){if(!m)return null;
   if(move==="design")return {k:"design",task:m.design.task,fields:clone(m.design.fields),checks:[...m.design.checks]};
   if(move==="say"){const b=m.boss||m.say;return {k:"say",reader:m.say.reader,prompt:b.prompt,checks:[...b.checks]};}
@@ -41,7 +43,7 @@ function buildView(MARK,it,atts,seed){const staged=STAGED.includes(it.k),before=
     left:done?0:staged?1:TRIES-atts.length,done,locked:!!before,hint:!done&&!staged&&atts.some(a=>a.correct===false)&&it.hint?it.hint:null,ai,reveal:done?MARK.revealItem(it):null};}
 function writtenView(m,move,w,atts){const item=writtenItem(m,move),before=atts.find(a=>a.stage==="before"),done=move==="stretch"?atts.some(a=>a.stage==="after"):atts.length>0;
   const example=move==="design"?m.design.example:move==="say"?(m.boss||m.say).example:null;
-  return {id:`w${nn(w)}-${move}`,v:1,week:w,move,item,attempts:clone(atts),done,locked:!!before,hint:null,rule:RULE[move],ai:move==="stretch"&&before?{idea:m.stretch.sample}:null,reveal:done&&example?{example:clone(example)}:null};}
+  return {id:`w${nn(w)}-${move}`,v:1,week:w,move,item,attempts:clone(atts),done,locked:!!before,hint:null,rule:RULE[move],ai:move==="stretch"&&before?{idea:m.stretch.sample,technique:clone(m.stretch.technique)||null}:null,reveal:done&&example?{example:clone(example)}:null};}
 
 /* ---------- the open demo answers the same calls in the page ----------
    db() returns the saved answers {itemId:[attempt]}; commit() saves them. week, items and moves come from the week files. */
@@ -61,8 +63,9 @@ function localApi({MARK,sets,moves,required,now,thisWeek,dueAt,db,commit,sample}
     const mv=v.item.k;
     if(mv==="design"||mv==="say"){if(stage!=="only")refuse("Wrong step.");const s=shortfall(mv,response);if(s)refuse(s.text);return add(response,null);}
     if(mv==="stretch"){if(v.done)refuse("You already finished this one.",{status:409,view:v});
-      if(stage==="before"){if(v.locked)refuse("Your idea is already locked.",{status:409,view:v});const s=shortfall("own",response);if(s)refuse(s.text);return add({own:response.own},null);}
-      if(!v.locked)refuse("Your own idea comes first.");if(!["kept","changed","rejected"].includes(response.ai))refuse("Choose what to do with the AI's idea.");const s=shortfall("why",response);if(s)refuse(s.text);return add({ai:response.ai,why:response.why},null);}
+      if(stage==="before"){if(v.locked)refuse("Your ideas are already locked.",{status:409,view:v});const s=shortfall("idea",response);if(s)refuse(s.text);return add({ideas:response.ideas,own:response.ideas.join("\n")},null);}
+      if(!v.locked)refuse("Your own ideas come first.");const s=shortfall("better",{text:response.better})||shortfall("ground",{text:response.ground});if(s)refuse(s.text);
+      if(!["kept","changed","rejected"].includes(response.ai))refuse("Choose which idea you would send.");const z=shortfall("why",response);if(z)refuse(z.text);return add({better:response.better,ground:response.ground,ai:response.ai,why:response.why},null);}
     const it=items(w).find(x=>x.id===itemId),staged=STAGED.includes(it.k);
     if(it.k==="prompt"){const s=shortfall("prompt",response);if(s)refuse(s.text);return add(response,null,{textOk:true});}
     if(v.done)refuse("You already finished this one.",{status:409,view:v});
@@ -155,9 +158,9 @@ const answersApi=(()=>{let api;
 const MVS=(function(){
 const API=answersApi();if(!API)return null;
 const NAME={judge:"Judge it",design:"Design it",say:"Say it",stretch:"Stretch it"};
-const WHAT={judge:"Decide first. Then see what the AI said.",design:"A card with four parts: who uses it, what it decides, how it fails, who approves.",say:"A short brief that a busy person can act on.",stretch:"Your own idea first, under one limit. Then the AI's."};
+const WHAT={judge:"Decide first. Then see what the AI said.",design:"A card with four parts: who uses it, what it decides, how it fails, who approves.",say:"A short brief that a busy person can act on.",stretch:"Three ideas of your own first. Then beat the AI's."};
 const KIND=Object.assign({},LKIND,{call:"Your call, then the AI's",mcq:"Choose one",teach:"Dot got one wrong"});
-const WK={},ERR={},BUSY={},LOADING={},SEEN={};
+const WK={},ERR={},BUSY={},LOADING={},SEEN={},AFTER=[];/* AFTER: what other cards do when a week has loaded or changed */
 const q=s=>document.querySelector(s);
 const wid=(w,k)=>`w${MV.nn(w)}-${k}`;
 const time=t=>t?new Date(t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):"";
@@ -173,7 +176,7 @@ function ensure(w,fresh){if(API.local){took(w,API.week(w));return WK[w];}
   if(ERR[w]&&!fresh)return WK[w];// it failed: wait for Try again, or drawing the message would ask the server again without end
   if(LOADING[w]||(WK[w]&&!(fresh&&Date.now()-SEEN[w]>30000)))return WK[w];
   LOADING[w]=true;API.week(w).then(d=>{took(w,d);resend(w);},e=>{if(!WK[w])ERR[w]=e.message;}).then(()=>{LOADING[w]=false;redraw(w);});return WK[w];}
-function redraw(w){const b=q("#mvBoard");if(b&&ST.view==="week"&&(ST.week||NOW)===w)b.innerHTML=boardHTML(w);if(ST.view==="moves"&&cur().w===w)draw();}
+function redraw(w){const b=q("#mvBoard");if(b&&ST.view==="week"&&(ST.week||NOW)===w)b.innerHTML=boardHTML(w);if(ST.view==="moves"&&cur().w===w)draw();AFTER.forEach(f=>f(w));}
 /* the Check step of the week is this week's Judge move, so practice XP and the week's steps keep working */
 function markStep(w){const d=WK[w],id=`w${w}-practice`;if(!d||!d.moves||!d.moves.judge.done||ST.done[id]&&ST.quiz["w"+w])return;
   const m=d.items.filter(v=>v.item.measured),ok=m.filter(v=>v.attempts.some(a=>a.correct)).length,score=m.length?ok/m.length:0;
@@ -183,7 +186,7 @@ if(window.CLS&&CLS.boot.practice)for(const [w,p] of Object.entries(CLS.boot.prac
 
 /* ---- sending: one answer at a time per item, the same sendId until it lands ---- */
 /* the words in an answer, so a refused one can still be copied */
-const typed=r=>r.fields?MV.FIELDS.map(([k,l])=>`${l}: ${r.fields[k]||""}`).join("\n"):r.text||r.own||r.why||"";
+const typed=r=>r.fields?MV.FIELDS.map(([k,l])=>`${l}: ${r.fields[k]||""}`).join("\n"):r.text||(r.ideas||[]).join("\n")||[r.better,r.ground,r.why].filter(Boolean).join("\n");
 async function send(w,id,stage,response,after){const s=DRAFT.get(id);if(BUSY[id])return false;
   if(!s.send)s.send={stage,response,sendId:newId()};delete s.err;delete s.fail;DRAFT.put(id);BUSY[id]=true;draw();
   let ok=false,stale=false;
@@ -278,7 +281,7 @@ function judgeHTML(w,d){const v=curItem(d),n=d.items.length,left=n-goes(d);
   const dots=`<ol class="mvqs" aria-label="Quick checks">${d.items.map((x,i)=>`<li><button data-mvx="item|${x.id}" class="${x.done?"done":x.attempts.length?"part":""}" ${v&&x.id===v.id?'aria-current="true"':""} aria-label="Check ${i+1}${x.done?", done":x.attempts.length?", started":""}">${x.done?"✓":i+1}</button></li>`).join("")}</ol>`;
   if(!v)return dots+finishHTML(w,d,"judge",judgeRecap(d));
   const i=d.items.indexOf(v),it=v.item,own=v.id.endsWith("-matched");
-  return `${dots}<section class="mvcard" aria-labelledby="mvqh"><p class="mvk"><b>Check ${i+1} of ${n}</b><span>${esc(own?"Without AI: work it out yourself":KIND[it.k]||"")}</span><span>${esc(LN[lineOf(v.comp)]||"")}</span><span class="mvr">${left===1?"1 left":left+" left"}</span></p>
+  return `${dots}<section class="mvcard" aria-labelledby="mvqh"><p class="mvk"><b>Check ${i+1} of ${n}</b><span>${esc(own?"Without AI: work it out yourself":KIND[it.k]||"")}</span><span>${esc(LN[lineOf(v.comp)]||"")}</span>${typeof improveMark==="function"?improveMark(w,v.id):""}<span class="mvr">${left===1?"1 left":left+" left"}</span></p>
    ${it.obj?`<p class="lobj"><b>Goal:</b> ${esc(it.obj)}</p>`:""}
    <h3 id="mvqh" tabindex="-1">${esc(it.k==="call"?it.case:it.k==="blank"?it.q.replace("___","_____"):it.q)}</h3>
    ${it.ev?`<ul class="small">${it.ev.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}${it.table?lsTableHTML(it.table):""}
@@ -395,17 +398,22 @@ function say(w,t){const c=clientOf(w),id=meetId(w),m=DRAFT.get(id);t=String(t||"
   if(m.log.length>80)m.log.splice(0,2);DRAFT.put(id);draw();const b=q("#mvchat");if(b)b.scrollTop=b.scrollHeight;focusOn(q("#mvt-ask")?"#mvt-ask":`[data-mvx="over|${w}"]`);}
 
 /* ---- Move 4: Stretch it ---- */
-const CHOICE=[["kept","Keep it","The AI's idea is the one to send."],["changed","Change it","Part of it is good. You'd mix it with yours or fix it."],["rejected","Reject it","Yours is the one to send."]];
+const CHOICE=[["rejected","Mine","The idea I pushed further."],["changed","A mix","Part of the AI's idea, joined with mine."],["kept","The AI's","It is the better one this time."]];
+/* the three ideas as a list. Answers saved before there were three have one text */
+const ideasHTML=r=>Array.isArray(r.ideas)?`<ol class="mvideas">${r.ideas.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:`<p>${esc(r.own)}</p>`;
 /* a class setting, after the week closes. Never a count or a name */
 const commonNote=d=>typeof d.commonIdea!=="boolean"?"":`<p class="small">${d.commonIdea?"Many classmates had an idea like yours this week, going by the words used. Try for a less expected one next time.":"Your idea wasn't one of the most common ones this week, going by the words used."} This isn't a mark.</p>`;
 function stretchHTML(w,d){const v=d.written.stretch,s=S(v.id),it=v.item,b=before(v),f=v.done?v.attempts.find(a=>a.stage==="after"):null;
   const head=`<p class="mvtask">${esc(it.problem)}</p><p class="mvlimit"><b>One limit:</b> ${esc(it.limit)}</p>`;
-  if(!b)return d.ended?head+noteHTML(v.id):`${head}<div class="mvform">${areaHTML(v.id,"own","Your idea",{rows:5,count:"own",help:"About 40 words. A strange idea is fine. The AI's idea stays hidden until yours is locked."})}<div class="row">${goBtn(v.id,`${lockSVG} Lock in my idea`,"before")}<span class="small soft">You can't change it after this.</span></div>${noteHTML(v.id)}</div>`;
-  const ai=v.ai&&v.ai.idea,alike=ai?MV.overlap(b.response.own,ai):null;
-  const duel=`<div class="mvduel" ${v.done?"":'id="mvfb" tabindex="-1"'}><div><p class="mvk2">${lockSVG} Your idea${b.at?`, ${time(b.at)}`:""}</p><p>${esc(b.response.own)}</p></div><div class="ai"><p class="mvk2">The AI's idea, prepared for this course</p><p>${ai?esc(ai):"There is no AI idea for this week yet. Your own idea is enough."}</p></div></div>${alike?`<p class="small soft">On wording alone, your idea uses ${alike==="many"?"many":alike==="some"?"some":"few"} of the same words as the AI's. That says nothing about which is better.</p>`:""}`;
+  const step=(n,t)=>`<h4 class="mvstep"><span aria-hidden="true">${n}</span>${t}</h4>`;
+  if(!b)return d.ended?head+noteHTML(v.id):`${head}<div class="mvform">${step(1,"Three ideas of your own")}<p class="small soft">One line each. Rough or strange is fine. The AI's idea stays hidden until yours are locked.</p>${[0,1,2].map(i=>`<div class="mvf"><label for="mvt-own${i}">Idea ${i+1}</label><input id="mvt-own${i}" type="text" maxlength="500" autocomplete="off" data-mvf="${v.id}|own${i}" value="${esc(s.d["own"+i]||"")}" ${frozen(v.id)?"readonly":""}></div>`).join("")}<div class="row">${goBtn(v.id,`${lockSVG} Lock in my ideas`,"before")}<span class="small soft">You can't change them after this.</span></div>${noteHTML(v.id)}</div>`;
+  const ai=v.ai&&v.ai.idea,tq=v.ai&&v.ai.technique,alike=ai?MV.overlap(b.response.own,ai):null,many=Array.isArray(b.response.ideas);
+  const duel=`<div class="mvduel" ${v.done?"":'id="mvfb" tabindex="-1"'}><div><p class="mvk2">${lockSVG} Your idea${many?"s":""}${b.at?`, ${time(b.at)}`:""}</p>${ideasHTML(b.response)}</div><div class="ai"><p class="mvk2">The AI's idea, prepared for this course</p><p>${ai?esc(ai):"There is no AI idea for this week yet. Your own ideas are enough."}</p></div></div>${alike?`<p class="small soft">On wording alone, your idea${many?"s use":" uses"} ${alike==="many"?"many":alike==="some"?"some":"few"} of the same words as the AI's. That says nothing about which is better.</p>`:""}`;
   if(!ai)return `${head}${duel}${finishHTML(w,d,"stretch")}`;
-  if(v.done)return `${head}${duel}<p class="mvsaved" id="mvfb" tabindex="-1"><span class="ux-state done">${savedAt(f)}</span> You chose: <b>${CHOICE.find(x=>x[0]===f.response.ai)[1]}</b>.</p><p class="mvquote">${esc(f.response.why)}</p>${commonNote(d)}${noteHTML(v.id)}${finishHTML(w,d,"stretch")}`;
-  return `${head}${duel}<div class="mvform">${pickHTML(v.id,"ai",CHOICE.map(([id,t,x])=>({id,t:t+". "+x})),s.d.ai,{legend:"What would you do with the AI's idea?"})}${areaHTML(v.id,"why","Why?",{rows:3,count:"why",help:"One reason that Dana could argue with."})}<div class="row">${goBtn(v.id,"Save my choice","after")}</div>${noteHTML(v.id)}</div>`;}
+  if(v.done){const r=f.response,c=CHOICE.find(x=>x[0]===r.ai);return `${head}${duel}<p class="mvsaved" id="mvfb" tabindex="-1"><span class="ux-state done">${savedAt(f)}</span> You would send: <b>${c[1]}</b>.</p>${r.better?`<dl class="mvsent"><dt>Your idea, pushed further</dt><dd>${esc(r.better)}</dd><dt>From Dana's business</dt><dd>${esc(r.ground)}</dd><dt>Why</dt><dd>${esc(r.why)}</dd></dl>`:`<p class="mvquote">${esc(r.why)}</p>`}${commonNote(d)}${noteHTML(v.id)}${finishHTML(w,d,"stretch")}`;}
+  return `${head}${duel}<p class="small soft">Any company could get that AI idea. Now beat it.</p><div class="mvform">${step(2,`Push one idea further${tq?`: ${esc(tq.name.toLowerCase())}`:""}`)}${tq?`<p>${esc(tq.how)}</p><p class="small soft"><b>Example:</b> ${esc(tq.example)}</p>`:""}${areaHTML(v.id,"better","Your new idea",{rows:3,count:"better"})}
+   ${step(3,"Tie it to Dana's business")}<div class="mvf"><label for="mvt-ground">One number, person or limit that only Dana has</label><p class="small soft" id="mvh-ground">If it would fit any company, it isn't specific enough.</p><input id="mvt-ground" type="text" maxlength="500" autocomplete="off" aria-describedby="mvh-ground" data-mvf="${v.id}|ground" value="${esc(s.d.ground||"")}" ${frozen(v.id)?"readonly":""}></div>
+   ${step(4,"Pick one")}${pickHTML(v.id,"ai",CHOICE.map(([id,t,x])=>({id,t:t+". "+x})),s.d.ai,{legend:"Which would you send to Dana?"})}${areaHTML(v.id,"why","Why?",{rows:3,count:"why",help:"One reason that Dana could argue with."})}<div class="row">${goBtn(v.id,"Save my choice","after")}</div>${noteHTML(v.id)}</div>`;}
 
 /* ---- a calm end to each move ---- */
 function finishHTML(w,d,m,line){if(!d.moves[m].done&&m!=="judge")return "";const left=openMoves(d),nx=left.find(k=>k!==m),all=!left.length,next=(MOVES[w+1]||{}).story;
@@ -418,8 +426,9 @@ function response(v,stage){const s=S(v.id).d,it=v.item,k=it.k,miss=(text,at)=>({
   const first=n=>`#mvroot [name="mv-${n}"]:not(:disabled)`.replace("#mvroot ","");
   if(k==="design"){const r={fields:Object.fromEntries(MV.FIELDS.map(([f])=>[f,String(s[f]||"").trim()]))};return short("design",r)||r;}
   if(k==="say"){const r={text:String(s.text||"").trim(),checks:it.checks.map((_,i)=>!!(s.checks||{})[i])};return short("say",r)||r;}
-  if(k==="stretch"){if(stage==="before"){const r={own:String(s.own||"").trim()};return short("own",r,"#mvt-own")||r;}
-    if(!s.ai)return miss("Choose keep, change or reject.",first("ai"));const r={ai:s.ai,why:String(s.why||"").trim()};return short("why",r,"#mvt-why")||r;}
+  if(k==="stretch"){if(stage==="before"){const r={ideas:[0,1,2].map(i=>String(s["own"+i]||"").trim())};return short("idea",r)||r;}
+    const r={better:String(s.better||"").trim(),ground:String(s.ground||"").trim(),ai:s.ai,why:String(s.why||"").trim()},bad=short("better",{text:r.better},"#mvt-better")||short("ground",{text:r.ground},"#mvt-ground");if(bad)return bad;
+    if(!s.ai)return miss("Choose which idea you would send.",first("ai"));return short("why",r,"#mvt-why")||r;}
   if(k==="prompt"){const r={text:String(s.text||"").trim()};return short("prompt",r)||r;}
   if(k==="mcq"||k==="spot")return s.pick&&!tried(v).includes(s.pick)?{pick:s.pick}:miss("Choose one first.",first("pick"));
   if(k==="teach"){if(!s.pick||tried(v).includes(s.pick))return miss("Choose the sentence first.",first("pick"));const r={pick:s.pick,text:String(s.text||"").trim()};return short("teach",r)||r;}
@@ -522,6 +531,7 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
 .mvmatch{display:flex;flex-direction:column;gap:12px}.mvmatch label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 14px;align-items:center;border-top:1px solid var(--line);padding-top:12px}.mvmatch select{width:100%;min-width:0;text-overflow:ellipsis}
 .mvpairs{display:flex;flex-direction:column;gap:8px;margin:0}.mvpairs>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 14px;border-left:4px solid var(--link);padding:4px 0 4px 12px}.mvpairs>.wrong{border-color:var(--loss);border-left-style:dashed}.mvpairs dd em{display:block;white-space:normal;font-weight:500;color:var(--muted)}
 .mvorder{display:flex;flex-direction:column;gap:6px;padding-left:26px}.mvorder li{border:1.5px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px}.mvorder:not(.done) li{display:list-item}.mvorder li>span:first-child{display:inline-block;width:calc(100% - 92px);vertical-align:middle;overflow-wrap:anywhere}.mvorder.done li>span:first-child{width:auto}.mvorder.done .right{border-color:var(--link)}.mvorder.done em{display:block;color:var(--muted);font-weight:500;white-space:normal}.mvud{display:inline-flex;gap:4px;vertical-align:middle}.mvud button{width:42px;height:42px;border:1.5px solid var(--line);border-radius:8px;text-align:center;font-weight:700;background:var(--sheet)}.mvud button:hover{border-color:var(--ink)}.mvud [aria-disabled]{opacity:.35;cursor:default}
+.mvstep{display:flex;gap:10px;align-items:center;font-size:18px;min-width:0}.mvstep>span{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--usf);color:#fff;font-size:14px}.mvf~.mvstep{border-top:1.5px dashed var(--line);padding-top:16px}.mvideas{padding-left:24px;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}.mvsent{border-left:4px solid var(--lime);padding-left:14px;margin:0;overflow-wrap:anywhere}.mvsent dt{font-weight:700}.mvsent dd{margin:0 0 8px;white-space:pre-wrap}
 .mvspot{line-height:1.9;font-size:17px}.mvspot span{border-bottom:2px dotted var(--muted)}.mvspot .bad{border-bottom:3px solid var(--loss);color:inherit}
 .mvdotsay{display:flex;gap:14px;align-items:flex-start}.mvdotsay svg{width:46px;height:46px}.mvdotsay p{line-height:1.7;min-width:0}
 .mvquote,.mvtext{white-space:pre-wrap;overflow-wrap:anywhere}.mvquote{border-left:4px solid var(--line);padding-left:14px}
@@ -538,5 +548,5 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
 .mv [aria-disabled="true"]{cursor:default}.mv .btn[aria-disabled="true"]{opacity:.6}.mv .btn.alt[aria-disabled="true"]{opacity:1;color:var(--muted);border-style:dashed;box-shadow:none}
 @media (max-width:640px){.mvduel,.mvtwo,.mvmatch label,.mvpairs>div{grid-template-columns:minmax(0,1fr)}.mvduel .ai{border-left:0;border-top:1.5px solid var(--edge)}.mvtwo>section+section{border-left:0;padding-left:0;border-top:1.5px dashed var(--line);padding-top:18px}.mvtask{font-size:17px}.mvend>span{display:none}.mvk .mvr{margin-left:0}.mvboss{margin-left:0}}
 @media (prefers-reduced-motion:reduce){.mvduel .ai{animation:none}}`}));
-return {API,WK,SEEN,TICK,ensure,openMove,NAME,WHAT,openMoves,list};
+return {API,WK,SEEN,AFTER,TICK,ensure,openMove,NAME,WHAT,openMoves,list};
 })();

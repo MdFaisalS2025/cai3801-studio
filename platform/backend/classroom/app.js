@@ -23,6 +23,8 @@ import {
   normEmail, validEmail, parseCookies, sessionCookie, rateLimiter,
 } from './security.js';
 import { weekOf } from './calendar.js';
+import { ASSESSMENT_BANK_V1, scoreSeededErrorTask, revealSeededErrorExplanation } from '../assessment/bank-v1.js';
+import { OBJECTIVE_PRACTICE, PRACTICE_BANK_VERSION, objectivePracticeItem, gradeObjectivePractice } from '../assessment/practice-bank-v1.js';
 import { rubricFor, oldTitle, RUBRIC_VERSION, firstPassPrompt, cleanFirstPass, graderInjection } from './rubrics.js';
 import { createNotifier, pushEndpointOk, KINDS as NOTE_KINDS } from './notify.js';
 import { queueFilters, queuePage, liteSnapshot } from './staff-views.js';
@@ -73,6 +75,9 @@ const SESSION_DAYS = 14;
 const DAY = 86400000;
 const STATE_APPS = new Set(['studio', 'companion', 'lab']);
 const MAX_STATE_BYTES = 900_000;
+const ASSESSMENT_FORM_ID = 'cai3801-start-close';
+const ASSESSMENT_COMFORT = new Set(['not-yet', 'somewhat', 'comfortable']);
+const ASSESSMENT_OCCASIONS = Object.freeze({ week1: 1, week14: 14 });
 // A well-formed hash nobody's password matches, used when a sign-in names an unknown email.
 const DUMMY_HASH = ['scrypt', 2 ** 15, 8, 3, newToken(16), newToken(32)].join('$');
 
@@ -86,6 +91,38 @@ const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 export function cleanSections(v) {
   const list = (Array.isArray(v) ? v : String(v || '').split(',')).map((x) => String(x).trim().slice(0, 12)).filter(Boolean);
   return list.length ? [...new Set(list)].slice(0, 40) : null;
+}
+
+export function assessmentCompletionSummary(eligibleEnrollmentIds, finals) {
+  const eligible = new Set(eligibleEnrollmentIds);
+  const completed = new Set((Array.isArray(finals) ? finals : [])
+    .filter((final) => final?.occasion === 'week1' && eligible.has(final.enrollmentId))
+    .map((final) => final.enrollmentId));
+  const denominator = eligible.size;
+  return {
+    completed: completed.size,
+    eligible: denominator,
+    percent: denominator ? Math.round((completed.size / denominator) * 100) : null,
+    target: 90,
+    reached: denominator > 0 && completed.size / denominator >= 0.9,
+  };
+}
+
+/** Validate the four Week 1 effort signals without retaining student-authored pilot text. */
+export function week1MoveEffortEvidence(body = {}, hasSubmittedBrief = false) {
+  const judge = body.judge || {}, design = body.design || {}, stretch = body.stretch || {};
+  const validPick = (v) => Number.isInteger(v) && v >= 0 && v <= 2;
+  return {
+    judge: validPick(judge.first) && validPick(judge.final),
+    design: ['dana', 'analyst'].includes(design.user) && ['schedule', 'agent'].includes(design.action) && ['numbers', 'after'].includes(design.review),
+    stretch: Number.isInteger(stretch.alternativeWords) && stretch.alternativeWords >= 30 && stretch.alternativeWords <= 60 &&
+      ['default', 'alternative'].includes(stretch.choice) && Number.isInteger(stretch.reasonWords) && stretch.reasonWords >= 5 && stretch.reasonWords <= 80,
+    say: hasSubmittedBrief === true,
+  };
+}
+export function week1MoveEffortRecord(existing, { id, userId, classId, completedAt, evidence }) {
+  if (existing) return { record: existing, duplicate: true };
+  return { record: { id, userId, classId, week: 1, completedAt, evidence }, duplicate: false };
 }
 
 export { weekOf };
@@ -419,6 +456,212 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       return u;
     });
   }
+  const assessmentDraftsEnabled = env.ASSESSMENT_DRAFTS_ENABLED === '1';
+  const practiceAttemptsEnabled = env.PRACTICE_ATTEMPTS_ENABLED === '1';
+  const week1MovesEffortEnabled = env.WEEK1_MOVES_EFFORT_ENABLED === '1';
+  const assessmentView = (a) => a ? ({
+    id: a.id,
+    enrollmentId: a.enrollmentId,
+    studentId: a.studentId,
+    occasion: a.occasion,
+    formId: a.formId,
+    formVersion: a.formVersion,
+    cohortVersion: a.cohortVersion,
+    itemIds: [...a.itemIds],
+    responses: { ...a.responses },
+    comfort: a.comfort,
+    errorResponse: { ...(a.errorResponse || {}) },
+    rev: a.rev,
+    createdAt: a.createdAt,
+    updatedAt: a.updatedAt,
+  }) : null;
+  function assessmentOccasion(req) {
+    if (!assessmentDraftsEnabled) throw new HttpError(404, 'not_found', 'Assessment drafts are unavailable.');
+    const week = ASSESSMENT_OCCASIONS[req.params.occasion];
+    if (!week) throw new HttpError(404, 'not_found', 'Assessment drafts are unavailable for this week.');
+    return req.params.occasion;
+  }
+  async function frozenAssessmentCohort(classId) {
+    return withLock('assessment-cohort:' + classId, async () => {
+      if (!await store.get('classes', classId)) throw new HttpError(404, 'not_found', 'Enrollment not found.');
+      let cohort = await store.get('assessmentCohorts', classId);
+      if (!cohort) {
+        await store.create('assessmentCohorts', classId, {
+          classId,
+          cohortVersion: ASSESSMENT_BANK_V1.version,
+          formId: ASSESSMENT_FORM_ID,
+          frozenAt: new Date().toISOString(),
+        });
+        cohort = await store.get('assessmentCohorts', classId);
+      }
+      return String(cohort.cohortVersion);
+    });
+  }
+  function cleanAssessmentResponses(raw, previous = {}) {
+    if (raw === undefined) return { ...previous };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw bad('Responses must be an object.');
+    const valid = new Set(ASSESSMENT_BANK_V1.items.map((item) => item.id));
+    const out = {};
+    for (const [id, optionIndex] of Object.entries(raw)) {
+      if (!valid.has(id)) throw bad('This assessment item is unavailable.');
+      if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) throw bad('Choose one available option for each response.');
+      out[id] = optionIndex;
+    }
+    return out;
+  }
+  function cleanAssessmentErrorResponse(raw, previous = {}) {
+    if (raw === undefined) return { ...previous };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw bad('The error-task response must be an object.');
+    const claims = new Set(ASSESSMENT_BANK_V1.errorTask.claims.map((claim) => claim.id));
+    const incorrectClaimId = raw.incorrectClaimId === undefined ? previous.incorrectClaimId ?? null : raw.incorrectClaimId;
+    const correctedPercentage = raw.correctedPercentage === undefined ? previous.correctedPercentage ?? '' : raw.correctedPercentage;
+    if (incorrectClaimId !== null && !claims.has(incorrectClaimId)) throw bad('Choose one available memo claim.');
+    if (correctedPercentage !== null && typeof correctedPercentage !== 'string' && typeof correctedPercentage !== 'number') throw bad('Enter a percentage answer.');
+    if (String(correctedPercentage ?? '').length > 40) throw bad('The percentage answer is too long.');
+    return { incorrectClaimId, correctedPercentage: String(correctedPercentage ?? '').trim() };
+  }
+  function assessmentFinalView(final, explanationsReleased) {
+    if (!final) return null;
+    const itemById = new Map(ASSESSMENT_BANK_V1.items.map((item) => [item.id, item]));
+    return {
+      id: final.id,
+      occasion: final.occasion,
+      formId: final.formId,
+      formVersion: final.formVersion,
+      cohortVersion: final.cohortVersion,
+      correctCount: final.correctCount,
+      itemCount: final.itemCount,
+      itemResults: final.itemResults.map((result) => ({
+        itemId: result.itemId,
+        correct: result.correct,
+        ...(explanationsReleased ? { explanation: itemById.get(result.itemId)?.rationale || '' } : {}),
+      })),
+      errorTask: {
+        identification: { ...final.errorTask.identification },
+        correction: { ...final.errorTask.correction },
+        ...(explanationsReleased ? { explanation: revealSeededErrorExplanation({ matchedAssessmentClosed: true }) } : {}),
+      },
+      explanationsReleased,
+      finalizedAt: final.finalizedAt,
+    };
+  }
+  function assessmentKey(enrollmentId, occasion) { return `${enrollmentId}:${occasion}`; }
+  api.get('/me/assessments/:occasion', auth('student'), async (req, res) => {
+    const occasion = assessmentOccasion(req);
+    const enrollmentId = `${req.user.classId}:${req.user.id}`;
+    const attempt = await store.get('assessmentAttempts', assessmentKey(enrollmentId, occasion));
+    if (attempt && (attempt.enrollmentId !== enrollmentId || attempt.studentId !== req.user.id || attempt.occasion !== occasion)) {
+      throw new HttpError(404, 'not_found', 'Assessment draft not found.');
+    }
+    const final = await store.get('assessmentFinals', assessmentKey(enrollmentId, occasion));
+    const secondFinal = occasion === 'week14' ? final : await store.get('assessmentFinals', assessmentKey(enrollmentId, 'week14'));
+    res.json({
+      attempt: assessmentView(attempt),
+      final: assessmentFinalView(final, !!secondFinal),
+      rev: attempt?.rev || 0,
+      form: {
+        version: ASSESSMENT_BANK_V1.version,
+        items: ASSESSMENT_BANK_V1.items.map(({ id, primaryCompetency, stem, options }) => ({ id, primaryCompetency, stem, options: [...options] })),
+        errorTask: {
+          id: ASSESSMENT_BANK_V1.errorTask.id,
+          stem: ASSESSMENT_BANK_V1.errorTask.stem,
+          claims: ASSESSMENT_BANK_V1.errorTask.claims.map(({ id, text }) => ({ id, text })),
+        },
+      },
+    });
+  });
+  api.put('/me/assessments/:occasion', auth('student'), async (req, res) => {
+    const occasion = assessmentOccasion(req);
+    const enrollmentId = `${req.user.classId}:${req.user.id}`;
+    const attemptId = assessmentKey(enrollmentId, occasion);
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) throw bad('Assessment draft is required.');
+    if (JSON.stringify(req.body).length > 16_000) throw new HttpError(413, 'too_big', 'Assessment draft is too large.');
+    if (!Number.isInteger(req.body.baseRev) || req.body.baseRev < 0) throw bad('Reload this assessment before saving.');
+    if (req.body.comfort !== undefined && req.body.comfort !== null && !ASSESSMENT_COMFORT.has(req.body.comfort)) throw bad('Choose one of the three comfort levels.');
+    const cohortVersion = await frozenAssessmentCohort(req.user.classId);
+    const out = await withLock('assessment:' + attemptId, async () => {
+      if (await store.get('assessmentFinals', attemptId)) return { closed: true };
+      const prev = await store.get('assessmentAttempts', attemptId);
+      if (prev && (prev.enrollmentId !== enrollmentId || prev.studentId !== req.user.id || prev.occasion !== occasion)) {
+        throw new HttpError(404, 'not_found', 'Assessment draft not found.');
+      }
+      const currentRev = prev?.rev || 0;
+      if (req.body.baseRev !== currentRev) return { stale: true, attempt: assessmentView(prev), rev: currentRev };
+      const now = new Date().toISOString();
+      const rawComfort = req.body.comfort === undefined ? prev?.comfort ?? null : req.body.comfort;
+      const attempt = {
+        userId: req.user.id,
+        classId: req.user.classId,
+        studentId: req.user.id,
+        enrollmentId,
+        occasion,
+        week: ASSESSMENT_OCCASIONS[occasion],
+        formId: ASSESSMENT_FORM_ID,
+        formVersion: prev?.formVersion || ASSESSMENT_BANK_V1.version,
+        cohortVersion: prev?.cohortVersion || cohortVersion,
+        itemIds: prev?.itemIds || ASSESSMENT_BANK_V1.items.map((item) => item.id),
+        responses: cleanAssessmentResponses(req.body.responses, prev?.responses),
+        comfort: rawComfort,
+        errorResponse: cleanAssessmentErrorResponse(req.body.errorResponse, prev?.errorResponse),
+        rev: currentRev + 1,
+        createdAt: prev?.createdAt || now,
+        updatedAt: now,
+      };
+      await store.put('assessmentAttempts', attemptId, attempt);
+      return { attempt: assessmentView({ ...attempt, id: attemptId }), rev: attempt.rev };
+    });
+    if (out.closed) throw new HttpError(409, 'assessment_closed', 'This assessment has already been finalized.');
+    if (out.stale) return res.status(409).json({ error: 'stale', message: 'This assessment draft changed since you opened it.', ...out });
+    res.json(out);
+  });
+  api.post('/me/assessments/:occasion/finalize', auth('student'), async (req, res) => {
+    const occasion = assessmentOccasion(req);
+    const enrollmentId = `${req.user.classId}:${req.user.id}`;
+    const attemptId = assessmentKey(enrollmentId, occasion);
+    const out = await withLock('assessment:' + attemptId, async () => {
+      const existing = await store.get('assessmentFinals', attemptId);
+      if (existing) return { final: existing, duplicate: true };
+      const attempt = await store.get('assessmentAttempts', attemptId);
+      if (!attempt || attempt.enrollmentId !== enrollmentId || attempt.studentId !== req.user.id || attempt.occasion !== occasion) {
+        throw new HttpError(404, 'not_found', 'Assessment draft not found.');
+      }
+      if (attempt.formVersion !== ASSESSMENT_BANK_V1.version) throw new HttpError(409, 'assessment_version_unavailable', 'This assessment form version is unavailable.');
+      if (!Number.isInteger(req.body?.baseRev) || req.body.baseRev !== attempt.rev) {
+        return { stale: true, rev: attempt.rev, attempt: assessmentView(attempt) };
+      }
+      const items = ASSESSMENT_BANK_V1.items;
+      if (attempt.itemIds.length !== items.length || items.some((item) => !Number.isInteger(attempt.responses?.[item.id]))) {
+        throw bad('Answer all 20 assessment items before finalizing.');
+      }
+      if (!attempt.errorResponse?.incorrectClaimId || !attempt.errorResponse?.correctedPercentage) {
+        throw bad('Complete both parts of the seeded error task before finalizing.');
+      }
+      const errorTask = scoreSeededErrorTask(attempt.errorResponse);
+      const now = new Date().toISOString();
+      const final = {
+        userId: req.user.id,
+        classId: req.user.classId,
+        enrollmentId,
+        studentId: req.user.id,
+        occasion,
+        formId: attempt.formId,
+        formVersion: attempt.formVersion,
+        cohortVersion: attempt.cohortVersion,
+        responseRevision: attempt.rev,
+        correctCount: items.reduce((sum, item) => sum + (attempt.responses[item.id] === item.answerIndex ? 1 : 0), 0),
+        itemCount: items.length,
+        itemResults: items.map((item) => ({ itemId: item.id, correct: attempt.responses[item.id] === item.answerIndex })),
+        errorTask,
+        finalizedAt: now,
+      };
+      const created = await store.create('assessmentFinals', attemptId, final);
+      const saved = created ? { ...final, id: attemptId } : await store.get('assessmentFinals', attemptId);
+      return { final: saved, duplicate: !created };
+    });
+    if (out.stale) return res.status(409).json({ error: 'stale', message: 'This assessment draft changed since you opened it.', rev: out.rev, attempt: out.attempt });
+    const secondFinal = occasion === 'week14' ? out.final : await store.get('assessmentFinals', assessmentKey(enrollmentId, 'week14'));
+    res.json({ final: assessmentFinalView(out.final, !!secondFinal), duplicate: !!out.duplicate });
+  });
   /** Deletes unused one-time links in a class that match. */
   async function revokeLinks(classId, match) {
     for (const t of await store.find('tokens', { classId })) if (!t.used && match(t)) await store.del('tokens', t.id);
@@ -730,6 +973,27 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       prompts: (() => { const mine = new Set(base.students.filter((y) => secs.includes(y.section)).map((y) => y.id)); return base.prompts.filter((p) => mine.has(p.userId)); })(),
       resets: base.resets.filter((r) => r.role !== 'student' || secs.includes(r.section)) };
   }
+  api.get('/class/assessment-completion', staff, async (req, res) => {
+    if (!assessmentDraftsEnabled) throw new HttpError(404, 'not_found', 'Assessment monitoring is unavailable.');
+    const cls = await classOf(req.user);
+    const roster = await store.find('users', { classId: req.user.classId });
+    if (!cls || cls.id !== req.user.classId || !Array.isArray(roster) || roster.some((u) => !u?.id || u.classId !== req.user.classId)) {
+      return res.json({ available: false, reason: 'roster_unverified' });
+    }
+    let scope = null;
+    if (req.user.role === 'ta' && !taAll(req.user)) {
+      const validSections = Array.isArray(cls.sections) && cls.sections.length ? cls.sections : ['001'];
+      if (!Array.isArray(req.user.sections) || !req.user.sections.length || req.user.sections.some((section) => typeof section !== 'string' || !validSections.includes(section))) {
+        return res.json({ available: false, reason: 'permissions_unverified' });
+      }
+      scope = new Set(req.user.sections);
+    }
+    const eligible = roster.filter((u) => u.role === 'student' && !u.disabled && (scope === null || scope.has(u.section || null)));
+    const eligibleIds = eligible.map((u) => `${req.user.classId}:${u.id}`);
+    const finals = await store.find('assessmentFinals', { classId: req.user.classId, occasion: 'week1' });
+    if (!Array.isArray(finals)) return res.json({ available: false, reason: 'roster_unverified' });
+    res.json({ available: true, ...assessmentCompletionSummary(eligibleIds, finals) });
+  });
   async function classSnapshot(cid) {
     const hit = snapCache.get(cid);
     if (hit && Date.now() - hit.at < 60_000) return hit.data;
@@ -1016,6 +1280,60 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const totals = await classTotals(cls);
     const others = [...totals.entries()].filter(([id]) => id !== req.user.id).map(([, t]) => t);
     res.json({ ...mine, rules: P, perWeek: partMax(P), standing: standing(mine.total, others) });
+  });
+  // First objective-practice answer is immutable. Item, week, and score come from this server's
+  // versioned answer key; caller-supplied scores and week numbers are ignored.
+  api.post('/me/practice-attempts', auth('student'), async (req, res) => {
+    if (!practiceAttemptsEnabled) throw new HttpError(404, 'not_found', 'Practice attempt recording is unavailable.');
+    const itemId = str(req.body?.itemId, 80);
+    const version = str(req.body?.version, 20);
+    if (!itemId || version !== PRACTICE_BANK_VERSION) throw bad('Unknown practice item or version.');
+    const entry = objectivePracticeItem(itemId);
+    if (!entry || !OBJECTIVE_PRACTICE.includes(entry)) throw bad('This item is not eligible for verified practice recording.');
+    const graded = gradeObjectivePractice(entry, req.body?.answer);
+    if (!graded.valid) throw bad('The submitted answer is not valid for this practice item.');
+    const cls = await classOf(req.user);
+    if (!cls || cls.id !== req.user.classId) throw new HttpError(404, 'not_found', 'Enrollment not found.');
+    const enrollmentId = `${cls.id}:${req.user.id}`;
+    const id = sha256(`${enrollmentId}:${itemId}:${version}`);
+    const out = await withLock('practice-attempt:' + id, async () => {
+      let record = await store.get('practiceAttempts', id);
+      if (!record) {
+        record = {
+          id, enrollmentId, classId: cls.id, studentId: req.user.id,
+          itemId, week: entry.week, version, competency: entry.competency || null, optional: entry.optional === true,
+          answer: graded.answer, correct: graded.correct,
+          explanation: graded.explanation,
+          firstAttemptAt: new Date(clock()).toISOString(),
+        };
+        await store.put('practiceAttempts', id, record);
+      }
+      return { recorded: true, firstAttemptRecorded: true, itemId: record.itemId, week: record.week,
+        version: record.version, competency: record.competency, optional: record.optional,
+        correct: record.correct, explanation: record.explanation || null,
+        sameAsFirst: JSON.stringify(record.answer) === JSON.stringify(graded.answer), recordedAt: record.firstAttemptAt };
+    });
+    res.json(out);
+  });
+  // Week 1's four-move effort flag is separate from grades, participation, XP and Canvas. Only
+  // categorical design choices and word counts cross this endpoint; Stretch It writing stays in
+  // the browser. The existing submitted brief is the evidence for Say It.
+  api.post('/me/week1-move-effort', auth('student'), async (req, res) => {
+    if (!week1MovesEffortEnabled) throw new HttpError(404, 'not_found', 'Week 1 move effort recording is unavailable.');
+    const brief = await store.get('subs', `${req.user.id}:w1-build`);
+    const hasSubmittedBrief = !!(brief && ['submitted', 'grading', 'released'].includes(brief.status) && typeof brief.text === 'string' && brief.text.trim().length >= 15);
+    const evidence = week1MoveEffortEvidence(req.body, hasSubmittedBrief);
+    const missing = Object.keys(evidence).filter((move) => !evidence[move]);
+    if (missing.length) return res.status(422).json({ recorded: false, missing });
+
+    const id = `${req.user.id}:week1`;
+    const record = await withLock('week1-move-effort:' + id, async () => {
+      const existing = await store.get('week1MoveEffort', id);
+      const result = week1MoveEffortRecord(existing, { id, userId: req.user.id, classId: req.user.classId, completedAt: new Date(clock()).toISOString(), evidence });
+      if (!result.duplicate) await store.put('week1MoveEffort', id, result.record);
+      return { recorded: true, duplicate: result.duplicate, completedAt: result.record.completedAt };
+    });
+    res.json(record);
   });
   // Checks a lab answer without sending the expected answer to the browser.
   api.post('/me/check', auth('student'), async (req, res) => {
@@ -1417,6 +1735,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       snapshot: isStaff ? liteSnapshot(await snapshot(u)) : null,
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
       podXp: isStaff ? 0 : await podXpOf(u.id),
+      assessmentEnabled: !isStaff && assessmentDraftsEnabled,
+      practiceAttemptsEnabled: !isStaff && practiceAttemptsEnabled,
+      week1MovesEffortEnabled: !isStaff && week1MovesEffortEnabled,
+      practiceGapQuestions: !isStaff && practiceAttemptsEnabled ? OBJECTIVE_PRACTICE.filter((entry) => entry.optional === true).map(({ id, week, competency, prompt, options }) => ({ id, week, competency, prompt, options: [...options] })) : [],
+      assessmentMonitoringEnabled: isStaff && assessmentDraftsEnabled,
       ai: !!llm,
     };
     const LSEP = String.fromCharCode(0x2028), PSEP = String.fromCharCode(0x2029);

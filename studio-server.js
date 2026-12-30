@@ -18,7 +18,8 @@ if(SRV)(function(){
   PERSONAS[ROLE].name=U.name;PERSONAS[ROLE].ini=U.name.split(/\s+/).map(w=>w[0]||"").join("").slice(0,2).toUpperCase();
   if(ROLE!=="student")PERSONAS[ROLE].nav.splice(1,0,["roster",ROLE==="ta"?"My students":"Roster & invitations","cohort"]);
   TITLES.roster=ROLE==="ta"?"My students":"Roster & invitations";
-  const VIEWS=new Set(PERSONAS[ROLE].nav.map(n=>n[0]).concat(ROLE==="student"?["prompt","trainer","agent","role","verify","lab","week","build","myprompts","myactivity","library","review"]:[]));
+  const VIEWS=new Set(PERSONAS[ROLE].nav.map(n=>n[0]).concat(ROLE==="student"?["prompt","trainer","agent","role","verify","lab","week","build","myprompts","myactivity","library","review",...(SRV.assessmentEnabled?["assessment"]:[])]:[]));
+  if(ROLE==="student"&&SRV.assessmentEnabled)TITLES.assessment="Starting & closing assessment";
   ST=Object.assign({view:PERSONAS[ROLE].nav[0][0],week:NOW,done:{},quiz:{},reflect:{},events:[],queue:[],settings:{llm:"server",mcp:{}},opened:{},sel:null,seenStart:false},SRV.state.studio||{},{persona:ROLE,seeded:true,queueV2:1,queue:[]});
   lsMigrate(ST);// practice answers saved under the old week order
   if(!VIEWS.has(ST.view)&&ST.view!=="tutor")ST.view=PERSONAS[ROLE].nav[0][0];
@@ -286,6 +287,23 @@ SUBMISSION:
       ${pages>1?`<div class="row"><button class="btn sm alt" data-rpage="-1" ${rosterPage===0?"disabled":""}>Previous</button><span class="small">Page ${rosterPage+1} of ${pages}</span><button class="btn sm alt" data-rpage="1" ${rosterPage===pages-1?"disabled":""}>Next</button></div>`:""}
       <div id="rout"></div></section></div>
 </div>`;}
+  const AM={enabled:ROLE!=="student"&&SRV.assessmentMonitoringEnabled===true,loading:false,loaded:false,failed:false,data:null};
+  async function loadAssessmentMonitor(){if(!AM.enabled||AM.loading||AM.loaded)return;AM.loading=true;AM.failed=false;
+    const result=await call("GET","/class/assessment-completion");AM.loading=false;
+    if(result){AM.data=result;AM.loaded=true;}else AM.failed=true;
+    if(["tahome","fhome"].includes(ST.view))render();}
+  function assessmentMonitorCard(){if(!AM.enabled)return "";
+    if(!AM.loaded&&!AM.loading&&!AM.failed)loadAssessmentMonitor();
+    if(AM.failed)return `<section class="card" aria-labelledby="amTitle"><h3 id="amTitle">Week 1 baseline completion</h3><p class="small soft" role="status">Completion data could not be loaded.</p><button class="btn sm alt" data-am-retry>Try again</button></section>`;
+    if(!AM.loaded)return `<section class="card" aria-labelledby="amTitle"><h3 id="amTitle">Week 1 baseline completion</h3><p class="small soft" role="status">Loading your authorized roster count…</p></section>`;
+    if(!AM.data?.available)return `<section class="card" aria-labelledby="amTitle"><h3 id="amTitle">Week 1 baseline completion</h3><p class="small soft">Roster or staff permissions could not be verified. Completion counts are hidden.</p></section>`;
+    const d=AM.data,pct=d.percent;
+    return `<section class="card" aria-labelledby="amTitle"><div class="hd"><h3 id="amTitle">Week 1 baseline completion</h3><span class="pill ${d.reached?"g":""}">${d.target}% target</span></div>
+      ${d.eligible?`<p><b>${d.completed} of ${d.eligible}</b> eligible students finalized a baseline${pct===null?"":` · ${pct}%`}.</p><div role="progressbar" aria-label="Week 1 baseline completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct??0}" style="height:8px;border-radius:8px;background:var(--line);overflow:hidden"><span style="display:block;width:${Math.min(100,Math.max(0,pct||0))}%;height:100%;background:var(--gain)"></span></div>`:
+        `<p class="small">No eligible enrollments in your verified scope yet (0 of 0). The target is 90%.</p>`}</section>`;}
+  function withAssessmentMonitor(view){const original=view();return AM.enabled?original.replace('<div class="page">','<div class="page">'+assessmentMonitorCard()):original;}
+  if(AM.enabled){const _amTa=vTaHome,_amFac=vFacHome;vTaHome=()=>withAssessmentMonitor(_amTa);vFacHome=()=>withAssessmentMonitor(_amFac);}
+  document.addEventListener("click",e=>{const b=e.target.closest("[data-am-retry]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();AM.loaded=false;AM.failed=false;AM.data=null;loadAssessmentMonitor();});
   async function loadTaInvites(){const box=$("#rtapending");if(!box)return;const r=await call("GET","/class/ta-invites");if(!r||!box.isConnected)return;
     box.innerHTML=r.invites.length?`<p class="small" style="margin-top:10px"><b>Pending invites</b></p><ul class="small">${r.invites.map(i=>`<li>${i.all?"All sections":"Sections "+esc(i.sections.join(", "))}, expires ${esc(new Date(i.expires).toLocaleDateString())} <button class="link small" data-rtarevoke="${esc(i.id)}">Cancel invite</button></li>`).join("")}</ul>`:"";}
   const _render=render;render=function(){
@@ -532,8 +550,86 @@ SUBMISSION:
     const G=Object.entries(d.groups).sort((a,b)=>a[0].localeCompare(b[0]));
     h+=G.length?`<section class="card"><h3>Pods</h3>${G.map(([g,ps])=>{const tops=ps.filter(p=>!p.replyTo);return `<details><summary><b>Pod ${esc(g)}</b> <span class="small soft">${tops.length} posts, ${ps.length-tops.length} replies</span></summary><div class="dlist">${tops.map(p=>postHTML(p,ps.filter(r=>r.replyTo===p.id),false,true)).join("")}</div></details>`;}).join("")}</section>`:"";
     return h+"</div>";}
-  const _rDisc=render;render=function(){if(ST.persona&&ST.view==="discuss"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Study Pod");showPane("view");$("#view").innerHTML=vDiscuss();bindView();uxTitles();return;}_rDisc();};
+  const AS={enabled:ROLE==="student"&&SRV.assessmentEnabled===true,data:{},loading:{},failed:{},drafts:{},saveChain:{},saveTimer:{},reviewMissing:false,focusId:null};
+  const asWeek=o=>o==="week1"?1:14;
+  const asCount=o=>AS.data[o]?.form?.items?.length||20;
+  const asAnswers=o=>AS.drafts[o]?.responses||AS.data[o]?.attempt?.responses||{};
+  const asUnanswered=o=>AS.data[o]?.form?.items?.filter(x=>!Number.isInteger(asAnswers(o)[x.id]))||[];
+  const asComplete=o=>!asUnanswered(o).length&&!!AS.drafts[o]?.errorResponse?.incorrectClaimId&&String(AS.drafts[o]?.errorResponse?.correctedPercentage||"").trim()!=="";
+  function asSeedDraft(o,data){if(AS.drafts[o])return;const a=data.attempt||{};AS.drafts[o]={responses:{...(a.responses||{})},comfort:a.comfort||"",errorResponse:{...(a.errorResponse||{})}};}
+  async function asLoad(o){if(!AS.enabled||AS.data[o]||AS.loading[o]||AS.failed[o])return;AS.loading[o]=true;AS.failed[o]=false;
+    try{const d=await call("GET",`/me/assessments/${o}`);if(d){AS.data[o]=d;asSeedDraft(o,d);}else AS.failed[o]=true;}catch(_){AS.failed[o]=true;}
+    AS.loading[o]=false;if(ST.view==="home"||ST.view==="assessment")render();}
+  function asComparison(){const a=AS.data.week1?.final,b=AS.data.week14?.final;if(!a||!b)return "";
+    const delta=(b.correctCount/b.itemCount-a.correctCount/a.itemCount)*100,rounded=Math.round(delta);
+    const value=rounded>0?`+${rounded}`:String(rounded).replace("-","−");
+    return `<p class="small" role="status"><b>Matched change:</b> ${value} percentage points (${a.correctCount}/${a.itemCount} in Week 1; ${b.correctCount}/${b.itemCount} in Week 14).</p>`;}
+  function asCard(o){const w=asWeek(o),d=AS.data[o],f=d?.final,n=Object.keys(asAnswers(o)).length;
+    if(!d){asLoad(o);return `<section class="card as-card"><h3>Week ${w} assessment</h3><p class="small soft" role="status">${AS.failed[o]?"Assessment unavailable. Try again.":"Loading your private assessment…"}</p>${AS.failed[o]?`<button class="btn sm alt" data-as-retry="${o}">Try again</button>`:""}</section>`;}
+    const status=f?`Completed · ${f.correctCount}/${f.itemCount}`:d.attempt?`Draft · ${n}/${asCount(o)} answered`:`Not started`;
+    return `<section class="card as-card"><div class="hd"><h3>Week ${w} assessment</h3><span class="pill ${f?"g":""}">${esc(status)}</span></div>
+      <p class="small soft">Private and ungraded. Only you see your responses.</p>
+      <button class="btn sm ${f?"alt":""}" data-as-open="${o}">${f?"Review results":d.attempt?"Resume":"Start"}</button>
+      ${f?`<p class="small">${f.correctCount} of ${f.itemCount} knowledge checks correct.</p>`:""}</section>`;}
+  function asHomeSection(){if(!AS.enabled)return "";return `<section class="as-home" aria-labelledby="asHomeTitle"><div class="hd"><div><h3 id="asHomeTitle">Starting &amp; closing assessment</h3><p class="small soft">A private, ungraded check-in at the start and end of the course.</p></div></div>
+      <div class="as-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px">${asCard("week1")}${asCard("week14")}</div>${asComparison()}</section>`;}
+  function asResult(d){const f=d.final;if(!f)return "";return `<section class="card" aria-labelledby="asResultTitle"><h3 id="asResultTitle">Your result · ${f.correctCount} of ${f.itemCount}</h3><p class="small soft">This private assessment is ungraded. It does not affect course grades.</p>
+      ${f.explanationsReleased?`<details><summary>Review explanations</summary><ol>${f.itemResults.map((x,i)=>`<li>${x.correct?"Correct":"Not yet"}${x.explanation?` · ${esc(x.explanation)}`:""}</li>`).join("")}</ol><p class="small">Error check: ${esc(f.errorTask.explanation||"")}</p></details>`:""}${asComparison()}</section>`;}
+  function vAssessment(){const o=AS.current||"week1",w=asWeek(o),d=AS.data[o];asLoad(o==="week1"?"week14":"week1");if(!d){asLoad(o);return `<div class="page"><h2>Starting &amp; closing assessment</h2><section class="card"><p role="status">${AS.failed[o]?"The assessment could not load.":"Loading your assessment…"}</p>${AS.failed[o]?`<button class="btn sm" data-as-retry="${o}">Try again</button>`:""}</section></div>`;}
+    const f=d.form,ans=asAnswers(o),missing=asUnanswered(o),draft=AS.drafts[o],closed=!!d.final;
+    const itemRows=f.items.map((q,i)=>`<fieldset class="as-item" id="as-q-${esc(q.id)}"><legend><b>${i+1}. ${esc(q.stem)}</b>${Number.isInteger(ans[q.id])?` <span class="as-mark">Answered</span>`:` <span class="as-mark">Not answered</span>`}</legend>
+      <div class="as-options">${q.options.map((choice,j)=>`<label><input type="radio" name="${esc(q.id)}" value="${j}" data-as-answer="${esc(q.id)}" ${ans[q.id]===j?"checked":""} ${closed?"disabled":""}> <span>${esc(choice)}</span></label>`).join("")}</div></fieldset>`).join("");
+    const err=f.errorTask,errResp=draft.errorResponse||{};
+    return `<div class="page as-page"><nav class="ux-crumb" aria-label="Breadcrumb"><button class="link" data-v="home">Home</button><span aria-hidden="true">›</span><span>Assessment</span></nav>
+      <div class="hd" style="align-items:flex-start;flex-wrap:wrap;gap:8px"><div><p class="tiny soft">Week ${w} · private · ungraded</p><h2>Starting &amp; closing assessment</h2></div><div class="row"><button class="btn sm alt" data-as-switch="week1" ${o==="week1"?"disabled":""}>Week 1</button><button class="btn sm alt" data-as-switch="week14" ${o==="week14"?"disabled":""}>Week 14</button></div></div>
+      <p class="small soft">Answer at your own pace. Your draft saves to your account so you can resume later. The two assessments use the same questions.</p>
+      ${closed?asResult(d):`<section class="card"><div class="hd"><h3>Knowledge checks</h3><span class="small" role="status">${f.items.length-missing.length} of ${f.items.length} answered</span></div>
+      ${missing.length?`<button class="link small" data-as-review>Review unanswered (${missing.length})</button>`:`<p class="small g" role="status">All 20 questions answered.</p>`}${AS.reviewMissing&&missing.length?`<p class="small" role="alert">${missing.length} question${missing.length===1?"":"s"} still need an answer. The first unanswered question is highlighted below.</p>`:""}
+      <div class="as-items">${itemRows}</div></section>
+      <section class="card"><h3>Check a business claim</h3><p>${esc(err.stem)}</p><fieldset class="as-item"><legend>Which memo claim is wrong?</legend><div class="as-options">${err.claims.map(c=>`<label><input type="radio" name="as-error-claim" value="${esc(c.id)}" data-as-error="claim" ${errResp.incorrectClaimId===c.id?"checked":""}> <span>${esc(c.text)}</span></label>`).join("")}</div></fieldset>
+        <label class="as-rate" for="as-error-rate">Correct return rate (%)<input id="as-error-rate" inputmode="decimal" type="text" value="${esc(errResp.correctedPercentage||"")}" autocomplete="off"></label>
+        <fieldset class="as-item"><legend>How comfortable do you feel with this material?</legend><div class="as-options">${[["not-yet","Not yet"],["somewhat","Somewhat"],["comfortable","Comfortable"]].map(([v,l])=>`<label><input type="radio" name="as-comfort" value="${v}" data-as-comfort ${draft.comfort===v?"checked":""}> <span>${l}</span></label>`).join("")}</div></fieldset>
+      </section><p class="small soft" id="as-save-status" role="status">${AS.saving?"Saving…":"Your responses save as you go."}</p>
+      <div class="row"><button class="btn" data-as-finish="${o}" ${asComplete(o)?"":"disabled"}>Finish Week ${w}</button><span class="small soft">Finishing is final for this week.</span></div>`}
+      ${asComparison()}</div>`;}
+  // Add the two cards after the home hero without changing demo or non-student views.
+  const _homeCards=vHome;vHome=function(){const h=_homeCards();return AS.enabled?h.replace(/(<div class="ux-two">)/,asHomeSection()+"$1"):h;};
+  const _rDisc=render;render=function(){if(ST.persona&&ST.view==="assessment"&&AS.enabled){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar(TITLES.assessment);showPane("view");$("#view").innerHTML=vAssessment();bindView();uxTitles();if(AS.focusId){const id=AS.focusId,n=document.querySelector(`#${CSS.escape(id)} input`),row=document.getElementById(id);if(row)row.scrollIntoView({block:"start"});if(n)n.focus();AS.focusId=null;}return;}if(ST.persona&&ST.view==="discuss"){$("#side").innerHTML=sideNav();$("#bar").innerHTML=topBar("Study Pod");showPane("view");$("#view").innerHTML=vDiscuss();bindView();uxTitles();return;}_rDisc();};
+  function asSave(o){const d=AS.data[o];if(!d||d.final)return Promise.resolve(false);clearTimeout(AS.saveTimer[o]);
+    AS.saving=true;const status=$("#as-save-status");if(status)status.textContent="Saving…";
+    const run=async()=>{const draft=AS.drafts[o];const result=await call("PUT",`/me/assessments/${o}`,{baseRev:AS.data[o].rev||0,responses:{...draft.responses},comfort:draft.comfort||null,errorResponse:{...draft.errorResponse}});
+      if(result){AS.data[o].attempt=result.attempt;AS.data[o].rev=result.rev;return true;}return false;};
+    const p=(AS.saveChain[o]||Promise.resolve()).catch(()=>{}).then(run);AS.saveChain[o]=p;
+    p.then(ok=>{AS.saving=false;const s=$("#as-save-status");if(s)s.textContent=ok?"Saved to your account.":"Could not save. Check your connection and try again.";});return p;}
+  function asQueueSave(o,delay=0){clearTimeout(AS.saveTimer[o]);if(delay){AS.saveTimer[o]=setTimeout(()=>asSave(o),delay);return;}return asSave(o);}
+  async function asFinalize(o){if(!asComplete(o)){AS.reviewMissing=true;render();return;}clearTimeout(AS.saveTimer[o]);if(!await asSave(o))return;
+    const n=asUnanswered(o).length;if(n){AS.reviewMissing=true;render();return;}
+    if(!window.confirm(`Finish the Week ${asWeek(o)} assessment? You won't be able to change your answers after finishing.`))return;
+    const button=document.querySelector(`[data-as-finish="${o}"]`);if(button){button.disabled=true;button.textContent="Finishing…";}
+    const result=await call("POST",`/me/assessments/${o}/finalize`,{baseRev:AS.data[o].rev||0});
+    if(result?.final){AS.data[o].final=result.final;AS.reviewMissing=false;render();return;}
+    if(button){button.disabled=false;button.textContent=`Finish Week ${asWeek(o)}`;}}
+  document.addEventListener("click",async e=>{const t=e.target.closest("[data-as-open],[data-as-switch],[data-as-review],[data-as-finish],[data-as-retry]");if(!t)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(t.hasAttribute("data-as-open")){AS.current=t.dataset.asOpen;AS.reviewMissing=false;go("assessment");asLoad(AS.current);return;}
+    if(t.hasAttribute("data-as-switch")){AS.current=t.dataset.asSwitch;AS.reviewMissing=false;render();asLoad(AS.current);return;}
+    if(t.hasAttribute("data-as-retry")){AS.data[t.dataset.asRetry]=null;AS.failed[t.dataset.asRetry]=false;asLoad(t.dataset.asRetry);return;}
+    if(t.hasAttribute("data-as-review")){const o=AS.current||"week1",first=asUnanswered(o)[0];AS.reviewMissing=true;AS.focusId=first?`as-q-${first.id}`:null;render();const el=AS.focusId&&document.querySelector(`#${CSS.escape(AS.focusId)}`);if(el)el.scrollIntoView({block:"start"});return;}
+    if(t.hasAttribute("data-as-finish")){await asFinalize(t.dataset.asFinish);return;}
+  },true);
+  document.addEventListener("change",e=>{if(ST.view!=="assessment"||!AS.enabled)return;const o=AS.current||"week1",target=e.target;
+    if(target.matches("[data-as-answer]")){AS.drafts[o].responses[target.dataset.asAnswer]=Number(target.value);}
+    else if(target.matches("[data-as-comfort]")){AS.drafts[o].comfort=target.value;}
+    else if(target.matches('[data-as-error="claim"]')){AS.drafts[o].errorResponse.incorrectClaimId=target.value;}
+    else return;
+      const n=asUnanswered(o).length,progress=document.querySelector(".as-page .hd .small[role=status]");if(progress)progress.textContent=`${asCount(o)-n} of ${asCount(o)} answered`;
+    const finish=document.querySelector(`[data-as-finish="${o}"]`);if(finish)finish.disabled=!asComplete(o);
+    const q=target.closest(".as-item");const mark=q&&q.querySelector(".as-mark");if(mark)mark.textContent="Answered";
+    asQueueSave(o);
+  });
   document.addEventListener("input",e=>{
+    if(ST.view==="assessment"&&e.target.id==="as-error-rate"){const o=AS.current||"week1";AS.drafts[o].errorResponse.correctedPercentage=e.target.value;
+      const finish=document.querySelector(`[data-as-finish="${o}"]`);if(finish)finish.disabled=!asComplete(o);asQueueSave(o,450);}
     if(e.target.id==="dtext"){DS.draft=e.target.value;const c=$("#dwc");if(c)c.textContent=wc(DS.draft)+" words";}
     if(e.target.id==="dpingtext"){DS.pingDraft=e.target.value;}
   });

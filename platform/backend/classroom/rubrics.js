@@ -3,6 +3,7 @@
 // Version 3 (December 2026) moved the weeks to the Spring 2027 order. Work from version 2 keeps the lines and title it was
 // written for (week-skills-fall2026.js). Work submitted before that keeps the rubric it was written for: RUBRIC_W11 for week 11, RUBRIC_WEEKLY otherwise.
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WEEK_SKILLS_V2, WORK_V2 } from './week-skills-fall2026.js';
@@ -12,9 +13,7 @@ import { WEEK_SKILLS_V2, WORK_V2 } from './week-skills-fall2026.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skillsFile = [path.join(here, '..', 'core', 'week-skills.js'), path.join(here, '..', '..', '..', 'core', 'week-skills.js')].find((p) => fs.existsSync(p));
 if (!skillsFile) throw new Error('core/week-skills.js is missing: weekly work cannot be graded without it.');
-const skills = { exports: {} };
-new Function('module', 'exports', fs.readFileSync(skillsFile, 'utf8'))(skills, skills.exports);
-const { WEEK_SKILLS, weekRubric } = skills.exports;
+const { WEEK_SKILLS, weekRubric } = createRequire(import.meta.url)(skillsFile);
 
 /** Stamped on each new submission, so a later rubric change never relabels work already handed in. */
 export const RUBRIC_VERSION = 3;
@@ -38,10 +37,10 @@ export const RUBRIC_WEEKLY = [
 // The Discount Desk lab: the judgment items of the lab's 100-point rubric (core/case-core.js RUBRIC, the
 // same one the bulk grader uses). Its 69 automatic points are recomputed on the server from the case.
 export const RUBRIC_LAB = [
-  { id: 'q4', comp: 'critical', name: 'Question 4: what the forecast can\'t tell you', max: 8, min: 0, d: 'Says why a forecast alone cannot decide whether discounts help, in the student\'s words.' },
-  { id: 'q7', comp: 'design', name: 'Question 7: the assumption and how to test it', max: 10, min: 0, d: 'Names the assumption that customers still buy at the capped discount, and a fair test (a pilot with a comparison group).' },
-  { id: 'memo', comp: 'communication', name: 'Memo quality', max: 8, min: 0, d: 'Headline first, recommendation with numbers that trace to the case, one risk, written for the VP.' },
-  { id: 'reflect', comp: 'critical', name: 'Reflection on human judgment', max: 5, min: 0, d: 'Where the student overruled or checked the agent, and why that mattered.' },
+  { id: 'q4', comp: 'critical', reportingCompetency: 'predictive-analytics', name: 'Question 4: what the forecast can\'t tell you', max: 8, min: 0, d: 'Says why a forecast alone cannot decide whether discounts help, in the student\'s words.' },
+  { id: 'q7', comp: 'design', reportingCompetency: 'critical-design', name: 'Question 7: the assumption and how to test it', max: 10, min: 0, d: 'Names the assumption that customers still buy at the capped discount, and a fair test (a pilot with a comparison group).' },
+  { id: 'memo', comp: 'communication', reportingCompetency: 'communication', name: 'Memo quality', max: 8, min: 0, d: 'Headline first, recommendation with numbers that trace to the case, one risk, written for the VP.' },
+  { id: 'reflect', comp: 'critical', reportingCompetency: 'critical-thinking', name: 'Reflection on human judgment', max: 5, min: 0, d: 'Where the student overruled or checked the agent, and why that mattered.' },
 ];
 export const RUBRICS = { weekly: RUBRIC_WEEKLY, w11: RUBRIC_W11, lab: RUBRIC_LAB, skills: RUBRIC_SKILLS,
   ...Object.fromEntries(Object.keys(WEEK_SKILLS).map((w) => ['skills-' + w, weekRubric(+w)])),

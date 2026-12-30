@@ -48,7 +48,13 @@ for (const id of Object.keys(R)) { const e = (R[id].ex || [])[0]; if (e) practic
 const practiceStr = "const PRACTICE=" + JSON.stringify(practice).replace(/<\//g, "<\\/") + ";";
 const compStr = "const COMP_HTML=" + JSON.stringify(comp).replace(/<\//g, "<\\/") + ";";
 
-const skillsJs = read(path.join(dir, "core", "week-skills.js"));
+const skillsSource = read(path.join(dir, "core", "week-skills.js"));
+const nodeMapLine = 'const WEEKLY_MAP = require("./weekly-map.json");';
+must(skillsSource.includes(nodeMapLine), "week-skills weekly map import missing");
+const skillsJs = skillsSource
+  .replace(nodeMapLine, "const WEEKLY_MAP = " + JSON.stringify(weeklyMap) + ";")
+  .replace(/\nif \(typeof module !== "undefined"\) module\.exports = \{ WEEK_SKILLS, WEEK_REPORTING_SKILLS, SKILL_NAMES, weekRubric, weeklySkillsFromMap \};?\s*$/, "\n");
+must(!/\brequire\s*\(/.test(skillsJs), "Node require leaked into browser week-skills code");
 must(!/<\/script/i.test(skillsJs), "week-skills js contains a closing script tag");
 const practiceJs = read(path.join(dir, "studio-practice.js"));
 const aiJs = read(path.join(dir, "studio-ai.js"));

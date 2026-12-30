@@ -2,7 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COMPETENCY_IDS, AGENTIC_SKILL_IDS, levelBand } from '../shared/competencies.js';
 import { LESSONS, RUBRICS, getRubric, dueAt, weekForDate, calendar } from '../shared/lessons.js';
+import { RUBRIC_LAB, rubricFor } from '../classroom/rubrics.js';
 import { READINGS, getReading } from '../shared/readings.js';
+
+const REPORTING_COMPETENCY_IDS = new Set([
+  'critical-thinking', 'critical-design', 'communication', 'creativity', 'ai-literacy',
+  'generative-ai-literacy', 'llm-literacy', 'prompt-engineering-business', 'context-engineering-business',
+  'descriptive-analytics', 'diagnostic-analytics', 'predictive-analytics', 'prescriptive-analytics',
+  'data-storytelling', 'agentic-ai-business',
+]);
 
 test('competency ids and bands match SPEC', () => {
   assert.deepEqual(COMPETENCY_IDS, ['critical', 'design', 'computational', 'creativity', 'communication', 'aiconcepts', 'agentic', 'responsible']);
@@ -75,6 +83,27 @@ test('rubrics have unique ids and 5-point criteria', () => {
     assert.ok(c.descriptors['5'] && c.descriptors['3'] && c.descriptors['1']);
   }));
   assert.equal(READINGS.length, 14);
+});
+
+test('every available lab rubric row maps to one reporting competency without changing legacy grading tags', () => {
+  const courseRows = RUBRICS.flatMap((rubric) => rubric.criteria.map((criterion) => ({
+    id: `${rubric.id}.${criterion.id}`, criterion,
+  })));
+  const labRows = RUBRIC_LAB.map((criterion) => ({ id: `lab.${criterion.id}`, criterion }));
+  const rows = [...courseRows, ...labRows];
+  assert.equal(courseRows.length, 35);
+  assert.equal(RUBRIC_LAB.length, 4);
+  const missing = rows.filter(({ criterion }) => !criterion.reportingCompetency);
+  assert.deepEqual(missing.map(({ id }) => id), []);
+  for (const { id, criterion } of rows) {
+    assert.ok(REPORTING_COMPETENCY_IDS.has(criterion.reportingCompetency), `${id}: invalid reporting competency`);
+    assert.ok(criterion.competency || criterion.comp, `${id}: legacy grading competency remains available`);
+    assert.ok(criterion.max > 0, `${id}: existing grade points remain available`);
+  }
+  const currentWeekly = rubricFor({ key: 'w1-build', rubricVer: 3 });
+  assert.deepEqual(currentWeekly.map(({ id, comp, max }) => [id, comp, max]), [['c1', 'critical', 5], ['c2', 'design', 5], ['c3', 'communication', 5]]);
+  const currentLab = rubricFor({ key: 'w12-lab', rubricVer: 3 });
+  assert.deepEqual(currentLab.map(({ id, comp, max }) => [id, comp, max]), [['q4', 'critical', 8], ['q7', 'design', 10], ['memo', 'communication', 8], ['reflect', 'critical', 5]]);
 });
 
 test('calendar and week math', () => {

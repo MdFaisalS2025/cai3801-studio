@@ -266,7 +266,7 @@ window.addEventListener("popstate",()=>{const m=/^#([a-z]+)(?:-(\d+))?$/.exec(lo
 /* opening a bookmarked address: applied once, at the first render, after the account is known */
 function uxHashStart(){if(UX.hashDone)return;UX.hashDone=true;const m=/^#([a-z]+)(?:-(\d+))?$/.exec(location.hash);if(!m||!ST.persona)return;const v=m[1];
   if(v==="week"&&+m[2]>=1&&+m[2]<=14&&ST.persona==="student"){ST.view="week";ST.week=+m[2];}
-  else if(UX_ROUTE_OK(v)&&PERSONAS[ST.persona].nav.some(n=>n[0]===v))ST.view=v;}
+  else if(UX_ROUTE_OK(v)&&(PERSONAS[ST.persona].nav.some(n=>n[0]===v)||(v==="assessment"&&ST.persona==="student"&&window.CAI_BOOT&&window.CAI_BOOT.assessmentEnabled)))ST.view=v;}
 /* written work is kept as a draft while the student types, so a refresh or a dropped connection loses nothing */
 const _uxBind=bindView;
 bindView=function(){_uxBind();const w=$(".work");if(w&&!w.hasAttribute("tabindex")){w.tabIndex=0;w.setAttribute("role","region");w.setAttribute("aria-label","Student submission");}

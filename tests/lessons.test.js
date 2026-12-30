@@ -290,6 +290,34 @@ test("generated lesson entries preserve the baseline titles, reading links and p
   assert.match(generated, /w===12\?"w12-lab"/, "Week 12 retains its Discount Desk activity routing");
 });
 
+test("generated weekly rubric code runs in a browser context without Node require or module", () => {
+  const generated = fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8");
+  const start = generated.indexOf("const WEEKLY_MAP = ");
+  const rubricFunction = generated.indexOf("function weekRubric(", start);
+  const end = generated.indexOf("\n}", rubricFunction) + 2;
+  assert.ok(start >= 0 && end > start, "generated weekly rubric block exists");
+  const code = generated.slice(start, end);
+  assert.doesNotMatch(code, /\brequire\s*\(/);
+  assert.doesNotMatch(code, /module\.exports/);
+  const browser = {};
+  vm.runInNewContext(code + "\nthis.result={weeks:Object.keys(WEEK_SKILLS).length,criteria:weekRubric(1).length,reporting:WEEK_REPORTING_SKILLS[1][0].id};", browser);
+  assert.deepEqual(JSON.parse(JSON.stringify(browser.result)), { weeks: 14, criteria: 3, reporting: "creativity" });
+});
+
+test("generated Studio keeps the student, TA, and faculty persona configurations loadable", () => {
+  const generated = fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8");
+  const start = generated.indexOf("const PERSONAS={");
+  const end = generated.indexOf("/* One name per step everywhere", start);
+  assert.ok(start >= 0 && end > start, "persona configuration exists in the generated Studio");
+  const browser = {};
+  vm.runInNewContext(generated.slice(start, end) + "\nthis.loaded=Object.fromEntries(Object.entries(PERSONAS).map(([id,p])=>[id,{role:p.role,nav:p.nav.length}]));", browser);
+  assert.deepEqual(JSON.parse(JSON.stringify(browser.loaded)), {
+    student: { role: "Student", nav: 9 },
+    ta: { role: "Teaching assistant", nav: 7 },
+    faculty: { role: "Faculty", nav: 8 },
+  });
+});
+
 test("every resolved practice competency is one valid primary tag and coverage is reportable by week", () => {
   const ids = PRIMARY_COMPETENCIES.map((x) => x.id);
   assert.equal(ids.length, 15);
@@ -636,9 +664,9 @@ test("saved practice answers move to the question's new place, once", () => {
 });
 
 test("Week 1 four-mode pilot is opt-in, reuses existing work, and keeps Stretch It unsaved", () => {
-  const box = { window: { location: { search: "" } }, URLSearchParams, esc: (v) => String(v).replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]) };
+  const box = { window: { location: { search: "" }, CAI_BOOT: {} }, URLSearchParams, esc: (v) => String(v).replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]) };
   vm.createContext(box);
-  vm.runInContext(dataPart + "\nthis.pilotEnabled=week1PilotEnabled;this.pilotHTML=week1PilotHTML;this.setPilotDraft=(v)=>W1_PILOT_DRAFT=v;", box);
+  vm.runInContext(dataPart + "\nthis.pilotEnabled=week1PilotEnabled;this.pilotHTML=week1PilotHTML;this.alternativeFeedback=week1AlternativeFeedback;this.setPilotDraft=(v)=>W1_PILOT_DRAFT=v;", box);
   assert.equal(box.pilotEnabled(), false, "the default view has no pilot");
   assert.equal(box.pilotHTML(1), "");
   box.window.location.search = "?week1pilot=1";
@@ -655,6 +683,18 @@ test("Week 1 four-mode pilot is opt-in, reuses existing work, and keeps Stretch 
   assert.match(html, /Classify each system by how it behaves/);
   assert.match(html, /same five numbers every Monday/);
   assert.match(html, /one limit, and who approves it in three sentences/);
+  assert.equal(LSETS[1].length, 9, "the separate recognition check does not add to the existing nine practice items");
+  assert.match(html, /Recognize an alternative/);
+  assert.match(html, /no change to the approval policy/);
+  assert.match(html, /This is a recognition check, separate from Stretch It writing/);
+  assert.match(html, /data-w1pilot-alternative="sheet-review"/);
+  assert.match(html, /data-w1pilot-alternative="monthly-auto"/);
+  const alternativeStart = html.indexOf("<h4>Recognize an alternative</h4>");
+  const alternativeEnd = html.indexOf("</article>", alternativeStart);
+  assert.ok(alternativeEnd > alternativeStart);
+  assert.doesNotMatch(html.slice(alternativeStart, alternativeEnd), /textarea|data-w1pilot-draft/, "recognition remains separate from the optional writing activity");
+  assert.match(box.alternativeFeedback("sheet-review"), /^Viable:/);
+  assert.match(box.alternativeFeedback("monthly-auto"), /^Not viable:/, "a plausible but policy-breaking mistake gets specific feedback");
   box.setPilotDraft("A different approval path");
   html = box.pilotHTML(1);
   assert.match(html, /A different approval path/, "the optional draft only lives in the current page session");
@@ -664,4 +704,148 @@ test("Week 1 four-mode pilot is opt-in, reuses existing work, and keeps Stretch 
   const shell = fs.readFileSync(path.join(__dirname, "..", "studio.src.html"), "utf8");
   assert.match(shell, /\.w1pilot-grid\{grid-template-columns:minmax\(0,1fr\)\}/, "the pilot stacks on narrow screens");
   assert.match(shell, /Activity complete; 0\/\$\{pr\.n\} item results recorded/, "weekly completion is shown separately from item-level records");
+});
+
+test("Week 1 four-move extension has a separate switch, reuses destinations, and keeps one ungraded panel", () => {
+  const box = { window: { location: { search: "" } }, URLSearchParams, esc: (v) => String(v).replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]) };
+  vm.createContext(box);
+  vm.runInContext(dataPart + "\nthis.pilotHTML=week1PilotHTML;this.movesEnabled=week1MovesEnabled;this.setMove=(k,v)=>W1_MOVES_DRAFT[k]=v;", box);
+  box.window.CAI_BOOT = {};
+  assert.equal(box.pilotHTML(1), "", "both switches default off");
+  box.window.location.search = "?week1moves=1";
+  assert.equal(box.pilotHTML(1), "", "the extension does not bypass the original pilot switch");
+  box.window.location.search = "?week1pilot=1";
+  const original = box.pilotHTML(1);
+  assert.match(original, /Recognize an alternative/, "the original pilot is unchanged when the new switch is off");
+  assert.match(original, /data-w1pilot-draft/);
+  assert.equal((original.match(/class="w1pilot"/g) || []).length, 1);
+
+  box.window.location.search = "?week1pilot=1&week1moves=1";
+  assert.equal(box.movesEnabled(), true);
+  const html = box.pilotHTML(1);
+  assert.equal((html.match(/<section class="w1pilot"/g) || []).length, 1, "both switches render only one panel");
+  assert.equal((html.match(/<article class="w1pilot-card/g) || []).length, 4, "there are exactly four moves and no fifth required step");
+  assert.match(html, /Make your own call[\s\S]*inspect the AI recommendation/);
+  assert.match(html, /data-w1pilot-jump="judge"/);
+  assert.match(html, /data-w1pilot-jump="design"/);
+  for (const field of ["user", "action", "review"]) assert.match(html, new RegExp(`data-w1moves-field="${field}"`), `Design It lets a student choose ${field}`);
+  assert.match(html, /Dana, who reads the report/);
+  assert.match(html, /Check the numbers before sending/);
+  assert.match(html, /data-open="w1-build"/, "Say It reuses the existing Week 1 practice brief");
+  assert.match(html, /Default proposal/);
+  assert.match(html, /no new software/);
+  assert.match(html, /data-w1moves-field="alternative"/);
+  assert.match(html, /data-w1moves-field="choice"/);
+  assert.match(html, /data-w1moves-field="reason"/);
+  assert.match(html, /no creativity score or fifth required step/);
+  assert.doesNotMatch(html, /Recognize an alternative|data-lx=|data-gap-answer|data-savetxt|data-step=/, "Stretch It adds no grade or required activity hook");
+  assert.match(src, /week1MovesEnabled\(\)\?"li-1:4":"li-1:0"/, "Judge It opens the existing AI recommendation comparison only in the extension");
+  box.setMove("alternative", "Route unclear requests to the manager.");
+  assert.match(box.pilotHTML(1), /Route unclear requests to the manager\./, "the new writing is unsaved page-memory only");
+  box.setMove("review", "numbers");
+  assert.match(box.pilotHTML(1), /value="numbers" selected/, "Design It choices stay in page memory only");
+  assert.doesNotMatch(box.pilotHTML(1), /data-w1moves-submit/, "server effort recording stays hidden unless explicitly enabled");
+  box.window.CAI_BOOT.week1MovesEffortEnabled = true;
+  assert.match(box.pilotHTML(1), /data-w1moves-submit/, "the server-controlled flag exposes the effort check");
+  const effortStart = src.indexOf("const effort=e.target.closest");
+  const effortSource = src.slice(effortStart, src.indexOf("const gap=e.target.closest", effortStart));
+  assert.match(effortSource, /\/api\/c\/me\/week1-move-effort/);
+  assert.doesNotMatch(effortSource, /alternative:W1_MOVES_DRAFT\.alternative|reason:W1_MOVES_DRAFT\.reason/, "free-form pilot writing is never sent to the server");
+});
+
+test("Weeks 1–4 server-check transferable skill coverage without changing practice totals", (t) => {
+  assert.deepEqual([1, 2, 3, 4].map((week) => LSETS[week].length), [9, 10, 10, 7]);
+  const skills = ["critical-thinking", "critical-design", "communication", "creativity"];
+  const legacy = { critical: skills[0], design: skills[1], communication: skills[2], creativity: skills[3] };
+  const eligibleTypes = new Set(["mcq", "multi", "blank", "match", "order"]);
+  const before = {};
+  for (const week of [1, 2, 3, 4]) {
+    const skillOf = (item) => primaryCompetencyFor(item)?.id || legacy[item.s];
+    const checks = LSETS[week].filter((item) => eligibleTypes.has(item.k) && skills.includes(skillOf(item)));
+    before[week] = skills.map((skill) => checks.filter((item) => skillOf(item) === skill).length);
+    assert.deepEqual(before[week], week === 1 || week === 4 ? [2, 1, 1, 0] : [1, 1, 1, 0]);
+    for (const item of checks) assert.ok(item.reportingId, `Week ${week} ${skillOf(item)} check has a stable reporting ID`);
+  }
+  t.diagnostic(`Before server marking (existing eligible checks, skill order CT/CD/Communication/Creativity): ${JSON.stringify(before)}`);
+  const source = fs.readFileSync(path.join(__dirname, "..", "studio-lessons.js"), "utf8");
+  assert.match(source, /\$\{practiceGapHTML\(w\)\}/, "optional creativity questions sit outside the existing item array");
+  assert.match(source, /not part of the weekly total/);
+  assert.match(source, /practiceAttemptsEnabled!==true/);
+  assert.match(source, /practiceGapQuestions/);
+  const box = { window: { CAI_BOOT: { practiceAttemptsEnabled: false, practiceGapQuestions: [] } }, esc: (v) => String(v).replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]) };
+  vm.createContext(box);
+  vm.runInContext(dataPart + "\nthis.gapHTML=practiceGapHTML;", box);
+  assert.equal(box.gapHTML(1), "", "optional checks stay off unless the server enables them");
+  box.window.CAI_BOOT = { practiceAttemptsEnabled: true, practiceGapQuestions: [{ id: "w1-creativity-signal", week: 1, prompt: "An optional check?", options: ["A", "B", "C", "D"] }] };
+  const html = box.gapHTML(1);
+  assert.match(html, /Optional · server checked/);
+  assert.match(html, /not part of the weekly total/);
+  assert.doesNotMatch(html, /answerIndex|explanation/);
+});
+
+test("Weeks 5–9 server-check transferable skill coverage without changing practice totals", async (t) => {
+  assert.deepEqual([5, 6, 7, 8, 9].map((week) => LSETS[week].length), [10, 8, 10, 10, 10]);
+  const skills = ["critical-thinking", "critical-design", "communication", "creativity"];
+  const legacy = { critical: skills[0], design: skills[1], communication: skills[2], creativity: skills[3] };
+  const eligibleTypes = new Set(["mcq", "multi", "blank", "match", "order", "call", "spot"]);
+  const expected = { 5: [3, 2, 2, 0], 6: [3, 2, 1, 0], 7: [3, 1, 1, 0], 8: [2, 2, 1, 0], 9: [1, 1, 1, 0] };
+  const skillOf = (item) => primaryCompetencyFor(item)?.id || legacy[item.s];
+  for (const week of [5, 6, 7, 8, 9]) {
+    const checks = LSETS[week].filter((item) => eligibleTypes.has(item.k) && skills.includes(skillOf(item)));
+    const counts = skills.map((skill) => checks.filter((item) => skillOf(item) === skill).length);
+    assert.deepEqual(counts, expected[week], `week ${week}`);
+    for (const item of checks) {
+      assert.ok(item.reportingId, `Week ${week} ${skillOf(item)} check has a stable reporting ID`);
+    }
+  }
+  const { OBJECTIVE_PRACTICE } = await import("../platform/backend/assessment/practice-bank-v1.js");
+  for (const week of [5, 6, 7, 8, 9]) {
+    for (const exercise of LSETS[week].filter((item) => item.reportingId && eligibleTypes.has(item.k) && skills.includes(skillOf(item)))) {
+      const server = OBJECTIVE_PRACTICE.find((item) => item.id === exercise.reportingId);
+      assert.ok(server, `${exercise.reportingId} has a server-owned key`);
+      assert.equal(server.week, week, `${server.id} resolves to its source week`);
+      assert.equal(server.type, exercise.k, `${server.id} uses the matching interaction type`);
+      if (server.competency) assert.equal(server.competency, skillOf(exercise), `${server.id} has the source competency`);
+      if (exercise.k === "mcq" || exercise.k === "call") assert.equal(server.answer, exercise.a, `${server.id} has the source answer`);
+      if (exercise.k === "multi") assert.deepEqual([...server.answer], [...exercise.a], `${server.id} has the source answer`);
+      if (exercise.k === "match") assert.deepEqual([...server.answer], [...exercise.pairs.map((_, i) => i)], `${server.id} has the source answer`);
+      if (exercise.k === "order") assert.deepEqual([...server.answer], [...exercise.steps.map((_, i) => i)], `${server.id} has the source answer`);
+      if (exercise.k === "spot") assert.equal(server.answer, exercise.parts.findIndex((part) => Array.isArray(part) && part[1] === true), `${server.id} has the source answer`);
+      if (exercise.k === "blank" && exercise.n) assert.deepEqual(server.answer, { number: exercise.n.v, tolerance: exercise.n.tol }, `${server.id} has the source numeric key`);
+    }
+  }
+  assert.deepEqual([5, 6, 7, 8, 9].map((week) => LSETS[week].length), [10, 8, 10, 10, 10], "optional checks do not change base activity totals");
+  t.diagnostic(`Before optional creativity checks (CT/CD/Communication/Creativity): ${JSON.stringify(expected)}`);
+});
+
+test("Weeks 10–14 server-check transferable skill coverage without changing practice totals", async (t) => {
+  assert.deepEqual([10, 11, 12, 13, 14].map((week) => LSETS[week].length), [10, 10, 10, 9, 10]);
+  const skills = ["critical-thinking", "critical-design", "communication", "creativity"];
+  const legacy = { critical: skills[0], design: skills[1], communication: skills[2], creativity: skills[3] };
+  const eligibleTypes = new Set(["mcq", "multi", "blank", "match", "order", "call", "spot"]);
+  const expected = { 10: [1, 1, 1, 0], 11: [3, 0, 1, 0], 12: [2, 1, 1, 0], 13: [2, 4, 1, 0], 14: [3, 1, 3, 0] };
+  const skillOf = (item) => primaryCompetencyFor(item)?.id || legacy[item.s];
+  for (const week of [10, 11, 12, 13, 14]) {
+    const checks = LSETS[week].filter((item) => eligibleTypes.has(item.k) && skills.includes(skillOf(item)));
+    const counts = skills.map((skill) => checks.filter((item) => skillOf(item) === skill).length);
+    assert.deepEqual(counts, expected[week], `week ${week}`);
+    for (const exercise of checks) assert.ok(exercise.reportingId, `Week ${week} ${skillOf(exercise)} check has a stable reporting ID`);
+  }
+  const { OBJECTIVE_PRACTICE } = await import("../platform/backend/assessment/practice-bank-v1.js");
+  for (const week of [10, 11, 12, 13, 14]) {
+    for (const exercise of LSETS[week].filter((item) => item.reportingId && eligibleTypes.has(item.k) && skills.includes(skillOf(item)))) {
+      const server = OBJECTIVE_PRACTICE.find((item) => item.id === exercise.reportingId);
+      assert.ok(server, `${exercise.reportingId} has a server-owned key`);
+      assert.equal(server.week, week, `${server.id} resolves to its source week`);
+      assert.equal(server.type, exercise.k, `${server.id} uses the matching interaction type`);
+      if (server.competency) assert.equal(server.competency, skillOf(exercise), `${server.id} has the source competency`);
+      if (exercise.k === "mcq" || exercise.k === "call") assert.equal(server.answer, exercise.a, `${server.id} has the source answer`);
+      if (exercise.k === "multi") assert.deepEqual([...server.answer], [...exercise.a], `${server.id} has the source answer`);
+      if (exercise.k === "match") assert.deepEqual([...server.answer], [...exercise.pairs.map((_, i) => i)], `${server.id} has the source answer`);
+      if (exercise.k === "order") assert.deepEqual([...server.answer], [...exercise.steps.map((_, i) => i)], `${server.id} has the source answer`);
+      if (exercise.k === "blank" && exercise.n) assert.deepEqual(server.answer, { number: exercise.n.v, tolerance: exercise.n.tol }, `${server.id} has the source numeric key`);
+    }
+  }
+  assert.deepEqual([10, 11, 12, 13, 14].map((week) => LSETS[week].length), [10, 10, 10, 9, 10], "optional checks do not change base activity totals");
+  t.diagnostic(`Before optional checks (CT/CD/Communication/Creativity): ${JSON.stringify(expected)}`);
 });

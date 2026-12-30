@@ -10,7 +10,7 @@ const src = fs.readFileSync(path.join(__dirname, "..", "studio-lessons.js"), "ut
 const dataPart = src.split("/* the tools say which week they belong to")[0];
 const box = { PROMPT_TASKS: [{ id: "caption", week: 7 }, { id: "forecast", week: 6 }, { id: "reply", week: 12 }], TRAINERS: [{ id: "reconcile", week: 4 }, { id: "forecast", week: 6 }, { id: "whatif", week: 7 }, { id: "make", week: 4 }], PERSONAS: { student: { nav: [["home"], ["myprompts"]] } } };
 vm.createContext(box);
-vm.runInContext(dataPart + "\nthis.LSETS=LSETS;this.PROMPT_LIBRARY=PROMPT_LIBRARY;this.TOOL_WEEK=TOOL_WEEK;this.MISSIONS=MISSIONS;this.PRIMARY_COMPETENCIES=PRIMARY_COMPETENCIES;this.primaryCompetencyFor=primaryCompetencyFor;", box);
+vm.runInContext(dataPart + "\nthis.LSETS=LSETS;this.PROMPT_LIBRARY=PROMPT_LIBRARY;this.TOOL_WEEK=TOOL_WEEK;this.MISSIONS=MISSIONS;this.PRIMARY_COMPETENCIES=PRIMARY_COMPETENCIES;this.primaryCompetencyFor=primaryCompetencyFor;this.LS_ORDER=LS_ORDER;", box);
 const { LSETS, PROMPT_LIBRARY, MISSIONS, PRIMARY_COMPETENCIES, primaryCompetencyFor } = box;
 const SKILLS = ["critical", "design", "computational", "systems", "creativity", "communication", "aiconcepts", "agentic", "responsible"];
 const PARTS = ["task", "context", "refs", "format", "rules"];
@@ -312,7 +312,7 @@ test("every resolved practice competency is one valid primary tag and coverage i
     coverage.set(week, found);
   }
   assert.ok(mappedItems.length > 0);
-  assert.ok(unmapped.length > 0, "ambiguous and legacy-only items remain visible for review");
+  assert.equal(unmapped.length, 0, "the current bank has durable reviewed mappings for every item");
   assert.deepEqual([...coverage.keys()], Array.from({ length: 14 }, (_, i) => i + 1));
   const transferable = ["critical-thinking", "critical-design", "communication", "creativity"];
   const missingTransferable = [...coverage].map(([week, found]) => [week, transferable.filter((id) => !found.has(id))]);
@@ -324,7 +324,131 @@ test("every resolved practice competency is one valid primary tag and coverage i
   ]);
   const unmappedByLegacy = Object.fromEntries([...new Set(unmapped.map((x) => x.legacy))]
     .sort().map((tag) => [tag, unmapped.filter((x) => x.legacy === tag).length]));
-  assert.deepEqual(unmappedByLegacy, { aiconcepts: 12, computational: 13, systems: 8 });
+  assert.deepEqual(unmappedByLegacy, {});
+});
+
+function competencyCoverageReport(sets = LSETS, resolver = primaryCompetencyFor) {
+  const transferable = ["critical-thinking", "critical-design", "communication", "creativity"];
+  const report = { total: 0, mapped: 0, unresolved: [], byWeek: [], byLegacy: {} };
+  for (const [weekText, items] of Object.entries(sets)) {
+    const week = +weekText, found = new Set();
+    for (const item of items) {
+      report.total++;
+      const primary = resolver(item);
+      if (primary) { report.mapped++; found.add(primary.id); continue; }
+      const row = { week, id: item.id || null, question: item.q || item.case || item.title || "(no question text)", legacyTag: item.s || "(none)" };
+      report.unresolved.push(row);
+      report.byLegacy[row.legacyTag] = (report.byLegacy[row.legacyTag] || 0) + 1;
+    }
+    report.byWeek.push({ week, total: items.length, unresolved: report.unresolved.filter((x) => x.week === week).length, missingTransferable: transferable.filter((id) => !found.has(id)) });
+  }
+  return report;
+}
+
+test("coverage report lists every unresolved item and missing transferable evidence without fixed totals", (t) => {
+  const report = competencyCoverageReport();
+  assert.equal(report.total, Object.values(LSETS).reduce((n, items) => n + items.length, 0));
+  assert.equal(report.mapped + report.unresolved.length, report.total);
+  assert.equal(report.byWeek.length, 14);
+  assert.deepEqual(report.unresolved.map((x) => [x.week, x.question, x.legacyTag]).length, report.unresolved.length);
+  assert.ok(report.unresolved.every((x) => x.question && x.legacyTag));
+  assert.ok(report.byWeek.every((x) => x.missingTransferable.every((id) => ["critical-thinking", "critical-design", "communication", "creativity"].includes(id))));
+  assert.deepEqual(Object.values(report.byLegacy).reduce((a, b) => a + b, 0), report.unresolved.length);
+  t.diagnostic(`Coverage: ${report.mapped}/${report.total} mapped; ${report.unresolved.length} unresolved; legacy tags ${JSON.stringify(report.byLegacy)}`);
+  t.diagnostic(`Unresolved by week: ${JSON.stringify(report.unresolved.map(({ week, id, question, legacyTag }) => ({ week, id, question, legacyTag })))}`);
+  t.diagnostic(`Missing transferable evidence by week: ${JSON.stringify(report.byWeek.map(({ week, missingTransferable }) => ({ week, missingTransferable })))}`);
+});
+
+test("durable reporting IDs survive item reordering without changing saved answer keys or competency tags", () => {
+  const all = Object.values(LSETS).flat();
+  const ids = all.map((item) => item.reportingId).filter(Boolean);
+  assert.equal(ids.length, new Set(ids).size, "reporting IDs are unique");
+  const before = new Map(all.filter((x) => x.reportingId).map((x) => [x.reportingId, primaryCompetencyFor(x).id]));
+  const reordered = Object.fromEntries(Object.entries(LSETS).map(([week, items]) => [week, [...items].reverse()]));
+  for (const item of Object.values(reordered).flat().filter((x) => x.reportingId)) assert.equal(primaryCompetencyFor(item).id, before.get(item.reportingId), item.reportingId);
+  assert.equal(box.LSETS[1][0].reportingId, "w1-system-classification");
+  assert.equal(box.LSETS[1][0].id, undefined, "the reporting ID is additive and does not replace an exercise ID");
+  assert.equal(box.LS_ORDER, "2027", "the existing answer migration version is unchanged");
+  assert.equal(LSETS[1][0].reportingId, "w1-system-classification", "the production exercise order is unchanged");
+});
+
+test("the 12 formerly unresolved AI-concepts items have one reviewed primary competency", () => {
+  const reviewed = new Map([
+    ["w1-system-classification", ["ai-literacy", "Students classify system behavior and distinguish AI from analytics and automation."]],
+    ["w1-analytics-human-decision", ["ai-literacy", "The item checks the human decision role in analytics."]],
+    ["w1-dot-agent-definition", ["ai-literacy", "Students correct a foundational distinction between AI and agents."]],
+    ["w2-temperature-repeatability", ["generative-ai-literacy", "The item tests how temperature changes variation, not truth."]],
+    ["w2-model-training-source", ["generative-ai-literacy", "Students identify training patterns as distinct from supplied evidence."]],
+    ["w2-dot-temperature-truth", ["generative-ai-literacy", "Students correct a misconception about model output variation and truth."]],
+    ["w3-system-prompt-rules", ["prompt-engineering-business", "Students choose where standing prompt instructions belong."]],
+    ["w6-dot-grounding-definition", ["context-engineering-business", "Students correct a misconception about grounding answers in context."]],
+    ["w8-mase-interpretation", ["predictive-analytics", "Students interpret a forecast error metric."]],
+    ["w8-dot-forecast-uncertainty", ["predictive-analytics", "Students correct a misconception about forecast uncertainty."]],
+    ["w13-workflow-tool-roles", ["agentic-ai-business", "Students identify tools and their roles in an agent workflow."]],
+    ["w14-region-assignment-match", ["critical-thinking", "Students apply a stated rule to assign a region."]],
+  ]);
+  const items = Object.values(LSETS).flat().filter((item) => item.s === "aiconcepts");
+  assert.equal(items.length, reviewed.size);
+  assert.equal(new Set(items.map((item) => item.reportingId)).size, reviewed.size);
+  for (const item of items) {
+    const [expected, rationale] = reviewed.get(item.reportingId) || [];
+    assert.ok(expected && rationale, `reviewed rationale exists for ${item.reportingId}`);
+    const primary = primaryCompetencyFor(item);
+    assert.equal(primary?.id, expected, item.reportingId);
+    assert.ok(PRIMARY_COMPETENCIES.some((entry) => entry.id === primary.id), item.reportingId);
+    assert.equal(item.s, "aiconcepts", "legacy tag is preserved");
+  }
+});
+
+test("the 13 formerly unresolved computational items have one reviewed primary competency", () => {
+  const reviewed = new Map([
+    ["w1-evidence-habit-order", ["critical-thinking", "Students apply the evidence-checking routine in the correct order."]],
+    ["w3-one-variable-prompt-test", ["prompt-engineering-business", "Students design a controlled prompt comparison by changing one variable."]],
+    ["w4-tool-setup-sequence", ["ai-literacy", "Students sequence setup and verification steps for course AI tools."]],
+    ["w5-control-total-check-order", ["descriptive-analytics", "Students validate source totals before building a descriptive chart."]],
+    ["w7-percent-change-denominator", ["diagnostic-analytics", "Students calculate a relative change from a defined baseline."]],
+    ["w8-forecast-target-percent", ["predictive-analytics", "Students interpret a forecast relative to its target."]],
+    ["w8-forecast-workflow-order", ["predictive-analytics", "Students sequence a forecast workflow and its evaluation."]],
+    ["w9-whatif-formula-match", ["prescriptive-analytics", "Students connect decision fields to what-if calculations."]],
+    ["w9-unchanged-cap-result", ["prescriptive-analytics", "Students reason about a decision model when its constraint is nonbinding."]],
+    ["w9-monthly-incremental-sales", ["prescriptive-analytics", "Students calculate the scale of an action's incremental result."]],
+    ["w9-dot-campaign-evidence", ["prescriptive-analytics", "Students correct a claim about evidence for a campaign decision."]],
+    ["w9-campaign-incremental-orders", ["prescriptive-analytics", "Students calculate incremental orders using the randomized control group."]],
+    ["w11-return-on-cost", ["llm-literacy", "Students calculate return against the full operating cost of an AI system."]],
+  ]);
+  const items = Object.values(LSETS).flat().filter((item) => item.s === "computational");
+  assert.equal(items.length, reviewed.size);
+  assert.equal(new Set(items.map((item) => item.reportingId)).size, reviewed.size);
+  for (const item of items) {
+    const [expected, rationale] = reviewed.get(item.reportingId) || [];
+    assert.ok(expected && rationale, `reviewed rationale exists for ${item.reportingId}`);
+    assert.equal(primaryCompetencyFor(item)?.id, expected, item.reportingId);
+    assert.equal(item.s, "computational", "legacy tag is preserved");
+  }
+});
+
+test("the 8 formerly unresolved systems items have one reviewed primary competency and unchanged answers", () => {
+  const reviewed = new Map([
+    ["w1-refund-control-layers", ["ai-literacy", "Students identify the model error, missing evidence check, and missing customer-facing controls.", { a: [0, 1, 2] }]],
+    ["w2-responsible-chatbot-rollout", ["ai-literacy", "Students choose the controls and human review needed for a responsible rollout.", { a: [0, 1, 2] }]],
+    ["w7-segment-evidence-call", ["diagnostic-analytics", "Students infer a likely driver by comparing the same loss pattern across products.", { a: 1 }]],
+    ["w7-margin-driver-match", ["diagnostic-analytics", "Students connect margin drivers to their measured effects.", { pairs: [["Discount depth", "−4.0 points"], ["Product mix", "−2.0 points"], ["Fulfillment cost", "−1.0 point"], ["Vendor funding", "+1.2 points"], ["Price lift", "+0.8 points"]] }]],
+    ["w7-dot-diagnostic-reasoning", ["diagnostic-analytics", "Students distinguish a diagnostic question from a conclusion unsupported by the evidence.", { parts: [["Descriptive analytics says what happened.", false], ["Diagnostic analytics asks why it happened.", false], ["If Tables loses money in some states, the product itself must be the problem.", true]] }]],
+    ["w12-failed-step-retry-rule", ["agentic-ai-business", "Students specify bounded retries, logging, and an accountable owner for a failed agent step.", { a: 1 }]],
+    ["w13-dot-agent-workflow", ["agentic-ai-business", "Students recognize the need for an evidence check in an agent workflow.", { parts: [["Make reads the numbers from the Google Sheet.", false], ["Once the scenario runs, its report doesn't need checking.", true], ["A check step can stop the run if a total is missing.", false]] }]],
+    ["w14-final-project-sequence", ["critical-thinking", "Students sequence the project so validation precedes analysis and deployment.", { steps: ["Connect Sales Data and Zip Code", "Check the control total", "Build the five sheets", "Answer Q1 to Q8 and build the dashboard", "Set the policy from your what-if", "Build and test the Pricing Desk agent", "Record the briefing"] }]],
+  ]);
+  const answerData = (item) => Object.fromEntries(["a", "pairs", "parts", "steps"].filter((key) => item[key] !== undefined).map((key) => [key, item[key]]));
+  const items = Object.values(LSETS).flat().filter((item) => item.s === "systems" && item.reportingId);
+  assert.equal(items.length, reviewed.size);
+  assert.equal(new Set(items.map((item) => item.reportingId)).size, reviewed.size);
+  for (const item of items) {
+    const [expected, rationale, expectedAnswers] = reviewed.get(item.reportingId) || [];
+    assert.ok(expected && rationale, `reviewed rationale exists for ${item.reportingId}`);
+    assert.equal(primaryCompetencyFor(item)?.id, expected, item.reportingId);
+    assert.deepEqual(JSON.parse(JSON.stringify(answerData(item))), expectedAnswers, `existing answer data is unchanged for ${item.reportingId}`);
+    assert.equal(item.s, "systems", "legacy tag is preserved");
+  }
 });
 
 test("the Tokonomics answers follow from the practice prices", () => {

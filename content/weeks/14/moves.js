@@ -55,9 +55,14 @@ module.exports = {
   say: { reader: "Morgan Ellis, chair of the board", prompt: boss.prompt, checks: boss.checks, example: boss.example },
   boss,
   stretch: {
-    problem: "In Dana's scenario, everyone double-checks the agent this month because the board is watching. By October, nobody will. How could Dana keep people checking after the excitement is gone?",
-    limit: "You can't add a meeting.",
-    sample: "Hide one wrong quote in the queue each week. Whoever spots it presses \"Found it\", and the team sees how long it took. If nobody finds it by Friday, the agent pauses until someone reviews that week's quotes.",
+    problem: "Your pitch has one first sentence. In Dana's scenario, the board has already heard three speakers begin with \"Today I'm going to talk about how data can improve profit.\" Write the sentence they'll repeat at lunch.",
+    limit: "One sentence, under 20 words.",
+    sample: "Imagine turning a $25,729 loss in Texas into steady growth with one simple, data-driven change to the way we discount.",
+    technique: {
+      name: "Open where the story turns",
+      how: "Cut the greeting, the topic and the word \"data\". Start at the moment something changed.",
+      example: "Not \"Welcome to our safety update.\" Instead: \"On Tuesday, the ladder broke with nobody on it.\""
+    }
   },
   story: {
     act: 4,

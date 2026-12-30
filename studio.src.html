@@ -949,7 +949,7 @@ const AGN=Object.fromEntries(AGENTIC);
 const NOW=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.now)||12;
 /* activities: [id, type, title, xp, extra] type: read | practice | build | lab | reflect */
 const L=(w,t,comps,ag,read,build,reflect,due)=>({w,t,comps,ag,due,acts:[
-  [`w${w}-read`,"read",`Reading ${read.n}: ${read.t}`,10,{read:read.id,more:read.more||[]}],
+  [`w${w}-read`,"read",`Reading ${read.n}: ${read.t}`,10,{read:read.id,more:read.more||[],optional:read.optional||[]}],
   [`w${w}-practice`,"practice","Practice set",15,{practice:read.id}],
   [w===12?"w12-lab":`w${w}-build`,w===12?"lab":"build",build,w===12?150:100,{}],
   [`w${w}-reflect`,"reflect",reflect,20,{}]]});
@@ -996,7 +996,7 @@ function promptLimit(w){w=w||(ST.readFrom&&ST.readFrom.week)||ST.week||NOW;const
 const RUBRIC_W11=weekRubric(10); /* the demo's grading queue holds Week 10 work */
 /* the three skills every week, on the week page and in the assignment */
 /* graded: only the rows the grade uses. Otherwise all four skills, with creativity */
-function skillLinesHTML(w,graded){const R=graded?weekRubric(w):weekRubric4(w);return R?`<dl class="skl">${R.map(c=>`<div><dt>${esc(c.name)}</dt><dd>${esc(c.d)}</dd></div>`).join("")}</dl>`:"";}
+function skillLinesHTML(w,graded){const R=graded?weekRubric(w):weekRubric4(w,!window.CLS||!!CLS.features.topicRow);return R?`<dl class="skl">${R.map(c=>`<div><dt>${esc(c.name)}</dt><dd>${esc(c.d)}</dd></div>`).join("")}</dl>`:"";}
 
 /* =================== tiny utilities =================== */
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1291,7 +1291,7 @@ function actRow(l,a,i,next){let [id,type,t,xp,ex]=a;t=actSet(id).title||t;const 
   const sub=type==="read"?"1 reading":type==="practice"?(typeof LSETS!=="undefined"&&LSETS[l.w]?lsItems(l.w).length+" items, about "+lsMinutes(l.w)+" minutes":"1 question"):type==="lab"?"Lab":type==="build"?"Submit your work":"2–3 sentences";
   const S=actSet(id),rule=actRule(id,type),ai=[AI_CLS[rule],type==="reflect"&&rule==="no"?"Your own words":AI_LABEL[rule]],phase=STEP_NAME[type];xp=actPoints(a);
   const label=done?(isOpen?"Close":type==="read"?"Read":"Review"):type==="read"?"Read":type==="practice"?"Start":type==="lab"?"Open lab":type==="build"?"Open":"Write";
-  return `<div class="act ${done?"done":""} ${next?"next":""} ${isOpen?"open":""}"><span class="ic">${done?ICON_OK:`<span class="num">${i+1}</span>`}</span><span class="t"><b>${esc(t)}${next?' <span class="nextpill">Next</span>':""}</b><small><span class="phase">${phase}</span> · ${sub}${type==="read"&&ex.more&&ex.more.length?` + ${ex.more.length} more in the reader`:""}${done?" · done"+part:""} <span class="airule ${ai[0]}">${ai[1]}</span>${S.maxPrompts?` <span class="airule lim" title="Tutor prompts allowed while you work on this">Tutor: ${S.maxPrompts} prompts</span>`:""}${S.note?`<span class="actnote">${esc(S.note)}</span>`:""}</small></span><span class="xp">+${xp} XP</span>
+  return `<div class="act ${done?"done":""} ${next?"next":""} ${isOpen?"open":""}"><span class="ic">${done?ICON_OK:`<span class="num">${i+1}</span>`}</span><span class="t"><b>${esc(t)}${next?' <span class="nextpill">Next</span>':""}</b><small><span class="phase">${phase}</span> · ${sub}${type==="read"&&ex.more&&ex.more.length?` + ${ex.more.length-(ex.optional||[]).length} more in the reader${(ex.optional||[]).length?`, ${ex.optional.length} optional`:""}`:""}${done?" · done"+part:""} <span class="airule ${ai[0]}">${ai[1]}</span>${S.maxPrompts?` <span class="airule lim" title="Tutor prompts allowed while you work on this">Tutor: ${S.maxPrompts} prompts</span>`:""}${S.note?`<span class="actnote">${esc(S.note)}</span>`:""}</small></span><span class="xp">+${xp} XP</span>
    <button class="btn sm ${done||!next?"alt":""}" data-open="${id}" aria-expanded="${isOpen}">${isOpen&&!done?"Close":label}</button></div>${isOpen?actPanel(l,a):""}`;}
 const ICON_OK='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 /* starters and live checks for written work: instant feedback, no grade */

@@ -35,7 +35,12 @@ module.exports = {
   stretch: {
     problem: "At Superstore, \"customer\" means one thing in Sales, another in Finance and a third in Shipping. New hires learn this by getting it wrong in a meeting. Dana wants people to notice the difference before it costs them.",
     limit: "No glossary and no new document. Nobody opens those.",
-    sample: "Add a short definition that appears when someone moves the mouse over the word in a dashboard. Ask team leads to explain their version during onboarding, and have an AI assistant flag reports where the word could mean more than one thing."
+    sample: "Add a short definition that appears when someone moves the mouse over the word in a dashboard. Ask team leads to explain their version during onboarding, and have an AI assistant flag reports where the word could mean more than one thing.",
+    technique: {
+      name: "Borrow from another industry",
+      how: "How would an airline or a hospital handle this? Borrow one thing it does.",
+      example: "Hospital staff ask your name and birthday before every step. A warehouse borrowed that: drivers read the order number aloud before they leave."
+    }
   },
   story: {
     act: 2,

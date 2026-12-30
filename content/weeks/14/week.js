@@ -23,6 +23,14 @@ msg: "You're ready for a region of your own. Your regional manager wants a brief
       "Submit the documents and the video link as the Final Project assignments ask.",
     ],
   },
+  value: {
+    who: "The regional manager who decides",
+    number: "Profit from your price change",
+    cost: "The build, the checks and the approvals",
+    risk: "The change is approved and nobody owns it",
+  },
+  focus: ["story", "agentic"],
+  topicRow: "The evidence, the agent's tests and the recommendation all use the same numbers.",
   skills: {
     critical: "Check your totals and results against a baseline before you present them.",
     design: "Demonstrate the policy, the human gate and one safe failure.",

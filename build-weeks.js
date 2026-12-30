@@ -7,6 +7,7 @@ const { MEASURED } = require("./core/item-mark.js");
 const { WEEKS, NN } = require("./content/index.js");
 const CASES = require("./content/review-cases.js");
 const SKILLS = ["critical", "design", "communication", "creativity"];
+const { REPAIR_WEEKS } = require("./core/improve-core.js");
 const MOVES = ["judge", "design", "say", "stretch"];
 const MOMENTS = ["flaws", "vote", "contest", "brief", "teach", "bot", "portfolio", "call"];
 const js = (x) => JSON.stringify(x).replace(/<\//g, "<\\/");
@@ -36,7 +37,10 @@ function checkMoves(m, week, items) {
       else c.facts.forEach((f, i) => { const at = `boss.client.facts ${i + 1}`; if (obj(f, at)) { text(f.id, at + " id"); text(f.answer, at + " answer"); list(f.ask, at + " ask"); } });
     }
   }
-  if (obj(m.stretch, "stretch")) for (const k of ["problem", "limit", "sample"]) text(m.stretch[k], "stretch." + k);
+  if (obj(m.stretch, "stretch")) {
+    for (const k of ["problem", "limit", "sample"]) text(m.stretch[k], "stretch." + k);
+    if (obj(m.stretch.technique, "stretch.technique")) for (const k of ["name", "how", "example"]) text(m.stretch.technique[k], "stretch.technique." + k);
+  }
   if (obj(m.story, "story")) { if (!Number.isInteger(m.story.act)) errors.push("story.act needs a number"); text(m.story.title, "story.title"); text(m.story.text, "story.text"); }
   if (obj(m.moment, "moment")) {
     if (!MOMENTS.includes(m.moment.type)) errors.push(`moment.type "${m.moment.type}" is unknown`);
@@ -53,6 +57,25 @@ function checkMoves(m, week, items) {
   return { errors, warnings };
 }
 
+/** Problems in one plan.js, the class plan. */
+function checkPlan(p, week) {
+  const errors = [], isText = (v) => typeof v === "string" && v.trim() !== "", list = (v, n, at) => { if (!Array.isArray(v) || v.length < n || !v.every(isText)) errors.push(`${at} needs at least ${n} lines of text`); };
+  if (!p) return ["is missing"];
+  if (p.week !== week) errors.push(`week is ${p.week}`);
+  list(p.short, 3, "short"); if (!isText(p.launch)) errors.push("launch needs text");
+  if (!Array.isArray(p.build) || p.build.length < 3) errors.push("build needs at least 3 steps");
+  else p.build.forEach((b, i) => { for (const k of ["step", "q", "usual", "done"]) if (!isText(b[k])) errors.push(`build ${i + 1}: ${k}`); list(b.o, 2, `build ${i + 1}: o`); if (!Number.isInteger(b.a) || !b.o || !b.o[b.a]) errors.push(`build ${i + 1}: a`); });
+  if (!Array.isArray(p.errors) || p.errors.length < 2 || !p.errors.every((e) => isText(e.see) && isText(e.reply))) errors.push("errors needs at least 2 problems with a reply");
+  return errors;
+}
+/** Problems in one repair.js: one multiple choice exercise for each core skill. */
+function checkRepairs(list, week) {
+  if (!REPAIR_WEEKS.includes(week)) return list ? ["this week has no repair (core/improve-core.js)"] : [];
+  if (!Array.isArray(list) || list.length !== 4) return ["needs four exercises"];
+  return SKILLS.flatMap((s) => { const it = list.find((x) => x.comp === s); if (!it) return [`${s} is missing`];
+    return it.id === `w${NN(week)}-fix-${s}` && Number.isInteger(it.v) && it.k === "mcq" && it.case && it.q && it.w && Array.isArray(it.o) && it.o.length === 4 && new Set(it.o).size === 4 && it.o[it.a] ? [] : [`${s} is not complete`]; });
+}
+
 /** Everything the build relies on. Returns { errors, warnings }, each line naming its week. */
 function check(weeks) {
   const errors = [], warnings = [], seen = new Set(), was = new Set();
@@ -62,6 +85,12 @@ function check(weeks) {
     if (SKILLS.some((s) => typeof k.skills[s] !== "string" || k.skills[s].length < 30)) at("needs a line for each of the four skills");
     if (k.creative !== `w${NN(w)}-creative`) at("creative id");
     if (!k.rubric.length || !k.rubric.every((c) => isCompetency(c) && k.skills[c]) || new Set(k.rubric).size !== k.rubric.length) at("rubric rows need one competency each, with a skill line");
+    if (!k.value || !["who", "number", "cost", "risk"].every((f) => typeof k.value[f] === "string" && k.value[f].trim())) at("the value line needs who, number, cost and risk");
+    if (!Array.isArray(k.focus) || k.focus.length < 1 || k.focus.length > 2 || !k.focus.every((c) => isCompetency(c) && !SKILLS.includes(c) && k.lesson.comps.includes(c))) at("focus needs one or two of the lesson's topic competencies");
+    if (typeof k.topicRow !== "string" || k.topicRow.length < 30) at("needs a rubric line for the main topic");
+    if ((k.lesson.read.optional || []).some((r) => !(k.lesson.read.more || []).includes(r))) at("optional readings must be in read.more");
+    if (!k.moves) at("moves.js is missing");
+    checkPlan(k.plan, w).forEach((e) => at("plan.js: " + e)); checkRepairs(k.repairs, w).forEach((e) => at("repair.js: " + e));
     if (!k.requiredMoves.length || !k.requiredMoves.every((m) => MOVES.includes(m))) at("required moves");
     if (!SKILLS.every((s) => k.lesson.comps.includes(s)) || !k.lesson.comps.every(isCompetency) || new Set(k.lesson.comps).size !== k.lesson.comps.length) at("lesson competencies");
     for (const it of k.items) {
@@ -95,6 +124,10 @@ ${table((k) => js(SKILLS.slice(0, 3).map((s) => k.skills[s])))}
 const WEEK_CREATIVITY = {
 ${table((k) => js(k.skills.creativity))}
 };
+// The week's main topic: [competency, its name, what the lab must show]. The fifth row, in classes that use it.
+const WEEK_TOPIC = {
+${table((k) => js([k.focus[0], COMPETENCIES.find((c) => c.id === k.focus[0]).name, k.topicRow]))}
+};
 const SKILL_NAMES = [["critical", "Critical thinking"], ["design", "Critical design"], ["communication", "Communication"]];
 /** Rubric version 3: three rows, 5 points each. The ids c1 to c3 are shared with older rubrics; the server keeps track of which one a submission used. */
 function weekRubric(w) {
@@ -107,11 +140,12 @@ const SKILL_TESTS = [
   ["design", "Critical design", "Designs for a named user and decision, with a test for failure and a person who approves."],
   ["communication", "Communication", "Gives a named reader the point first, in words they can act on."],
   ["creativity", "Creativity", "Offers an option beyond the AI's first answer and says why it was kept or rejected."]];
-function weekRubric4(w) {
-  const t = WEEK_SKILLS[w];
-  return t ? SKILL_TESTS.map(([comp, name, test], i) => ({ id: "s" + (i + 1), name, comp, min: 0, max: 1, scale: "met", d: [...t, WEEK_CREATIVITY[w]][i], test })) : null;
+function weekRubric4(w, topic) {
+  const t = WEEK_SKILLS[w], x = WEEK_TOPIC[w];
+  return t ? [...SKILL_TESTS.map(([comp, name, test], i) => ({ id: "s" + (i + 1), name, comp, min: 0, max: 1, scale: "met", d: [...t, WEEK_CREATIVITY[w]][i], test })),
+    ...(topic ? [{ id: "s5", name: x[1], comp: x[0], min: 0, max: 1, scale: "met", d: x[2], test: "Uses the week's main topic correctly in the lab." }] : [])] : null;
 }
-if (typeof module !== "undefined") module.exports = { WEEK_SKILLS, WEEK_CREATIVITY, SKILL_NAMES, SKILL_TESTS, weekRubric, weekRubric4 };
+if (typeof module !== "undefined") module.exports = { WEEK_SKILLS, WEEK_CREATIVITY, WEEK_TOPIC, SKILL_NAMES, SKILL_TESTS, weekRubric, weekRubric4 };
 `;
 }
 
@@ -135,10 +169,12 @@ function pageJs(weeks) {
   const by = (pick) => "{\n" + weeks.map((k) => [k.week, pick(k)]).filter(([, v]) => v != null).map(([w, v]) => ` ${w}:${js(v)}`).join(",\n") + "}";
   return `/* week data from content/weeks (build-weeks.js) */
 const LSETS=${by((k) => k.items.map((it) => ({ ...it, week: k.week })))};
-const MISSIONS=${by((k) => k.mission)};
+const MISSIONS=${by((k) => ({ ...k.mission, value: k.value }))};
 const WEEK_LESSONS=${by((k) => ({ t: k.topic, ...k.lesson }))};
 const MOVES=${by((k) => k.moves)};
 const WEEK_MOVES=${by((k) => k.requiredMoves)};
+const REPAIRS=${js(Object.fromEntries(weeks.filter((k) => k.repairs).map((k) => [k.week, k.repairs])))};
+const PLANS=${js(Object.fromEntries(weeks.filter((k) => k.plan).map((k) => [k.week, k.plan])))};
 /* one extra review case for the open demo. A class gets its cases from the server, once the goal is met */
 const CASE_SAMPLE=${js({ week: 1, ...CASES[1] })};`;
 }

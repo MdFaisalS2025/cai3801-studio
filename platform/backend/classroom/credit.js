@@ -55,12 +55,14 @@ export function differentWords(text) {
   const w = String(text ?? '').toLowerCase().match(/[\p{L}\p{N}'’]+/gu) || [];
   return new Set(w.filter((x) => /\p{L}/u.test(x))).size;
 }
-export const MIN_WORDS = { design: 15, say: 20, own: 10, why: 5, prompt: 12, teach: 8 };
+export const MIN_WORDS = { design: 15, say: 20, idea: 3, better: 8, ground: 3, why: 5, prompt: 12, teach: 8 };
 export const RULES = {
   design: `Fill in all four boxes and use at least ${MIN_WORDS.design} different words in total.`,
   say: `Use at least ${MIN_WORDS.say} different words.`,
-  stretch: `Use at least ${MIN_WORDS.own} different words for your own idea, and at least ${MIN_WORDS.why} to say why.`,
-  own: `Use at least ${MIN_WORDS.own} different words for your own idea.`,
+  stretch: 'Write three ideas of your own, push one further, tie it to Dana\'s business, and say which you would send.',
+  idea: `Write three different ideas, with at least ${MIN_WORDS.idea} different words in each.`,
+  better: `Use at least ${MIN_WORDS.better} different words for the idea you pushed further.`,
+  ground: `Name one number, person or limit from Dana's business, in at least ${MIN_WORDS.ground} different words.`,
   why: `Use at least ${MIN_WORDS.why} different words to say why.`,
   prompt: `Use at least ${MIN_WORDS.prompt} different words in your prompt.`,
   teach: `Use at least ${MIN_WORDS.teach} different words in your explanation.`,
@@ -71,6 +73,7 @@ export function textProblem(kind, value) {
     const v = Object.values(value);
     return v.every((x) => x.trim()) && differentWords(v.join(' ')) >= MIN_WORDS.design ? null : RULES.design;
   }
+  if (kind === 'idea') return value.length === 3 && value.every((x) => differentWords(x) >= MIN_WORDS.idea) && new Set(value.map((x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim())).size === 3 ? null : RULES.idea;
   return differentWords(value) >= MIN_WORDS[kind] ? null : RULES[kind];
 }
 

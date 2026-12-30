@@ -41,9 +41,14 @@ module.exports = {
   },
   boss: null,
   stretch: {
-    problem: "In 2017, Texas sold $627 in April and $7,968 in November. One month there's almost nothing to do. In the other, everyone is stretched. What could Dana try to make April matter?",
-    limit: "No discounts of any kind.",
-    sample: "Run a \"Spring Restock\" email in late March. Contact Texas customers who haven't ordered in six months, remind them to refill paper, binders and labels, and include a one-click reorder link. Compare April orders with last April to see whether it worked.",
+    problem: "Suppose the New York forecast is right and October sales reach about $20,000, more than twice a typical month. Everyone is planning for the sales. What else would change at Superstore that nobody has planned for?",
+    limit: "You can't talk about sales or revenue.",
+    sample: "The warehouse and delivery teams will need more hours. Plan extra shifts in September, order packing supplies early, and tell customers that delivery may take longer, so a busy month doesn't turn into complaints.",
+    technique: {
+      name: "Ask \"and then what?\"",
+      how: "Suppose it comes true. Ask \"and then what?\" twice, and build your idea on the second answer.",
+      example: "A free delivery offer doubles the orders. And then? Twice as many boxes come back. And then? Refunds are a week late."
+    }
   },
   story: {
     act: 2,

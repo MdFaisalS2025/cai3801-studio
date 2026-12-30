@@ -16,7 +16,11 @@ function core(name) {
 }
 export const MARK = core('item-mark.js');
 export const SAFETY = core('safety.js');
+export const IMPROVE = core('improve-core.js');
 export const { BY_ID, WEEKS } = core('item-index.js');
 export const { COMPETENCIES, SKILL_LINES, isCompetency, lineOf } = core('competencies.js');
-/** Each week's moves.js by week number. */
-export const WEEK_MOVES = Object.fromEntries(createRequire(import.meta.url)(path.join(root, 'content', 'index.js')).WEEKS.map((w) => [w.week, w.moves]));
+const CONTENT = createRequire(import.meta.url)(path.join(root, 'content', 'index.js')).WEEKS, byWeek = (k) => Object.fromEntries(CONTENT.map((w) => [w.week, w[k]]));
+/** Each week's moves.js, repair.js and plan.js by week number. The last two hold keys: never send them to a student as they are. */
+export const WEEK_MOVES = byWeek('moves');
+export const WEEK_REPAIRS = byWeek('repairs');
+export const WEEK_PLANS = byWeek('plan');

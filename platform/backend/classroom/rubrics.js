@@ -83,10 +83,13 @@ export function rubricRef(sub) {
 /** Version 4 is read from the submission, which keeps the exact words of the day it was handed in. */
 export const rubricFor = (sub) => { const ref = rubricRef(sub); return sub.rubricVer === RUBRIC_VERSION_MET && isWeekly(sub.key) && Array.isArray(sub.rubric) && sub.rubric.length ? sub.rubric : RUBRICS[ref]; };
 const isWeekly = (key) => /^w\d+-build$/.test(String(key));
-/** What a submission handed in now is stamped with. met: the class setting metRubric. Labs and reflections have no version 4. */
-export function rubricStamp(key, met) {
+/** The fifth row, on the week's main topic. It has no pooled agreement, because the topic changes from week to week. */
+export const topicRow = (week) => weekRubric4(week, true)[4];
+/** What a submission handed in now is stamped with. met and topic: the class settings metRubric and topicRow. Labs and reflections have no version 4. */
+export function rubricStamp(key, met, topic = false) {
   if (!met || !isWeekly(key)) return { rubricVer: RUBRIC_VERSION, rubric: undefined };
-  return { rubricVer: RUBRIC_VERSION_MET, rubric: structuredClone(rubricFor({ key, rubricVer: RUBRIC_VERSION_MET })) };
+  const rows = structuredClone(rubricFor({ key, rubricVer: RUBRIC_VERSION_MET }));
+  return { rubricVer: RUBRIC_VERSION_MET, rubric: topic ? [...rows, topicRow(Number(key.slice(1).split('-')[0]))] : rows };
 }
 
 /** True for the met or not met rows of version 4. */

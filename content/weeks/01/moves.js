@@ -35,7 +35,12 @@ module.exports = {
   stretch: {
     problem: "Every Monday, 40 managers get the same sales report. Dana suspects most of them read it, nod, and change nothing. She wants the report to lead to one real action a week.",
     limit: "No new software. You can only use what the managers already have.",
-    sample: "Add a short AI summary at the top of the report with three key takeaways. Highlight the biggest change in red, and end with a question that asks each manager to reply with one action they'll take that week."
+    sample: "Add a short AI summary at the top of the report with three key takeaways. Highlight the biggest change in red, and end with a question that asks each manager to reply with one action they'll take that week.",
+    technique: {
+      name: "Reverse the question",
+      how: "Turn it around. Where would AI make this problem worse? Name one way, then build an idea that avoids it.",
+      example: "A café asked how to make its line feel longer. One answer was to hide the menu until the counter. Turned around: hand out menus in the line."
+    }
   },
   story: {
     act: 1,

@@ -24,6 +24,14 @@ msg: "Our assistant told a customer we give refunds within 90 days. We don't. Be
       "Submit your marked claims, the cost, your two limits, and three sentences telling me what went wrong.",
     ],
   },
+  value: {
+    who: "Customers, and the clerk who fixes mistakes",
+    number: "Wrong answers per 100 replies",
+    cost: "A clerk's time to check replies",
+    risk: "A promise in writing that Dana has to honor",
+  },
+  focus: ["llm", "genai"],
+  topicRow: "Works out the token cost correctly and says why the model filled the gap.",
   skills: {
     critical: "Mark each claim as supported, unsupported or contradicted by the source, and find the invented one.",
     design: "Set limits on what the assistant may read and what it says when the source runs out.",

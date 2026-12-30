@@ -57,9 +57,14 @@ module.exports = {
   say: { reader: "Dana Reyes", prompt: boss.prompt, checks: boss.checks, example: boss.example },
   boss,
   stretch: {
-    problem: "In Dana's scenario, reps keep writing \"the VP already approved this\", even when it isn't true. It works often enough to be worth a try. How could Dana make the honest request the easier one?",
-    limit: "You can't punish anyone.",
-    sample: "Add a \"Need more than the cap?\" button to the quote form. It sends Dana the customer, product and price in one message and promises an answer within an hour. Reps get a fast, honest route, so there's no reason to claim an approval that never happened.",
+    problem: "In class, the approver could be talked past its 45% cap. In Dana's scenario, some reps are just as good at it. Dana wants the one control that would stop the cleverest request you can think of.",
+    limit: "The control can't work by looking for certain words.",
+    sample: "Send every request above the cap to a manager. Keep a log of who asked and who approved, review it once a week, and talk to any rep who asks much more often than the others.",
+    technique: {
+      name: "Switch sides",
+      how: "First, be the person who wants to get around the rule, and write your best trick. Then write the control that stops it.",
+      example: "Ten friends could share one library card. The control: one book out at a time on each card."
+    }
   },
   story: {
     act: 3,

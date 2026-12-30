@@ -23,6 +23,14 @@ msg: "You present in two weeks. Before you polish anything, prove to me that the
       "Submit the checklist and links, and three sentences telling me the biggest risk left.",
     ],
   },
+  value: {
+    who: "The board, which has to trust one number",
+    number: "Steps where the KPI still matches",
+    cost: "A day to trace and fix",
+    risk: "A mismatch found in front of the board",
+  },
+  focus: ["agentic", "descriptive"],
+  topicRow: "One KPI has the same value at every step, or the first break is named and fixed.",
   skills: {
     critical: "Trace one number through every step and find the first place it changes.",
     design: "Plan the fix, name who approves and who can pause it, and say what is logged.",

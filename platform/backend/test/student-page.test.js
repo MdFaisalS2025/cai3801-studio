@@ -22,7 +22,7 @@ const { WEEKS } = createRequire(import.meta.url)(path.join(root, 'content', 'ind
 const plain = (s) => s.replace(/\\+u[0-9a-fA-F]{4}|\\+[nrt]|&(#\d+|[a-z]+);/g, ' ').normalize('NFC').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const strings = (x) => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(strings) : []);
 /** Every text of a week that a student may only get from the server: { where, text }. */
-const secrets = WEEKS.flatMap(({ week, items, moves: m }) => {
+const secrets = WEEKS.flatMap(({ week, items, moves: m, repairs, plan }) => {
   const out = [];
   const add = (where, x) => { for (const s of strings(x)) if (plain(s).length >= 18) out.push({ week, where, text: s }); };
   for (const it of items) {
@@ -31,7 +31,9 @@ const secrets = WEEKS.flatMap(({ week, items, moves: m }) => {
     add(it.id, strings(it).filter((s) => !shown.has(plain(s))));
     add(it.id + ' question', it.q); // the questions come from the server too
   }
-  add('design example', m.design.example); add('say example', m.say.example); add('boss example', m.boss?.example); add('stretch sample', m.stretch.sample); add('matched', m.matched); add('hints', m.hints);
+  add('design example', m.design.example); add('say example', m.say.example); add('boss example', m.boss?.example); add('stretch sample', m.stretch.sample); add('technique', [m.stretch.technique.how, m.stretch.technique.example]);
+  for (const it of repairs || []) add(it.id, [it.case, it.w]);
+  for (const b of plan.build) add('class plan', [b.q, b.usual, b.done]); add('class plan', [plan.launch, plan.errors]); add('matched', m.matched); add('hints', m.hints);
   if (['vote', 'flaws', 'contest'].includes(m.moment.type)) add('activity', { ...m.moment.data, title: '' });
   return out;
 });
@@ -57,7 +59,7 @@ const constant = (html, name) => { const from = `const ${name}=`, i = html.index
 test('the search below can find the keys of every week: the file on disk has them all', () => {
   const hits = new Set(found(fs.readFileSync(path.join(site, 'studio.html'), 'utf8'), true));
   assert.deepEqual(secrets.filter((s) => !hits.has(s)).map((s) => `${s.week} ${s.where}`), []);
-  for (let w = 1; w <= 14; w += 1) for (const what of ['hint', 'design example', 'say example', 'stretch sample', 'question']) assert.ok(secrets.some((s) => s.week === w && s.where.includes(what)), `week ${w} ${what}`);
+  for (let w = 1; w <= 14; w += 1) for (const what of ['hint', 'design example', 'say example', 'stretch sample', 'technique', 'class plan', 'question']) assert.ok(secrets.some((s) => s.week === w && s.where.includes(what)), `week ${w} ${what}`);
   assert.ok(secrets.length > 500, String(secrets.length));
 });
 
@@ -71,7 +73,7 @@ test('a student\'s page and every file it can load hold no key, hint, example, s
     assert.deepEqual(M[w].boss, m.boss ? { title: m.boss.title, prompt: m.boss.prompt, checks: m.boss.checks, client: m.boss.client } : null);
     assert.equal(M[w].moment.title, m.moment.title); assert.equal(Object.keys(M[w].moment.data).length > 0, [1, 6, 10, 12, 13].includes(w), `week ${w} activity`);
   }
-  assert.deepEqual(constant(page.text, 'PRACTICE'), {});
+  for (const k of ['PRACTICE', 'REPAIRS', 'PLANS']) assert.deepEqual(constant(page.text, k), {});
   const mine = filesOf(page.sent); assert.equal(mine.length, 4);
   const linked = [...page.sent.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g)].map((m) => '/' + m[1].replace(/^\//, '')).filter((x) => !/^\/(https?:|data:|\/)/.test(x));
   const files = new Set([...linked, ...fs.readdirSync(site).map((f) => '/' + f), '/studio.html', '/sw.js', '/lab.html', '/companion.html']);
@@ -173,7 +175,7 @@ test('the deadline passes while a student changes a saved brief: they are told w
   assert.match(page.$('#mverr').textContent, /deadline has passed.*MY SECOND VERSION/s); assert.equal(page.doc.activeElement.id, 'mverr');
   assert.ok(!page.$('.mvtwo').textContent.includes('SECOND'), 'the saved version is the first'); assert.ok(!page.$('[data-mvx="edit|w06-say|text"]'), 'the page knows the week is late now');
   // The same for a tab left open until the class has ended, on a move that was never sent.
-  page.run('ST.mv={w:6,m:"stretch",i:null};go("moves")'); await wait(); page.type('#mvt-own', words + ' MY OWN IDEA.'); await start(140);
+  page.run('ST.mv={w:6,m:"stretch",i:null};go("moves")'); await wait(); for (const i of [0, 1, 2]) page.type('#mvt-own' + i, `${words} idea ${'abc'[i]}${i === 2 ? ' MY OWN IDEA.' : ''}`); await start(140);
   page.$('[data-mvx="before|w06-stretch"]').click(); await wait();
   assert.match(page.$('#mverr').textContent, /class has ended.*MY OWN IDEA/s); assert.ok(!page.$('[data-mvx="before|w06-stretch"]')); await K.db.put('classes', K.cid, cls);
 });

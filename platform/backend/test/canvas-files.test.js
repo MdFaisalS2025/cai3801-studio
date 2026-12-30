@@ -236,6 +236,7 @@ test('setup files: practice columns, outcomes and rubrics', async () => {
   const r = parseCsv(rubricsCsv([4, 5]));
   assert.deepEqual(r[0], ['Rubric Name', 'Criteria Name', 'Criteria Description', 'Criteria Enable Range', 'Rating Name', 'Rating Description', 'Rating Points', 'Rating Name', 'Rating Description', 'Rating Points']);
   assert.deepEqual(r.slice(1).map((x) => [x[0], x[1], x[2], x[5]]), [4, 5].flatMap((w) => weekRubric4(w).map((c) => [`Week ${w} lab`, c.name, c.d, c.test])), 'the four met or not met rows');
+  assert.equal(parseCsv(rubricsCsv([4, 5], true)).length, 11, 'five rows a week with the topic');
   assert.deepEqual([r[1][0], r[1][4], r[1][6], r[1][7], r[1][9]], ['Week 4 lab', 'Met', '1', 'Not met', '0']);
 });
 

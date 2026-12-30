@@ -24,6 +24,14 @@ msg: "Our reps paste sales tables into chatbots and get mush back. Show me what 
       "Submit the change log and one sentence telling the reps which version to use and why.",
     ],
   },
+  value: {
+    who: "Reps who write summaries every week",
+    number: "Minutes per summary, and wrong numbers found",
+    cost: "An hour to test and improve one prompt",
+    risk: "A fluent summary with a wrong total",
+  },
+  focus: ["prompt", "ailit"],
+  topicRow: "Changes one thing at a time and shows what each change did.",
   skills: {
     critical: "Check the row count, the control total and every number in each version's output.",
     design: "Change one thing at a time, then test the best version on a table with a missing number.",

@@ -801,7 +801,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       // The same work again (a double click, or a retry after the answer was lost) is not a new version.
       if (prev && sameWork(prev, text, str(req.body.aiuse, 20) || 'None', kase)) return prev;
       const version = (prev?.version || 0) + 1, at = new Date().toISOString();
-      const stamp = rubricStamp(key, settingsOf(await classOf(req.user)).metRubric);
+      const S = settingsOf(await classOf(req.user)), stamp = rubricStamp(key, S.metRubric, S.topicRow);
       const next = {
         ...(prev || {}), userId: req.user.id, classId: req.user.classId, name: me.name, section: me.section || null, key, week: Number(key.slice(1).split('-')[0]),
         text, aiuse: str(req.body.aiuse, 20) || 'None', submittedAt: at, status: 'submitted', ai: null, ta: null, comment: prev?.comment || '',

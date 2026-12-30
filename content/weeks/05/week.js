@@ -23,6 +23,14 @@ msg: "Before anyone charts anything for me, I want proof the numbers are right. 
       "Submit the link, your control total, the corrected summary, your rule, and a caption telling me what the exception means.",
     ],
   },
+  value: {
+    who: "Dana, who acts on one number a week",
+    number: "The one number you choose to watch",
+    cost: "Two minutes to check each export",
+    risk: "A doubled total that looks like growth",
+  },
+  focus: ["descriptive", "story"],
+  topicRow: "The row count and total match Tableau, and the KPI is worked out correctly.",
   skills: {
     critical: "Reconcile the two totals and check every number in the AI summary.",
     design: "Choose one KPI a VP would act on, and write a rule that catches a wrong total.",

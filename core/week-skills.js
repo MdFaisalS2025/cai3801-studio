@@ -35,6 +35,23 @@ const WEEK_CREATIVITY = {
   13: "Offer a fix for your biggest mismatch beyond the AI's first answer, and say why you kept or rejected it.",
   14: "Present one option beyond the AI's first answer, and say why you kept or rejected it.",
 };
+// The week's main topic: [competency, its name, what the lab must show]. The fifth row, in classes that use it.
+const WEEK_TOPIC = {
+  1: ["ailit","AI literacy and responsible use","Puts each of the five systems in the right group, by who chooses the next step."],
+  2: ["llm","Language models: tokens and cost","Works out the token cost correctly and says why the model filled the gap."],
+  3: ["prompt","Prompting","Changes one thing at a time and shows what each change did."],
+  4: ["ailit","AI literacy and responsible use","Shows a test with a known answer for every tool, and keeps the key private."],
+  5: ["descriptive","Descriptive analytics","The row count and total match Tableau, and the KPI is worked out correctly."],
+  6: ["context","Context and sources","The contract names the formula, what one row is, what to leave out and the owner."],
+  7: ["diagnostic","Diagnostic analytics","Works out each rate from its own totals and compares the size of the groups."],
+  8: ["predictive","Predictive analytics","Reads the forecast range and the MASE correctly for the state."],
+  9: ["prescriptive","Prescriptive analytics","With no change in the cap, the what-if gives back the original profit."],
+  10: ["agentic","Agentic AI","Shows a run that stops on a missing total and a send that waits for approval."],
+  11: ["agentic","Agentic AI","Works out the passes and the cost per usable result correctly."],
+  12: ["ailit","AI literacy and responsible use","Finds the errors, retries and final result of each run in the log."],
+  13: ["agentic","Agentic AI","One KPI has the same value at every step, or the first break is named and fixed."],
+  14: ["story","Data storytelling","The evidence, the agent's tests and the recommendation all use the same numbers."],
+};
 const SKILL_NAMES = [["critical", "Critical thinking"], ["design", "Critical design"], ["communication", "Communication"]];
 /** Rubric version 3: three rows, 5 points each. The ids c1 to c3 are shared with older rubrics; the server keeps track of which one a submission used. */
 function weekRubric(w) {
@@ -47,8 +64,9 @@ const SKILL_TESTS = [
   ["design", "Critical design", "Designs for a named user and decision, with a test for failure and a person who approves."],
   ["communication", "Communication", "Gives a named reader the point first, in words they can act on."],
   ["creativity", "Creativity", "Offers an option beyond the AI's first answer and says why it was kept or rejected."]];
-function weekRubric4(w) {
-  const t = WEEK_SKILLS[w];
-  return t ? SKILL_TESTS.map(([comp, name, test], i) => ({ id: "s" + (i + 1), name, comp, min: 0, max: 1, scale: "met", d: [...t, WEEK_CREATIVITY[w]][i], test })) : null;
+function weekRubric4(w, topic) {
+  const t = WEEK_SKILLS[w], x = WEEK_TOPIC[w];
+  return t ? [...SKILL_TESTS.map(([comp, name, test], i) => ({ id: "s" + (i + 1), name, comp, min: 0, max: 1, scale: "met", d: [...t, WEEK_CREATIVITY[w]][i], test })),
+    ...(topic ? [{ id: "s5", name: x[1], comp: x[0], min: 0, max: 1, scale: "met", d: x[2], test: "Uses the week's main topic correctly in the lab." }] : [])] : null;
 }
-if (typeof module !== "undefined") module.exports = { WEEK_SKILLS, WEEK_CREATIVITY, SKILL_NAMES, SKILL_TESTS, weekRubric, weekRubric4 };
+if (typeof module !== "undefined") module.exports = { WEEK_SKILLS, WEEK_CREATIVITY, WEEK_TOPIC, SKILL_NAMES, SKILL_TESTS, weekRubric, weekRubric4 };

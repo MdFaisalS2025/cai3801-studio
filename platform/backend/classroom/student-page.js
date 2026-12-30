@@ -23,6 +23,8 @@ const openParts = ({ story, boss, ...moves }, week) => ({
 const PARTS = [
   ['const LSETS=', '\nconst MISSIONS=', () => each(() => [])],
   ['const MOVES=', '\nconst WEEK_MOVES=', () => each(openParts)],
+  ['const REPAIRS=', '\n', () => ({})],
+  ['const PLANS=', '\n', () => ({})],
   ['const PRACTICE=', '\n', () => ({})],
   ['const CASE_SAMPLE=', '\n', () => null], // the extra case a class opens by meeting its goal
 ];

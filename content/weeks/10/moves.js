@@ -33,9 +33,14 @@ module.exports = {
   },
   boss: null,
   stretch: {
-    problem: "The agent stops when it should and writes a clear hold message. In Dana's scenario, the message then sits unread until the afternoon, because everyone already gets too many. How could a hold get noticed within the hour?",
-    limit: "You can't send any extra messages.",
-    sample: "Show the hold on the sales dashboard. When a report is stuck, the top tile turns red, names the person who decides and counts the minutes. The team opens the dashboard every morning, so the owner sees it early and colleagues can point it out.",
+    problem: "Superstore's buying agent is polite. It opens near a fair price and gives a little each round. In Dana's scenario, sellers have learned to wait it out. How should the next agent bargain?",
+    limit: "It can't lie, and it can never pay more than its limit.",
+    sample: "Make the agent firm. It opens with a low offer, holds it for three rounds, then makes one final offer and leaves if the seller says no. It asks for free delivery once the price stops moving.",
+    technique: {
+      name: "Try the opposite style",
+      how: "Brief an agent that behaves the opposite way from the AI's. Say when the opposite would win.",
+      example: "One agent answers in seconds and gives in a little each time. Its opposite waits a day, makes one offer and explains it."
+    }
   },
   story: {
     act: 3,

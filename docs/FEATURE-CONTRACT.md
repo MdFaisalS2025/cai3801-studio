@@ -52,6 +52,8 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `pulse` | `{userId}:w{n}` and `{userId}:w{n}:contact` | Two kinds of record that never mix. The first holds the check-in answers (clear, explain): no staff page, list or export may show one, only the closed week's total. The second is `{ classId, userId, week, help: true }`, the student asking their TA to contact them, which the contact list shows with their name |
 | `weektotals` | `{classId}:w{n}:{kind}` | A closed week's totals in bands (`week-totals.js`). Written once and never worked out again, so nobody can compare before and after one person's answer |
 | `commonideas` | `{classId}:w{n}` | until, few, list `[{userId}]`: whose "Stretch it" idea was a common one, worked out once after the week closes (`ideas.js`). Only while `commonIdea` is on. In no export and on no staff page |
+| `improve` | `{userId}:w{n}` | Repair one skill (`improve.js`, rules in `core/improve-core.js`): skill, itemId, tries, right true/false/null, text (their own rule), at. Weeks 4, 9 and 12: note `{hard, next}`. For the student only: on no staff page and not in the class export. Never touches answers, progress or credit |
+| `ledger` | `{userId}:w{n}` | who, number, cost, risk, sure `guess`/`some`/`tested`, at. For the student only |
 | `markdone` | `{groupId}:w{n}` | groupId, week, by, at: a TA ticked this group's work as marked in Canvas |
 | `goals` | `{classId}:w{n}` | day, course and groups `{n, band, base}`, opened. Worked out once a day; a band moves only when at least 3 people's work has changed. Not in any export |
 | `momententries` | `{momentId}:{userId}` | week, data |
@@ -90,6 +92,8 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 
 `week.js`: `{ week, topic, lesson, mission, skills: { critical, design, communication, creativity }, rubric, requiredMoves }`.
 
+`week.js` also has `value: { who, number, cost, risk }`, `focus` (the main topic competency, and one more at most) and `topicRow` (the fifth rubric row). `repair.js` holds four exercises for weeks 5, 6, 7, 8, 10, 11 and 13. `plan.js` is the class plan. Both hold answers, so `student-page.js` takes them out of a student's page. The build stops when a week lacks any of these.
+
 `items.js`: an array of practice items in the shape `studio-lessons.js` uses, plus `id`, `v`, `was` (the old position key), `comp`, `move`, `measured` and `hint`.
 
 `moves.js`:
@@ -100,7 +104,7 @@ module.exports = {
   design: { task: "", fields: { user: "", decision: "", fail: "", approver: "" }, checks: ["", ""], example: { user: "", decision: "", fail: "", approver: "" } },
   say: { reader: "Dana Reyes", prompt: "", checks: ["", "", ""], example: "" },
   boss: null, // or { title, prompt, checks, example, client: { name, role, opening, facts: [{ id, ask: ["words"], answer }], pushback: [""], closing } }
-  stretch: { problem: "", limit: "", sample: "" }, // sample is the open demo's AI idea. A class uses the private one
+  stretch: { problem: "", limit: "", sample: "", technique: { name: "", how: "", example: "" } }, // sample is the open demo's AI idea. A class uses the private one
   story: { act: 2, title: "", text: "" },
   moment: { type: "flaws|vote|contest|brief|teach|bot|portfolio|call", title: "", minutes: 15, steps: [""], online: "", backup: "", data: {} },
   matched: null, // or one question without AI: { q, o, a, w, comp }. Class versions use the private one
@@ -152,10 +156,10 @@ Item ids are those in `core/item-index.js`, plus up to six per week: `wNN-creati
 |---|---|---|
 | call, pack, eval | one `before`, then one `after` | `before` is locked, then `ai` is sent. pack: `{ sel }` gives `{ ok, say, fb }`. eval: `{ sort }` gives `{ cases }`. The server uses its locked copy with `after`. No hint |
 | other marked items | `only`, up to 3 tries | One hint after the first wrong try. teach needs `{ pick, text }` each time |
-| stretch | `before` `{ own }`, then `after` `{ ai: "kept", "changed" or "rejected", why }` | `ai` is `{ idea }`. With no idea in the bank, `own` alone finishes the move |
+| stretch | `before` `{ ideas: ["", "", ""] }` (also saved as `own`, one text), then `after` `{ better, ground, ai: "kept", "changed" or "rejected", why }` | `ai` is `{ idea, technique }`. With no idea in the bank, the three ideas alone finish the move |
 | design `{ fields }`, say `{ text, checks }`, prompt `{ text }` | `only`, up to 30 saves | Done after the first save. The first save decides credit. No changes after the deadline |
 
-**Written answers** need enough different words with a letter in them: prompt 12, teach 8, design 15 with all four boxes filled, say 20, stretch 10 for the idea and 5 for the reason. Anything less is refused with the rule in words, and nothing is saved.
+**Written answers** need enough different words with a letter in them: prompt 12, teach 8, design 15 with all four boxes filled, say 20, stretch 3 for each of three different ideas, 8 for the pushed idea, 3 for what ties it to the business and 5 for the reason. Anything less is refused with the rule in words, and nothing is saved.
 
 **Credit.** Each entry in `moves` is `{ done, need, have }`. `credited` is true when every required move is done by `dueAt` plus 15 minutes, or when faculty said so. Right or wrong never matters. Credit once earned stays. In time, it is marked on the answer that finished the week (`completes`). `ctx.keepCredit(cls, { weeks })` puts the same mark on work a moved due date brought in time. It runs before and after due dates, the term start or the break change, before a private file is uploaded or a quick check changes, and when a credit file is made. So dates moved earlier take no credit away. A correction by faculty always wins. A mark is part of the answer, so it survives a rebuild and is erased with the account. Raising `firstWeek` still takes a week out of credit for everyone. Turning `serverMarking` on saves `markedFrom` (the week) on the class: participation points for practice up to that week stay, and weekly credit never uses them. Late work is saved and never credited by itself.
 

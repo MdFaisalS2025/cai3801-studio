@@ -14,7 +14,7 @@ import { sha256 } from './security.js';
 
 const gzip = promisify(zlib.gzip), brotli = promisify(zlib.brotliCompress);
 const MOST_LEFT = 32 * 1024; // the page without its files is about 3 KB. More means something large was missed.
-const KEYS = /const (LSETS|MOVES|PRACTICE|CASE_SAMPLE)=/;
+const KEYS = /const (LSETS|MOVES|REPAIRS|PLANS|PRACTICE|CASE_SAMPLE)=/;
 
 /** The plain <style> and <script> blocks between the tags, as a browser reads them: [{ kind, from, to, body }]. */
 function blocks(html) {

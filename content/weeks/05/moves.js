@@ -35,7 +35,12 @@ module.exports = {
   stretch: {
     problem: "Dana's sales dashboard has 14 charts. Managers look at it for about ten seconds and close it. She wants the one thing that matters this week to be impossible to miss.",
     limit: "You can't remove any of the 14 charts. Every one of them belongs to someone.",
-    sample: "Put the most important chart at the top left and make it larger. Use red for problems and green for good results, and add a short AI summary above the charts. Send managers an email alert when a key number changes sharply."
+    sample: "Put the most important chart at the top left and make it larger. Use red for problems and green for good results, and add a short AI summary above the charts. Send managers an email alert when a key number changes sharply.",
+    technique: {
+      name: "Change the form",
+      how: "Say the same thing with no bar chart and no line chart.",
+      example: "A café stopped charting waste. It put the day's unsold muffins in a glass jar by the door."
+    }
   },
   story: {
     act: 2,

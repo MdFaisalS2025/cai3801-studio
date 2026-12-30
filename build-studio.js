@@ -10,6 +10,10 @@ const must = (c, m) => { if (!c) throw new Error("build-studio: " + m); };
 const desk = read(path.join(dir, "discount-desk.html"));
 const shell = read(path.join(dir, "studio.src.html"));
 const comp = read(path.join(dir, "companion.html"));
+const weeklyMap = JSON.parse(read(path.join(dir, "core", "weekly-map.json")));
+must(Array.isArray(weeklyMap.weeks) && weeklyMap.weeks.length === 14, "weekly map must contain 14 weeks");
+const lessonsSource = "const LESSONS=[" + weeklyMap.weeks.map((w) =>
+  `L(${[w.week, w.title, w.competencies, w.ag, w.reading, w.assignment, w.reflection, w.due].map((x) => JSON.stringify(x)).join(",")})`).join(",\n") + "];";
 
 // --- the lab, scoped to a shadow root (same steps as build-waypoint.js)
 const css = desk.split("<style>")[1].split("</style>")[0];
@@ -66,6 +70,7 @@ must(!/<\/script/i.test(practiceJs), "practice js contains a closing script tag"
 for (const ph of ["/*__SKILLS_JS__*/", "/*__DESK_TOKENS__*/", "/*__DESK_STRINGS__*/", "/*__DESK_JS__*/", "/*__COMP_STRING__*/", "/*__PRACTICE__*/", "/*__PRACTICE_JS__*/", "/*__AI_JS__*/", "/*__PROMPTS_JS__*/", "/*__BUILD_JS__*/", "/*__LESSONS_JS__*/", "/*__NOTIFY_JS__*/", "/*__UX_JS__*/", "/*__SERVER_JS__*/"]) must(shell.includes(ph), "placeholder missing " + ph);
 // function replacements: inserted code contains $ sequences
 const out = shell
+  .replace(/const LESSONS=\[[\s\S]*?\];(?=\s*const LV=)/, () => lessonsSource)
   .replace("/*__SKILLS_JS__*/", () => skillsJs)
   .replace("/*__DESK_TOKENS__*/", () => tokens)
   .replace("/*__DESK_STRINGS__*/", () => strings)

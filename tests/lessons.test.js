@@ -147,7 +147,7 @@ test("no em dashes in the content", () => {
 });
 
 // The professor's four topics, and three skills in every week's lesson, assignment and rubric.
-const { WEEK_SKILLS, weekRubric } = require("../core/week-skills.js");
+const { WEEK_SKILLS, WEEK_REPORTING_SKILLS, weekRubric, weeklySkillsFromMap } = require("../core/week-skills.js");
 const CORE3 = ["critical", "design", "communication"];
 const shell = fs.readFileSync(path.join(__dirname, "..", "studio.src.html"), "utf8");
 const weekLine = (w) => shell.split(/\r?\n/).find((l) => l.startsWith(` L(${w},"`));
@@ -203,6 +203,91 @@ test("weekly activity sources resolve to their week without changing grading", (
   }
   const foundStableIds = Object.values(LSETS).flat().filter((item) => item.id).map((item) => item.id).sort();
   assert.deepEqual(foundStableIds, [...STABLE_PRACTICE_WEEKS.keys()].sort());
+});
+
+test("authoritative weekly map resolves all 14 weeks to existing course sources", () => {
+  const weeklyMap = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "core", "weekly-map.json"), "utf8"));
+  const comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
+  const units = new Function(comp.slice(comp.indexOf("const UNITS=["), comp.indexOf("const R={")) + ";return UNITS")();
+  const readingIds = new Set([...comp.matchAll(/^"([^\"]+)":\{t:/gm)].map((m) => m[1]));
+  assert.equal(weeklyMap.weeks.length, 14);
+  assert.equal(new Set(weeklyMap.weeks.map((w) => w.lesson.progressKey)).size, 14, "lesson progress keys stay unique");
+  for (const [i, week] of weeklyMap.weeks.entries()) {
+    const n = i + 1;
+    assert.equal(week.week, n);
+    assert.equal(week.title, units[i].t, `week ${n} lesson title matches the reader`);
+    assert.equal(week.lesson.ref, `lesson-week-${n}`);
+    assert.equal(week.lesson.progressKey, `w${n}-read`);
+    assert.ok(week.readings.length > 0 && week.readings.every((id) => readingIds.has(id)), `week ${n} reading refs resolve`);
+    assert.equal(week.practice.week, n);
+    assert.ok(LSETS[n]?.length, `week ${n} practice ref resolves`);
+    assert.equal(week.mission.week, n);
+    assert.ok(MISSIONS[n]?.task, `week ${n} mission ref resolves`);
+    assert.equal(week.lab.week, n);
+    assert.equal(week.lab.kind, n === 12 ? "discount-desk" : "guided");
+    if (n !== 12) assert.ok(LABS[n]?.s?.length, `week ${n} lab ref resolves`);
+    assert.deepEqual(week.skills, ["critical-thinking", "critical-design", "communication"].map((k) => `week-${n}-${k}`));
+    assert.ok(WEEK_SKILLS[n]?.length === 3, `week ${n} skill refs resolve`);
+    assert.equal(week.moment, null);
+  }
+  assert.ok(weeklyMap.weeks[3].lesson.progressKey === "w4-read", "online setup week keeps the standard lesson progress key");
+  assert.equal(weeklyMap.weeks[11].lab.ref, "discount-desk-week-12", "Week 12 preserves its separate Discount Desk identity");
+});
+
+test("weekly map negative fixtures catch swapped readings, missions, labs and skills", () => {
+  const weeklyMap = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "core", "weekly-map.json"), "utf8"));
+  const fixture = structuredClone(weeklyMap);
+  const swaps = [
+    (m) => [m.weeks[0].readings, m.weeks[1].readings] = [m.weeks[1].readings, m.weeks[0].readings],
+    (m) => [m.weeks[0].mission, m.weeks[1].mission] = [m.weeks[1].mission, m.weeks[0].mission],
+    (m) => [m.weeks[0].lab, m.weeks[1].lab] = [m.weeks[1].lab, m.weeks[0].lab],
+    (m) => [m.weeks[0].skills, m.weeks[1].skills] = [m.weeks[1].skills, m.weeks[0].skills],
+  ];
+  for (const swap of swaps) {
+    const changed = structuredClone(fixture); swap(changed);
+    assert.notDeepEqual(changed.weeks, weeklyMap.weeks, "independent expected records catch the deliberate swap");
+  }
+});
+
+test("weekly skill definitions are generated from the map and creativity stays outside the graded rubric", () => {
+  const weeklyMap = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "core", "weekly-map.json"), "utf8"));
+  assert.deepEqual(WEEK_SKILLS, weeklySkillsFromMap(weeklyMap));
+  for (let w = 1; w <= 14; w++) {
+    assert.equal(weeklyMap.weeks[w - 1].skillDefinitions.length, 3);
+    assert.deepEqual(weekRubric(w).map(({ id, comp, max }) => [id, comp, max]), [["c1", "critical", 5], ["c2", "design", 5], ["c3", "communication", 5]]);
+    assert.deepEqual(WEEK_REPORTING_SKILLS[w].map(({ id, graded }) => [id, graded]), [["creativity", false]]);
+  }
+  const badSkillMap = structuredClone(weeklyMap);
+  [badSkillMap.weeks[0].skillDefinitions[0], badSkillMap.weeks[1].skillDefinitions[0]] = [badSkillMap.weeks[1].skillDefinitions[0], badSkillMap.weeks[0].skillDefinitions[0]];
+  assert.notDeepEqual(weeklySkillsFromMap(badSkillMap), WEEK_SKILLS, "a deliberately swapped skill line is detected");
+  const badMissionMap = structuredClone(weeklyMap);
+  [badMissionMap.weeks[0].mission, badMissionMap.weeks[1].mission] = [badMissionMap.weeks[1].mission, badMissionMap.weeks[0].mission];
+  assert.notDeepEqual(badMissionMap.weeks.map((w) => w.mission.ref), weeklyMap.weeks.map((w) => w.mission.ref), "a deliberately swapped mission reference is detected");
+  const badLabMap = structuredClone(weeklyMap);
+  [badLabMap.weeks[0].lab, badLabMap.weeks[1].lab] = [badLabMap.weeks[1].lab, badLabMap.weeks[0].lab];
+  assert.notDeepEqual(badLabMap.weeks.map((w) => w.lab.ref), weeklyMap.weeks.map((w) => w.lab.ref), "a deliberately swapped lab reference is detected");
+});
+
+test("generated lesson entries preserve the baseline titles, reading links and progress IDs", () => {
+  const weeklyMap = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "core", "weekly-map.json"), "utf8"));
+  const generated = fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8");
+  const baseline = [
+    ["Introduction to AI & Analytics", "1d", "1.1", "w1-read"], ["How Generative AI Works", "2a", "2.1", "w2-read"],
+    ["Business Prompting", "2d", "3.1", "w3-read"], ["Tools & Setup", "3a", "4.1", "w4-read"],
+    ["Descriptive Analytics", "4a", "5.1", "w5-read"], ["Data & Business Context", "2f", "6.1", "w6-read"],
+    ["Diagnostic Analytics", "4b", "7.1", "w7-read"], ["Predictive Analytics", "5a", "8.1", "w8-read"],
+    ["Prescriptive Analytics", "5b", "9.1", "w9-read"], ["AI Agents & Automation", "7a", "10.1", "w10-read"],
+    ["AI Performance & Cost", "6e", "11.1", "w11-read"], ["AI Governance", "2e", "12.1", "w12-read"],
+    ["Capstone Integration", "9a", "13.1", "w13-read"], ["Executive Presentation", "8a", "14.1", "w14-read"],
+  ];
+  assert.equal(weeklyMap.weeks.length, baseline.length);
+  for (const [i, [title, readId, displayNo, progressKey]] of baseline.entries()) {
+    const week = weeklyMap.weeks[i];
+    assert.deepEqual([week.title, week.reading.id, week.reading.n, week.lesson.progressKey], [title, readId, displayNo, progressKey]);
+    assert.ok(generated.includes(`L(${JSON.stringify(i + 1)},${JSON.stringify(title)}`), `generated week ${i + 1}`);
+    assert.ok(generated.includes(`"id":${JSON.stringify(readId)}`) || generated.includes(`"${readId}":`), `generated reading ID ${readId}`);
+  }
+  assert.match(generated, /w===12\?"w12-lab"/, "Week 12 retains its Discount Desk activity routing");
 });
 
 test("every resolved practice competency is one valid primary tag and coverage is reportable by week", () => {

@@ -545,6 +545,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.put('/me/state/:app', auth(), async (req, res) => {
     if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
     if (!req.body?.data || typeof req.body.data !== 'object' || Array.isArray(req.body.data)) throw bad('No data.');
+    // On a shared computer a page can stay open after someone else signs in. Its saves carry the new sign-in's
+    // cookie, so the page says whose it is, and work never lands in another person's account.
+    if (req.body.owner !== undefined && req.body.owner !== req.user.id) throw new HttpError(409, 'other_account', 'Someone signed in with another account in this browser. Reload the page.');
     // AI chats, prompts and replies stay in the student's browser, for every class and whatever they chose at
     // sign-up. The page leaves them out; the server drops them again in case a page is old (core/ai-text.js).
     const data = stripAIText(req.params.app, req.body.data);

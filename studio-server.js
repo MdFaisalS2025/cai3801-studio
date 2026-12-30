@@ -52,8 +52,8 @@ if(SRV)(function(){
      Each save says which revision it builds on. If another tab or device saved since, the server refuses
      and this page stops saving and asks for a reload, so it never overwrites the newer copy. */
   const REV=Object.assign({studio:0,companion:0,lab:0},SRV.revs||{});let staleShown=false;const chains={};
-  function showStale(){if(staleShown)return;staleShown=true;const b=document.createElement("div");b.className="stalebar";b.setAttribute("role","alert");
-    b.innerHTML='<span><b>This course was saved in another tab or on another device.</b> Reload to get the latest. '+(ROLE==="student"&&CLS.features.serverMarking?"Your answers to the weekly moves still save. Other changes on this page don\'t.":"Changes on this page are no longer saved.")+'</span><button class="btn sm" type="button">Reload</button>';
+  function showStale(other){if(staleShown)return;staleShown=true;const b=document.createElement("div");b.className="stalebar";b.setAttribute("role","alert");
+    b.innerHTML=other?'<span><b>Someone signed in with another account in this browser.</b> This page is no longer saved. Reload to go on.</span><button class="btn sm" type="button">Reload</button>':'<span><b>This course was saved in another tab or on another device.</b> Reload to get the latest. '+(ROLE==="student"&&CLS.features.serverMarking?"Your answers to the weekly moves still save. Other changes on this page don\'t.":"Changes on this page are no longer saved.")+'</span><button class="btn sm" type="button">Reload</button>';
     b.querySelector("button").onclick=()=>location.reload();document.body.appendChild(b);document.body.classList.add("stale");
     const a=document.activeElement;if(a&&a!==document.body&&a.scrollIntoView)a.scrollIntoView({block:"nearest"});}
   /* Browsers refuse a keepalive request over 64 KB. A bigger save goes as a normal request, sent before the page leaves. */
@@ -73,8 +73,8 @@ if(SRV)(function(){
     late.forEach(a=>{chains[a]=check;});})();// saves wait for the check, so an old copy never goes first
   function putState(app,all,keep){if(staleShown)return Promise.resolve(false);
     const {data,ai}=AITEXT.split(app,all||{});keepText(app,ai);
-    const run=async()=>{if(staleShown)return false;const r=await fetch("/api/c/me/state/"+app,{method:"PUT",headers:H,body:JSON.stringify({data,baseRev:REV[app]}),keepalive:!!keep&&fitsKeepalive(data)});
-      if(r.status===401){location.href="/login";return false;}if(r.status===409){showStale();return false;}if(!r.ok)throw 0;const j=await r.json().catch(()=>({}));if(Number.isInteger(j.rev))REV[app]=j.rev;return true;};
+    const run=async()=>{if(staleShown)return false;const r=await fetch("/api/c/me/state/"+app,{method:"PUT",headers:H,body:JSON.stringify({data,baseRev:REV[app],owner:U.id}),keepalive:!!keep&&fitsKeepalive(data)});
+      if(r.status===401){location.href="/login";return false;}if(r.status===409){const j=await r.json().catch(()=>({}));showStale(j.error==="other_account");return false;}if(!r.ok)throw 0;const j=await r.json().catch(()=>({}));if(Number.isInteger(j.rev))REV[app]=j.rev;return true;};
     // one save at a time per app, so two quick saves from this page don't look like two tabs
     const p=(chains[app]||Promise.resolve()).catch(()=>{}).then(run);chains[app]=p;busy[app]=(busy[app]||0)+1;const done=()=>{busy[app]--;};p.then(done,done);return p;}
   const SKIP=new Set(["queue","persona","sel"]);let tSave=null;

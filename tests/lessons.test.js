@@ -339,3 +339,20 @@ test("the newest answer wins between the two versions, and a cleared review item
   assert.equal(mig.run(st, []), true); assert.equal(st.lwork[it.id].pick, 1);
   assert.equal(mig.run(null, []), false);
 });
+
+/* From Azeem's reading checks (pull request 21): the guide is the source, so a swapped or missing reading fails. */
+const guideReadings = () => Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "CONTENT-GUIDE.md"), "utf8").split(/\r?\n/).map((l) => /^\| (\d+) \|/.exec(l) && [+l.split("|")[1], [...new Set([...l.matchAll(/\b(\d[a-z]) [A-Z]/g)].map((m) => m[1]))].sort()]).filter(Boolean));
+const unitsOf = () => { const c = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8"); return new Function(c.slice(c.indexOf("const UNITS=["), c.indexOf("const R={")) + ";return UNITS")(); };
+const offGuide = (units, guide) => units.flatMap((u, i) => { const has = u.sessions.flatMap((s) => s.r || []), want = guide[i + 1] || []; return want.filter((id) => !has.includes(id)).map((id) => `week ${i + 1} needs ${id}`); });
+test("every reading the course guide names is in that week, and a swapped one is caught", () => {
+  const guide = guideReadings(), units = unitsOf(); assert.equal(Object.keys(guide).length, 14); assert.ok(Object.values(guide).flat().length > 20);
+  assert.deepEqual(offGuide(units, guide), []);
+  const a = units[0].sessions[0].r, b = units[1].sessions[0].r; [a[0], b[0]] = [b[0], a[0]];
+  assert.equal(offGuide(units, guide).length, 2);
+});
+test("a practice step marked done says how many answers are recorded", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "studio.src.html"), "utf8"), fn = /function partDone\(w\)\{.*\}/.exec(src)[0];
+  const say = (p) => new Function("LSETS", "lsProgress", fn + ";return partDone(1)")({ 1: [1] }, () => p);
+  assert.equal(say({ n: 11, done: 3 }), ", 3 of 11 answers recorded"); assert.equal(say({ n: 11, done: 11 }), ""); assert.equal(say({ n: 0, done: 0 }), "");
+  assert.equal((src.match(/partDone\(/g) || []).length, 3);
+});

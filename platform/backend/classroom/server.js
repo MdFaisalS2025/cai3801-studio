@@ -40,5 +40,7 @@ const server = app.listen(port, env.HOST || '0.0.0.0', () => {
       : `First run. Open /setup and use this setup code: ${setupToken}`);
   }
 });
+// A proxy or a browser reuses an idle connection. Closing it first (Node does after 5 s) drops a request now and then.
+server.keepAliveTimeout = 75_000; server.headersTimeout = 80_000;
 const stop = createShutdown({ server, lease, store, background: () => app.locals.background });
 for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, stop);

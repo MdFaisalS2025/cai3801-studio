@@ -236,7 +236,9 @@ export function register(api, ctx) {
         if (none) throw no(`${none.name} has no TA. Choose one on the Roster and groups page first.`);
         const ids = new Set(groups.map((g) => g.id)), out = list.filter((s) => s.on && !(s.member?.active && ids.has(s.member.groupId))).length;
         if (out) throw no(`${out} ${out === 1 ? 'student is' : 'students are'} not in a TA group yet. Place everyone on the Roster and groups page first.`);
-        const accounts = new Set(list.filter((s) => s.on).map((s) => s.userId)), loose = (await store.find('users', { classId: cid })).filter((u) => u.role === 'student' && !u.disabled && !accounts.has(u.id)).length;
+        // Someone who dropped is still matched: their account belongs to a roster row, and no TA is meant to see it.
+        const accounts = new Set(list.map((s) => s.userId)), loose
+ = (await store.find('users', { classId: cid })).filter((u) => u.role === 'student' && !u.disabled && !accounts.has(u.id)).length;
         if (loose) throw no(`${loose} student ${loose === 1 ? 'account is' : 'accounts are'} not matched to the roster, so no TA would see ${loose === 1 ? 'it' : 'them'}. Match ${loose === 1 ? 'it' : 'them'}, or free the email if it belongs to someone else.`);
       }
       const x = await editClass(cid, (k) => { k.features = { ...k.features, ...next }; });

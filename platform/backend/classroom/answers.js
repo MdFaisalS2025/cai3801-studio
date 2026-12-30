@@ -128,7 +128,7 @@ export function register(api, ctx) {
       }
       if (!writes.length) return;
       writes.push({ coll: 'progress', id: userId, doc: p });
-      if (store.writeAll) await store.writeAll(writes); else for (const x of writes) await store.put(x.coll, x.id, x.doc);
+      if (store.writeAll) await store.writeAll(writes); else { for (const x of writes.slice(0, -1)) await store.put('answers', x.id, x.doc); await store.put('progress', userId, p); } // answers first: the summary can be made again from them
     }), 20);
     return Object.entries(n).map(([w, k]) => ({ week: +w, n: k }));
   };

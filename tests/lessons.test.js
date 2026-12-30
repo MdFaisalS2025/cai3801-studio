@@ -10,8 +10,8 @@ const src = fs.readFileSync(path.join(__dirname, "..", "studio-lessons.js"), "ut
 const dataPart = src.split("/* the tools say which week they belong to")[0];
 const box = { PROMPT_TASKS: [{ id: "caption", week: 7 }, { id: "forecast", week: 6 }, { id: "reply", week: 12 }], TRAINERS: [{ id: "reconcile", week: 4 }, { id: "forecast", week: 6 }, { id: "whatif", week: 7 }, { id: "make", week: 4 }], PERSONAS: { student: { nav: [["home"], ["myprompts"]] } } };
 vm.createContext(box);
-vm.runInContext(dataPart + "\nthis.LSETS=LSETS;this.PROMPT_LIBRARY=PROMPT_LIBRARY;this.TOOL_WEEK=TOOL_WEEK;this.MISSIONS=MISSIONS;", box);
-const { LSETS, PROMPT_LIBRARY, MISSIONS } = box;
+vm.runInContext(dataPart + "\nthis.LSETS=LSETS;this.PROMPT_LIBRARY=PROMPT_LIBRARY;this.TOOL_WEEK=TOOL_WEEK;this.MISSIONS=MISSIONS;this.PRIMARY_COMPETENCIES=PRIMARY_COMPETENCIES;this.primaryCompetencyFor=primaryCompetencyFor;", box);
+const { LSETS, PROMPT_LIBRARY, MISSIONS, PRIMARY_COMPETENCIES, primaryCompetencyFor } = box;
 const SKILLS = ["critical", "design", "computational", "systems", "creativity", "communication", "aiconcepts", "agentic", "responsible"];
 const PARTS = ["task", "context", "refs", "format", "rules"];
 
@@ -174,6 +174,74 @@ test("every week has critical thinking, critical design and communication in its
   }
 });
 
+// Stable practice IDs let this check follow an exercise if the set is reordered. Items without an ID
+// remain week-scoped in LSETS, but cannot safely be matched to a topic after a move.
+const STABLE_PRACTICE_WEEKS = new Map([
+  ["context-pack", 6], ["zip-join", 6], ["margin-reversal", 7], ["holdout", 8],
+  ["campaign-control", 9], ["confirm-before-retry", 10], ["cost-ledger", 11],
+  ["approval-tests", 11], ["trace-one-number", 13],
+]);
+const { LABS } = require("../studio-labs.js");
+
+test("weekly activity sources resolve to their week without changing grading", () => {
+  for (let w = 1; w <= 14; w++) {
+    assert.ok(LSETS[w]?.length, `week ${w} practice set`);
+    assert.ok(MISSIONS[w]?.task, `week ${w} mission`);
+    if (w === 12) {
+      assert.equal(MISSIONS[w].steps, undefined, "Week 12 uses its submitted Discount Desk case");
+      assert.match(weekLine(w), /Discount Desk/);
+      assert.match(shell, /w===12\?"w12-lab"/);
+      assert.equal(LABS[w], undefined, "Week 12 uses the Discount Desk exception");
+    } else {
+      assert.ok(MISSIONS[w].steps?.length, `week ${w} mission steps`);
+      assert.ok(LABS[w]?.s?.length, `week ${w} guided lab stations`);
+    }
+  }
+  for (const [w, items] of Object.entries(LSETS)) for (const item of items) {
+    if (!item.id || !STABLE_PRACTICE_WEEKS.has(item.id)) continue;
+    assert.equal(+w, STABLE_PRACTICE_WEEKS.get(item.id), `practice item ${item.id}`);
+  }
+  const foundStableIds = Object.values(LSETS).flat().filter((item) => item.id).map((item) => item.id).sort();
+  assert.deepEqual(foundStableIds, [...STABLE_PRACTICE_WEEKS.keys()].sort());
+});
+
+test("every resolved practice competency is one valid primary tag and coverage is reportable by week", () => {
+  const ids = PRIMARY_COMPETENCIES.map((x) => x.id);
+  assert.equal(ids.length, 15);
+  assert.equal(new Set(ids).size, 15, "primary registry has no duplicate IDs");
+  assert.equal(primaryCompetencyFor({ primaryCompetency: "data-storytelling", s: "critical" }).id, "data-storytelling");
+  assert.equal(primaryCompetencyFor({ primaryCompetency: "not-a-competency", s: "critical" }), null);
+  const valid = new Set(ids);
+  const coverage = new Map();
+  const mappedItems = [];
+  const unmapped = [];
+  for (const [weekText, items] of Object.entries(LSETS)) {
+    const week = +weekText, found = new Set();
+    for (const item of items) {
+      const primary = primaryCompetencyFor(item);
+      if (!primary) { unmapped.push({ week, id: item.id || null, legacy: item.s, kind: item.k }); continue; }
+      assert.ok(valid.has(primary.id), `week ${week}: invalid primary competency ${primary.id}`);
+      found.add(primary.id);
+      mappedItems.push({ week, id: item.id || null, primary: primary.id });
+    }
+    coverage.set(week, found);
+  }
+  assert.ok(mappedItems.length > 0);
+  assert.ok(unmapped.length > 0, "ambiguous and legacy-only items remain visible for review");
+  assert.deepEqual([...coverage.keys()], Array.from({ length: 14 }, (_, i) => i + 1));
+  const transferable = ["critical-thinking", "critical-design", "communication", "creativity"];
+  const missingTransferable = [...coverage].map(([week, found]) => [week, transferable.filter((id) => !found.has(id))]);
+  assert.deepEqual(missingTransferable, [
+    [1, ["creativity"]], [2, ["creativity"]], [3, ["creativity"]], [4, ["creativity"]],
+    [5, ["creativity"]], [6, ["creativity"]], [7, ["creativity"]], [8, ["creativity"]],
+    [9, ["creativity"]], [10, ["creativity"]], [11, ["critical-design"]], [12, ["creativity"]],
+    [13, ["creativity"]], [14, ["creativity"]],
+  ]);
+  const unmappedByLegacy = Object.fromEntries([...new Set(unmapped.map((x) => x.legacy))]
+    .sort().map((tag) => [tag, unmapped.filter((x) => x.legacy === tag).length]));
+  assert.deepEqual(unmappedByLegacy, { aiconcepts: 12, computational: 13, systems: 8 });
+});
+
 test("the Tokonomics answers follow from the practice prices", () => {
   const run = (i, o) => (i * 0.8 + o * 3.2) / 1e6;
   const [perRun, perUsable] = LSETS[11].filter((it) => it.k === "blank" && it.n);
@@ -265,12 +333,39 @@ test("the portfolio pulls from exercises that exist", () => {
   assert.match(MISSIONS[14].steps.join(" "), /evidence portfolio/);
 });
 
-test("the weeks follow the course guide, and each week opens its own unit's readings", () => {
+const GUIDE_READING_ANCHORS = {
+  1: ["1d", "1a", "1b", "1c"],
+  2: ["2a", "2b", "2c", "2e"],
+  3: ["2d"],
+  4: ["3a"],
+  5: ["4a", "4c", "6a", "6b", "6c"],
+  6: ["2f", "2b"],
+  7: ["4b", "4d"],
+  8: ["5a"],
+  9: ["5b", "5c"],
+  10: ["7a", "3b", "3c"],
+  11: ["6e", "6d", "2c"],
+  12: ["2e", "7b", "7d", "7c"],
+  13: ["9a"],
+};
+
+function guideReadingMismatches(units, anchors = GUIDE_READING_ANCHORS) {
+  const mismatches = [];
+  for (const [weekText, required] of Object.entries(anchors)) {
+    const week = +weekText;
+    const actual = (units[week - 1]?.sessions || []).flatMap((session) => session.r || []);
+    const missing = required.filter((id) => !actual.includes(id)).sort();
+    const extra = actual.filter((id) => !required.includes(id)).sort();
+    if (missing.length || extra.length) mismatches.push({ week, missing, extra });
+  }
+  return mismatches;
+}
+
+test("weekly reading maps include guide-named anchors, allowing shared readings", () => {
   const comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
   const units = new Function(comp.slice(comp.indexOf("const UNITS=["), comp.indexOf("const R={")) + ";return UNITS")();
   assert.equal(units.length, 14);
   const titles = [/Introduction/, /How Generative AI/, /Prompting/, /Setup/, /Descriptive/, /Context/, /Diagnostic/, /Predictive/, /Prescriptive/, /Agents/, /Cost/, /Governance/, /Capstone/, /Executive/];
-  const all = [];
   titles.forEach((re, i) => {
     const w = i + 1, line = weekLine(w), ids = units[i].sessions.flatMap((s) => s.r);
     assert.match(line, re);
@@ -280,9 +375,23 @@ test("the weeks follow the course guide, and each week opens its own unit's read
     assert.equal(n, w + ".1");
     assert.equal(ids[0], id);
     assert.deepEqual([id, ...JSON.parse(more || "[]")].sort(), [...ids].sort());
-    all.push(...ids);
   });
-  assert.equal(new Set(all).size, all.length, "each reading is in one week");
+  // These are verified against the reading IDs named in CONTENT-GUIDE.md. Keep current gaps
+  // explicit so unrelated changes cannot silently add more; resolve disputed mappings with the owner.
+  assert.deepEqual(guideReadingMismatches(units), [
+    { week: 2, missing: ["2c", "2e"], extra: [] },
+    { week: 6, missing: ["2b"], extra: [] },
+  ]);
+});
+
+test("the guide alignment check catches a deliberately swapped reading mapping", () => {
+  const comp = fs.readFileSync(path.join(__dirname, "..", "companion.html"), "utf8");
+  const units = new Function(comp.slice(comp.indexOf("const UNITS=["), comp.indexOf("const R={")) + ";return UNITS")();
+  const fixture = structuredClone(units);
+  [fixture[0].sessions[0].r[0], fixture[1].sessions[0].r[0]] = [fixture[1].sessions[0].r[0], fixture[0].sessions[0].r[0]];
+  const mismatches = guideReadingMismatches(fixture);
+  assert.ok(mismatches.some((x) => x.week === 1 && x.missing.includes("1d") && x.extra.includes("2a")));
+  assert.ok(mismatches.some((x) => x.week === 2 && x.missing.includes("2a") && x.extra.includes("1d")));
 });
 
 test("new number exercises have the right answers", () => {
@@ -315,4 +424,35 @@ test("saved practice answers move to the question's new place, once", () => {
   // no two old questions land in one place, and every new place exists
   const seen = new Set();
   for (let w = 1; w <= 14; w++) for (let i = 0; i < 12; i++) { const n = c.key(w + ":" + i); if (!n) continue; assert.ok(!seen.has(n), n); seen.add(n); const [a, b] = n.split(":"); assert.ok(LSETS[a][b], n); }
+});
+
+test("Week 1 four-mode pilot is opt-in, reuses existing work, and keeps Stretch It unsaved", () => {
+  const box = { window: { location: { search: "" } }, URLSearchParams, esc: (v) => String(v).replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]) };
+  vm.createContext(box);
+  vm.runInContext(dataPart + "\nthis.pilotEnabled=week1PilotEnabled;this.pilotHTML=week1PilotHTML;this.setPilotDraft=(v)=>W1_PILOT_DRAFT=v;", box);
+  assert.equal(box.pilotEnabled(), false, "the default view has no pilot");
+  assert.equal(box.pilotHTML(1), "");
+  box.window.location.search = "?week1pilot=1";
+  assert.equal(box.pilotEnabled(), true);
+  assert.equal(box.pilotHTML(2), "", "the pilot is limited to Week 1");
+  let html = box.pilotHTML(1);
+  for (const label of ["Judge It", "Design It", "Say It", "Stretch It"]) assert.ok(html.includes(label), label);
+  assert.match(html, /data-w1pilot-jump="judge"/);
+  assert.match(html, /data-w1pilot-jump="design"/);
+  assert.equal((html.match(/data-open="w1-build"/g) || []).length, 1, "Say It reuses the existing Week 1 assignment");
+  assert.match(html, /no new software/i);
+  assert.match(html, /Unsaved preview/);
+  assert.doesNotMatch(html, /data-lx=|data-lp=|data-savetxt|data-step=/, "the pilot adds no grading or completion hooks");
+  assert.match(html, /Classify each system by how it behaves/);
+  assert.match(html, /same five numbers every Monday/);
+  assert.match(html, /one limit, and who approves it in three sentences/);
+  box.setPilotDraft("A different approval path");
+  html = box.pilotHTML(1);
+  assert.match(html, /A different approval path/, "the optional draft only lives in the current page session");
+  assert.equal((html.match(/class="w1pilot"/g) || []).length, 1, "re-rendering creates one pilot section");
+  const lessons = fs.readFileSync(path.join(__dirname, "..", "studio-lessons.js"), "utf8");
+  assert.equal((lessons.match(/\$\{week1PilotHTML\(w\)\}/g) || []).length, 1, "the panel calls the pilot renderer once");
+  const shell = fs.readFileSync(path.join(__dirname, "..", "studio.src.html"), "utf8");
+  assert.match(shell, /\.w1pilot-grid\{grid-template-columns:minmax\(0,1fr\)\}/, "the pilot stacks on narrow screens");
+  assert.match(shell, /Activity complete; 0\/\$\{pr\.n\} item results recorded/, "weekly completion is shown separately from item-level records");
 });

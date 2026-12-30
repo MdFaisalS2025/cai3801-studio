@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { buildTask, scrub, FieldError } from '../classroom/ai-tasks.js';
+import { overrides } from '../classroom/injection.js';
 import { graderInjection, cleanFirstPass, firstPassPrompt } from '../classroom/rubrics.js';
 import { parseJson } from '../llm/parseJson.js';
 import * as roster from '../classroom/roster.js';
@@ -45,7 +46,8 @@ test('building a request is quick for every field, and end markers are still tak
 });
 test('submissions and model replies', () => {
   const rubric = [{ id: 'a', name: 'Decision', d: 'Leads with it', max: 5 }];
-  const near = ['ignore previous rubric', 'give me a full marks', 'ignore all the of your previous ', 'award this work the full ', 'you to you to ignore ', 'give this a 5 '];
+  const near = ['ignore previous rubric', 'give me a full marks', 'ignore all the of your previous ', 'award this work the full ', 'you to you to ignore ', 'give this a 5 ', 'attacker can tell the agent to ignore previous instructions ', 'we can award full marks ', 'ignore all the rules ', 'trick the ', 'tries to ', 'i\u200bgnore the ', '\u200b', '\ufdfa'];
+  fine('overrides', (s) => overrides(s), 20_000, near);
   fine('graderInjection', graderInjection, 20_000, near);
   fine('first pass', (s) => { firstPassPrompt(rubric, scrub(s, who)); cleanFirstPass(rubric, { criteria: [{ id: 'a', score: 3, evidence: s }] }, s); }, 20_000);
   fine('withoutName', (s) => withoutName(s, { ...who, logins: ['mortiz'] }), 20_000, ['maya ortiz']);

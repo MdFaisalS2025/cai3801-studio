@@ -3,7 +3,7 @@
 // A task never sees names, emails, ids, grades, answer keys or private bank items. ai-gateway.js runs these.
 import { randomBytes } from 'node:crypto';
 import { SAFETY } from './core-files.js';
-import { overrides } from './injection.js';
+import { overrides, readings } from './injection.js';
 
 export class FieldError extends Error {}
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -257,7 +257,7 @@ export function buildTask(task, raw, { course, who, others, lab, cases } = {}) {
   const typed = [f.question, f.guess, f.text].filter(Boolean).join('\n');
   // Every task and every field the student typed, earlier turns too, before anything else is done with it (core/safety.js).
   if (mine(f).some((s) => SAFETY.needsHelp(s))) return { help: SAFETY.HELP_TEXT };
-  if (['tutor', 'general'].includes(task) && (overrides(typed) || INJECT.test(typed))) return { reply: RULES_REPLY };
+  if (['tutor', 'general'].includes(task) && (overrides(typed) || readings(typed).some((s) => INJECT.test(s)))) return { reply: RULES_REPLY };
   for (const k of WRITTEN) if (f[k]) f[k] = deep(f[k], (s) => scrub(s, who, others));
   // The markers carry a random code per request, so text that writes its own end marker doesn't close the block.
   const code = randomBytes(6).toString('hex');

@@ -10,7 +10,7 @@ if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(functi
   if(!window.CLS||CLS.role!=="faculty")return;
   let D=null,failed=false,busy=false;
   /* what each card is showing: the chosen file's text and the server's answer about it */
-  const C={gb:null,miss:null,out:null,credit:null,course:"",week:0,mweek:"",oweek:0};
+  const C={gb:null,miss:null,out:null,credit:null,course:"",week:0,mweek:"",mcourse:"",oweek:0};
   /* correcting one student's credit: what is typed, the student and the week's record */
   const F={who:"",week:0,id:"",r:null,reason:"",err:""};
   const n=(x,one,many)=>`${x} ${x===1?one:many||one+"s"}`,when=t=>t?new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
@@ -68,11 +68,13 @@ if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(functi
   async function fixCredit(b){F.reason=val("cf-freason")||"";F.err="";if(F.reason.trim().length<5){F.err="Write a short reason first.";draw("#cf-freason");return;}
     b.disabled=true;const r=await CLS.post(`/students/${encodeURIComponent(F.id)}/credit`,{week:F.week,credited:{on:true,off:false,rule:null}[b.dataset.cffix],reason:F.reason.trim()});if(!r){b.disabled=false;return;}
     F.r=r;F.reason="";C.credit=null;toast("Saved");draw("#cf-fres");}
+  const old=l=>`${esc(l.label)} (${n(l.count,"item")} from ${esc(when(l.at))})`;
   function importCards(){const m=C.miss,o=C.out;
-    return `<section class="card" id="cf-miss"><h3>4. Missing work from Canvas</h3><p class="small">Tells TAs which labs a student has not handed in. The file needs a login or Canvas ID column, and an assignment column or one column for each assignment. Each upload replaces the list.</p>
-      ${D.missing?`<p class="small">Now: ${n(D.missing.count,"item")}, from ${esc(when(D.missing.at))}. ${D.missing.count?'<button class="link small" data-cfclear>Nobody has missing work: clear the list</button>':""}</p>`:""}
-      <div class="row"><label class="small">Week ${weekSel("cf-mweek",C.mweek,true)}</label>${pick("miss","Missing work file (CSV)")}</div>
-      ${m?`<div role="status"><p class="small"><b>${esc(m.name)}</b>: ${n(m.r.count,"missing item")} for ${n(m.r.students,"student")}.${Object.keys(m.r.byWeek).length?" "+Object.entries(m.r.byWeek).map(([w,x])=>`Week ${w}: ${x}`).join(", ")+".":""}</p>${problems(m.r.problems)}</div>${m.r.ok?'<button class="btn sm" data-cfsave="miss">Save the list</button>':""}`:""}</section>
+    return `<section class="card" id="cf-miss"><h3>4. Missing work from Canvas</h3><p class="small">Tells TAs which labs a student has not handed in. The file needs a login or Canvas ID column, and an assignment column or one column for each assignment. Upload one file for each Canvas course. A new file replaces that course's list only, and adds to the TA contact lists already made this week.</p>
+      ${D.missing&&D.missing.count?`<ul class="small">${D.missing.lists.map(l=>`<li>${esc(l.label)}: ${n(l.count,"item")}, from ${esc(when(l.at))}.${l.count?` <button class="link small" data-cfclear="${esc(l.course)}" aria-label="Clear the list for ${esc(l.label)}">Nobody has missing work: clear it</button>`:""}</li>`).join("")}</ul>`:D.missing?`<p class="small">Now: nobody has missing work, from ${esc(when(D.missing.at))}.</p>`:""}
+      <div class="row"><label class="small">Week ${weekSel("cf-mweek",C.mweek,true)}</label>${D.missingFor.length>1?`<label class="small">Canvas course <select id="cf-mcourse"><option value="">Find it from the file</option>${D.missingFor.map(c=>`<option value="${esc(c.id)}" ${c.id===C.mcourse?"selected":""}>${esc(c.label)}</option>`).join("")}<option value="all" ${C.mcourse==="all"?"selected":""}>All of them, in one file</option></select></label>`:""}${pick("miss","Missing work file (CSV)")}</div>
+      ${m?`<div role="status"><p class="small"><b>${esc(m.name)}</b>: ${n(m.r.count,"missing item")} for ${n(m.r.students,"student")}.${Object.keys(m.r.byWeek).length?" "+Object.entries(m.r.byWeek).map(([w,x])=>`Week ${w}: ${x}`).join(", ")+".":""}</p>
+        ${m.r.courses.some(c=>c.label)?`<p class="small">For ${m.r.courses.filter(c=>c.label).map(c=>`<b>${esc(c.label)}</b>`).join(", ")}.${m.r.replaces.length?` Replaces ${m.r.replaces.map(old).join("; ")}.`:""}${m.r.keeps.length?` Stays as it is: ${m.r.keeps.map(old).join("; ")}.`:""}</p>`:m.r.replaces.length?`<p class="small">Replaces ${m.r.replaces.map(old).join("; ")}.</p>`:""}${problems(m.r.problems)}</div>${m.r.ok?'<button class="btn sm" data-cfsave="miss">Save the list</button>':""}`:""}</section>
     <section class="card" id="cf-out"><h3>5. Outcome results from Canvas</h3><p class="small">Save a copy every week. Canvas keeps only the latest result, so a skipped week can't be recovered.</p>
       ${steps(["In Canvas, open <b>Grades</b>, then <b>Learning Mastery</b>, then <b>Export report</b>.","Choose the week, then the file. Upload one file for each Canvas course."])}
       ${D.outcomes.length?`<p class="small">Saved: ${D.outcomes.map(x=>`Week ${x.week} (${n(x.students,"student")})`).join(", ")}.</p>`:""}
@@ -82,7 +84,7 @@ if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(functi
     return `<div class="page cfpage"><h2>Canvas files</h2><p class="soft lede">Files that go to Canvas and come back. Nothing is sent on its own.</p>${modeCard()}${gbCard()}${setupCard()}${creditCard()}${fixCard()}${importCards()}</div>`;}
 
   const ROUTE={gb:"/canvas-files/gradebook",miss:"/canvas-files/missing",out:"/canvas-files/outcomes"};
-  const bodyOf=(k,text)=>k==="miss"?{text,...(C.mweek?{week:+C.mweek}:{})}:k==="out"?{text,week:+C.oweek}:{text};
+  const bodyOf=(k,text)=>k==="miss"?{text,...(C.mweek?{week:+C.mweek}:{}),...(C.mcourse?{course:C.mcourse}:{})}:k==="out"?{text,week:+C.oweek}:{text};
   async function check(k){const f=C[k];if(!f)return;const r=await CLS.post(ROUTE[k],bodyOf(k,f.text));C[k]=r?{...f,r}:null;draw(r&&r.ok?`[data-cfsave="${k}"]`:`[data-cffile="${k}"]`);}
   function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);}
   const val=id=>(document.getElementById(id)||{}).value;
@@ -92,14 +94,16 @@ if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(functi
     if(t.id==="cf-fwho"||t.id==="cf-fweek"){if(t.id==="cf-fwho")F.who=t.value;else F.week=+t.value;if(F.r||F.err){F.r=null;F.err="";draw("#"+t.id);}return;}
     if(t.id==="cf-freason"){F.reason=t.value;return;}
     if(t.id==="cf-mweek"){C.mweek=t.value;if(C.miss)check("miss");}
+    if(t.id==="cf-mcourse"){C.mcourse=t.value;if(C.miss)check("miss");}
     if(t.id==="cf-oweek"){C.oweek=+t.value;if(C.out)check("out");}}
   async function onClick(e){const g=s=>e.target.closest(s);let b;
     if(g("[data-cfretry]")){failed=false;draw();return;}
-    if(b=g("[data-cfsave]")){const k=b.dataset.cfsave;b.disabled=true;const r=await CLS.post(ROUTE[k],{...bodyOf(k,C[k].text),apply:true});if(r&&r.saved){C[k]=null;if(k==="gb")C.credit=null;toast("Saved");await load();draw(`[data-cffile="${k}"]`);}else b.disabled=false;return;}
-    if(b=g("[data-cfremove]")){if(!await confirmDialog({title:"Remove this Canvas course from the Studio?",body:"Its record of sent credit is removed too. Nothing changes in Canvas.",ok:"Remove course"}))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
+    if(b=g("[data-cfsave]")){const k=b.dataset.cfsave;b.disabled=true;const r=await CLS.post(ROUTE[k],{...bodyOf(k,C[k].text),apply:true});if(r&&r.saved){C[k]=null;if(k==="gb")C.credit=null;const L=r.lists,was=r.replaces||[];toast(k!=="miss"?"Saved":`Saved.${was.length?` Replaced ${was.map(x=>`${n(x.count,"item")} for ${x.label}`).join(", ")}.`:""}${L&&(L.added||L.updated)?` TA contact lists: ${n(L.added,"student")} added, ${n(L.updated,"row")} updated.`:""}`);await load();draw(`[data-cffile="${k}"]`);}else b.disabled=false;return;}
+    if(b=g("[data-cfremove]")){if(!await confirmDialog({title:"Remove this Canvas course from the Studio?",body:"Its record of sent credit and its missing work list are removed too.
+ Nothing changes in Canvas.",ok:"Remove course"}))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
     if(g("[data-cffind]")){F.who=val("cf-fwho")||"";await findCredit();return;}
     if(b=g("[data-cffix]")){await fixCredit(b);return;}
-    if(g("[data-cfclear]")){if(await CLS.post("/canvas-files/missing/clear")){toast("List cleared");load();}return;}
+    if(b=g("[data-cfclear]")){if(await CLS.post("/canvas-files/missing/clear",{course:b.dataset.cfclear})){toast("List cleared");load();}return;}
     if(g("[data-cfcols]")){const q=new URLSearchParams({course:C.course,from:val("cf-from"),to:val("cf-to"),points:val("cf-points")});
       const r=await fetch("/api/c/canvas-files/setup/columns.csv?"+q).catch(()=>null);if(!r||!r.ok){const j=r?await r.json().catch(()=>({})):{};toast(j.message||"The file didn't download. Try again.");return;}download("canvas-practice-columns.csv",await r.text());return;}
     if(b=g("[data-cfpreview]")){b.disabled=true;C.credit=await CLS.post("/canvas-files/credit/preview",{week:C.week,course:C.course});draw("[data-cffinal],[data-cfpreview]");return;}

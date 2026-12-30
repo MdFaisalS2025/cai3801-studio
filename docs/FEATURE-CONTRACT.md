@@ -54,7 +54,7 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `weektotals` | `{classId}:w{n}:{kind}` | A closed week's totals in bands (`week-totals.js`). Written once and never worked out again, so nobody can compare before and after one person's answer |
 | `goals` | `{classId}:w{n}` | day, course and groups `{n, band, base}`, opened. Worked out once a day; a band moves only when at least 3 people's work has changed. Not in any export |
 | `momententries` | `{momentId}:{userId}` | week, data |
-| `canvasdata` | `{classId}:{kind}` | imported column IDs, missing work, lab outcomes |
+| `canvasdata` | `{classId}:{kind}` | imported column IDs, missing work, lab outcomes. Missing work is one record for each Canvas course (`missing-{course}`, `missing: true`), or `missing` when the course is not known. `ctx.missingWork` joins them |
 | `packs` | `{classId}:w{n}` | title, points, items, reads, editedBy, signed `{by, at}` or null, rev. Students get signed packs only, and any edit sets signed to null |
 | `changes` | `{classId}:w{n}` | text, by, at, rev: one change to the course each week |
 | `topiccodes`, `topickeys` | `{classId}:w{n}:{topic}:{code}`, `{classId}:w{n}` | Count each student once per tutor topic. Deleted when the week closes |
@@ -80,7 +80,8 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 - `ctx.sweeps.push(async function name(cls) {})` runs once an hour for each class.
 - Totals about people that anyone may look at twice go through `weekTotals(ctx)` in `week-totals.js`.
 - `ctx.marksOf(userId, cls)` returns the student's "Caught it" marks, worked out from `progress`. Nothing else is stored.
-- `ctx.missingWork(classId)` returns `{ at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }` from the latest missing-work file. `userId` is null for a student who has not joined. Added by `canvas-files.js`.
+- `ctx.missingWork(classId)` returns `{ at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }` from the latest missing-work file of each Canvas course. An upload also calls `ctx.addMissing(cls)` (`caseload.js`), which adds it to this week's contact lists. `userId` is null
+ for a student who has not joined. Added by `canvas-files.js`.
 - `ctx.outcomeSnapshots(classId)` returns `[{ week, at, rows }]`, one saved copy of Learning Mastery for each week. Added by `canvas-files.js`.
 - Class activities (`moments.js`, rules in `core/moments-core.js`). `momentstate` `{classId}:wNN` holds `{ week, status, until, released, everyone, tas, results }`. In weeks 3 and 11 staff can start a second vote while the activity is open (`round: 2`). A vote entry then holds `option` (the first vote, never changed) and `again` (the second). No count of either is sent before release, and released results are rounded shares per round. If fewer than 5 people differ between the rounds, the second is not shown on its own. The online version has one vote. Entry ids start with the week, so a week is read with `find(..., { prefix })` and not the whole term. One flag, `released`, decides whether any view may show an answer, reveal, debrief or class result. `momententries` keeps what the student sent and, for the contest, a phrase for each try. Exact scores are worked out after release and never stored, because the entry is in the student's own download. `ctx.momentPieces(userId)` returns what one student wrote in activities, `[{ week, kind, text, at }]`, for that student's own portfolio. `CLASS_BANK_DIR` names a folder of `week-NN.json` private files for local use.
 - `CLS.wrapHelp(fn)` on the page changes the Help text: `fn` gets the HTML and returns it.

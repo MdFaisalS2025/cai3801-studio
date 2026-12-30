@@ -3,6 +3,7 @@
 // says only what did or did not happen. The Studio sends nothing; TAs write to students themselves and record it.
 //
 // One list per group and week, saved the first time anyone needs it, so it doesn't change under a TA during the week.
+// Only a missing work file that comes in later adds to it (addMissing).
 // A list also remembers who qualified but didn't fit ("waiting"): after three weeks of that they go first.
 //
 // contactlists  {groupId}:w{n}  { groupId, week, at, list: [{ sisLoginId, userId, reasons, order, added, removed, snoozeUntil }], waiting: [{ sisLoginId, userId }] }
@@ -20,6 +21,9 @@ export const REMOVE_REASONS = ['Already in touch', 'Not needed', 'Wrong informat
 export const QUIET_DAYS = 10, WAIT_WEEKS = 3, RECENT_DAYS = 14, FRESH_MS = DAY;
 /** The order that ranks the list. */
 export const RULES = ['noaccount', 'twoweeks', 'quiet', 'drop', 'canvas', 'asked'];
+/** For a row that was made from an older file, when the newest one no longer names the student. */
+const NOT_NOW = 'Had missing work in Canvas before. The newest file shows none';
+
 
 const isDone = (v) => v === true || (typeof v === 'number' && v > 0) || (typeof v === 'string' && !!v) || v?.done === true;
 /** One week of a progress record: { n: moves done, finished, credited }. Work finished late earns no credit but is
@@ -103,27 +107,62 @@ export function register(api, ctx) {
     return all.length ? new Map(all.map((s) => [s.userId || s.id, { at: s.lastTs || null, weeks: Object.fromEntries(Object.entries(s.weeks || {}).map(([w, v]) => { const n = Math.min(4, (v || []).length); return [w, { n, finished: n >= 4, credited: n >= 4 }]; })) }])) : null;
   }
 
+  /** Everyone in a group with the reasons that fit them this week. canvas: ctx.missingWork's answer, or null. */
+  async function whoAndWhy(cls, d, w, canvas) {
+    const cid = cls.id, now = clock(), { firstWeek } = S(cls), [done, pulse] = await Promise.all([practice(cls), store.find('pulse', { classId: cid })]);
+    const asked = new Map(); for (const p of pulse) if (p.help === true && p.week >= w - 1) asked.set(p.userId, Math.max(p.week, asked.get(p.userId) || 0));
+    const missing = new Map(); for (const r of canvas?.rows || []) for (const k of [r.userId, r.sisLoginId]) if (k) (missing.get(k) || missing.set(k, []).get(k)).push(String(r.title || `Week ${r.week}`));
+    const said = byLogin(d.contacts.filter((c) => !c.withdrawn)), snooze = new Map();
+    for (const l of d.lists) for (const r of l.list) if (r.snoozeUntil > (snooze.get(r.sisLoginId) || '')) snooze.set(r.sisLoginId, r.snoozeUntil);
+    const day = today();
+    return d.people.filter((p) => !p.user?.disabled).map((p) => {
+      const rec = done?.get(p.userId), last = [rec?.at, p.user?.lastSeen, p.user?.createdAt].filter(Boolean).map((t) => (typeof t === 'number' ? t : Date.parse(t))).filter(Number.isFinite);
+      const s = { userId: p.userId, since: p.user ? weekOf(cls, new Date(p.user.createdAt || 0)) : 1, weeks: done ? rec?.weeks || {} : null, lastActive: last.length ? Math.max(...last) : NaN, missing: missing.get(p.userId) || missing.get(p.sisLoginId) || [], asked: asked.get(p.userId) || null };
+      const talk = said.get(p.sisLoginId)?.[0];
+      return { ...p, reasons: reasonsFor(s, { week: w, firstWeek, now }), done: (s.weeks?.[w - 1]?.n || 0) + (s.weeks?.[w - 2]?.n || 0), waited: waitedOf(p.sisLoginId, w, d.lists), recent: !!talk && now - Date.parse(talk.contactedAt) < RECENT_DAYS * DAY, snoozed: snooze.get(p.sisLoginId) > day };
+    });
+  }
+  /**
+   * New missing work, after this week's lists were made: each row gets the newest Canvas reason, and students who qualify
+   * because of it are added while there is room (contactSize), or wait. No row is taken away or moved, and contacts, snoozes
+   * and removals stay. Returns { added, updated }. Does nothing when this week has no lists yet: they will read the file.
+   */
+  ctx.addMissing = async (cls) => {
+    const st = ready(cls), out = { added: 0, updated: 0 };
+    if (!st.on || !st.open) return out;
+    return locked(cls.id, async () => {
+      const d = await read(cls.id), docs = d.lists.filter((l) => l.week === st.week && d.groups.some((g) => g.id === l.groupId));
+      if (!docs.length) return out;
+      const all = await whoAndWhy(cls, d, st.week, await ctx.missingWork(cls.id)), who = new Map(all.map((p) => [p.sisLoginId, p])), of = (p) => p?.reasons.find((r) => r.code === 'canvas');
+      for (const doc of docs) {
+        const was = JSON.stringify([doc.list, doc.waiting]), listed = new Set(doc.list.map((r) => r.sisLoginId));
+
+        for (const r of doc.list) {
+          const now = of(who.get(r.sisLoginId)) || (who.has(r.sisLoginId) && r.reasons.some((x) => x.code === 'canvas') ? { code: 'canvas', text: NOT_NOW } : null), before = JSON.stringify(r.reasons);
+          if (now) r.reasons = [...r.reasons.filter((x) => x.code !== 'canvas'), now].sort((a, b) => RULES.indexOf(a.code) - RULES.indexOf(b.code));
+          if (JSON.stringify(r.reasons) !== before) out.updated += 1;
+        }
+        const wait = new Set((doc.waiting || []).map((x) => x.sisLoginId)), room = Math.max(0, S(cls).contactSize - doc.list.filter((r) => !r.added).length);
+        const { list, waiting } = pickList(all.filter((p) => p.groupId === doc.groupId && of(p) && !listed.has(p.sisLoginId) && !wait.has(p.sisLoginId)), room, doc.id);
+        for (const s of list) doc.list.push({ sisLoginId: s.sisLoginId, userId: s.userId, reasons: s.reasons, order: doc.list.length + 1 });
+        out.added += list.length;
+        doc.waiting = [...(doc.waiting || []), ...waiting.map(({ sisLoginId, userId }) => ({ sisLoginId, userId }))];
+        if (JSON.stringify([doc.list, doc.waiting]) !== was) await store.put('contactlists', doc.id, doc);
+      }
+      return out;
+    });
+  };
+
   /** Makes this week's lists for every group that has none yet. Returns the class data with the lists in it. */
   async function build(cls) {
-    const w = week(cls), cid = cls.id, { firstWeek, contactSize } = S(cls), now = clock();
+    const w = week(cls), cid = cls.id, { contactSize } = S(cls);
     const have = (d) => d.groups.every((g) => d.lists.some((l) => l.id === `${g.id}:w${w}`));
     const first = await read(cid);
     if (have(first)) return first;
     return locked(cid, async () => {
       const d = await read(cid);
       if (have(d)) return d;
-      const [done, pulse, canvas] = await Promise.all([practice(cls), store.find('pulse', { classId: cid }), ctx.missingWork ? ctx.missingWork(cid) : null]);
-      const asked = new Map(); for (const p of pulse) if (p.help === true && p.week >= w - 1) asked.set(p.userId, Math.max(p.week, asked.get(p.userId) || 0));
-      const missing = new Map(); for (const r of canvas?.rows || []) for (const k of [r.userId, r.sisLoginId]) if (k) (missing.get(k) || missing.set(k, []).get(k)).push(String(r.title || `Week ${r.week}`));
-      const said = byLogin(d.contacts.filter((c) => !c.withdrawn)), snooze = new Map();
-      for (const l of d.lists) for (const r of l.list) if (r.snoozeUntil > (snooze.get(r.sisLoginId) || '')) snooze.set(r.sisLoginId, r.snoozeUntil);
-      const day = today();
-      const all = d.people.filter((p) => !p.user?.disabled).map((p) => {
-        const rec = done?.get(p.userId), last = [rec?.at, p.user?.lastSeen, p.user?.createdAt].filter(Boolean).map((t) => (typeof t === 'number' ? t : Date.parse(t))).filter(Number.isFinite);
-        const s = { userId: p.userId, since: p.user ? weekOf(cls, new Date(p.user.createdAt || 0)) : 1, weeks: done ? rec?.weeks || {} : null, lastActive: last.length ? Math.max(...last) : NaN, missing: missing.get(p.userId) || missing.get(p.sisLoginId) || [], asked: asked.get(p.userId) || null };
-        const talk = said.get(p.sisLoginId)?.[0];
-        return { ...p, reasons: reasonsFor(s, { week: w, firstWeek, now }), done: (s.weeks?.[w - 1]?.n || 0) + (s.weeks?.[w - 2]?.n || 0), waited: waitedOf(p.sisLoginId, w, d.lists), recent: !!talk && now - Date.parse(talk.contactedAt) < RECENT_DAYS * DAY, snoozed: snooze.get(p.sisLoginId) > day };
-      });
+      const all = await whoAndWhy(cls, d, w, ctx.missingWork ? await ctx.missingWork(cid) : null);
       for (const g of d.groups) {
         const id = `${g.id}:w${w}`; if (d.lists.some((l) => l.id === id)) continue;
         const { list, waiting } = pickList(all.filter((p) => p.groupId === g.id), contactSize, id);

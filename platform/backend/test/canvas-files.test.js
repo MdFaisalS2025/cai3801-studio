@@ -273,7 +273,37 @@ test('missing work is previewed, saved whole, and given to other modules with th
   assert.deepEqual((await ctx.missingWork(CID)).rows, []);
 });
 
-const mastery = (rows) => toCsv([['Student name', 'Student ID', 'Student SIS ID', 'CAI 3801 > Critical thinking result', 'CAI 3801 > Critical thinking mastery points', 'Agentic AI result', 'Agentic AI mastery points'], ...rows]);
+test('each Canvas course keeps its own missing work, and the page is told what was replaced and what stays', async () => {
+  const A = people.filter((p) => p.section === '001').slice(0, 5), B = people.filter((p) => p.section === '002').slice(0, 5);
+  const late = async () => (await ctx.missingWork(CID)).rows.map((x) => `${x.sisLoginId}:${x.week}`).sort();
+  const send = async (text, more = {}) => (await post('/canvas-files/missing', { text, apply: true, ...more })).data;
+  // from before courses were told apart, with no gradebook uploaded yet
+  await store.put('canvasdata', `${CID}:missing`, { classId: CID, kind: 'missing', at: '2027-02-01', rows: [{ canvasId: '', sisUserId: '', sisLoginId: A[0].sisLoginId, week: 3, title: 'Week 3 lab' }, { canvasId: '', sisUserId: '', sisLoginId: B[0].sisLoginId, week: 3, title: 'Week 3 lab' }] });
+  await upload(exportOf(A, ['Week 4 lab (9004)'], ['10'])); await upload(exportOf(B, ['Week 4 lab (8004)'], ['10']));
+  const first = await send(`login,Assignment\n${A[0].sisLoginId},Week 4 lab (9004)\n${A[1].sisLoginId},Week 4 lab (9004)\n`);
+  assert.deepEqual([first.courses.map((c) => [c.label, c.count]), first.replaces.map((x) => x.count), first.keeps.map((x) => x.count)], [[['CAI3801-001', 2]], [1], [1]]);
+  assert.deepEqual(await late(), [`${A[0].sisLoginId}:4`, `${A[1].sisLoginId}:4`, `${B[0].sisLoginId}:3`].sort());
+  // the second course, from its students alone: the first course's list stays
+  const second = await send(`login,Assignment\n${B[1].sisLoginId},Week 4 lab\n${B[2].sisLoginId},Week 4 lab\n`);
+  assert.deepEqual([second.courses.map((c) => c.label), second.replaces.map((x) => x.count), second.keeps.map((x) => [x.label, x.count])], [['CAI3801-002'], [1], [['CAI3801-001', 2]]]);
+  assert.deepEqual(await late(), [A[0], A[1], B[1], B[2]].map((p) => p.sisLoginId + ':4').sort());
+  // the first course again replaces only itself
+  assert.deepEqual((await send(`login,Assignment\n${A[2].sisLoginId},Week 5 lab (9004)\n`)).replaces.map((x) => [x.label, x.count]), [['CAI3801-001', 2]]);
+  assert.deepEqual(await late(), [`${A[2].sisLoginId}:4`, `${B[1].sisLoginId}:4`, `${B[2].sisLoginId}:4`].sort());
+  const D = (await get('/canvas-files')).data.missing; assert.deepEqual([D.count, D.lists.map((l) => l.count).sort()], [3, [1, 2]]);
+  // one merged file, and one course cleared
+  await send(`login,Assignment\n${A[0].sisLoginId},Week 6 lab\n${B[0].sisLoginId},Week 6 lab\n`, { course: 'all' });
+  assert.deepEqual(await late(), [`${A[0].sisLoginId}:6`, `${B[0].sisLoginId}:6`].sort());
+  await post('/canvas-files/missing/clear', { course: D.lists.find((l) => l.label === 'CAI3801-001').course });
+  assert.deepEqual(await late(), [`${B[0].sisLoginId}:6`]);
+  assert.equal((await post('/canvas-files/missing', { text: 'login,Assignment\na,Week 1', course: 'nope' })).status, 400);
+  // deleting an account reaches every list
+  await ctx.eraseHooks[0]({ id: 'u' + people.indexOf(B[0]), role: 'student', classId: CID, email: `${B[0].sisLoginId}@example.edu` });
+  assert.deepEqual(await late(), []);
+});
+
+const mastery = (rows) =>
+ toCsv([['Student name', 'Student ID', 'Student SIS ID', 'CAI 3801 > Critical thinking result', 'CAI 3801 > Critical thinking mastery points', 'Agentic AI result', 'Agentic AI mastery points'], ...rows]);
 test('Learning Mastery is kept as one copy a week', async () => {
   const r = readMastery(mastery([['A', '500001', 'N/A', '1', '1', '', '1'], ['B', '500002', '', '0.0', '1.0', '1', '1']]));
   assert.deepEqual(r.rows[0], { canvasId: '500001', sisUserId: '', sisLoginId: '', results: { critical: { score: 1, mastery: 1, met: true } } });

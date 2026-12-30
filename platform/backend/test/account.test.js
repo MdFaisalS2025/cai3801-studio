@@ -53,7 +53,22 @@ test('the reminder job counts a student\'s open moves as /me/progress does', asy
   assert.ok(open(await w1()) > 0); assert.equal(await tick(), 1);
   // every required move done: nothing left to remind about
   const items = {}, at = new Date(now).toISOString();
-  const wk = (await s('GET', '/api/c/me/weeks/1')).d; for (const v of wk.items) items[v.id] = { week: 1, at, tries: 1, before: 0 }; for (const k of ['design', 'say', 'stretch']) items[`w01-${k}`] = { week: 1, at, own: at, tries: 1, before: 0 };
+  const wk = (await s('GET', '/api/c/me/weeks/1')).d; for (const v of wk.items) items[v.id] = { week: 1, at, tries: 1, before: 0 };
+  // all four steps and Judge it are done, the other required moves aren't: still a reminder
+  await x.db.put('progress', s.id, { userId: s.id, classId: x.cid, seq: 1, n: 1, items, weeks: { 1: { judge: true } } }); await x.db.del('nudgelog', `${s.id}:due:w1`);
+  const some = await w1(); assert.ok(some.moves.judge.done && open(some) > 0); assert.equal(await tick(), 1);
+  for (const k of ['design', 'say', 'stretch']) items[`w01-${k}`] = { week: 1, at, own: at, tries: 1, before: 0 };
   await x.db.put('progress', s.id, { userId: s.id, classId: x.cid, seq: 1, n: 1, items, weeks: { 1: { judge: true } } }); await x.db.del('nudgelog', `${s.id}:due:w1`);
   assert.equal(open(await w1()), 0); assert.equal(await tick(), 0);
+});
+test('old AI text is confirmed and handed over only to its owner', async (t) => {
+  const x = await boot(); t.after(x.close); const a = await x.join('Maya Example'), b = await x.join('Riley Example'), get = (s, app = 'studio') => x.db.get('state', `${s.id}:${app}`);
+  for (const [s, word] of [[a, 'MAYATEXT'], [b, 'RILEYTEXT']]) for (const app of ['studio', 'lab', 'companion']) await x.db.put('state', `${s.id}:${app}`, { userId: s.id, classId: x.cid, app, data: {}, oldText: { wfb: { a: word } }, rev: 1 });
+  // Maya's page is still open when Riley signs in: neither copy goes, and nothing comes back
+  for (const app of ['studio', 'lab', 'companion']) for (const h of [{ 'x-cai-user': a.id }, { 'x-cai-user': undefined }]) {
+    const r = await b('POST', `/api/c/me/state/${app}/kept`, {}, h); assert.deepEqual([r.s, Object.keys(r.d).sort().join()], [409, 'error,message']);
+    assert.ok((await get(a, app)).oldText && (await get(b, app)).oldText);
+  }
+  const page = await b('GET', '/api/c/me/export', undefined, { 'x-cai-user': a.id }); assert.equal(page.s, 409); assert.doesNotMatch(JSON.stringify(page.d), /TEXT/);
+  assert.equal((await b('POST', '/api/c/me/state/studio/kept', {})).s, 200); assert.equal((await get(b)).oldText, undefined); assert.ok((await get(a)).oldText);
 });

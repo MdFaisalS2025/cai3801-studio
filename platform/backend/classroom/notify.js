@@ -67,7 +67,7 @@ async function pool(list, n, fn) {
   await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) await fn(list[i++]); }));
 }
 
-export function createNotifier({ store, env = {}, logger = console, clock = () => Date.now(), send = (sub, body, opts) => webpush.sendNotification(sub, body, opts) }) {
+export function createNotifier({ store, env = {}, logger = console, clock = () => Date.now(), later = (p) => p.catch((e) => logger.error('push', e?.message || e)), devices = 5, pushMs = 10_000, send = (sub, body, opts) => webpush.sendNotification(sub, body, opts) }) {
   let keys = null;
   async function vapid() {
     if (keys) return keys;
@@ -98,20 +98,22 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
   const quietNow = (u, now) => u.notify?.quiet !== false && (localHour(u, now) >= 22 || localHour(u, now) < 8);
   const muted = (u, kind) => (u.notify?.mute || []).includes(kind);
 
+  const inTime = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('timed out')), pushMs); })]).finally(() => clearTimeout(t)); };
+  /** To a person's newest devices, all at once, so the slowest push service costs pushMs and no more. */
   async function push(user, payload) {
-    const subs = await store.find('pushsubs', { userId: user.id });
+    const subs = (await store.find('pushsubs', { userId: user.id })).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, devices);
     if (!subs.length) return 0;
     await vapid();
     let sent = 0;
-    for (const s of subs) {
-      if (!pushEndpointOk(s.sub?.endpoint)) { await store.del('pushsubs', s.id); continue; }
-      try { await send(s.sub, JSON.stringify({ ...payload, url: payload.url || '/' }), { TTL: 86400, timeout: 10_000 }); sent += 1; }
+    await Promise.all(subs.map(async (s) => {
+      if (!pushEndpointOk(s.sub?.endpoint)) { await store.del('pushsubs', s.id); return; }
+      try { await inTime(send(s.sub, JSON.stringify({ ...payload, url: payload.url || '/' }), { TTL: 86400, timeout: pushMs })); sent += 1; }
       catch (e) {
         // 404 and 410 mean the browser dropped the subscription; forget it.
         if (e.statusCode === 404 || e.statusCode === 410) await store.del('pushsubs', s.id);
         else logger.error('push failed', e.statusCode || e.message);
       }
-    }
+    }));
     return sent;
   }
   const noteFor = (user, kind, template, data, view) => {
@@ -131,13 +133,14 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
     else await pool(docs, 10, (d) => store.put('notes', d.id, d));
     return { pushing: () => pool(list.filter((u) => wantsPush(u, template)), 6, (u) => pushOne(u, template, data)) };
   }
-  /** An event for one user: a note in the bell, and a push if they turned it on. kind is one of KINDS. */
+  /** An event for one user: a note in the bell, and a push if they turned it on. kind is one of KINDS. The push goes out
+   *  after this returns: a caller may hold a lock or have someone waiting for an answer. */
   async function event(user, kind, template, data, view) {
     if (!user || user.disabled || muted(user, kind)) return null;
     const doc = noteFor(user, kind, template, data, view);
     const id = newId('ntf');
     await store.put('notes', id, doc);
-    if (wantsPush(user, template)) await pushOne(user, template, data);
+    if (wantsPush(user, template)) later(pushOne(user, template, data));
     return { ...doc, id };
   }
   /** The hourly reminder job: push only, for students who turned push on (the bell works these out itself). */

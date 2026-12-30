@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { M } from './moments-core.js';
+import { asText } from './security.js';
 import { WEEK_MOVES } from './core-files.js';
 
 const MAX_PER_CLASS = 1500, MAX_FILES = 20, MAX_DIR_FILE = 2_000_000;
@@ -91,6 +92,7 @@ export function register(api, ctx) {
     });
     if (problems.length) throw new HttpError(400, 'bad_file', `Nothing was saved. ${problems.slice(0, 5).join(' ')}${problems.length > 5 ? ` And ${problems.length - 5} more.` : ''}`);
     const classId = req.user.classId, at = new Date(clock()).toISOString();
+    await ctx.keepCredit?.(await store.get('classes', classId)); // a new question must not take credit away from anyone
     await withLock('bank:' + classId, async () => {
       const had = await uploaded(classId);
       if (new Set([...had.keys(), ...seen]).size > MAX_PER_CLASS) throw new HttpError(413, 'too_big', `A class can hold ${MAX_PER_CLASS} private entries.`);
@@ -100,7 +102,7 @@ export function register(api, ctx) {
     res.status(201).json({ saved, count: entries.length, ...await listing(classId) });
   });
   add('post', '/bank/remove', 'remove a private file', async (req, res) => {
-    const id = String(req.body?.id || ''), classId = req.user.classId;
+    const id = asText(req.body?.id), classId = req.user.classId;
     await withLock('bank:' + classId, async () => {
       if (!(await uploaded(classId)).has(id)) throw new HttpError(404, 'not_found', local.has(id) ? 'That entry comes from the folder on this server. Remove it there.' : 'No such entry.');
       await store.del('bank', `${classId}:${id}`); cache.delete(classId);

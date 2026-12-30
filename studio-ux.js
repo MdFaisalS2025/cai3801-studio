@@ -14,7 +14,7 @@ const UX={
 
 /* ---- due dates: only the dates the instructor set (the demo instructor set them all) ---- */
 function dueISO(w){if(!window.CAI_BOOT)return null;const d=(window.CAI_BOOT.class||{}).dues||{};return d[w]||d[String(w)]||"";}
-function dueText(w){if(!window.CAI_BOOT)return LV(w).due;const v=dueISO(w);return v?new Date(v+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}):"";}
+function dueText(w){if(!window.CAI_BOOT)return LV(w).due;const v=((window.CAI_BOOT.class||{}).dueDates||{})[w]||dueISO(w);return v?new Date(v+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}):"";}
 
 /* ---- what each week is for: one measurable objective, written from the week's reading and Apply task ---- */
 const WEEK_GOAL={

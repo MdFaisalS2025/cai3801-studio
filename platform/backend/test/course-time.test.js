@@ -70,7 +70,38 @@ test('setup and settings: real dates, a default spring break, and a warning when
   await other.close();
 });
 
+test('students are sent the due date that counts, and a class with no start date has none', async () => {
+  const x = await boot({ setup: { termStart: '2027-01-11' } }), set = (b) => x.fac('POST', '/api/c/class/settings', b), s = await x.join();
+  const dates = async () => (await s('GET', '/api/c/session')).d.class;
+  let c = await dates(); assert.deepEqual([c.dues, c.dueDates[1], c.dueDates[9], c.dueDates[10], c.dueDates[14]], [{}, '2027-01-17', '2027-03-14', '2027-03-28', '2027-04-25']);
+  await set({ dues: { 2: '2027-01-22' } });
+  c = await dates(); assert.deepEqual([c.dues, c.dueDates[2], c.dueDates[3]], [{ 2: '2027-01-22' }, '2027-01-22', '2027-01-31']);
+  for (const w of [1, 2, 10, 14]) assert.equal(c.dueDates[w], dueDate(await x.db.get('classes', x.cid), w));
+  for (const termStart of [undefined, '', '2027-02-31']) { await x.db.put('classes', x.cid, { ...await x.db.get('classes', x.cid), termStart, dues: {} }); assert.deepEqual((await dates()).dueDates, {}, String(termStart)); }
+  await x.close();
+});
+
+test('a due date must be in its own week or later, and before the class ends; old ones do not block other changes', async () => {
+  const x = await boot({ setup: { termStart: '2027-01-11' } }), set = (b) => x.fac('POST', '/api/c/class/settings', b);
+  const no = async (dues, why) => { const r = await set({ dues }); assert.equal(r.s, 400, JSON.stringify(dues)); assert.match(r.d.message, why); };
+  await no({ 5: '2027-02-07' }, /Week 5 can't be due on 2027-02-07: it opens on 2027-02-08\./);
+  await no({ 5: '2026-02-14' }, /Week 5/); await no({ 5: '2028-02-14' }, /when the class ends/);
+  await no({ 5: '2027-05-10' }, /the last day for it is 2027-05-09/); await no({ 14: '2027-05-10' }, /Week 14/);
+  await no({ 10: '2027-03-15' }, /opens on 2027-03-22/);
+  assert.equal((await set({ dues: { 5: '2027-02-08', 6: '2027-05-09', 14: '2027-05-09' } })).s, 200);
+  // one stored before the rule: other changes and other dates still save, and staff are told
+  await x.db.put('classes', x.cid, { ...await x.db.get('classes', x.cid), dues: { 3: '2026-01-31' } });
+  assert.equal((await set({ aiDailyLimit: 12 })).s, 200);
+  const r = await set({ dues: { 3: '2026-01-31', 4: '2027-02-05' } }); assert.equal(r.s, 200, r.text);
+  assert.match(r.d.class.warnings.join(' '), /Week 3 can't be due on 2026-01-31/);
+  await no({ 3: '2026-02-01' }, /Week 3/);
+  // a term start that is not a Monday
+  const w = await set({ termStart: '2027-01-13', dues: {} }); assert.equal(w.s, 200); assert.match(w.d.class.warnings[0], /Wednesday, 2027-01-13, not a Monday/);
+  await x.close();
+});
+
 async function remind(cls, notify, times) {
+
   const store = createMemoryDocStore(), out = {};
   await store.put('classes', 'c', { termStart: '2027-01-11', breakStart: '2027-03-15', classId: 'c', ...cls });
   await store.put('users', 'u', { classId: 'c', role: 'student', name: 'Ann', notify: { push: true, ...notify } });

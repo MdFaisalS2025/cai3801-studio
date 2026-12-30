@@ -121,6 +121,9 @@ Tested in `platform/backend/test/resilience.test.js` (fictional people, throwawa
   `core/ai-text.js` lists where that text sits in saved progress. The page leaves it out of each save and
   the server drops it again on every save, read and export, for every class. `scripts/clear-ai-text.mjs`
   counts what older records still hold; with `--apply` it clears it (back up and stop the server first).
+  Text an older version stored is kept as `oldText` on the saved progress until the student opens the Studio: the page
+  puts it in their browser, then `POST /me/state/:app/kept` deletes it. Only the student's page and download have it.
+  So do not run `--apply` until students have had a few weeks to open the Studio.
 - Classes with server marking never collect named prompts. In older classes a student who says no has
   none kept in the prompt log, the staff pages or the class data export, and saying no removes the ones
   kept before.

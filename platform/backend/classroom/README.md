@@ -66,7 +66,7 @@ Deploy (from the `cai/` folder, after `node build-site.js`):
 
 ```
 gcloud run deploy cai3801 --source . --region us-central1 --max-instances 1 \
-  --set-env-vars CLASS_STORE=libsql,LLM_PROVIDER=none,COOKIE_SECURE=on,PUBLIC_URL=https://YOUR-URL \
+  --set-env-vars CLASS_STORE=libsql,LLM_PROVIDER=none,COOKIE_SECURE=on,TRUST_PROXY=1,PUBLIC_URL=https://YOUR-URL \
   --set-secrets TURSO_DATABASE_URL=turso-url:latest,TURSO_AUTH_TOKEN=turso-token:latest,SETUP_TOKEN=setup-token:latest
 ```
 
@@ -96,18 +96,21 @@ Things to tell students, also shown on the Account page:
 | `GEMINI_MODEL`, `GOOGLE_CLOUD_PROJECT` | | For `vertex-gemini` |
 | `SETUP_TOKEN` | random, printed once | First-run code. Only works while there are no accounts. |
 | `COOKIE_SECURE` | off locally, on in the Docker image | Must be on behind HTTPS |
+| `TRUST_PROXY` | off locally, 1 in the Docker image | How many proxies stand in front (or their addresses). Without it, addresses that a request claims for itself are ignored. How to check it: **Check the addresses** in `LAUNCH.md` |
 | `ANSWER_LIMIT` | `150` | Most answers one student can send in 10 minutes |
 | `PUBLIC_URL` | from the request | Base for invite and reset links, e.g. `https://studio.example.org` |
 | `PORT`, `HOST` | `8080`, `0.0.0.0` | |
 
 ## Security choices
 
-- Passwords: scrypt (N=2^15, r=8, p=3, which OWASP rates equal to N=2^17, r=8, p=1 with a quarter of the memory) with a per-user salt; at least 10 characters. At most 4 hashes run at once. When 200 more are waiting, sign-in answers 503 and asks people to try again in a few seconds.
+- Passwords: scrypt (N=2^15, r=8, p=3, which OWASP rates equal to N=2^17, r=8, p=1 with a quarter of the memory) with a per-user salt; at least 10 characters. At most 4 hashes run at once. When 200 more are waiting, sign-in answers 503 and asks people to try again in a few seconds. One address can hold at most three quarters of those places and one email 4, so a flood leaves room for others.
 - AI keys stay in each person's browser (this tab only, unless they tick "remember on this device") and go only to the AI company they chose. A TA's key is never used on student work: the AI first pass runs only on the server's own model.
 - Sessions: 256-bit random tokens, stored only as SHA-256 hashes; cookie is HttpOnly, SameSite=Lax, Secure on HTTPS; 14 days.
 - CSRF: every state-changing call needs the `x-cai-csrf` header and a same-host Origin.
 - Shared computers: a page says whose it is with `x-cai-user` (the account's id), set in one place, `studio-account.js`. If someone else is signed in by then, every call gets 409 `other_account`, with nothing read or written. A write without the header gets 409 `old_page`. The writes that work without it are in `NO_PAGE` (app.js), and `test/account.test.js` checks every route. Scripts and tests import `scripts/account-fetch.mjs`.
-- Login is rate limited (8 tries per 15 minutes per email and network, and 3,000 per network); sign-ups per network too.
+- Failed sign-ins are limited: 8 in 15 minutes for one email from one network, 50 in an hour for one email from anywhere, and 3,000 in 15 minutes from one network. A try that one limit refuses does not count toward the next, and neither do malformed emails, codes and links. Wrong join codes, dead account links and sign-ups are limited per network; a right code or link is never refused by those limits.
+- A browser that has signed in to an account before carries a second cookie (`cai_k`, HttpOnly, no personal data, signed with a key kept in the database). It has its own 8 tries and skips the shared limits, so nobody else can lock a student out of it. A new password makes it worthless everywhere else.
+- A signed-out request can send at most 20 KB. Only faculty can send files over 1 MB, and only to the two places that take them.
 - Students can only read and write their own data; every staff route checks the class.
 - AI requests are capped per student per day (faculty sets the number). Messages are size-limited.
 - The AI first pass never releases a grade. Quotes not found in the submission lower its confidence.

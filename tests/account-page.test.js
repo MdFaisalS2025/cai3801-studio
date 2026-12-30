@@ -69,3 +69,9 @@ test("a move answer still on its way goes out when its owner is back, from any p
   const p = open({ boot: b, api, local: { "cai-aitext:maya:move:w12-say": JSON.stringify({ send: { stage: "only", response: { text: TEXT }, sendId: "same-id-0001" } }) } }); await p.settle();
   assert.equal(p.run("ST.view"), "home"); assert.ok(sent.length >= 1); assert.ok(sent.every((x) => x.sendId === "same-id-0001" && x.itemId === "w12-say"));
 });
+test("old AI text from the server is kept under its owner's name, and the server is told whose page kept it", async () => {
+  const b = me("maya"); b.oldText = { studio: require("../core/ai-text.js").split("studio", { wfb: { a: "OLDTEXT" } }).ai };
+  const p = open({ boot: b, api: (m, u) => (/kept$/.test(u) ? { ok: true } : undefined) }); await p.settle();
+  const i = p.calls.findIndex(([m, u]) => m === "POST" && u === "/me/state/studio/kept"); assert.ok(i >= 0); assert.equal(p.heads[i]["x-cai-user"], "maya");
+  assert.ok(Object.keys(box(p)).filter((k) => box(p)[k].includes("OLDTEXT")).join() === "cai-aitext:maya:studio");
+});

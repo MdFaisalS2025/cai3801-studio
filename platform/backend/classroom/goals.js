@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { asNumber } from './security.js';
 import { BY_ID } from './core-files.js';
 import { answersBand, leastOf, share, weekTotals } from './week-totals.js';
 
@@ -82,7 +83,7 @@ export function pulseTotals(list, minCell) {
 export function register(api, ctx) {
   const { store, clock, auth, bad, HttpError, classOf, settingsOf, withLock, whileActive, staffRoute } = ctx;
   const weekNow = (cls) => ctx.weekOf(cls, new Date(clock()));
-  const weekParam = (v) => { const w = Number(v); if (!Number.isInteger(w) || w < 1 || w > 14) throw bad('Choose a week from 1 to 14.'); return w; };
+  const weekParam = (v) => { const w = asNumber(v); if (!Number.isInteger(w) || w < 1 || w > 14) throw bad('Choose a week from 1 to 14.'); return w; };
   const idOf = (cid, w) => `${cid}:w${w}`;
 
   // The day's figures for a class, kept in memory and in "goals". The first student of the day works them out for everyone.

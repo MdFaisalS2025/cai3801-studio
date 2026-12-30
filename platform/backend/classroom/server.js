@@ -32,7 +32,7 @@ const setupToken = env.SETUP_TOKEN || (users.length ? null : newToken(9));
 const app = createClassroomApp({ store, llm, env, siteDir, setupToken, newClass: NEW_CLASS });
 const port = Number(env.PORT || 8080);
 const server = app.listen(port, env.HOST || '0.0.0.0', () => {
-  console.log(`classroom server on :${port} (store=${store.kind}, ai=${llm ? llm.id : 'off'}, site=${siteDir})`);
+  console.log(`classroom server on :${port} (store=${store.kind}, ai=${llm ? llm.id : 'off'}, proxies trusted=${app.get('trust proxy') || 'none'}, site=${siteDir})`);
   app.locals.warmPage().catch((e) => console.error('page files', e?.message || e));
   if (!users.length) {
     console.log(env.SETUP_TOKEN

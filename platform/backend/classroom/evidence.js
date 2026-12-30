@@ -169,7 +169,7 @@ export function register(api, ctx) {
       }
       return { drawn: made.length, unassigned: made.filter((t) => !t).length };
     });
-    if (!out.drawn) throw refuse(409, 'none', settingsOf(cls).gradebook === 'canvas' ? 'There is nothing left to draw for that week.' : 'There is no released work for that week with the met or not met rubric that has not been drawn yet.');
+    if (!out.drawn) throw refuse(409, 'none', settingsOf(cls).gradebook === 'canvas' ? 'There is nothing left to draw for that week. If you saved Canvas outcome results for it, only students with a result on all four lines of the rubric can be drawn.' : 'There is no released work for that week with the met or not met rubric that has not been drawn yet.');
     res.json(out);
   });
   // Blind by rule. While a piece waits for this person's second mark, its first mark is on none of their pages.

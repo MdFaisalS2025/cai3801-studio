@@ -20,9 +20,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   hashPassword, verifyPassword, passwordProblem, newToken, sha256, newId, newJoinCode, normCode,
-  normEmail, validEmail, parseCookies, sessionCookie, rateLimiter, passwordQueue,
+  normEmail, validEmail, parseCookies, sessionCookie, rateLimiter, passwordQueue, withPlaces, asText, asNumber,
+  knownBrowser, rememberBrowser,
 } from './security.js';
-import { weekOf as weekIn, dueAt as dueIn, defaultBreak, calendarWarnings } from './calendar.js';
+import { weekOf as weekIn, dueAt as dueIn, defaultBreak, calendarWarnings, dueDates, dueProblem } from './calendar.js';
 import { courseZone, localDate, realDate, validZone } from './courseTime.js';
 import { READING, cleanEvent } from './events.js';
 import { eraseRecords, studentRecords, streamClassExport } from './people-data.js';
@@ -38,7 +39,7 @@ import { studentPage, studentCompanion } from './student-page.js';
 import { makeSets, sendFile } from './page-files.js';
 import { createScope, taAll } from './scope.js';
 import { SECOND_MARKER, blindView } from './evidence.js';
-import { stripAIText } from './ai-text.js';
+import { stripAIText, oldAIText, withoutAIText } from './ai-text.js';
 import { AI_HOST_COOKIE, connectSrc, aiOpen, firstPassOpen } from './ai-source.js';
 import { scrub } from './ai-tasks.js';
 import { SAFETY } from './core-files.js';
@@ -88,6 +89,27 @@ const COOKIE = 'cai_s';
 const SESSION_DAYS = 14;
 /** The only writes that work without saying whose page they come from: signing in and out, joining, links and setup. */
 export const NO_PAGE = [/^\/setup$/, /^\/login$/, /^\/logout$/, /^\/join$/, /^\/reset-request$/, /^\/token\/[^/]+$/, /^\/link\/(info|use)$/, /^\/claim\/(info|use)$/];
+const KNOWN = 'cai_k', KNOWN_DAYS = 180; // a browser that has signed in before (security.js)
+const SMALL_BODY = 20 * 1024, MAX_DEPTH = 60, MAX_DEVICES = 5;
+/** Limits on what one address, account or person can do. A test can set lower ones. */
+const LIMITS = {
+  loginPerIp: 3000, loginPerAccount: 50, // failed sign-ins: from one address in 15 minutes, on one account from anywhere in an hour
+  badCode: 1000, signUps: 1000, badLink: 1500, resetPerIp: 1000, // from one address in an hour
+  // A page saves each of its three parts at most every 1.5 seconds, which is 40 times a minute each.
+  saves: 150, bigKB: 30_000, // for one person in a minute
+};
+/** Runs before a body is read as JSON. Nothing the pages send is nested deeply, and code that walks such data would run out of stack. */
+function notDeep(req, res, buf) {
+  let depth = 0, inText = false;
+  for (let i = 0; i < buf.length; i += 1) {
+    const c = buf[i];
+    if (inText) { if (c === 92) i += 1; else if (c === 34) inText = false; }
+    else if (c === 34) inText = true;
+    else if (c === 91 || c === 123) { if ((depth += 1) > MAX_DEPTH) throw bad('That request is nested too deeply.'); } else if (c === 93 || c === 125) depth -= 1;
+  }
+}
+/** TRUST_PROXY: how many proxies stand in front (on means 1), or their addresses. Without it nobody's word is taken for an address. */
+const proxiesOf = (v) => { const s = String(v ?? '').trim().toLowerCase(); return /^(|0|off|false|no|none)$/.test(s) ? false : /^(on|true|yes)$/.test(s) ? 1 : /^\d{1,2}$/.test(s) ? Number(s) : s; };
 const DAY = 86400000;
 const STATE_APPS = new Set(['studio', 'companion', 'lab']);
 const MAX_STATE_BYTES = 900_000;
@@ -110,15 +132,26 @@ export function cleanSections(v) {
 
 export { weekOf } from './calendar.js';
 
-export function createClassroomApp({ store, llm, env = process.env, siteDir, logger = console, setupToken, clock = () => Date.now(), newClass = LEGACY }) {
+export function createClassroomApp({ store, llm, env = process.env, siteDir, logger = console, setupToken, clock = () => Date.now(), newClass = LEGACY, limits = {} }) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', env.TRUST_PROXY === 'off' ? false : 1);
+  let proxies = proxiesOf(env.TRUST_PROXY), warned = false;
+  try { app.set('trust proxy', proxies); } catch { proxies = false; app.set('trust proxy', false); logger.error('TRUST_PROXY is not a number of proxies or a list of addresses. No proxy is trusted.'); }
+  app.use((req, res, next) => {
+    if (proxies === false && !warned && (req.headers['x-forwarded-for'] || req.headers['x-forwarded-proto'] || req.headers.forwarded)) {
+      warned = true;
+      logger.error('WARNING: a request came through a proxy, but TRUST_PROXY is not set. If this server is behind a proxy (Cloud Run, Render, a tunnel), everyone now looks like one address and links may start with http. Set TRUST_PROXY=1, then follow "Check the addresses" in LAUNCH.md. If there is no proxy, somebody made the header up and it was ignored.');
+    }
+    next();
+  });
   const secureCookies = env.COOKIE_SECURE ? env.COOKIE_SECURE === 'on' : false;
-  const loginLimit = rateLimiter({ max: 8, windowMs: 15 * 60_000 });
-  // Campus Wi-Fi puts hundreds of students behind one address, so per-network limits are generous.
-  const loginPerIp = rateLimiter({ max: 3000, windowMs: 15 * 60_000 });
-  const joinLimit = rateLimiter({ max: 1000, windowMs: 60 * 60_000 });
+  const loginLimit = rateLimiter({ max: 8, windowMs: 15 * 60_000, now: clock });
+  // Campus Wi-Fi puts hundreds of students behind one address, so per-network limits are generous. They count only real
+  // failed tries: nothing malformed, and nothing another limit already refused.
+  const most = { ...LIMITS, ...limits }, HOUR = 60 * 60_000;
+  const loginPerIp = rateLimiter({ max: most.loginPerIp, windowMs: 15 * 60_000, now: clock });
+  const loginPerAccount = rateLimiter({ max: most.loginPerAccount, windowMs: HOUR, now: clock });
+  const badCode = rateLimiter({ max: most.badCode, windowMs: HOUR, now: clock }), signUps = rateLimiter({ max: most.signUps, windowMs: HOUR, now: clock });
   // Weeks, due dates and "today" follow the course's time zone, wherever the server runs.
   const zone = courseZone(env);
   if (env.COURSE_TZ && env.COURSE_TZ !== zone) logger.error(`COURSE_TZ "${env.COURSE_TZ}" is not a time zone. Using ${zone}.`);
@@ -149,10 +182,21 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (r['violated-directive'] && cspLimit.hit('all')) logger.error('csp report', str(r['violated-directive'], 60).replace(/[^a-z0-9 -]/gi, ''), from);
     res.status(204).end();
   });
-  // A gradebook export of a full course is larger than anything else the Studio is sent.
-  app.use('/api/c/canvas-files', express.json({ limit: '4mb' }));
-  app.use('/api/c/class/evidence/tests', express.json({ limit: '8mb' })); // two test files for the whole course
-  app.use(express.json({ limit: '1mb' }));
+  // Reading a large body holds up everyone else, so who is asking is checked first. Signed out, a body is small. Signed in
+  // it can be 1 MB, and faculty can send whole-course files to the two places that take them.
+  const json = (limit) => express.json({ limit, verify: notDeep });
+  const small = json(SMALL_BODY), usual = json('1mb'), FILES = [['/api/c/canvas-files', json('4mb')], ['/api/c/class/evidence/tests', json('8mb')]];
+  const bigBodies = rateLimiter({ max: most.bigKB, windowMs: 60_000, now: clock });
+  const SIGNED_OUT = /^\/api\/c\/(login|logout|join|setup|reset-request|link|token|claim)(\/|$)/i;
+  app.use(async (req, res, next) => {
+    const size = req.headers['content-length'];
+    if (Number(size) <= SMALL_BODY || (size === undefined && req.headers['transfer-encoding'] === undefined)) return small(req, res, next);
+    const u = await whoIs(req);
+    if (!u) return size === undefined || SIGNED_OUT.test(req.path) ? small(req, res, next) : next(new HttpError(401, 'unauthenticated', 'Please sign in.'));
+    if (!bigBodies.hit(u.id, Math.ceil((Number(size) || 1024 * 1024) / 1024))) return next(new HttpError(429, 'slow_down', 'Too much was sent at once. Wait a minute.'));
+    const at = req.path.toLowerCase(), file = u.role === 'faculty' && FILES.find(([p]) => at === p || at.startsWith(p + '/'));
+    return (file ? file[1] : usual)(req, res, next);
+  });
   // A request without a JSON object as its body reads as an empty one, so a route can say what is missing.
   app.use((req, res, next) => { if (!req.body || typeof req.body !== 'object') req.body = {}; next(); });
   // Can this server do its job? It asks the database one small question. /healthz only says the process is up.
@@ -171,9 +215,20 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // ---------- sessions ----------
   async function startSession(res, req, user) {
     const token = newToken();
-    await store.put('sessions', sha256(token), { userId: user.id, exp: Date.now() + SESSION_DAYS * DAY, ua: str(req.get('user-agent'), 120) });
+    await whileActive(user.id, () => store.put('sessions', sha256(token), { userId: user.id, exp: Date.now() + SESSION_DAYS * DAY, ua: str(req.get('user-agent'), 120) }));
     res.append('Set-Cookie', sessionCookie(COOKIE, token, { secure: secureCookies || req.secure, maxAgeSec: SESSION_DAYS * 86400 }));
+    await remember(res, req, user);
   }
+  // Made once and kept in the database, like the push key, so browsers stay known after a restart.
+  let knownKey = null;
+  const keyForKnown = () => (knownKey ??= (async () => { const k = newToken(); return await store.create('meta', 'known-key', { key: k }) ? k : (await store.get('meta', 'known-key')).key; })().catch((e) => { knownKey = null; throw e; }));
+  /** Marks this browser as one that has signed in to this account, with the account's present password. */
+  async function remember(res, req, user) {
+    const value = rememberBrowser(await keyForKnown(), parseCookies(req.headers.cookie)[KNOWN], user);
+    res.append('Set-Cookie', sessionCookie(KNOWN, value, { secure: secureCookies || req.secure, maxAgeSec: KNOWN_DAYS * 86400, path: '/api/c' }));
+  }
+  /** The browser's id if it has signed in to this account before. Other people's wrong passwords then don't count against it. */
+  async function knownFor(req, user) { const v = parseCookies(req.headers.cookie)[KNOWN]; return v && user ? knownBrowser(await keyForKnown(), v, user) : null; }
   async function whoIs(req) {
     const token = parseCookies(req.headers.cookie)[COOKIE];
     if (!token) return null;
@@ -216,7 +271,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const publicClass = (c, staff, code = false) => c && ({
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, ...(c.breakStart === undefined ? {} : { breakStart: c.breakStart }), now: weekOf(c),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
-    acts: staff ? (c.acts || {}) : studentActs(c.acts, settingsOf(c).serverMarking), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
+    acts: staff ? (c.acts || {}) : studentActs(c.acts, settingsOf(c).serverMarking), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, dueDates: dueDates(c), features: settingsOf(c), // dues: what the instructor typed. dueDates: what counts
     ...(staff ? { rosterOnly: !!c.rosterOnly, warnings: calendarWarnings(c) } : {}),
     ...(code ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
   });
@@ -253,7 +308,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   app.locals.sweep = sweep;
   // Notifications (notify.js). The reminder job runs hourly on an always-on server; on Cloud Run, which
   // sleeps when idle, call POST /api/c/cron/nudges from Cloud Scheduler instead (see BACKEND.md).
-  const notes = createNotifier({ store, env, logger, clock });
+  const notes = createNotifier({ store, env, logger, clock, later: (p) => later(p), devices: MAX_DEVICES });
   app.locals.notes = notes;
   // Work that goes on after the answer was sent. A clean stop waits for it (shutdown.js).
   const background = new Set(); app.locals.background = background;
@@ -320,6 +375,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const m = await store.get('meta', 'setup');
     return (setupDone = (!!m?.userId && !!await store.get('users', m.userId)) || (await store.find('users', {}, { newest: 1 })).length > 0);
   };
+  // The address this server sees for whoever asks, and nothing about anyone else: "Check the addresses" in LAUNCH.md.
+  api.get('/my-address', (req, res) => res.json({ address: req.ip, proxies }));
   api.get('/setup', async (req, res) => res.json({ needsSetup: !await isSetUp() }));
   api.post('/setup', async (req, res) => {
     if (await isSetUp()) throw new HttpError(409, 'done', 'Setup is already done. Sign in instead.');
@@ -362,18 +419,33 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
 
   const busy = () => new HttpError(503, 'busy', 'Many people are signing in right now. Wait a few seconds and try again.');
+  // One address can hold three quarters of the queue, so people elsewhere, and browsers already known, still get in.
+  const fromHere = (req) => [`from ${req.ip}`, Math.ceil(passwordQueue.max * 0.75)];
+  const hashFor = (req, pw) => withPlaces([fromHere(req)], () => hashPassword(pw));
   api.post('/login', async (req, res) => {
     const email = normEmail(req.body.email);
     if (email.length > 254) throw bad('Enter a valid email.');
+    const password = asText(req.body.password), wrong = () => new HttpError(401, 'bad_login', 'That email and password do not match.');
+    if (!validEmail(email)) throw wrong(); // no account can have it, so it costs nobody anything
     // Checked first, so waiting out a rush doesn't use up a person's tries.
     if (passwordQueue.full()) throw busy();
-    const key = `${req.ip}|${email}`;
-    if (!loginPerIp.hit(req.ip)) throw new HttpError(429, 'slow_down', 'Too many sign-ins from this network. Try again in a few minutes.');
-    if (!loginLimit.hit(key)) throw new HttpError(429, 'slow_down', 'Too many tries. Wait 15 minutes, or ask your TA for a reset link.');
-    const [u] = await store.find('users', { email });
-    // Hash even when there is no such account, so response time doesn't reveal who has one.
-    const ok = await verifyPassword(String(req.body.password || ''), u?.pw || DUMMY_HASH) && !!u && !u.disabled;
-    if (!ok) throw new HttpError(401, 'bad_login', 'That email and password do not match.');
+    const account = async () => (await store.find('users', { email }))[0];
+    // A browser that has signed in to this account before has its own count, and the account has two
+    // places in the queue for all such browsers, so signing in often can't collect more.
+    const known = parseCookies(req.headers.cookie)[KNOWN] ? await knownFor(req, await account()) : null;
+    const key = known ? `known ${known}|${email}` : `${req.ip}|${email}`;
+    if (loginLimit.full(key)) throw new HttpError(429, 'slow_down', 'Too many tries. Wait 15 minutes, or ask your TA for a reset link.');
+    if (!known && loginPerAccount.full(email)) throw new HttpError(429, 'slow_down', 'Too many tries on this account. Use a browser you have signed in with before, wait an hour, or ask your TA for a reset link.');
+    if (!known && loginPerIp.full(req.ip)) throw new HttpError(429, 'slow_down', 'Too many failed sign-ins from this network. Try again in a few minutes.');
+    const u = await withPlaces(known ? [[`known ${email}`, 2]] : [[`email ${email}`, 4], fromHere(req)], async () => {
+      loginLimit.hit(key); // before the answer is known, so tries sent together all count
+      try {
+        const x = await account();
+        // Hash even when there is no such account, so response time doesn't reveal who has one.
+        return await verifyPassword(password, x?.pw || DUMMY_HASH) && x && !x.disabled ? x : null;
+      } catch (e) { loginLimit.undo(key); throw e; }
+    });
+    if (!u) { if (!known) { loginPerIp.hit(req.ip); loginPerAccount.hit(email); } throw wrong(); }
     loginLimit.reset(key);
     await startSession(res, req, u);
     res.json({ user: publicUser(u) });
@@ -393,17 +465,24 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
 
   // join with a class code (off once the class signs people up from its Canvas roster, see roster.js)
   const ROSTER_ONLY = () => new HttpError(403, 'roster_only', 'This class adds students from its Canvas roster. Use the personal link your instructor sent you, or ask them for a new one.');
-  api.get('/join/:code', async (req, res) => {
-    const [c] = await store.find('classes', { joinCode: normCode(req.params.code) });
-    if (!c || !c.joinOpen) throw new HttpError(404, 'bad_code', 'That class code is not open. Check it with your instructor.');
+  /** The class for a code. Wrong codes are limited for each address. A right one always works, so guesses by someone else at
+   *  the same address never keep a student out. There are 31^8 codes: a limit on right ones would protect nothing. */
+  async function classByCode(req, typed) {
+    const code = normCode(typed), wrong = new HttpError(404, 'bad_code', 'That class code is not open. Check it with your instructor.');
+    if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) throw wrong;
+    const [c] = await store.find('classes', { joinCode: code });
+    if (!c && !badCode.hit(req.ip)) throw new HttpError(429, 'slow_down', 'Too many wrong codes from this network. Check the code with your instructor.');
+    if (!c || !c.joinOpen) throw wrong;
     if (c.rosterOnly) throw ROSTER_ONLY();
+    return c;
+  }
+  api.get('/join/:code', async (req, res) => {
+    const c = await classByCode(req, req.params.code);
     res.json({ className: c.name, term: c.term, instructor: c.instructor, sections: c.sections && c.sections.length ? c.sections : ['001'], savePrompts: !settingsOf(c).serverMarking });
   });
   api.post('/join', async (req, res) => {
-    if (!joinLimit.hit(req.ip)) throw new HttpError(429, 'slow_down', 'Too many sign-ups from this network. Try again later.');
-    const [c] = await store.find('classes', { joinCode: normCode(req.body.code) });
-    if (!c || !c.joinOpen) throw new HttpError(404, 'bad_code', 'That class code is not open. Check it with your instructor.');
-    if (c.rosterOnly) throw ROSTER_ONLY();
+    const c = await classByCode(req, req.body.code);
+    if (signUps.full(req.ip)) throw new HttpError(429, 'slow_down', 'Too many sign-ups from this network. Try again later.');
     const email = normEmail(req.body.email), name = oneLine(req.body.name, 80);
     if (!validEmail(email)) throw bad('Enter a valid email.');
     if (name.length < 2) throw bad('Enter your name as your instructor knows it.');
@@ -415,13 +494,13 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (!req.body.consent) throw bad('Please confirm you have read how your data is used.');
     if ((await store.find('users', { email })).length) throw new HttpError(409, 'exists', 'That email already has an account. Sign in, or ask your TA for a reset link.');
     const secs = c.sections && c.sections.length ? c.sections : ['001'];
-    const section = secs.includes(String(req.body.section || '')) ? String(req.body.section) : (secs.length === 1 ? secs[0] : null);
+    const wanted = asText(req.body.section), section = secs.includes(wanted) ? wanted : (secs.length === 1 ? secs[0] : null);
     if (!section) throw bad('Choose your section.');
     const promptConsent = typeof req.body.promptConsent === 'boolean' ? req.body.promptConsent : null;
-    const u = { id: newId('usr'), email, name, role: 'student', classId: c.id, section, pw: await hashPassword(req.body.password), createdAt: new Date().toISOString(), consentAt: req.body.consent ? new Date().toISOString() : null, ...(promptConsent === null ? {} : { promptConsent, promptConsentAt: new Date().toISOString() }) };
+    const u = { id: newId('usr'), email, name, role: 'student', classId: c.id, section, pw: await hashFor(req, req.body.password), createdAt: new Date().toISOString(), consentAt: req.body.consent ? new Date().toISOString() : null, ...(promptConsent === null ? {} : { promptConsent, promptConsentAt: new Date().toISOString() }) };
     if (!u.consentAt) throw bad('Please confirm you have read how your data is used.');
     await claimEmail(email, u.id, 'That email already has an account. Sign in, or ask your TA for a reset link.');
-    await store.put('users', u.id, u);
+    await store.put('users', u.id, u); signUps.hit(req.ip);
     dropSnap(c.id); ctx.dropNames(c.id);
     await startSession(res, req, u);
     res.status(201).json({ user: publicUser(u) });
@@ -450,7 +529,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       u = await store.get('users', t.userId);
       if (!u || u.disabled) throw new HttpError(404, 'bad_token', 'This account is no longer active.');
       const p = passwordProblem(req.body.password, u.email); if (p) throw bad(p);
-      const pw = await hashPassword(req.body.password); // before the link is spent, in case the server is too busy to hash
+      const pw = await hashFor(req, req.body.password); // before the link is spent, in case the server is too busy to hash
       await consume();
       u = await editUser(u.id, (v) => { v.pw = pw; });
       for (const s of await store.find('sessions', { userId: u.id })) await store.del('sessions', s.id);
@@ -462,7 +541,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       const p = passwordProblem(req.body.password, email); if (p) throw bad(p);
       if ((await store.find('users', { email })).length) throw new HttpError(409, 'exists', 'That email already has an account.');
       // The invite decides the TA's reach: the sections the professor chose, or the whole class.
-      u = { id: newId('usr'), email, name, role: 'ta', classId: t.classId, sections: Array.isArray(t.sections) ? t.sections : [], allSections: t.all === true, pw: await hashPassword(req.body.password), createdAt: new Date().toISOString() };
+      u = { id: newId('usr'), email, name, role: 'ta', classId: t.classId, sections: Array.isArray(t.sections) ? t.sections : [], allSections: t.all === true, pw: await hashFor(req, req.body.password), createdAt: new Date().toISOString() };
       await claimEmail(email, u.id, 'That email already has an account.');
       try { await consume(); } catch (e) { await releaseEmail(email, u.id); throw e; }
       await store.put('users', u.id, u);
@@ -485,26 +564,41 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     return `${base.replace(/\/+$/, '')}/${kind === 'reset' ? 'reset' : 'invite'}#${token}`;
   }
 
-  const resetLimit = rateLimiter({ max: 200, windowMs: 60 * 60_000 });
-  const resetPerEmail = rateLimiter({ max: 3, windowMs: 60 * 60_000 });
+  const resetLimit = rateLimiter({ max: most.resetPerIp, windowMs: HOUR, now: clock });
+  const resetPerEmail = rateLimiter({ max: 3, windowMs: HOUR, now: clock });
   api.post('/reset-request', async (req, res) => {
     const email = normEmail(req.body.email);
     if (email.length > 254) throw bad('Enter a valid email.');
-    if (!resetLimit.hit(req.ip) || !resetPerEmail.hit(email)) throw new HttpError(429, 'slow_down', 'Too many requests. Try again later.');
-    const [u] = validEmail(email) ? await store.find('users', { email }) : [];
+    const slow = () => new HttpError(429, 'slow_down', 'Too many requests. Try again later.');
+    if (!validEmail(email)) return res.json({ ok: true });
+    if (!resetPerEmail.hit(email)) throw slow();
+    const [u] = await store.find('users', { email });
+    // Counted the same whether or not there is an account, or the limit itself would say so.
+    if (!await knownFor(req, u) && !resetLimit.hit(req.ip)) throw slow();
     if (u && !u.disabled) {
-      await store.put('resetreq', u.id, { userId: u.id, classId: u.classId, name: u.name, email: u.email, section: u.section || null, role: u.role, at: new Date().toISOString(), note: str(req.body.note, 200) });
+      await whileActive(u.id, (v) => store.put('resetreq', v.id, { userId: v.id, classId: v.classId, name: v.name, email: v.email, section: v.section || null, role: v.role, at: new Date().toISOString(), note: str(req.body.note, 200) })).catch((e) => { if (e.status !== 401) throw e; }); // the account was just turned off
       dropSnap(u.classId);
     }
     // Same answer either way, so this can't be used to find out who has an account.
     res.json({ ok: true });
   });
 
+  // Each check takes a place in the queue everyone signs in through, so a person has one at a time and 8 tries in 15 minutes.
+  const passwordLimit = rateLimiter({ max: 8, windowMs: 15 * 60_000, now: clock }), changing = new Set();
   api.post('/me/password', auth(), async (req, res) => {
-    if (!await verifyPassword(String(req.body.current || ''), req.user.pw)) throw new HttpError(400, 'bad_password', 'Your current password is wrong.');
-    const p = passwordProblem(req.body.password, req.user.email); if (p) throw bad(p);
-    const pw = await hashPassword(req.body.password);
-    await editUser(req.user.id, (v) => { v.pw = pw; });
+    const me = req.user.id, current = asText(req.body.current);
+    if (changing.has(me)) throw new HttpError(429, 'slow_down', 'Your last try is still being checked. Wait a moment.');
+    if (!passwordLimit.hit(me)) throw new HttpError(429, 'slow_down', 'Too many tries. Wait 15 minutes.');
+    changing.add(me);
+    let pw;
+    try {
+      if (!await verifyPassword(current, req.user.pw)) throw new HttpError(400, 'bad_password', 'Your current password is wrong.');
+      const p = passwordProblem(req.body.password, req.user.email); if (p) throw bad(p);
+      pw = await hashPassword(req.body.password);
+    } catch (e) { if (e.code === 'busy') passwordLimit.undo(me); throw e; } finally { changing.delete(me); }
+    passwordLimit.reset(me);
+    const u = await editUser(me, (v) => { v.pw = pw; });
+    if (u) await remember(res, req, u);
     // Other devices are signed out (this one stays), and any open reset link for this account stops working.
     const mine = sha256(parseCookies(req.headers.cookie)[COOKIE] || '');
     for (const s of await store.find('sessions', { userId: req.user.id })) if (s.id !== mine) await store.del('sessions', s.id);
@@ -557,7 +651,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const s = await store.get('state', `${req.user.id}:${req.params.app}`);
     res.json({ data: stripAIText(req.params.app, s?.data ?? null), rev: s?.rev ?? 0 });
   });
+  const saveLimit = rateLimiter({ max: most.saves, windowMs: 60_000, now: clock });
   api.put('/me/state/:app', auth(), async (req, res) => {
+    // The page keeps the work and sends it again (putState in studio-server.js).
+    if (!saveLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many saves. The page will try again in a moment.');
     if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
     if (!req.body?.data || typeof req.body.data !== 'object' || Array.isArray(req.body.data)) throw bad('No data.');
     // AI chats, prompts and replies stay in the student's browser, for every class and whatever they chose at
@@ -571,12 +668,19 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const out = await whileActive(req.user.id, () => withLock('state:' + id, async () => {
       const prev = await store.get('state', id);
       if (Number.isInteger(base) && prev && prev.rev !== base) return { stale: true, rev: prev.rev, data: stripAIText(req.params.app, prev.data), updatedAt: prev.updatedAt };
-      const rev = (prev?.rev || 0) + 1;
-      await store.put('state', id, { userId: req.user.id, classId: req.user.classId, app: req.params.app, data, rev, updatedAt: new Date().toISOString() });
+      const rev = (prev?.rev || 0) + 1, oldText = oldAIText(prev); // from an older version: kept until their browser has it
+      await store.put('state', id, { userId: req.user.id, classId: req.user.classId, app: req.params.app, data, rev, ...(oldText ? { oldText } : {}), updatedAt: new Date().toISOString() });
       return { rev };
     }));
     if (out.stale) return res.status(409).json({ error: 'stale', message: 'This was saved from another tab or device since you opened it.', rev: out.rev, data: out.data, updatedAt: out.updatedAt });
     res.json(out);
+  });
+  // The page has kept the older AI text (boot.oldText) in the browser, so the server's copy goes.
+  api.post('/me/state/:app/kept', auth(), async (req, res) => {
+    if (!STATE_APPS.has(req.params.app)) throw bad('Unknown app.');
+    const id = `${req.user.id}:${req.params.app}`;
+    await whileActive(req.user.id, () => withLock('state:' + id, async () => { const s = await store.get('state', id); if (oldAIText(s)) await store.put('state', id, withoutAIText(s)); }));
+    res.json({ ok: true });
   });
   // One request at a time per key (a student's stats, a student's answer check), so two requests sent
   // together can't both read the old record and each save their own copy. This works for one server
@@ -646,7 +750,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       for (const appName of STATE_APPS) {
         await withLock(`state:${u.id}:${appName}`, async () => {
           const st = await store.get('state', `${u.id}:${appName}`);
-          if (st?.data?.plog) { delete st.data.plog; await store.put('state', st.id, st); }
+          if (st?.data?.plog || st?.oldText?.plog) { delete st.data?.plog; delete st.oldText?.plog; await store.put('state', st.id, st); }
         });
       }
       dropSnap(u.classId);
@@ -756,15 +860,15 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ ok: true });
   });
   /** What a download may hold, given the class's settings: { skip: collections left out, view: changes one record }.
-   *  own: the person's own file, which keeps prompts they saved before the class changed.
-   *  AI text a page saved before the rule existed is taken out here as well. */
+   *  own: the person's own file, which keeps prompts they saved before the class changed, and has the AI text an older
+   *  version stored (oldText) until their browser has it. In any other file that text is taken out. */
   const visibleIn = (cls, own = false) => {
     const { pods, serverMarking } = settingsOf(cls);
     // How many questions a student asked the tutor is for the student. Staff get class bands (packs.js, ai-gateway.js).
     const noTutor = { stats: ({ tutorQ: _q, ...d }) => d, evlog: (d) => { const events = (d.events || []).filter((e) => e.verb !== 'asked'); return events.length ? { ...d, events } : null; } };
     return {
       skip: new Set([...(pods ? [] : ['posts', 'podevents']), ...(serverMarking && !own ? ['prompts'] : [])]),
-      view: (coll, d) => (!own && noTutor[coll] ? noTutor[coll](d) : coll === 'state' ? { ...d, data: stripAIText(d.app, d.data) } : coll === 'momententries' ? cleanEntry(d) : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
+      view: (coll, d) => (!own && noTutor[coll] ? noTutor[coll](d) : coll === 'state' ? { ...withoutAIText(d), ...(own && oldAIText(d) ? { oldText: oldAIText(d) } : {}) } : coll === 'momententries' ? cleanEntry(d) : coll === 'notes' && !pods && d.kind === 'replies' ? null : d),
     };
   };
   api.get('/me/export', auth(), async (req, res) => {
@@ -803,7 +907,12 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.post('/me/push', auth(), async (req, res) => {
     const sub = req.body?.subscription;
     if (!pushEndpointOk(sub?.endpoint) || !sub?.keys?.p256dh || !sub?.keys?.auth || JSON.stringify(sub).length > 2000) throw bad('That browser subscription is not valid.');
-    await store.put('pushsubs', sha256(sub.endpoint), { userId: req.user.id, classId: req.user.classId, sub: { endpoint: sub.endpoint, keys: { p256dh: str(sub.keys.p256dh, 200), auth: str(sub.keys.auth, 100) } }, at: new Date().toISOString() });
+    await whileActive(req.user.id, () => withLock('push:' + req.user.id, async () => {
+      const id = sha256(sub.endpoint);
+      await store.put('pushsubs', id, { userId: req.user.id, classId: req.user.classId, sub: { endpoint: sub.endpoint, keys: { p256dh: str(sub.keys.p256dh, 200), auth: str(sub.keys.auth, 100) } }, at: new Date().toISOString() });
+      const others = (await store.find('pushsubs', { userId: req.user.id })).filter((d) => d.id !== id).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      for (const d of others.slice(MAX_DEVICES - 1)) await store.del('pushsubs', d.id);
+    }));
     const u = await editUser(req.user.id, (v) => {
       v.notify = { ...(v.notify || {}), push: true };
       saveZone(v.notify, req.body);
@@ -823,10 +932,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   // Staff send a short announcement to the class or one section; it lands in each student's bell.
   const announceLimit = rateLimiter({ max: 10, windowMs: 60 * 60_000 });
-  const otherSection = (req) => (req.scope.sections && req.body?.section && !req.scope.sections.includes(String(req.body.section)) && req.scope.basis === 'sections' ? bad('Pick one of your sections.') : null);
+  const otherSection = (req) => (req.scope.sections && req.body?.section && !req.scope.sections.includes(asText(req.body.section)) && req.scope.basis === 'sections' ? bad('Pick one of your sections.') : null);
   staffRoute('post', '/class/announce', { action: 'announce', deny: otherSection }, async (req, res) => {
     const text = str(req.body?.text, 280); if (text.length < 5) throw bad('Write a little more.');
-    const section = req.body?.section ? String(req.body.section) : null;
+    const section = req.body?.section ? asText(req.body.section) : null;
     const mine = taSections(req.user), byGroup = req.scope.basis === 'groups';
     if (byGroup ? !req.scope.userIds.size : mine && (!section || !mine.includes(section))) throw bad(byGroup ? 'You have no students yet.' : 'Pick one of your sections.');
     // sendId: the page's id for this message. If the answer was lost and the page sends it again, nobody hears twice.
@@ -856,7 +965,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.post('/report', auth(), async (req, res) => {
     if (!reportLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Thanks, we have your reports. Try again later.');
     const text = str(req.body.text, 2000); if (text.length < 5) throw bad('Tell us a little more.');
-    await store.put('reports', newId('rep'), { classId: req.user.classId, userId: req.user.id, name: req.user.name, role: req.user.role, view: str(req.body.view, 40), ua: str(req.get('user-agent'), 160), text, at: new Date().toISOString(), done: false });
+    await whileActive(req.user.id, () => store.put('reports', newId('rep'), { classId: req.user.classId, userId: req.user.id, name: req.user.name, role: req.user.role, view: str(req.body.view, 40), ua: str(req.get('user-agent'), 160), text, at: new Date().toISOString(), done: false }));
     dropSnap(req.user.classId);
     res.status(201).json({ ok: true });
   });
@@ -958,7 +1067,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const groupOf = new Map(owned ? (await store.find('tamembers', { classId: cid })).filter((m) => m.active && m.userId).map((m) => [m.userId, m.groupId]) : []);
     const pupils = users.filter((u) => u.role === 'student'), place = new Map(pupils.map((u, i) => [u.id, i]));
     const studentRow = (u, progress) => {
-      const st = (named ? statOf.get(u.id) : withPractice(statOf.get(u.id), progress)) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
+      const st = (named ? statOf.get(u.id) : withPractice(statOf.get(u.id), progress, cls.markedFrom)) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
       const weeks = Array.from({ length: now }, (_, i) => Math.min(4, (st.weeks[i + 1] || []).length));
       const last = [st.lastTs, u.lastSeen, u.createdAt].filter(Boolean).sort().pop();
       return {
@@ -1029,12 +1138,13 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   staffRoute('post', '/students/:uid/section', { action: 'change section', own: true, deny: groupsRule('Your instructor changes sections in this class.'), check: (req) => (req.user.role === 'faculty' ? null
     : req.student.role !== 'student' ? new HttpError(403, 'forbidden', 'Only faculty assign TAs.')
-    : inMySections(req.user, String(req.body.section)) ? null : new HttpError(403, 'forbidden', 'Only faculty can move students outside your sections.')) }, async (req, res) => {
+    : inMySections(req.user, asText(req.body.section)) ? null : new HttpError(403, 'forbidden', 'Only faculty can move students outside your sections.')) }, async (req, res) => {
     const s = req.student, c = req.cls;
     const secs = c.sections && c.sections.length ? c.sections : ['001'];
     if (s.role === 'student') {
-      if (!secs.includes(String(req.body.section))) throw bad('Unknown section.');
-      Object.assign(s, await editUser(s.id, (v) => { if (v.section !== String(req.body.section)) delete v.dgroup; v.section = String(req.body.section); }));
+      const to = asText(req.body.section);
+      if (!secs.includes(to)) throw bad('Unknown section.');
+      Object.assign(s, await editUser(s.id, (v) => { if (v.section !== to) delete v.dgroup; v.section = to; }));
     } else {
       const all = req.body.all === true;
       const next = all ? [] : (Array.isArray(req.body.sections) ? req.body.sections : []).map(String).filter((x) => secs.includes(x));
@@ -1058,7 +1168,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   staffRoute('post', '/students/:uid/delete', { action: 'delete account', roles: ['faculty'] }, async (req, res) => {
     const s = req.student;
     if (s.id === req.user.id) throw bad("You can't delete your own account here.");
-    if (String(req.body.confirm || '') !== s.email) throw bad('Type the email address to confirm.');
+    if (asText(req.body.confirm) !== s.email) throw bad('Type the email address to confirm.');
     const { removed, failed } = await eraseUser(s);
     // The audit record says a deletion happened, by whom and when, without keeping who was deleted.
     await store.put('audit', newId('aud'), { classId: s.classId, action: failed.length ? 'account deletion incomplete' : 'account deleted', role: s.role, section: s.section || null, by: req.user.id, byName: req.user.name, at: new Date().toISOString(), removed, ...(failed.length ? { failed } : {}) });
@@ -1122,6 +1232,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   staffRoute('post', '/class/settings', { action: 'class settings', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const termStart = dateField(req.body.termStart, 'The first day of week 1'), breakStart = dateField(req.body.breakStart, 'The week with no classes');
+    // Credit students have now stays when dates move, earlier or later (ctx.keepCredit), and work the new dates bring in time is credited.
+    const dates = Boolean(termStart) || typeof req.body.breakStart === 'string' || req.body.dues !== undefined;
+    if (dates) await ctx.keepCredit?.(req.cls);
     const c = await editClass(req.user.classId, (c) => {
       if (req.body.newCode) c.joinCode = newJoinCode();
       if (typeof req.body.joinOpen === 'boolean') c.joinOpen = req.body.joinOpen;
@@ -1130,12 +1243,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (typeof req.body.breakStart === 'string') c.breakStart = breakStart;
       if (req.body.name) c.name = oneLine(req.body.name, 120) || c.name;
       if (req.body.sections !== undefined) { const secs = cleanSections(req.body.sections); if (!secs) throw bad('Add at least one section.'); c.sections = secs; }
-      // Due dates are optional, one per week. Students only see a due date the instructor set.
-      if (req.body.dues !== undefined) c.dues = cleanDues(req.body.dues);
+      // Due dates are optional, one per week. A week without one is due on its last day. Only a date that changes is
+      // checked, so one that was stored before this rule doesn't stop other changes.
+      if (req.body.dues !== undefined) {
+        const was = c.dues || {}; c.dues = cleanDues(req.body.dues);
+        for (const w of Object.keys(c.dues)) if (c.dues[w] !== was[w]) { const p = dueProblem(c, +w); if (p) throw bad(p); }
+      }
       if (req.body.participation !== undefined) c.participation = cleanParticipation(req.body.participation, c.participation || PART_DEFAULT);
     });
+    const credited = dates ? await ctx.keepCredit?.(c) || [] : [];
     dropSnap(c.id);
-    res.json({ class: publicClass(c, true, req.user.role === 'faculty') });
+    res.json({ class: publicClass(c, true, req.user.role === 'faculty'), credited }); // credited: [{ week, n }], students the new dates gave credit
   });
 
   // Ends all open work before a class moves to Canvas. Faculty send the number they were shown, so work that arrived since is not closed unseen.
@@ -1169,6 +1287,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (n) throw new HttpError(409, 'open_work', `${n} ${n === 1 ? 'submission is' : 'submissions are'} still open here. Release or close ${n === 1 ? 'it' : 'them'} first, then switch to Canvas.`);
     };
     await openWork(req.cls);
+    // From this week practice points come from marked answers. Points for practice before it stay (withPractice in credit.js).
+    if (next.serverMarking && !settingsOf(req.cls).serverMarking) await editClass(req.user.classId, async (x) => { await openWork(x); x.markedFrom = weekOf(x); });
     const c = turn ? await ctx.switchGroups(req, next) : await editClass(req.user.classId, async (x) => { await openWork(x); x.features = { ...(x.features || {}), ...rest }; });
     dropSnap(c.id);
     res.json({ settings: settingsOf(c), class: publicClass(c, true, true) });
@@ -1179,6 +1299,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     for (const [k, a] of Object.entries(req.body?.acts && typeof req.body.acts === 'object' ? req.body.acts : {})) if (a?.canvasUrl && !canvasUrlOk(a.canvasUrl)) throw bad(`The Canvas link for week ${parseInt(k.slice(1), 10) || '?'} must start with https:// and be a Canvas address.`);
     const acts = cleanActivities(req.body?.acts);
     if (JSON.stringify(acts).length > 60_000) throw new HttpError(413, 'too_big', 'Too many settings.');
+    if (JSON.stringify(acts) !== JSON.stringify(req.cls.acts || {})) await ctx.keepCredit?.(req.cls); // a new quick check must not take credit away
     const c = await editClass(req.user.classId, (x) => { x.acts = acts; });
     dropSnap(c.id);
     res.json({ class: publicClass(c, true, req.user.role === 'faculty') });
@@ -1306,7 +1427,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const cls = await classOf(req.user);
     const P = cls.participation || PART_DEFAULT;
     let stats = await store.get('stats', req.user.id);
-    if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', req.user.id));
+    if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', req.user.id), cls.markedFrom);
     const mine = participation(stats, weekOf(cls), P);
     res.json({ ...mine, rules: P, perWeek: partMax(P) });
   });
@@ -1346,7 +1467,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const podXpOf = async (userId) => (await store.find('podevents', { userId })).reduce((s, e) => s + (POD_XP[e.kind] || 0), 0);
   const OPEN_PINGS = 2;
   const DEFAULT_PROMPT = 'In your own words: what was the most useful idea this week, and where could a business use it? Give one example.';
-  const dWeek = (v) => { const w = Number(v); if (!Number.isInteger(w) || w < 1 || w > 20) throw bad('Unknown week.'); return w; };
+  const dWeek = (v) => { const w = asNumber(v); if (!Number.isInteger(w) || w < 1 || w > 20) throw bad('Unknown week.'); return w; };
   const dPrompt = (cls, w) => (cls.discuss && cls.discuss[w]) || DEFAULT_PROMPT;
 
   function cleanScreenshot(v) {
@@ -1476,7 +1597,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       replyTo,
       ts: new Date().toISOString(),
     };
-    await store.put('posts', p.id, p);
+    await whileActive(req.user.id, () => store.put('posts', p.id, p));
 
     // Award Pod XP (+25) once >= 3 pod members have posted their weekly screenshot sanity check
     if (!replyTo && kind === 'checkin' && screenshot) {
@@ -1665,26 +1786,32 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       st.part?.total ?? '', st.part?.max ?? '', ...(st.part?.weeks || []), st.lastActive]);
     sendCsv(res, 'cai3801-grades', [head, ...rows]);
   });
-  // Canvas gradebook import. Canvas matches rows on SIS Login ID; at USF that is usually the NetID,
-  // the part of the USF email before the @. Check a few rows in Canvas's preview before you import.
+  // Canvas gradebook import. Canvas matches rows on SIS Login ID. With a roster, only the login the roster gave an account
+  // is used, and an account that is not matched gets an empty cell: the name in an email could be another student's login,
+  // and the grade would go to them. Without a roster all we have is the part of the email before the @, which at USF is
+  // usually the NetID, and two accounts with the same one both stay empty. Check a few rows in Canvas's preview first.
   staffRoute('get', '/class/export-canvas.csv', { action: 'export for Canvas', roles: ['faculty'] }, async (req, res) => {
-    await refuseInCanvasMode(req.user);
-    const snap = await snapshot(req.user);
+    const snap = await snapshot(req.user), canvas = settingsOf(await classOf(req.user)).gradebook === 'canvas';
     // With a grade missing, this file would look complete in Canvas and not be.
     if (snap.subs.some((s) => s.blind)) throw new HttpError(409, 'second_marker', 'You still have a second mark to give, so one of these grades is hidden from you. Save your mark in Term evidence, then make this file.');
-    const keys = gradedKeys(snap);
-    const grades = releasedGrades(snap.subs);
+    // A class that grades in Canvas can still take over the grades it released here before: those columns only, no participation.
+    const grades = releasedGrades(snap.subs), has = new Set([...grades.keys()].map((k) => k.slice(k.indexOf(':') + 1)));
+    const keys = gradedKeys(snap).filter((k) => !canvas || has.has(k)), part = canvas ? [] : [1];
+    if (canvas && !keys.length) await refuseInCanvasMode(req.user);
     const label = (k) => { const m = /^w(\d+)-(\w+)$/.exec(k); return m ? `Studio W${m[1]} ${m[2] === 'lab' ? 'lab' : m[2] === 'build' ? 'assignment' : m[2]}` : k; };
-    const head = ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', 'Studio participation', ...keys.map(label)];
-    const possible = ['    Points Possible', '', '', '', '', snap.students[0]?.part?.max ?? '', ...keys.map(() => 100)];
-    const rows = snap.students.filter((st) => !st.disabled).map((st) => [st.name, '', '', String(st.email).split('@')[0], st.section || '', st.part?.total ?? '',
+    const head = ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', ...part.map(() => 'Studio participation'), ...keys.map(label)];
+    const possible = ['    Points Possible', '', '', '', '', ...part.map(() => snap.students[0]?.part?.max ?? ''), ...keys.map(() => 100)];
+    const roster = await store.find('roster', { classId: req.user.classId }), given = new Map(roster.filter((r) => r.userId).map((r) => [r.userId, r.sisLoginId]));
+    const local = (st) => String(st.email).split('@')[0].toLowerCase(), seen = new Map(); for (const st of snap.students) seen.set(local(st), (seen.get(local(st)) || 0) + 1);
+    const loginOf = (st) => (roster.length ? given.get(st.id) || '' : seen.get(local(st)) > 1 ? '' : String(st.email).split('@')[0]);
+    const rows = snap.students.filter((st) => !st.disabled).map((st) => [st.name, '', '', loginOf(st), st.section || '', ...part.map(() => st.part?.total ?? ''),
       ...keys.map((k) => grades.get(`${st.id}:${k}`) ?? '')]);
     sendCsv(res, 'cai3801-canvas-import', [head, possible, ...rows]);
   });
 
   // Feature modules (one file each) add their routes here. bootParts lets a module add data to the page it is served with.
   const bootParts = []; app.locals.bootParts = bootParts; app.locals.onErase = onErase;
-  const ctx = { sweeps, store, env, llm, caseCore: CASE, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, patchSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks: onErase };
+  const ctx = { most, sweeps, store, env, llm, caseCore: CASE, logger, clock, auth, staff, HttpError, bad, str, newId, rateLimiter, withLock, classOf, sameClass, editUser, publicUser, settingsOf, weekOf, snapshot, dropSnap, patchSnap, inMySections, taSections, sendCsv, sendJson, notes, hashPassword, hashFor, passwordProblem, claimEmail, startSession, siteDir, bootParts, editClass, whileActive, dueAt, today, zone, oneLine, realDate, later, onErase, scopeFor, staffRoute, courseTz, publicClass, releaseEmail, eraseHooks: onErase };
   registerModules(api, ctx);
   app.locals.api = api; // for the test that walks every route
   app.use('/api/c', api);
@@ -1770,6 +1897,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const f = inFiles && (await pageFiles()).staff.get(req.params.name); if (!f) return noFile(res);
     res.set('Cache-Control', 'private, no-cache').vary('Cookie'); sendFile(req, res, f);
   });
+  /** { oldText: { app: text } } when an older version stored AI text: the page moves it to the browser (studio-server.js). */
+  const oldTextOf = (records) => { const l = Object.entries(records).map(([a, s]) => [a, oldAIText(s)]).filter((x) => x[1]); return l.length ? { oldText: Object.fromEntries(l) } : {}; };
   async function studio(req, res) {
     const u = await whoIs(req);
     if (!u) return res.redirect(302, '/login');
@@ -1780,6 +1909,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const boot = {
       user: publicUser(u, c), class: publicClass(c, isStaff, u.role === 'faculty'), state: { studio: stripAIText('studio', st?.data ?? null), companion: stripAIText('companion', comp?.data ?? null), lab: stripAIText('lab', lab?.data ?? null) },
       revs: { studio: st?.rev ?? 0, companion: comp?.rev ?? 0, lab: lab?.rev ?? 0 },
+      ...oldTextOf({ studio: st, companion: comp, lab }),
       snapshot: isStaff ? liteSnapshot(await snapshot(u)) : null,
       grades: isStaff ? null : (await store.find('subs', { userId: u.id })).map(gradeView),
       podXp: isStaff ? 0 : await podXpOf(u.id),
@@ -1829,6 +1959,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   app.use((err, req, res, next) => {
     if (err.code === 'busy') { res.set('Retry-After', '10'); err = err instanceof HttpError ? err : busy(); } // eslint-disable-line no-ex-assign
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, message: err.message });
+    // An object where text or a number belongs ({"week":{"toString":1}}) is a mistake in the request.
+    if (err.code === 'not_text' || (err instanceof TypeError && err.message === 'Cannot convert object to primitive value')) return res.status(400).json({ error: 'bad_request', message: 'Something in that request has the wrong form.' });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad_request', message: 'Body is not valid JSON.' });
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'too_big', message: 'That request is too large.' });
     logger.error(err);

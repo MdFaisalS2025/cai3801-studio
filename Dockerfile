@@ -19,7 +19,8 @@ COPY platform/backend/classroom ./classroom
 COPY --from=pages /src/core ./core
 COPY content ./content
 COPY --from=pages /src/site ./site
-ENV SITE_DIR=/app/site PORT=8080 COOKIE_SECURE=on
+# TRUST_PROXY=1: Cloud Run and Render each put one proxy in front. Reached directly, run it with TRUST_PROXY=off (LAUNCH.md).
+ENV SITE_DIR=/app/site PORT=8080 COOKIE_SECURE=on TRUST_PROXY=1
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 EXPOSE 8080

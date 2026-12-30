@@ -36,8 +36,16 @@ if(SRV)(function(){
   /* SAVED: what the server has, by app. Work it never took waits in this browser (studio-account.js) and is put back here. */
   const APPS=["studio","companion","lab"],SAVED=Object.fromEntries(APPS.map(a=>[a,JSON.stringify(SRV.state[a]||{})]));
   APPS.forEach(a=>{SRV.state[a]=ACCOUNT.open(a,SRV.state[a]);});
-  SRV.state.studio=AITEXT.join("studio",SRV.state.studio||{},readText("studio"));
-  if(SRV.state.lab)SRV.state.lab=AITEXT.join("lab",SRV.state.lab,readText("lab"));
+  /* AI text an older version kept on the server moves here once: it is written to this browser, read back, and only then
+     does the server delete its copy. If this browser can't keep it, the server still has it and offers it next time. */
+  const OLD=SRV.oldText||{},OLDNOTE='<p class="note">Your download also has your older AI chats and app code. This browser has no room for them, so they are still in your account.</p>';let oldStuck=false;
+  const TEXTS={};for(const app of ["studio","companion","lab"]){const here=readText(app);TEXTS[app]=here;if(!OLD[app])continue;
+    const all=TEXTS[app]=AITEXT.combine(OLD[app],here);let kept=false;try{localStorage.setItem(myText+app,JSON.stringify(all));kept=localStorage.getItem(myText+app)===JSON.stringify(all);}catch(e){}
+    if(kept)fetch("/api/c/me/state/"+app+"/kept",{method:"POST",headers:H,body:"{}"}).catch(()=>{});else oldStuck=textFull=true;}
+  if(oldStuck)setTimeout(()=>toast("This browser can't keep your older AI chats and app code. Your account still has them. Open Account and choose Download my data."),1200);
+  SRV.state.studio=AITEXT.join("studio",SRV.state.studio||{},TEXTS.studio);
+  if(SRV.state.companion||TEXTS.companion)SRV.state.companion=AITEXT.join("companion",SRV.state.companion||{},TEXTS.companion);
+  if(SRV.state.lab||OLD.lab)SRV.state.lab=AITEXT.join("lab",SRV.state.lab||{},TEXTS.lab);
   const FEAT=window.CLS.features,SOURCE=aiSource();
   /* named prompts are collected only in classes from before server marking, and only with the student's yes */
   const PROMPTS_ON=!FEAT.serverMarking,PODS=FEAT.pods!==false;
@@ -111,7 +119,7 @@ if(SRV)(function(){
   let tComp=null;
   LS.compState=()=>SRV.state.companion;
   LS.saveComp=d=>{SRV.state.companion=d;clearTimeout(tComp);tComp=setTimeout(sendComp,1500);};
-  function sendComp(){clearTimeout(tComp);tComp=null;putState("companion",SRV.state.companion,true).catch(()=>{});}
+  function sendComp(){clearTimeout(tComp);tComp=null;putState("companion",SRV.state.companion,true).catch(()=>{if(!tComp)tComp=setTimeout(sendComp,15000);});}
   pending.companion=()=>{if(!tComp)return false;sendComp();return true;};
 
   /* ---- events, prompts and submissions go to the class record ---- */
@@ -229,7 +237,7 @@ if(SRV)(function(){
         <div>${g.appeal?`<span class="chip">${g.appeal.done?"Full review done":"Full review requested"}</span>`:`<button class="link small" data-appeal2="${esc(g.key)}">Ask for a human review</button>`}</div>`
       :`<p class="small soft">Your TA has it. You can still edit and resubmit until it's graded.</p>`}</section>`;}).join("")+draftsHTML(G)
       :`<section class="card"><p class="soft">Nothing graded yet. Your weekly submissions show up here once you submit them.</p></section>`}
-    <section class="card"><h3>Your data</h3><p class="small">Download everything the Studio stores about you: progress, submissions, class activities and grades${PROMPTS_ON?", and any saved prompts":""}.</p><a class="btn sm alt" href="/api/c/me/export" download>Download my data</a></section></div>`;};
+    <section class="card"><h3>Your data</h3><p class="small">Download everything the Studio stores about you: progress, submissions, class activities and grades${PROMPTS_ON?", and any saved prompts":""}.</p>${oldStuck?OLDNOTE:""}<a class="btn sm alt" href="/api/c/me/export" download>Download my data</a></section></div>`;};
   // work written but never submitted, so students don't think a saved draft reached the TA
   function draftsHTML(G){const sent=new Set(G.map(g=>g.key));const d=LESSONS.flatMap(l=>l.acts.filter(a=>(a[1]==="build"||a[1]==="reflect")&&String(ST.reflect[a[0]]||"").trim()&&(!sent.has(a[0])&&!ST.done[a[0]]||(ST.rev||{})[a[0]]&&!isReleased(a[0]))).map(a=>[l.w,a]));
     return d.length?`<section class="card"><h3>Drafts</h3><p class="small soft">Saved in your account but not submitted. Your TA can't see these yet. They are part of the class records your instructor can download.</p><ul class="small">${d.map(([w,a])=>`<li><span class="gstate draft">${(ST.rev||{})[a[0]]?"Unsent changes":"Draft"}</span> Week ${w}: ${esc(a[2])} <button class="link small" data-go='{"view":"week","week":${w}}'>Open</button></li>`).join("")}</ul></section>`:"";}
@@ -625,7 +633,7 @@ if(SRV)(function(){
         <label class="small">Current password<input type="password" id="pwcur" autocomplete="current-password" style="width:100%"></label>
         <label class="small">New password (10+ characters)<input type="password" id="pwnew" autocomplete="new-password" style="width:100%"></label>
         <button class="btn sm" data-pwsave>Save new password</button><span class="small" id="pwmsg" role="status"></span></div></details>
-      <div class="row" style="margin-top:10px"><a class="btn sm alt" href="/api/c/me/export" download>Download my data</a><a class="link small" href="/privacy" target="_blank">What is kept, and who sees it</a></div></section></div>`);
+      ${oldStuck?OLDNOTE:""}<div class="row" style="margin-top:10px"><a class="btn sm alt" href="/api/c/me/export" download>Download my data</a><a class="link small" href="/privacy" target="_blank">What is kept, and who sees it</a></div></section></div>`);
 
   /* ---- help for each role ---- */
   const HELP={student:[["Find this week","Home shows this week, its four steps (Read, Check, Apply, Reflect) and your next step. In the menu, This week also has the Schedule (all 14 weeks), and My progress has Grades & feedback."],["Study with AI, your way","Free study tools that guide instead of answering: ChatGPT's Study mode, Gemini's Guided Learning and Claude's learning mode. NotebookLM can turn a reading you upload into flashcards, a quiz or a podcast-style audio overview. Use them to learn, not to do graded work: each activity shows its AI rule, and \"AI OK, disclose it\" means you say how you used it. Never upload classmates' work or your API key."],["What works without AI","Everything that counts: readings, practice sets, reflections, submissions, grades and the Discount Desk lab. "+({student:"If you like, connect your own AI key on your Account page for the tutor's full answers. It's optional, and no credit depends on it.",usf:"The tutor's full answers use the course's own AI. You don't need a key.",off:"This class doesn't use an AI model. The tutor finds the reading that covers your question and gives a hint."})[SOURCE]],["Submitting","Your weekly assignment goes to your TA when you submit it. In the Discount Desk lab, press Submit to TA on the last step; it says Submitted to TA once your TA has it. You can send updates until a TA grades it."],["Grades","Grades & feedback shows scores once your TA releases them. Ask for a human review on any grade; no penalty."],["AI rules","The tutor gives hints, not answers. The course doesn't save what you type to an AI or what it answers. Your browser keeps them until you sign out. "+(PROMPTS_ON?"Whether your teaching team also gets a copy of your prompts is your choice, on your Account page. ":"Your instructor and TAs can't see them. ")+"The prompt checklist never counts toward your grade."],["Problems","Use Report a problem in the menu. Forgot your password? Use the link on the sign-in page."]],
@@ -679,9 +687,9 @@ if(SRV)(function(){
     const _vPl=vPlanner;vPlanner=function(){const C=SRV.class,A=C.acts||{},P=PR();
       return `<div class="page"><h2>Course plan</h2><p class="soft lede">Each section saves on its own. Leave a box empty to keep the default.</p>
       <section class="card" data-plsec="part"><h3>Participation points</h3><div class="ppform small"><label>Reading points (most per week)<input type="number" id="pp-read" value="${P.read}" min="0" max="50"></label><label>Active reading minutes for full points<input type="number" id="pp-min" value="${P.readMin}" min="1" max="60"></label><label>Practice set points<input type="number" id="pp-check" value="${P.check}" min="0" max="50"></label><label>Reflection points<input type="number" id="pp-ref" value="${P.reflect}" min="0" max="50"></label><button class="btn sm" data-ppsave>Save participation rules</button><span class="small plstat" role="status"></span></div><p class="tiny soft">Students see these exact rules under Help. Totals are in the grades export${inCanvas()?"":" and the Canvas import file"}.</p></section>
-      <section class="card" data-plsec="dues" aria-labelledby="dueH"><h3 id="dueH">Due dates</h3><p class="small soft">Optional. Students see a due date only for the weeks you set here. Leave a week empty for no date.</p><div class="duegrid">${LESSONS.map(l=>`<label class="small">Week ${l.w}<input type="date" data-due="${l.w}" value="${esc(dueISO(l.w)||"")}" aria-label="Due date for week ${l.w}, ${esc(l.t)}"></label>`).join("")}</div><div class="row"><button class="btn sm" data-dsave>Save due dates</button><button class="btn sm alt" data-dfill>Fill empty weeks from the term start</button><span class="small plstat" role="status"></span></div></section>
+      <section class="card" data-plsec="dues" aria-labelledby="dueH"><h3 id="dueH">Due dates</h3><p class="small soft">A week with no date here is due on its last day, and students see that date. Credit a student has already earned stays when a date moves.</p><div class="duegrid">${LESSONS.map(l=>`<label class="small">Week ${l.w}<input type="date" data-due="${l.w}" value="${esc(dueISO(l.w)||"")}" aria-label="Due date for week ${l.w}, ${esc(l.t)}"></label>`).join("")}</div><div class="row"><button class="btn sm" data-dsave>Save due dates</button><button class="btn sm alt" data-dfill>Fill empty weeks from the term start</button><span class="small plstat" role="status"></span></div></section>
       <h3>Weekly activities</h3>
-      <div class="plweeks">${LESSONS.map(l=>`<details class="plweek" data-plsec="w${l.w}"${l.w===NOW?" open":""}><summary><b>Week ${l.w}: ${esc(l.t)}</b> <span class="small soft" data-pldue="${l.w}">· ${dueText(l.w)?"due "+esc(dueText(l.w)):"no due date set"}</span> <span class="small pldirty"></span></summary><div class="tw"><table class="t"><tr><th>Activity</th><th>AI use</th><th>Points</th><th>Tries</th><th>Tutor prompts</th><th>Note to students</th></tr>
+      <div class="plweeks">${LESSONS.map(l=>`<details class="plweek" data-plsec="w${l.w}"${l.w===NOW?" open":""}><summary><b>Week ${l.w}: ${esc(l.t)}</b> <span class="small soft" data-pldue="${l.w}">· ${dueText(l.w)?"due "+esc(dueText(l.w)):"no due date, because week 1 has no start date"}</span> <span class="small pldirty"></span></summary><div class="tw"><table class="t"><tr><th>Activity</th><th>AI use</th><th>Points</th><th>Tries</th><th>Tutor prompts</th><th>Note to students</th></tr>
         ${l.acts.map(a=>{const id=a[0],t=a[1],S=A[id]||{};return `<tr><td class="small"><b>${esc(a[2])}</b><div class="tiny soft">${esc(id)}</div></td>
           <td><select data-pl="${id}|ai" aria-label="AI use for ${esc(a[2])}">${RULES.map(([v,n])=>`<option value="${v}" ${(S.ai||"")===v?"selected":""}>${n}${v===""?" ("+AI_LABEL[actRule("x",t)]+")":""}</option>`).join("")}</select></td>
           <td>${num(id,"points",S.points,0,500,a[3])}</td><td>${t==="practice"?num(id,"attempts",S.attempts,1,5,2):t==="build"||t==="lab"?num(id,"attempts",S.attempts,1,5,3):""}</td>
@@ -711,7 +719,7 @@ if(SRV)(function(){
       const pw=t.closest("[data-plwk]");if(pw){e.preventDefault();e.stopImmediatePropagation();const sec=secOf(pw),mine=readPlanner(sec),ids=[...sec.querySelectorAll("[data-pl]")].map(x=>x.dataset.pl.split("|")[0]);
         /* other weeks go back exactly as they are saved now, so their unsaved edits stay unsaved */
         const acts=Object.assign({},SRV.class.acts);ids.forEach(k=>{delete acts[k];});Object.assign(acts,mine);const r=await post("/class/activities",{acts});if(r){keepClass(r);mark(sec,false);toast("Week "+pw.dataset.plwk+" saved. Students see it on their next page load.");}return;}
-      if(t.closest("[data-dsave]")){e.preventDefault();e.stopImmediatePropagation();const d={};document.querySelectorAll("[data-due]").forEach(i=>{if(i.value)d[i.dataset.due]=i.value;});const r=await post("/class/settings",{dues:d});if(r){keepClass(r);mark(secOf(t),false);document.querySelectorAll("[data-pldue]").forEach(x=>{const d=dueText(+x.dataset.pldue);x.textContent="· "+(d?"due "+d:"no due date set");});toast(Object.keys(r.class.dues||{}).length+" due dates saved. Students see them on their next page load.");}return;}
+      if(t.closest("[data-dsave]")){e.preventDefault();e.stopImmediatePropagation();const d={};document.querySelectorAll("[data-due]").forEach(i=>{if(i.value)d[i.dataset.due]=i.value;});const r=await post("/class/settings",{dues:d});if(r){keepClass(r);mark(secOf(t),false);document.querySelectorAll("[data-pldue]").forEach(x=>{const d=dueText(+x.dataset.pldue);x.textContent="· "+(d?"due "+d:"no due date, because week 1 has no start date");});const more=(r.credited||[]).map(x=>`week ${x.week}: ${x.n}`).join(", ");toast("Due dates saved. Students see them on their next page load."+(more?` Late work that is now in time got credit (${more}).`:""));}return;}
       if(t.closest("[data-dfill]")){e.preventDefault();e.stopImmediatePropagation();const st=Date.parse((SRV.class.termStart||"")+"T00:00:00Z");if(!isFinite(st))return;document.querySelectorAll("[data-due]").forEach(i=>{if(!i.value)i.value=weekEnd(+i.dataset.due).toISOString().slice(0,10);});mark(secOf(t),true);toast("Empty weeks filled with the Sunday of each week. Check them, then save.");return;}
       if(t.closest("[data-ppsave]")){e.preventDefault();e.stopImmediatePropagation();const v=k=>+(($("#"+k)||{}).value);const r=await post("/class/settings",{participation:{read:v("pp-read"),readMin:v("pp-min"),check:v("pp-check"),reflect:v("pp-ref")}});if(r){keepClass(r);mark(secOf(t),false);toast("Participation rules saved");}return;}},true);
   }
@@ -774,13 +782,13 @@ if(SRV)(function(){
 
   /* ---- Discount Desk lab: progress saved to the account; the memo goes to the TA ---- */
   let tLab=null;
-  function sendLab(){clearTimeout(tLab);tLab=null;putState("lab",SRV.state.lab,true).catch(()=>{});}
+  function sendLab(){clearTimeout(tLab);tLab=null;putState("lab",SRV.state.lab,true).catch(()=>{if(!tLab)tLab=setTimeout(sendLab,15000);});}
   pending.lab=()=>{if(!tLab)return false;sendLab();return true;};
   window.CAI_LAB={load:()=>SRV.state.lab||null,
     save:S=>{SRV.state.lab=JSON.parse(JSON.stringify(S));clearTimeout(tLab);tLab=setTimeout(sendLab,1500);},
     // The lab's "Submit to TA" button: saves progress now, sends the memo, and reports success only when the server has it.
     submit:async (S,kase)=>{if(ROLE!=="student")return null;const memo=String((S.memo&&S.memo.text)||"").trim();const rf=String(S.reflect||"").trim();const text=[memo,rf?"Reflection: "+rf:""].filter(Boolean).join("\n\n");
-      clearTimeout(tLab);tLab=null;SRV.state.lab=JSON.parse(JSON.stringify(S));await putState("lab",SRV.state.lab).catch(()=>{});
+      clearTimeout(tLab);tLab=null;SRV.state.lab=JSON.parse(JSON.stringify(S));await putState("lab",SRV.state.lab).catch(()=>{if(!tLab)tLab=setTimeout(sendLab,15000);});
       const r=await post("/me/submissions",{key:"w12-lab",text,aiuse:"See lab",case:kase||null});if(!r)return null;
       if(!ST.done["w12-lab"]){ST.done["w12-lab"]=true;logEvent("completed","w12-lab",12);}save();gradesAt=0;toast(`Submitted to your TA. +${actXP("w12-lab")} XP`);return {at:r.submittedAt||new Date().toISOString()};}};
 

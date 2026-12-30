@@ -25,6 +25,13 @@ async function gate(fn) {
   running += 1;
   try { return await fn(); } finally { running -= 1; const next = waiting.shift(); if (next) next(); }
 }
+/** Runs fn while holding a place under each name, [[name, most]], so one person or address can't take the whole queue. */
+const held = new Map();
+export async function withPlaces(places, fn) {
+  if (places.some(([k, most]) => (held.get(k) || 0) >= most)) throw new BusyError();
+  for (const [k] of places) held.set(k, (held.get(k) || 0) + 1);
+  try { return await fn(); } finally { for (const [k] of places) if (held.get(k) > 1) held.set(k, held.get(k) - 1); else held.delete(k); }
+}
 const KEYLEN = 32;
 
 export async function hashPassword(pw, opts = SCRYPT) {
@@ -62,9 +69,18 @@ export function newJoinCode(len = 8) {
   for (let i = 0; i < len; i++) s += CODE_ALPHABET[b[i] % CODE_ALPHABET.length];
   return s.slice(0, 4) + '-' + s.slice(4);
 }
-export const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{4})(.+)$/, '$1-$2');
+/** Text from a request. An object where text belongs is a bad request, not a crash (app.js answers 400). */
+export function asText(v) {
+  if (v === undefined || v === null) return '';
+  if (typeof v === 'object') throw Object.assign(new TypeError('Text was expected.'), { code: 'not_text' });
+  return String(v);
+}
+/** The same for a number: an object is never one. */
+export const asNumber = (v) => (typeof v === 'object' ? NaN : Number(v));
 
-export const normEmail = (e) => String(e || '').trim().toLowerCase();
+export const normCode = (c) => asText(c).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{4})(.+)$/, '$1-$2');
+
+export const normEmail = (e) => asText(e).trim().toLowerCase();
 export const validEmail = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
 
 export function parseCookies(header) {
@@ -80,8 +96,23 @@ export function parseCookies(header) {
   return out;
 }
 
-export function sessionCookie(name, value, { secure, maxAgeSec }) {
-  return [`${name}=${value}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', secure ? 'Secure' : '', `Max-Age=${maxAgeSec}`].filter(Boolean).join('; ');
+/** The cookie of a browser that has signed in before: a random id, then a code for each of the last few accounts. A code can
+ *  only be made with the server's key and that account's present password hash, so a new password ends it. */
+const KNOWN_MAX = 5, codeFor = (key, id, user) => crypto.createHmac('sha256', key).update(`${id}|${user.id}|${user.pw}`).digest('base64url');
+const knownParts = (value) => { const p = String(value || '').slice(0, 400).split('.'); return /^[\w-]{22}$/.test(p[0]) && p.slice(1).every((c) => /^[\w-]{43}$/.test(c)) ? p : null; };
+/** The browser's id if it has signed in to this account, otherwise null. */
+export function knownBrowser(key, value, user) {
+  const p = knownParts(value); if (!p || !user?.pw) return null;
+  const want = Buffer.from(codeFor(key, p[0], user));
+  return p.slice(1, KNOWN_MAX + 1).some((c) => crypto.timingSafeEqual(Buffer.from(c), want)) ? p[0] : null;
+}
+export function rememberBrowser(key, value, user) {
+  const [id, ...codes] = knownParts(value) || [newToken(16)], mine = codeFor(key, id, user);
+  return [id, mine, ...codes.filter((c) => c !== mine)].slice(0, KNOWN_MAX + 1).join('.');
+}
+
+export function sessionCookie(name, value, { secure, maxAgeSec, path = '/' }) {
+  return [`${name}=${value}`, `Path=${path}`, 'HttpOnly', 'SameSite=Lax', secure ? 'Secure' : '', `Max-Age=${maxAgeSec}`].filter(Boolean).join('; ');
 }
 
 /** Fixed-window limiter kept in memory. Good for one instance; use a shared store if you scale out.
@@ -89,16 +120,21 @@ export function sessionCookie(name, value, { secure, maxAgeSec }) {
 export function rateLimiter({ max, windowMs, maxKeys = 50_000, now = () => Date.now() }) {
   const hits = new Map(); // oldest window first
   return {
-    hit(rawKey) {
+    /** Counts one more, or n more, and says whether that is still within the limit. */
+    hit(rawKey, n = 1) {
       const key = sha256(rawKey), t = now();
       const h = hits.get(key);
-      if (h && t - h.start <= windowMs) { h.n += 1; return h.n <= max; }
+      if (h && t - h.start <= windowMs) { h.n += n; return h.n <= max; }
       // Windows all last the same time, so the expired ones are at the front.
       hits.delete(key);
       for (const [k, v] of hits) { if (t - v.start <= windowMs && hits.size < maxKeys) break; hits.delete(k); }
-      hits.set(key, { start: t, n: 1 });
-      return max >= 1;
+      hits.set(key, { start: t, n });
+      return max >= n;
     },
+    /** Is the limit used up? Asking costs nothing. */
+    full(rawKey) { const h = hits.get(sha256(rawKey)); return max < 1 || (!!h && now() - h.start <= windowMs && h.n >= max); },
+    /** Takes one back, for a try that never happened. */
+    undo(rawKey) { const h = hits.get(sha256(rawKey)); if (h && h.n > 0) h.n -= 1; },
     reset(rawKey) { hits.delete(sha256(rawKey)); },
     get size() { return hits.size; },
   };

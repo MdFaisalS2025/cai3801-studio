@@ -98,6 +98,9 @@ test('a class with open work cannot move to Canvas until faculty release or clos
   assert.deepEqual([r.status, r.data.class.features.gradebook], [200, 'canvas']);
   assert.equal((await S.stu.post('/me/submissions', { ...WORK, key: 'w6-build' })).data.error, 'canvas_mode');
   assert.deepEqual((await S.stu.get('/me/grades')).data.subs.find((x) => x.key === 'w4-build').scores, REVIEW.scores, 'released grades stay readable');
+  const file = await S.prof.get('/class/export-canvas.csv'); assert.equal(file.status, 200, 'and can still go to Canvas');
+  const [top, , ...lines] = file.data.trim().split(/\r?\n/); assert.ok(top.includes('Studio W4 assignment')); assert.ok(!/W5|participation/.test(top), 'only what was released'); assert.match(lines.find((l) => l.split(',').length > 4 && /\d$/.test(l)), /,\d+$/);
+  assert.equal((await S.prof.get('/canvas-files')).data.released, 1); assert.equal((await S.ta.get('/class/export-canvas.csv')).status, 403);
 
   assert.equal((await S.mode('studio')).status, 200);
   assert.equal((await S.stu.post('/me/submissions', { ...WORK, key: 'w5-build' })).status, 201, 'a closed submission can be sent again');
@@ -146,6 +149,8 @@ test('the Canvas files routes are on the server, and a large gradebook fits', as
 
 test('deleting an account runs the feature modules\' own clean-up', async () => {
   await N.prof.post('/canvas-files/missing', { text: 'login,Assignment\navery,Week 4 lab\n', apply: true });
+  // The roster says avery is this account's login. The name in the email alone would not be enough.
+  const { classId } = await N.store.get('users', N.uid); await N.store.put('roster', `${classId}:avery`, { classId, sisLoginId: 'avery', name: 'Example, Avery', section: '001', status: 'active', userId: N.uid });
   const r = await N.prof.post(`/students/${N.uid}/delete`, { confirm: 'avery@example.edu' });
   assert.deepEqual([r.status, r.data.removed.canvasdata], [200, 1]);
 });

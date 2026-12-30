@@ -85,21 +85,22 @@ test('push: no grades or names in the payload; a dropped subscription is forgott
   const sent = [];
   let fail = null;
   let now = Date.UTC(2026, 11, 5, 15); // 10 am Eastern
-  const n = createNotifier({ store, clock: () => now, logger: { error() {} }, send: async (sub, body) => { if (fail) throw fail; sent.push({ sub, body: JSON.parse(body) }); } });
+  const jobs = [], sending = () => Promise.all(jobs.splice(0)); // a push goes out after event() returns
+  const n = createNotifier({ store, clock: () => now, logger: { error() {} }, later: (p) => jobs.push(p), send: async (sub, body) => { if (fail) throw fail; sent.push({ sub, body: JSON.parse(body) }); } });
   const u = user('u1', { notify: { push: true, tz: 300 } });
   await store.put('pushsubs', 's1', { userId: 'u1', sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/1', keys: { p256dh: 'p', auth: 'a' } } });
-  await n.event(u, 'grades', 'grades', { week: 5 });
+  await n.event(u, 'grades', 'grades', { week: 5 }); await sending();
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].body, { title: 'CAI 3801', body: 'Week 5 feedback is ready.', tag: 'grades', url: '/' });
-  await n.event(u, 'replies', 'replies', { week: 2, from: 'Samira' });
+  await n.event(u, 'replies', 'replies', { week: 2, from: 'Samira' }); await sending();
   assert.ok(!JSON.stringify(sent[1].body).includes('Samira'), 'no classmate names in a push');
   now = Date.UTC(2026, 11, 6, 4); // 11 pm Eastern
-  await n.event(u, 'grades', 'grades', { week: 6 });
+  await n.event(u, 'grades', 'grades', { week: 6 }); await sending();
   assert.equal(sent.length, 2, 'quiet hours: the note is in the bell, no push');
   assert.equal((await store.find('notes', { userId: 'u1' })).length, 3);
   now = Date.UTC(2026, 11, 6, 15);
   fail = Object.assign(new Error('gone'), { statusCode: 410 });
-  await n.event(u, 'grades', 'grades', { week: 7 });
+  await n.event(u, 'grades', 'grades', { week: 7 }); await sending();
   assert.equal(await store.get('pushsubs', 's1'), null, 'a 410 from the push service removes the subscription');
 });
 

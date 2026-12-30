@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCsv, toCsv, safeCell } from './csv.js';
 import { RUBRICS } from './rubrics.js';
 import { settingsOf } from './settings.js';
+import { asNumber } from './security.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEEKS = 14;
@@ -141,7 +142,7 @@ export function readMissing(text, { assignments = [], week = null } = {}) {
     if (!w) { unclear.add(title || 'Missing work'); return; }
     const k = [keyOf(ids), w, low(title)].join('|');
     if (seen.has(k)) return;
-    seen.add(k); out.rows.push({ ...ids, week: w, title: title.slice(0, 200) || `Week ${w}` });
+    seen.add(k); out.rows.push({ ...ids, week: w, title: title.slice(0, 200) || `Week ${w}`, ...(id ? { work: id } : {}) });
   };
   const wide = iWork < 0 ? rows[h].map((c, i) => ({ c: String(c).trim(), i })).filter(({ c, i }) => c && ![iId, iLogin, iSis, iWeek, iFlag].includes(i) && (titleAndId(c).id || weekIn(c))) : [];
   if (iWork < 0 && iFlag < 0 && !wide.length) { out.problems.push('No assignment column was found. Add a column named Assignment, or one column for each assignment.'); return out; }
@@ -248,7 +249,7 @@ export function register(api, ctx) {
   const now = () => new Date(ctx.clock()).toISOString();
   const label = (c) => [...new Set(c.students.map((s) => s.section).filter(Boolean))].slice(0, 3).join(', ') || 'Canvas course';
   const textIn = (req) => { const t = req.body?.text; if (typeof t !== 'string' || !t.trim()) throw bad('Choose a CSV file first.'); return t; };
-  const weekOfBody = (v) => { const w = Number(v); if (!okWeek(w)) throw bad('Choose a week from 1 to 14.'); return w; };
+  const weekOfBody = (v) => { const w = asNumber(v); if (!okWeek(w)) throw bad('Choose a week from 1 to 14.'); return w; };
   const creditReady = (cls) => typeof ctx.creditFor === 'function' && typeof ctx.dueAt === 'function' && settingsOf(cls).serverMarking;
   const courseOf = (courses, id) => {
     if (!courses.length) throw refuse('no_gradebook', 'Upload a gradebook export from Canvas first.');
@@ -268,14 +269,15 @@ export function register(api, ctx) {
   faculty('get', '/canvas-files', 'canvas files', async (req, res) => {
     const cls = await classOf(req.user), cid = cls.id, S = settingsOf(cls);
     const [all, subs] = await Promise.all([store.find('canvasdata', { classId: cid }), store.find('subs', { classId: cid })]);
-    const courses = all.find((d) => d.kind === 'gradebook')?.courses || [], miss = all.find((d) => d.kind === 'missing');
+    const courses = all.find((d) => d.kind === 'gradebook')?.courses || [], miss = missingLists(all);
     const due = (w) => (typeof ctx.dueAt === 'function' ? ctx.dueAt(cls, w) : null);
     res.json({
-      gradebook: S.gradebook, creditReady: creditReady(cls), firstWeek: S.firstWeek, open: subs.filter(isOpen).length,
+      gradebook: S.gradebook, creditReady: creditReady(cls), firstWeek: S.firstWeek, open: subs.filter(isOpen).length, released: subs.filter((s) => s.status === 'released').length,
       courses: courses.map((c) => ({ id: c.id, label: label(c), students: c.students.length, weeks: c.columns.map((x) => x.week), importedAt: c.importedAt })),
       weeks: Array.from({ length: WEEKS }, (_, i) => { const d = due(i + 1); return { week: i + 1, due: d, ready: i + 1 >= S.firstWeek && d !== null && ctx.clock() >= d + GRACE_MS }; }),
       sent: all.filter((d) => d.credit).map((d) => ({ course: d.course, week: d.week, at: d.at, count: Object.keys(d.scores).length })),
-      missing: miss ? { count: miss.rows.length, at: miss.at } : null,
+      missing: miss.length ? { count: miss.reduce((a, d) => a + d.rows.length, 0), at: miss[0].at, lists: miss.map(listed) } : null,
+      missingFor: (courses.length ? courses.map((c) => ({ id: c.id, label: label(c) })) : (await placesOf(cid)).map(({ id, label: l }) => ({ id, label: l }))),
       outcomes: all.filter((d) => d.outcomes).map((d) => ({ week: d.week, students: d.rows.length, at: d.at })).sort((a, b) => a.week - b.week),
     });
   });
@@ -301,7 +303,7 @@ export function register(api, ctx) {
     await locked(cid, async () => {
       const courses = await coursesOf(cid), c = courseOf(courses, req.body?.course);
       await put(cid, 'gradebook', { courses: courses.filter((x) => x !== c) });
-      for (const d of await store.find('canvasdata', { classId: cid })) if (d.credit && d.course === c.id) await store.del('canvasdata', d.id);
+      for (const d of await store.find('canvasdata', { classId: cid })) if ((d.credit || d.missing) && d.course === c.id) await store.del('canvasdata', d.id);
     });
     res.json({ ok: true });
   });
@@ -369,6 +371,7 @@ export function register(api, ctx) {
       if (req.body?.stamp !== x.stamp) throw refuse('changed', 'Something changed since the preview. Preview it again.');
       const rows = req.body?.only === 'changes' ? x.changes : x.sending;
       if (!rows.length) throw refuse('empty', 'There are no rows to put in the file.');
+      await ctx.keepCredit?.(cls, { weeks: [x.week] }); // what Canvas is told must not change by itself later
       const text = toCsv([
         ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', x.column.header],
         ['    Points Possible', '', '', '', '', x.column.points],
@@ -401,20 +404,71 @@ export function register(api, ctx) {
   });
 
   // Missing work and outcome results from Canvas
+  // Each Canvas course has its own missing work file, so each course has its own list: `missing-{course}`. "missing" is a
+  // list with no known course, which is also how lists were kept before. Everyone who reads them gets all of them joined.
+  const missingLists = (all) => all.filter((d) => d.missing || d.kind === 'missing').sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const listed = (d) => ({ course: d.course || '', label: d.label || 'Canvas course not known', count: d.rows.length, at: d.at });
+  /** The Canvas courses a list can belong to: the gradebooks uploaded here, or else the ones the roster came from. */
+  async function placesOf(cid) {
+    const courses = await coursesOf(cid);
+    if (courses.length) return courses.map((c) => ({ id: c.id, label: label(c), work: new Set(c.assignments.map((a) => a.id)), has: idIndex(c.students) }));
+    const by = new Map();
+    for (const r of await rosterOf(cid)) for (const f of r.from || []) { const c = by.get(f.course) || by.set(f.course, { id: f.course, names: new Set(), students: new Set() }).get(f.course); c.names.add(f.name); c.students.add(r); }
+    return [...by.values()].map((c) => ({ id: c.id, label: [...c.names].sort().slice(0, 3).join(', '), work: new Set(), has: idIndex([...c.students]) }));
+  }
+  /** Sorts a file's rows by Canvas course: Map of course id ('' when not known) -> rows. Every course in it gets a new list.
+   *  The assignment IDs say which course a file is from, or else where most of its students are. want: a course id, or 'all'. */
+  function byCourse(rows, places, want) {
+    const at = (r) => places.find((c) => c.work.has(r.work)), inIt = (c, r) => !!c.has(r).person;
+    if (want && want !== 'all') return new Map([[want, rows]]);
+    let on = want === 'all' ? places : [...new Set(rows.map(at).filter(Boolean))];
+    if (!on.length) {
+      const people = [...new Map(rows.map((r) => [keyOf(r), r])).values()];
+      on = places.map((c) => [c, people.filter((r) => inIt(c, r)).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 1).map((x) => x[0]);
+    }
+    const out = new Map(on.map((c) => [c.id, []]));
+    for (const r of rows) { const id = (at(r) || on.find((c) => inIt(c, r)) || (want === 'all' ? null : on[0]))?.id || ''; if (!out.has(id)) out.set(id, []); out.get(id).push(r); }
+    return out;
+  }
+  /** What the lists become: { next: docs to save, gone: ids to delete, replaces, keeps }. A list whose course is not known
+   *  any more loses the students of the courses in this file, so an old copy of their missing work doesn't stay. */
+  function planMissing(cid, docs, sorted, places) {
+    const known = new Map(places.map((c) => [c.id, c])), next = [], gone = [], replaces = [], keeps = [];
+    for (const [course, rows] of sorted) next.push({ id: `${cid}:missing${course ? '-' + course : ''}`, classId: cid, kind: `missing${course ? '-' + course : ''}`, missing: true, course, label: known.get(course)?.label || '', rows });
+    for (const d of docs) {
+      if (sorted.has(d.course || '')) { if (d.rows.length) replaces.push(listed(d)); continue; }
+      if (known.has(d.course)) { if (d.rows.length) keeps.push(listed(d)); continue; }
+      const rows = d.rows.filter((r) => ![...sorted.keys()].some((c) => known.get(c)?.has(r).person));
+      if (rows.length < d.rows.length) replaces.push({ ...listed(d), count: d.rows.length - rows.length });
+      if (rows.length) { keeps.push({ ...listed(d), count: rows.length }); if (rows.length < d.rows.length) next.push({ ...d, rows }); } else gone.push(d.id);
+    }
+    return { next, gone, replaces, keeps };
+  }
+  const courseIn = (v, places) => { const id = typeof v === 'string' ? v : ''; if (id && id !== 'all' && !places.some((c) => c.id === id)) throw bad('Choose a Canvas course.'); return id; };
+  /** The contact lists for this week were made on Monday, so they are told about newer missing work (caseload.js). */
+  const tellLists = async (req) => (ctx.addMissing ? ctx.addMissing(await classOf(req.user)) : { added: 0, updated: 0 });
   faculty('post', '/canvas-files/missing', 'canvas missing work upload', async (req, res) => {
-    const cid = req.user.classId, courses = await coursesOf(cid);
+    const cid = req.user.classId, [courses, places] = await Promise.all([coursesOf(cid), placesOf(cid)]);
     const r = readMissing(textIn(req), { assignments: courses.flatMap((c) => c.assignments), week: req.body.week ? weekOfBody(req.body.week) : null });
     const people = await matcher(cid), matched = r.rows.filter((x) => people(x)).length;
     if (r.ok && matched < r.rows.length) r.problems.push(`${r.rows.length - matched} of ${r.rows.length} items belong to students who are not on the roster.`);
     const apply = req.body.apply === true && r.ok;
-    if (apply) await locked(cid, () => put(cid, 'missing', { rows: r.rows, at: now(), by: req.user.id }));
-    const byWeek = {}; for (const x of r.rows) byWeek[x.week] = (byWeek[x.week] || 0) + 1;
-    res.json({ ok: r.ok, saved: apply, count: r.rows.length, students: new Set(r.rows.map(keyOf)).size, byWeek, problems: r.problems });
+    const sorted = byCourse(r.rows, places, courseIn(req.body.course, places));
+    const plan = await locked(cid, async () => {
+      const p = planMissing(cid, missingLists(await store.find('canvasdata', { classId: cid })), sorted, places);
+      if (apply) { for (const d of p.next) await store.put('canvasdata', d.id, sorted.has(d.course || '') ? { ...d, at: now(), by: req.user.id } : d); for (const id of p.gone) await store.del('canvasdata', id); }
+      return p;
+    });
+    const lists = apply ? await tellLists(req) : null, byWeek = {}; for (const x of r.rows) byWeek[x.week] = (byWeek[x.week] || 0) + 1;
+    res.json({ ok: r.ok, saved: apply, count: r.rows.length, students: new Set(r.rows.map(keyOf)).size, byWeek, problems: r.problems, courses: [...sorted].map(([id, rows]) => ({ course: id, label: places.find((c) => c.id === id)?.label || '', count: rows.length })), replaces: plan.replaces, keeps: plan.keeps, lists });
   });
   // For a week when nobody has missing work: an empty file is refused above, so faculty say it here.
   faculty('post', '/canvas-files/missing/clear', 'canvas missing work cleared', async (req, res) => {
-    const cid = req.user.classId;
-    await locked(cid, () => put(cid, 'missing', { rows: [], at: now(), by: req.user.id }));
+    const cid = req.user.classId, course = typeof req.body?.course === 'string' ? req.body.course : null; // one list, or every list
+    await locked(cid, async () => {
+      for (const d of missingLists(await store.find('canvasdata', { classId: cid }))) if (course === null || (d.course || '') === course) await store.put('canvasdata', d.id, { ...d, rows: [], at: now(), by: req.user.id });
+    });
+    await tellLists(req);
     res.json({ ok: true });
   });
   faculty('post', '/canvas-files/outcomes', 'canvas outcomes upload', async (req, res) => {
@@ -440,8 +494,13 @@ export function register(api, ctx) {
     };
   }
   const withPeople = async (cid, rows) => { const find = await matcher(cid); return rows.map((r) => { const p = find(r); return { ...r, sisLoginId: r.sisLoginId || p?.sisLoginId || '', userId: p?.userId || null }; }); };
-  /** The latest missing-work list: { at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }. */
-  ctx.missingWork = async (cid) => { const d = await get(cid, 'missing'); return d ? { at: d.at, rows: await withPeople(cid, d.rows) } : { at: null, rows: [] }; };
+  /** Missing work in every Canvas course: { at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }. at is the newest file's. */
+  ctx.missingWork = async (cid) => {
+    const docs = missingLists(await store.find('canvasdata', { classId: cid })), seen = new Set(), rows = [];
+    for (const r of await withPeople(cid, docs.flatMap((d) => d.rows))) { const k = [r.userId || r.sisLoginId || keyOf(r), r.week, low(r.title)].join('|'); if (!seen.has(k)) { seen.add(k); rows.push(r); } }
+    return { at: docs[0]?.at || null, rows };
+  };
+
   /** Weekly outcome results, oldest first: [{ week, at, rows: [{ userId, ..., results: { [competency]: { score, mastery, met } } }] }]. */
   ctx.outcomeSnapshots = async (cid) => {
     const list = (await store.find('canvasdata', { classId: cid })).filter((d) => d.outcomes).sort((a, b) => a.week - b.week);
@@ -451,9 +510,11 @@ export function register(api, ctx) {
   // Deleting an account also takes the person out of every Canvas list. app.js runs this before the account is removed.
   ctx.eraseHooks?.push(async function canvasFiles(user) {
     if (user.role !== 'student') return {};
-    const cid = user.classId, roster = await rosterOf(cid), login = low(String(user.email).split('@')[0]);
-    // Someone else's roster row may have the same login as this person's personal email, so a linked row always wins.
-    const own = roster.find((r) => r.userId === user.id) || roster.find((r) => !r.userId && low(r.sisLoginId) === login) || (roster.length ? null : { sisLoginId: login });
+    const cid = user.classId, roster = await rosterOf(cid);
+    // Only the login the roster gave this account. The name in an email proves nothing: whoever signs up as net5@gmail.example
+    // is not the student net5, and must not take net5's records along when their account goes.
+    const row = roster.find((r) => r.userId === user.id) || (user.sisLoginId && roster.find((r) => low(r.sisLoginId) === low(user.sisLoginId)));
+    const own = row ? (row.userId && row.userId !== user.id ? null : row) : user.sisLoginId ? { sisLoginId: user.sisLoginId } : null;
     if (!own) return {};
     const base = [own];
     return locked(cid, async () => {

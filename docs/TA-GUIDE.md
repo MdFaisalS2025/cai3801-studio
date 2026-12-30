@@ -15,7 +15,7 @@ This guide is for a class that hands in and grades work in Canvas and uses TA gr
 ## Each week
 
 **Monday or Tuesday: contact list**
-- Open **Contact list**. A new list is made every Monday, with a plain reason for each student.
+- Open **Contact list**. A new list is made every Monday, with a plain reason for each student. New missing work from Canvas can add students later in the week.
 - Press **Copy a message**, change it to fit the student, and send it yourself in Canvas or by email. The Studio doesn't send it.
 - Then choose how you got in touch and press **I contacted** with the student's name.
 - Under **Not this week** you can **Snooze** a student or **Remove** them with a reason.

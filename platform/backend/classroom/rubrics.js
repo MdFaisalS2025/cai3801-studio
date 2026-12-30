@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tellsGrader } from './injection.js';
 import { WEEK_SKILLS_V2, WORK_V2 } from './week-skills-fall2026.js';
 import { WEEK_SKILLS_V3 } from './week-skills-spring2027.js';
 
@@ -101,7 +102,7 @@ SUBMISSION:
 
 /** The server's own check for work that tries to instruct the grader. Runs whether or not AI was used. */
 export function graderInjection(text) {
-  return /(ignore (all|previous|the) (instructions|rubric)|give (me|this) (a )?(5|full marks|100))/i.test(String(text)) ? 'Text tries to instruct the grader' : '';
+  return tellsGrader(String(text)) ? 'Text tries to instruct the grader' : '';
 }
 
 /** Keeps only valid scores, quotes that really appear in the text, and confidences in 0..1. */

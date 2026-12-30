@@ -141,7 +141,41 @@ test('a TA gets their own group, with reasons, and the list stays the same all w
   await b.c.post('/class/contacts/row', { login: 's1x1', do: 'add' });
   assert.equal((await w.list(b.c)).list.find((x) => x.login === 's1x1').contacts[0].note, 'Wrote on Monday.');
 });
+test('missing work that arrives after Monday joins this week\'s lists, and nothing a TA did is lost', async () => {
+  const w = await world({ sizes: [9, 2], features: { contactSize: 5 } }), [a] = w.tas;
+  for (const k of [0, 1, 2]) await w.steps(`s1x${k}`, [4, 4, 4, 0, 0]);
+  const gb = 'Student,ID,SIS User ID,SIS Login ID,Section,Week 5 lab (71)\n' + Object.keys(w.st).map((l, i) => `${l},${i + 1},,${l},001,\n`).join('');
+  assert.equal((await w.prof.post('/canvas-files/gradebook', { text: gb, apply: true })).data.saved, true);
+  const first = await w.list(); assert.equal(first.list.length, 3);
+  const [x, y, z] = logins(first);
+  await a.c.post('/class/contacts/log', { login: x, how: 'Email', note: 'Wrote on Monday.' });
+  await a.c.post('/class/contacts/row', { login: y, do: 'snooze', weeks: 2 });
+  await a.c.post('/class/contacts/row', { login: z, do: 'remove', reason: 'Not needed' });
+  await a.c.post('/class/contacts/row', { login: 's1x8', do: 'add' });
+  time += DAY;
+  const send = (...who) => w.prof.post('/canvas-files/missing', { text: 'login,Assignment\n' + who.map((l) => l + ',Week 5 lab (71)\n').join(''), apply: true });
+  const r = await send(x, 's1x3', 's1x4', 's1x5', 's2x0');
+  assert.deepEqual(r.data.lists, { added: 3, updated: 1 });
+  const l = await w.list(), row = (k) => l.list.find((q) => q.login === k);
+  assert.deepEqual(logins(l).slice(0, 4), [x, y, z, 's1x8'], 'the rows that were there keep their place');
+  assert.equal(l.list.length, 6, 'five from the rules, and one a TA added by hand');
+  assert.deepEqual([row(x).reasons.length, /1 assignment missing in Canvas: Week 5 lab/.test(row(x).reasons[1]), row(x).contacts[0].note], [2, true, 'Wrote on Monday.']);
+  assert.ok(row(y).snoozeUntil && row(z).removed.reason === 'Not needed');
+  const doc = await w.store.get('contactlists', `${a.gid}:w6`); assert.equal(doc.waiting.length, 1, 'no room: this student waits');
+  assert.deepEqual(logins(await w.list(w.tas[1].c)), ['s2x0']);
+  // the same file again changes nothing; a newer one without them says so, and nobody is taken off
+  assert.deepEqual((await send(x, 's1x3', 's1x4', 's1x5', 's2x0')).data.lists, { added: 0, updated: 0 });
+  await send('s1x3');
+  const after = await w.list(); assert.equal(after.list.length, 6);
+  assert.match(after.list.find((q) => q.login === x).reasons[1], /newest file shows none/);
+  // before any list exists nothing is made early
+  time += 7 * DAY; assert.deepEqual((await send('s1x3')).data.lists, { added: 0, updated: 0 });
+  assert.equal(await w.store.get('contactlists', `${a.gid}:w7`), null);
+  assert.ok(logins(await w.list()).includes('s1x3'));
+});
+
 test('recording: contact, reply, outcome, note, undo, snooze, remove, put back and add', async () => {
+
   const w = await world({ sizes: [4], claimed: 3 }), t = w.tas[0].c, at = async (login) => (await w.list()).list.find((x) => x.login === login);
   await w.steps('s1x0', [4, 4, 4, 0, 0]);
   assert.deepEqual(logins(await w.list()), ['s1x3', 's1x0']);

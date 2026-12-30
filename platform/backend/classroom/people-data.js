@@ -84,7 +84,7 @@ const SHAPE = {
   momententries: (d) => keepOwn(cleanEntry(d), 'votes', 'flaws', 'contest', 'texts', 'agent'),
   // Their own words, and how they did with the AI. The words staff-only fields use (why, ai) mean something else here.
   answers: (d) => keepOwn(d, 'response', 'ai'), progress: (d) => keepOwn(d, 'items'),
-  state: (d) => keepOwn(d, 'data'),
+  state: (d) => keepOwn(d, 'data', 'oldText'),
   // A score or comment is shown once it is released, the same as on the grades page.
   subs: (s) => {
     const open = s.status === 'released';

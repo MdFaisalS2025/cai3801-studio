@@ -45,6 +45,7 @@ if ($Share) {
   }
   Write-Host 'Starting a temporary public link. Look for the https://...trycloudflare.com address below.'
   Write-Host 'It works only while this window stays open and this computer is awake.'
+  $env:TRUST_PROXY = '1' # the tunnel is a proxy and says who is really asking
   $tunnel = Start-Process $cf -ArgumentList @('tunnel', '--url', "http://localhost:$Port") -PassThru -NoNewWindow
 }
 

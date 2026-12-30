@@ -136,7 +136,6 @@ export function register(api, ctx) {
       const all = await whoAndWhy(cls, d, st.week, await ctx.missingWork(cls.id)), who = new Map(all.map((p) => [p.sisLoginId, p])), of = (p) => p?.reasons.find((r) => r.code === 'canvas');
       for (const doc of docs) {
         const was = JSON.stringify([doc.list, doc.waiting]), listed = new Set(doc.list.map((r) => r.sisLoginId));
-
         for (const r of doc.list) {
           const now = of(who.get(r.sisLoginId)) || (who.has(r.sisLoginId) && r.reasons.some((x) => x.code === 'canvas') ? { code: 'canvas', text: NOT_NOW } : null), before = JSON.stringify(r.reasons);
           if (now) r.reasons = [...r.reasons.filter((x) => x.code !== 'canvas'), now].sort((a, b) => RULES.indexOf(a.code) - RULES.indexOf(b.code));

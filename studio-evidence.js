@@ -99,8 +99,7 @@ if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(functi
   async function onClick(e){const g=s=>e.target.closest(s);let b;
     if(g("[data-cfretry]")){failed=false;draw();return;}
     if(b=g("[data-cfsave]")){const k=b.dataset.cfsave;b.disabled=true;const r=await CLS.post(ROUTE[k],{...bodyOf(k,C[k].text),apply:true});if(r&&r.saved){C[k]=null;if(k==="gb")C.credit=null;const L=r.lists,was=r.replaces||[];toast(k!=="miss"?"Saved":`Saved.${was.length?` Replaced ${was.map(x=>`${n(x.count,"item")} for ${x.label}`).join(", ")}.`:""}${L&&(L.added||L.updated)?` TA contact lists: ${n(L.added,"student")} added, ${n(L.updated,"row")} updated.`:""}`);await load();draw(`[data-cffile="${k}"]`);}else b.disabled=false;return;}
-    if(b=g("[data-cfremove]")){if(!await confirmDialog({title:"Remove this Canvas course from the Studio?",body:"Its record of sent credit and its missing work list are removed too.
- Nothing changes in Canvas.",ok:"Remove course"}))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
+    if(b=g("[data-cfremove]")){if(!await confirmDialog({title:"Remove this Canvas course from the Studio?",body:"Its record of sent credit and its missing work list are removed too. Nothing changes in Canvas.",ok:"Remove course"}))return;if(await CLS.post("/canvas-files/gradebook/remove",{course:b.dataset.cfremove})){C.credit=null;toast("Removed");load();}return;}
     if(g("[data-cffind]")){F.who=val("cf-fwho")||"";await findCredit();return;}
     if(b=g("[data-cffix]")){await fixCredit(b);return;}
     if(b=g("[data-cfclear]")){if(await CLS.post("/canvas-files/missing/clear",{course:b.dataset.cfclear})){toast("List cleared");load();}return;}

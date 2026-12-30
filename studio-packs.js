@@ -9,6 +9,7 @@ const readLink=id=>`<button class="link" data-preads="${esc(id)}">${esc(read(id)
 const mem={packs:{},changes:{}};
 function demo(method,path,body){const w=+path.split("/")[3],kind=path.split("/")[2],qs=(LSETS[w]||[]).map(i=>({id:i.id,q:i.q||i.case}));
   if(kind==="weekly")return {week:w,now:NOW,open:w>=NOW,smallest:10,missed:w>=NOW?[]:qs.slice(1,4).map((x,i)=>({...x,tried:"40 to 49",missed:["50%","40%","20%"][i]})),topics:w>=NOW?[]:[{topic:LV(w).acts[0][4].read,students:"20 to 29"}],questions:qs,pack:mem.packs[w]||null,change:mem.changes[w]||null,changes:Object.entries(mem.changes).map(([k,c])=>({week:+k,text:c.text}))};
+  if(kind==="ideas")return {smallest:10,weeks:Array.from({length:NOW},(_,i)=>i+1===NOW?{week:NOW,open:true}:{week:i+1,alike:12+i,ai:9+i%3,groups:[{name:"Group 1",alike:11+i,ai:9},{name:"Group 2",alike:14+i,ai:10}]})};
   if(kind==="pulse")return {smallest:10,weeks:Array.from({length:NOW},(_,i)=>i+1===NOW?{week:NOW,open:true}:{week:i+1,answers:"40 to 49",clear:{clear:"50%",mostly:"40%",unclear:"almost no one"},explain:{yes:"60%",partly:"30%",no:"almost no one"}})};
   const by=PERSONAS[ST.persona].name;
   if(kind==="changes")return {change:mem.changes[w]={text:body.text,by,at:new Date().toISOString(),rev:body.rev+1}};
@@ -18,18 +19,23 @@ const get=p=>live?CLS.get(p):Promise.resolve(demo("GET",p)),post=(p,b)=>live?CLS
 
 /* ---- staff ---- */
 if(!live||(ROLE!=="student"&&CLS.features.serverMarking)){
-  const P={week:0,d:null,pulse:null,draft:null,seq:0},EL=()=>document.getElementById("pk");
+  const P={week:0,d:null,pulse:null,ideas:null,draft:null,seq:0},EL=()=>document.getElementById("pk");
   const when=t=>new Date(t).toLocaleDateString([],{month:"short",day:"numeric"});
   const fresh=()=>P.d.pack?{title:P.d.pack.title,points:P.d.pack.points,items:P.d.pack.items.slice(),reads:P.d.pack.reads.slice()}
     :{title:`Week ${P.week} review`,points:"",items:P.d.missed.slice(0,5).map(x=>x.id),reads:[LV(P.week).acts[0][4].read,...(LV(P.week).acts[0][4].more||[])].slice(0,4)};
-  async function load(w){P.week=w;P.d=null;P.draft=null;const n=++P.seq;paint();const [d,p]=await Promise.all([get("/class/weekly/"+w),get("/class/pulse")]);if(n!==P.seq)return;
-    P.d=d||{failed:true};P.pulse=p;if(d)P.draft=fresh();paint();}
+  async function load(w){P.week=w;P.d=null;P.draft=null;const n=++P.seq;paint();const fac=live?ROLE==="faculty":ST.persona==="faculty",[d,p,i]=await Promise.all([get("/class/weekly/"+w),get("/class/pulse"),fac?get("/class/ideas"):null]);if(n!==P.seq)return;
+    P.d=d||{failed:true};P.pulse=p;P.ideas=i;if(d)P.draft=fresh();paint();}
   function paint(focus){const el=EL();if(!el)return;const a=document.activeElement,k=focus||(a&&el.contains(a)&&a.dataset.k);el.innerHTML=body();if(k){const e=el.querySelector(`[data-k="${k}"]`);if(e)e.focus();}}
   const LATER="Totals appear after the week closes.";
   const LBL={clear:{clear:"Clear",mostly:"Mostly clear",unclear:"Not clear"},explain:{yes:"Yes",partly:"Partly",no:"Not yet"}};
   function pulseHTML(D){const x=P.pulse&&P.pulse.weeks.find(v=>v.week===P.week);
     const row=(q,k)=>`<tr><th scope="row" style="text-align:left">${q}</th>${Object.entries(LBL[k]).map(([v,l])=>`<td>${l}: <b>${esc(x[k][v])}</b></td>`).join("")}</tr>`;
     return `<section class="card"><h3>Check-in answers</h3>${!x||x.open?`<p>${LATER}</p>`:x.few?`<p>Fewer than ${D.smallest} students answered, so there is no total.</p>`:`<p class="small soft">${esc(x.answers)} students answered. The whole class together, never by name. Asking a TA for contact is separate and goes to the contact list.</p><div class="tw" tabindex="0" role="region" aria-label="Check-in answers"><table class="t"><caption class="sr-only">Check-in answers for week ${P.week}</caption>${row("How clear was the week?","clear")}${row("Can they explain their four moves?","explain")}</table></div>`}</section>`;}
+  /* Faculty only: are the class's "Stretch it" ideas starting to sound the same? Wording only, one figure per group. */
+  function ideasHTML(D){if(!P.ideas)return "";const L=P.ideas.weeks,x=L.find(v=>v.week===P.week),shown=L.filter(v=>v.alike!==undefined),has=n=>n!==null&&n!==undefined,v=n=>has(n)?n:"–",ai=x&&has(x.ai);
+    return `<section class="card"><h3>How alike the ideas are</h3>${!x||x.open?`<p>${LATER}</p>`:x.few?`<p>Fewer than ${D.smallest} students handed in an idea, so there is no figure.</p>`:`<p class="small soft">From the "Stretch it" ideas for week ${P.week}. 0 means no shared words and 100 means the same words. It compares words, not how good an idea is.</p>
+      <div class="tw" tabindex="0" role="region" aria-label="How alike the ideas are"><table class="t"><tr><th>Who</th><th class="n">Like each other</th>${ai?`<th class="n">Like the AI's idea</th>`:""}</tr><tr><td><b>Whole class</b></td><td class="n">${v(x.alike)}</td>${ai?`<td class="n">${v(x.ai)}</td>`:""}</tr>${x.groups.map(g=>`<tr><td>${esc(g.name)}</td><td class="n">${v(g.alike)}</td>${ai?`<td class="n">${v(g.ai)}</td>`:""}</tr>`).join("")}</table></div>`}
+      ${shown.length>1?`<details><summary>Whole class, week by week</summary><p class="small soft">Tasks differ, so look for a steady rise over several weeks, not one high week.</p><ul>${shown.map(w=>`<li>Week ${w.week}: like each other ${v(w.alike)}${has(w.ai)?`, like the AI's idea ${v(w.ai)}`:""}</li>`).join("")}</ul></details>`:""}</section>`;}
   function packHTML(D){const d=P.draft,p=D.pack,dirty=!!p&&JSON.stringify(d)!==JSON.stringify(fresh()),miss=new Set(D.missed.map(x=>x.id)),qs=D.questions.slice().sort((a,b)=>miss.has(b.id)-miss.has(a.id));
     const own=[LV(P.week).acts[0][4].read,...(LV(P.week).acts[0][4].more||[])],reads=[...new Set([...own,...d.reads])];
     return `<section class="card" id="pkEdit"><h3>Study pack</h3><p data-k="state" tabindex="-1">${!p?"Not saved yet. Students see nothing until someone signs it off.":p.signed&&!dirty?`<b>Students can see this pack.</b> Signed off by ${esc(p.signed.by)}, ${esc(when(p.signed.at))}.`:p.signed?"<b>You have changes that aren't saved.</b> Saving takes the pack away from students until someone signs it off again.":`<b>Students can't see this yet.</b> Last saved by ${esc(p.editedBy)}. Read it through, then sign it off.`}</p>
@@ -44,7 +50,7 @@ if(!live||(ROLE!=="student"&&CLS.features.serverMarking)){
     return `${sel}
     <section class="card"><h3>Most missed on the first try</h3>${D.open?`<p>${LATER}</p>`:D.missed.length?`<ul class="pklist">${D.missed.map(x=>`<li><span>${esc(x.q)}</span><span class="small"><b>${esc(x.missed)}</b> missed it, of ${esc(x.tried)} students</span></li>`).join("")}</ul>`:`<p>No question was missed often, or fewer than ${D.smallest} students tried.</p>`}</section>
     <section class="card"><h3>Readings students asked the tutor about</h3>${D.open?`<p>${LATER}</p>`:D.topics.length?`<ul class="pklist">${D.topics.map(t=>`<li><span>${esc(read(t.topic))}</span><span class="small">${esc(t.students)} students</span></li>`).join("")}</ul>`:`<p>No reading was asked about by ${D.smallest} or more students.</p>`}</section>
-    ${pulseHTML(D)}${packHTML(D)}
+    ${pulseHTML(D)}${ideasHTML(D)}${packHTML(D)}
     <section class="card"><h3>What we changed</h3><p>${D.change?`Logged by ${esc(D.change.by)}, ${esc(when(D.change.at))}.`:P.week<=D.now?"<b>Nothing logged for this week yet.</b> Write down one change you made to the course because of what you saw here.":"Log one change each week."}</p>
       <label class="pkf">One change this week<textarea data-pc data-k="change" rows="3" maxlength="400">${esc(P.change!==undefined?P.change:D.change?D.change.text:"")}</textarea></label><div class="row"><button class="btn sm" data-pchange data-k="logc">Save the change</button></div>
       ${D.changes.length?`<details><summary>All changes so far</summary><ul>${D.changes.map(c=>`<li>Week ${c.week}: ${esc(c.text)}</li>`).join("")}</ul></details>`:""}</section>`;}

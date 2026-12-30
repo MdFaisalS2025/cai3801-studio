@@ -48,6 +48,9 @@ export const COLLECTIONS = Object.freeze([
   { name: 'pulse', owner: 'user', student: true, klass: false, erase: 'delete' },
   { name: 'goals', owner: 'none', student: false, klass: false, erase: 'keep' }, // the day's figures and the counts behind them, no names
   { name: 'weektotals', owner: 'none', student: false, klass: true, erase: 'keep' }, // a closed week's totals in bands, never worked out again
+  // Whose "Stretch it" idea was a common one in a closed week. Only while the class setting commonIdea is on.
+  { name: 'commonideas', owner: 'list', student: false, klass: false, erase: 'unlink' },
+  { name: 'markdone', owner: 'none', student: false, klass: true, erase: 'keep' }, // when a TA finished a group's marking in Canvas
   { name: 'momententries', owner: 'user', student: true, klass: true, erase: 'delete' },
   { name: 'momentstate', owner: 'none', student: false, klass: true, erase: 'keep' }, // open or closed, and class totals
   // A tournament job names its players only while it runs; then each result is in the player's own entry.

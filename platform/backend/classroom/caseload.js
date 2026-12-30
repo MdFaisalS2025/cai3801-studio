@@ -7,6 +7,7 @@
 // A list also remembers who qualified but didn't fit ("waiting"): after three weeks of that they go first.
 //
 // contactlists  {groupId}:w{n}  { groupId, week, at, list: [{ sisLoginId, userId, reasons, order, added, removed, snoozeUntil }], waiting: [{ sisLoginId, userId }] }
+// markdone      {groupId}:w{n}  { groupId, week, by, at }: a TA said this group's work for the week is marked in Canvas
 // contacts      id              { sisLoginId, userId, groupId, taId, week, contactedAt, how, repliedAt, outcome, note, originalNote, withdrawn: { by, at } }
 // Both keep updatedBy, updatedAt and changes: [{ field, from, by, at }], written by change() below.
 
@@ -18,9 +19,13 @@ const S = settingsOf, DAY = 86400_000, MOVES = ['judge', 'design', 'say', 'stret
 export const HOW = ['Canvas message', 'Email', 'In person', 'Office hours'];
 export const OUTCOMES = ['No reply yet', 'Back on track', 'Has a plan', 'Coming to office hours', 'Passed to the instructor', 'No help needed'];
 export const REMOVE_REASONS = ['Already in touch', 'Not needed', 'Wrong information', 'Instructor is handling it'];
-export const QUIET_DAYS = 10, WAIT_WEEKS = 3, RECENT_DAYS = 14, FRESH_MS = DAY;
+export const MIN_TIMES = 3, QUIET_DAYS = 10, WAIT_WEEKS = 3, RECENT_DAYS = 14, FRESH_MS = DAY;
 /** The order that ranks the list. */
-export const RULES = ['noaccount', 'twoweeks', 'quiet', 'drop', 'canvas', 'asked'];
+export const RULES = ['noaccount', 'twoweeks', 'quiet', 'drop', 'canvas', 'asked', 'firsttry', 'lasthours'];
+/** First tries: over the last two weeks, at least this many, and fewer than this share right. */
+export const TRIES_MIN = 8, TRIES_SHARE = 0.4;
+/** Work first opened this close to the deadline. */
+export const LAST_HOURS = 6;
 /** For a row that was made from an older file, when the newest one no longer names the student. */
 const NOT_NOW = 'Had missing work in Canvas before. The newest file shows none';
 
@@ -35,9 +40,11 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /**
  * Why a student is on the list, in rule order: [{ code, text }]. Pure.
  * s: { userId, since (the week the account was made), weeks: { [w]: { n, finished } } or null when there is no practice
- *      record, lastActive (ms), missing (titles from Canvas), asked (a week or null) }
+ *      record, lastActive (ms), missing (titles from Canvas), asked (a week or null) }. With marking on the server a week
+ *      also has answered and right (first tries) and startedAt (ms).
+ * due: last week's deadline in ms, or null.
  */
-export function reasonsFor(s, { week, firstWeek = 1, now }) {
+export function reasonsFor(s, { week, firstWeek = 1, now, due = null }) {
   const out = [], add = (code, text) => out.push({ code, text });
   if (!s.userId) add('noaccount', 'Has not set up a Studio account yet');
   const w1 = week - 1, w2 = week - 2, at = (w) => s.weeks?.[w] || { n: 0, finished: false }, ran = (w) => !!s.userId && !!s.weeks && w >= firstWeek && w >= (s.since || 1);
@@ -48,6 +55,10 @@ export function reasonsFor(s, { week, firstWeek = 1, now }) {
   if (!two && ran(week - 3)) { const before = (at(w2).n + at(week - 3).n) / 2; if (before - at(w1).n >= 2) add('drop', `Finished ${plural(at(w1).n, 'step')} in week ${w1}, after ${at(week - 3).n} and ${at(w2).n} in the two weeks before`); }
   if (s.missing?.length) add('canvas', `${plural(s.missing.length, 'assignment')} missing in Canvas: ${s.missing.slice(0, 3).join(', ')}${s.missing.length > 3 ? ' and more' : ''}`);
   if (s.asked) add('asked', `Asked their TA to contact them in week ${s.asked}`);
+  const tried = [w2, w1].filter((w) => ran(w) && at(w).answered), sum = (k) => tried.reduce((n, w) => n + at(w)[k], 0), answered = sum('answered'), right = sum('right');
+  if (answered >= TRIES_MIN && right < answered * TRIES_SHARE) add('firsttry', `Got ${right} of ${answered} questions right on the first try in week${tried.length > 1 ? 's' : ''} ${tried.join(' and ')}`);
+  const before = ran(w1) && due !== null ? due - at(w1).startedAt : NaN;
+  if (before >= 0 && before <= LAST_HOURS * 3600_000) add('lasthours', `Started week ${w1} in the last ${LAST_HOURS} hours before it was due`);
   return out;
 }
 
@@ -101,7 +112,7 @@ export function register(api, ctx) {
   async function practice(cls) {
     if (S(cls).serverMarking) {
       const all = await store.find('progress', { classId: cls.id });
-      return all.length ? new Map(all.map((p) => [p.userId || p.id, { at: lastOf(p.weeks), weeks: Object.fromEntries(Object.entries(p.weeks || {}).map(([w, v]) => [w, weekFrom(v)])) }])) : null;
+      return all.length ? new Map(all.map((p) => [p.userId || p.id, { at: lastOf(p.weeks), weeks: Object.fromEntries(Object.entries(p.weeks || {}).map(([w, v]) => [w, { ...weekFrom(v), answered: v.answered || 0, right: v.right || 0, startedAt: Date.parse(v.startedAt) }])) }])) : null;
     }
     const all = await store.find('stats', { classId: cls.id });
     return all.length ? new Map(all.map((s) => [s.userId || s.id, { at: s.lastTs || null, weeks: Object.fromEntries(Object.entries(s.weeks || {}).map(([w, v]) => { const n = Math.min(4, (v || []).length); return [w, { n, finished: n >= 4, credited: n >= 4 }]; })) }])) : null;
@@ -109,7 +120,7 @@ export function register(api, ctx) {
 
   /** Everyone in a group with the reasons that fit them this week. canvas: ctx.missingWork's answer, or null. */
   async function whoAndWhy(cls, d, w, canvas) {
-    const cid = cls.id, now = clock(), { firstWeek } = S(cls), [done, pulse] = await Promise.all([practice(cls), store.find('pulse', { classId: cid })]);
+    const cid = cls.id, now = clock(), due = w > 1 ? ctx.dueAt(cls, w - 1) : null, { firstWeek } = S(cls), [done, pulse] = await Promise.all([practice(cls), store.find('pulse', { classId: cid })]);
     const asked = new Map(); for (const p of pulse) if (p.help === true && p.week >= w - 1) asked.set(p.userId, Math.max(p.week, asked.get(p.userId) || 0));
     const missing = new Map(); for (const r of canvas?.rows || []) for (const k of [r.userId, r.sisLoginId]) if (k) (missing.get(k) || missing.set(k, []).get(k)).push(String(r.title || `Week ${r.week}`));
     const said = byLogin(d.contacts.filter((c) => !c.withdrawn)), snooze = new Map();
@@ -119,7 +130,7 @@ export function register(api, ctx) {
       const rec = done?.get(p.userId), last = [rec?.at, p.user?.lastSeen, p.user?.createdAt].filter(Boolean).map((t) => (typeof t === 'number' ? t : Date.parse(t))).filter(Number.isFinite);
       const s = { userId: p.userId, since: p.user ? weekOf(cls, new Date(p.user.createdAt || 0)) : 1, weeks: done ? rec?.weeks || {} : null, lastActive: last.length ? Math.max(...last) : NaN, missing: missing.get(p.userId) || missing.get(p.sisLoginId) || [], asked: asked.get(p.userId) || null };
       const talk = said.get(p.sisLoginId)?.[0];
-      return { ...p, reasons: reasonsFor(s, { week: w, firstWeek, now }), done: (s.weeks?.[w - 1]?.n || 0) + (s.weeks?.[w - 2]?.n || 0), waited: waitedOf(p.sisLoginId, w, d.lists), recent: !!talk && now - Date.parse(talk.contactedAt) < RECENT_DAYS * DAY, snoozed: snooze.get(p.sisLoginId) > day };
+      return { ...p, reasons: reasonsFor(s, { week: w, firstWeek, now, due }), done: (s.weeks?.[w - 1]?.n || 0) + (s.weeks?.[w - 2]?.n || 0), waited: waitedOf(p.sisLoginId, w, d.lists), recent: !!talk && now - Date.parse(talk.contactedAt) < RECENT_DAYS * DAY, snoozed: snooze.get(p.sisLoginId) > day };
     });
   }
   /**
@@ -199,6 +210,33 @@ export function register(api, ctx) {
     return { students: mine.length, listed: rows.length, contacted: new Set(talks.map((c) => c.sisLoginId)).size, replied: new Set(talks.filter((c) => c.repliedAt).map((c) => c.sisLoginId)).size };
   }
 
+  // ---------- how long things take ----------
+  /** The middle value in days, one decimal, or null for fewer than three: one slow week is not a pattern. */
+  const middle = (ms) => { if (ms.length < MIN_TIMES) return null; const l = [...ms].sort((a, b) => a - b), m = l.length >> 1; return Math.round((l.length % 2 ? l[m] : (l[m - 1] + l[m]) / 2) / (DAY / 10)) / 10; };
+  /** For each group: how soon a student who asked for contact was contacted, and how soon weekly work was marked. */
+  async function times(cls, d) {
+    const cid = cls.id, canvas = S(cls).gradebook === 'canvas', now = clock();
+    const [pulse, marked, subs] = await Promise.all([store.find('pulse', { classId: cid }), canvas ? store.find('markdone', { classId: cid }) : [], canvas ? [] : store.find('subs', { classId: cid })]);
+    const place = new Map(d.people.filter((p) => p.userId).map((p) => [p.userId, p])), said = byLogin(d.contacts.filter((c) => !c.withdrawn));
+    const closed = canvas ? Array.from({ length: 14 }, (_, i) => ctx.dueAt(cls, i + 1)).map((due, i) => ({ week: i + 1, due })).filter((x) => x.due !== null && x.due < now) : [];
+    return new Map(d.groups.map((g) => {
+      const asked = pulse.filter((p) => p.help === true && place.get(p.userId)?.groupId === g.id).map((p) => {
+        const at = Date.parse(p.at), first = Math.min(...(said.get(place.get(p.userId).sisLoginId) || []).map((c) => Date.parse(c.contactedAt)).filter((t) => t >= at));
+        return Number.isFinite(first) ? first - at : null;
+      });
+      const answered = asked.filter((x) => x !== null), done = marked.filter((m) => m.groupId === g.id && closed.some((x) => x.week === m.week));
+      const took = canvas ? done.map((m) => Math.max(0, Date.parse(m.at) - closed.find((x) => x.week === m.week).due))
+        : subs.filter((s) => place.get(s.userId)?.groupId === g.id && s.reviewedAt && s.submittedAt && s.reviewedAt >= s.submittedAt).map((s) => Date.parse(s.reviewedAt) - Date.parse(s.submittedAt));
+      return [g.id, { asked: asked.length, waiting: asked.length - answered.length, replyDays: middle(answered), markDays: middle(took), ...(canvas ? { marked: done.length, toMark: closed.length } : { marked: took.length }) }];
+    }));
+  }
+  /** Canvas grading only: the closed weeks, and when this group's marking was ticked off. */
+  async function marking(cls, groupId) {
+    if (S(cls).gradebook !== 'canvas') return null;
+    const done = new Map((await store.find('markdone', { classId: cls.id })).filter((m) => m.groupId === groupId).map((m) => [m.week, m.at])), now = clock();
+    return Array.from({ length: 14 }, (_, i) => i + 1).filter((w) => { const due = ctx.dueAt(cls, w); return due !== null && due < now; }).map((w) => ({ week: w, at: done.get(w) || null }));
+  }
+
   // ---------- the list ----------
   const asksFor = (req) => (typeof req.query.group === 'string' ? req.query.group.slice(0, 40) : '');
   staffRoute('get', '/class/contacts', { action: 'contact list', deny: (req) => (asksFor(req) && !req.scope.all && !req.scope.groupIds.includes(asksFor(req)) ? new HttpError(404, 'not_found', 'No such group.') : null) }, async (req, res) => {
@@ -211,7 +249,7 @@ export function register(api, ctx) {
     const mine = new Map(d.people.filter((p) => p.groupId === g.id).map((p) => [p.sisLoginId, p])), said = byLogin(d.contacts), talks = (r) => said.get(r.sisLoginId) || [], day = today();
     const doc = d.lists.find((l) => l.id === `${g.id}:w${st.week}`), rows = (doc?.list || []).filter((r) => mine.has(r.sisLoginId)); // someone who moved away is their new TA's
     res.json({
-      ...pick, group: g.id, at: doc?.at || null, counts: countsOf(d, g, st.week),
+      ...pick, group: g.id, marking: await marking(req.cls, g.id), at: doc?.at || null, counts: countsOf(d, g, st.week),
       list: rows.map((r) => {
         const p = mine.get(r.sisLoginId);
         return { login: r.sisLoginId, userId: p.userId, name: p.name, section: p.section, email: p.email || (r.sisLoginId.includes('@') ? r.sisLoginId : `${r.sisLoginId}@${domain}`), code: r.reasons[0]?.code || null, reasons: r.reasons.map((x) => x.text), added: r.added ? d.accounts.get(r.added)?.name || 'Staff' : null,
@@ -220,6 +258,18 @@ export function register(api, ctx) {
       }),
       others: [...mine.values()].filter((p) => !rows.some((r) => r.sisLoginId === p.sisLoginId)).map((p) => ({ login: p.sisLoginId, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
     });
+  });
+
+  // A TA says when their group's weekly work is marked in Canvas. The Studio can't see Canvas, so this is the only record of it.
+  const groupIn = (req) => (typeof req.body?.group === 'string' ? req.body.group.slice(0, 40) : '');
+  staffRoute('post', '/class/contacts/marked', { action: 'record marking done', deny: (req) => (req.scope.all || req.scope.groupIds.includes(groupIn(req)) ? null : new HttpError(404, 'not_found', 'No such group.')) }, async (req, res) => {
+    const id = groupIn(req), g = id && await store.get('tagroups', id), { week: w, on } = req.body;
+    if (!g || g.classId !== req.cls.id) throw new HttpError(404, 'not_found', 'No such group.');
+    if (typeof on !== 'boolean' || !(await marking(req.cls, id))?.some((x) => x.week === w)) throw bad('Choose a week that has closed.');
+    const key = `${id}:w${w}`;
+    if (on) await store.create('markdone', key, { classId: req.cls.id, groupId: id, week: w, by: req.user.id, at: nowIso() }); // a second tick keeps the first time
+    else await store.del('markdone', key);
+    res.json({ ok: true, marking: await marking(req.cls, id) });
   });
 
   // ---------- what a TA records ----------
@@ -311,13 +361,13 @@ export function register(api, ctx) {
   staffRoute('get', '/class/contacts/overview', { action: 'contact overview', roles: ['faculty'] }, async (req, res) => {
     const st = ready(req.cls);
     if (!st.on || !st.open) return res.json(st);
-    const [d, done] = [await build(req.cls), await practice(req.cls)], min = S(req.cls).minCell, last = st.week - 1, shows = !!done && last >= st.firstWeek;
+    const d = await build(req.cls), [done, took] = await Promise.all([practice(req.cls), times(req.cls, d)]), min = S(req.cls).minCell, last = st.week - 1, shows = !!done && last >= st.firstWeek;
     res.json({
-      ...st, minCell: min, lastWeek: shows ? last : null,
+      ...st, gradebook: S(req.cls).gradebook, minCell: min, lastWeek: shows ? last : null,
       groups: d.groups.map((g) => {
         const c = countsOf(d, g, st.week), credited = shows ? d.people.filter((p) => p.groupId === g.id && done.get(p.userId)?.weeks[last]?.credited).length : null;
         const pct = (n, of) => (n === null || c.students < min || !of ? null : Math.round((100 * n) / of));
-        return { id: g.id, name: g.name, ta: d.accounts.get(g.ownerTaId)?.name || null, ...c, credited, creditedPct: pct(credited, c.students) };
+        return { id: g.id, name: g.name, ta: d.accounts.get(g.ownerTaId)?.name || null, ...c, credited, creditedPct: pct(credited, c.students), ...took.get(g.id) };
       }),
     });
   });

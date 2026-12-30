@@ -214,6 +214,20 @@ export function rubricsCsv(weeks) {
     ...weeks.flatMap((w) => (RUBRICS['skills-v4-' + w] || []).map((c) => [`Week ${w} lab`, c.name, c.d, 'false', 'Met', c.test, 1, 'Not met', 'The work does not show this yet.', 0])),
   ]);
 }
+/**
+ * One Canvas announcement for each week, to schedule once for the whole term, so a reminder reaches every student and not only
+ * those who turned Studio notifications on. The same words for everyone: what one student has left is on their own Home page.
+ */
+export function reminders(due, { firstWeek = 1, zone, canvas = true } = {}) {
+  const say = (ms, o) => new Date(ms).toLocaleString('en-US', { timeZone: zone, ...o }), out = [];
+  for (let week = firstWeek; week <= WEEKS; week += 1) {
+    const at = due(week); if (at === null || at === undefined) continue;
+    const day = say(at, { weekday: 'long', month: 'long', day: 'numeric' }), hour = say(at, { hour: 'numeric', minute: '2-digit', timeZoneName: 'shortGeneric' });
+    out.push({ week, post: `${say(at - 86400_000, { weekday: 'short', month: 'short', day: 'numeric' })}, 9:00 AM`, title: `Week ${week} is due tomorrow`,
+      text: `Week ${week} is due ${day}, at ${hour}.\n\nIn the CAI 3801 Studio, finish your four moves: Judge it, Design it, Say it and Stretch it. You get credit for finishing them, right or wrong. Home shows what you have left.${canvas ? '\n\nHand in your weekly work here in Canvas.' : ''}\n\nStuck? Ask your TA.` });
+  }
+  return out;
+}
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export function checklistHtml(cls, comps = competencies()) {
   const list = (items) => `<ul>${items.map((x) => `<li><span class="box" aria-hidden="true"></span>${x}</li>`).join('')}</ul>`;
@@ -227,7 +241,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:.4
 <div class="wrap"><table><thead><tr><th scope="col">Setting</th><th scope="col">Agreed value</th>${sections.map((s) => `<th scope="col">${s}</th>`).join('')}</tr></thead><tbody>${['Assignment groups and weights', 'Letter grade scale', 'Missing work policy', 'Late work policy', 'Dropped scores', 'Points for weekly practice'].map((r) => `<tr><th scope="row">${r}</th><td></td>${sections.map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table></div>
 <h2>Weekly practice columns</h2>${list(['Export the gradebook from each Canvas course and upload it on the Canvas files page.', 'Download the practice columns file and import it in Canvas under Grades, Import.', 'Check that Canvas shows only new assignments and no changed scores before you save.', 'Put the new columns in the right assignment group, and set the due dates to 11:59 pm Eastern.', 'Export the gradebook again and upload it, so the Studio has the column IDs.'])}
 <h2>Outcomes and rubrics</h2>${list([`Import the outcomes file under Outcomes, Import. Check that all ${comps.length} outcomes appear.`, 'Import the rubrics file under Rubrics. Compare one rubric with its weekly lab.', '<strong>Attach outcomes to rubrics by hand.</strong> Canvas cannot do this from a file.', 'Attach each rubric to its lab and choose whether it sets the score.', 'After the first lab, export Learning Mastery every week. Canvas keeps only the latest result.'])}
-<h2>Before the first real import</h2>${list(['Try each file in a Canvas test course first.', 'Check two students with similar names by their ID, not their name.', 'Check one student with credit and one without.', 'Decide who imports the weekly file, and who does it when that person is away.'])}
+<h2>Before the first real import</h2>${list(['Schedule the weekly reminders from the Canvas files page as announcements in every Canvas course.', 'Try each file in a Canvas test course first.', 'Check two students with similar names by their ID, not their name.', 'Check one student with credit and one without.', 'Decide who imports the weekly file, and who does it when that person is away.'])}
 </body></html>`;
 }
 
@@ -275,6 +289,7 @@ export function register(api, ctx) {
       gradebook: S.gradebook, creditReady: creditReady(cls), firstWeek: S.firstWeek, open: subs.filter(isOpen).length, released: subs.filter((s) => s.status === 'released').length,
       courses: courses.map((c) => ({ id: c.id, label: label(c), students: c.students.length, weeks: c.columns.map((x) => x.week), importedAt: c.importedAt })),
       weeks: Array.from({ length: WEEKS }, (_, i) => { const d = due(i + 1); return { week: i + 1, due: d, ready: i + 1 >= S.firstWeek && d !== null && ctx.clock() >= d + GRACE_MS }; }),
+      reminders: reminders(due, { firstWeek: S.firstWeek, zone: ctx.zone, canvas: S.gradebook === 'canvas' }),
       sent: all.filter((d) => d.credit).map((d) => ({ course: d.course, week: d.week, at: d.at, count: Object.keys(d.scores).length })),
       missing: miss.length ? { count: miss.reduce((a, d) => a + d.rows.length, 0), at: miss[0].at, lists: miss.map(listed) } : null,
       missingFor: (courses.length ? courses.map((c) => ({ id: c.id, label: label(c) })) : (await placesOf(cid)).map(({ id, label: l }) => ({ id, label: l }))),

@@ -9,6 +9,7 @@ The Studio for Spring 2027. How to do each thing is in the [faculty guide](FACUL
 - **Canvas files**: one page for the files that go to Canvas and come back: practice credit, missing work, outcomes and rubrics.
 - **Canvas roster and TA groups**: import each Canvas course, send personal sign-up links, and give each student one TA.
 - **TA contacts**: a short list each week of students to check in with, and what the TA recorded.
+- **Weekly reminder**: 14 ready messages to schedule as Canvas announcements, so every student gets one.
 - **Class activities**: votes, contests and other short activities, in class or online.
 - **Weekly summary**: what the class missed, and a study pack that students see after you sign it off.
 - **Term evidence**: competencies, double marking, the week 1 and 14 tests, and a term report.

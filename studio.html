@@ -7542,13 +7542,15 @@ function say(w,t){const c=clientOf(w),id=meetId(w),m=DRAFT.get(id);t=String(t||"
 
 /* ---- Move 4: Stretch it ---- */
 const CHOICE=[["kept","Keep it","The AI's idea is the one to send."],["changed","Change it","Part of it is good. You'd mix it with yours or fix it."],["rejected","Reject it","Yours is the one to send."]];
+/* a class setting, after the week closes. Never a count or a name */
+const commonNote=d=>typeof d.commonIdea!=="boolean"?"":`<p class="small">${d.commonIdea?"Many classmates had an idea like yours this week, going by the words used. Try for a less expected one next time.":"Your idea wasn't one of the most common ones this week, going by the words used."} This isn't a mark.</p>`;
 function stretchHTML(w,d){const v=d.written.stretch,s=S(v.id),it=v.item,b=before(v),f=v.done?v.attempts.find(a=>a.stage==="after"):null;
   const head=`<p class="mvtask">${esc(it.problem)}</p><p class="mvlimit"><b>One limit:</b> ${esc(it.limit)}</p>`;
   if(!b)return d.ended?head+noteHTML(v.id):`${head}<div class="mvform">${areaHTML(v.id,"own","Your idea",{rows:5,count:"own",help:"About 40 words. A strange idea is fine. The AI's idea stays hidden until yours is locked."})}<div class="row">${goBtn(v.id,`${lockSVG} Lock in my idea`,"before")}<span class="small soft">You can't change it after this.</span></div>${noteHTML(v.id)}</div>`;
   const ai=v.ai&&v.ai.idea,alike=ai?MV.overlap(b.response.own,ai):null;
   const duel=`<div class="mvduel" ${v.done?"":'id="mvfb" tabindex="-1"'}><div><p class="mvk2">${lockSVG} Your idea${b.at?`, ${time(b.at)}`:""}</p><p>${esc(b.response.own)}</p></div><div class="ai"><p class="mvk2">The AI's idea, prepared for this course</p><p>${ai?esc(ai):"There is no AI idea for this week yet. Your own idea is enough."}</p></div></div>${alike?`<p class="small soft">On wording alone, your idea uses ${alike==="many"?"many":alike==="some"?"some":"few"} of the same words as the AI's. That says nothing about which is better.</p>`:""}`;
   if(!ai)return `${head}${duel}${finishHTML(w,d,"stretch")}`;
-  if(v.done)return `${head}${duel}<p class="mvsaved" id="mvfb" tabindex="-1"><span class="ux-state done">${savedAt(f)}</span> You chose: <b>${CHOICE.find(x=>x[0]===f.response.ai)[1]}</b>.</p><p class="mvquote">${esc(f.response.why)}</p>${noteHTML(v.id)}${finishHTML(w,d,"stretch")}`;
+  if(v.done)return `${head}${duel}<p class="mvsaved" id="mvfb" tabindex="-1"><span class="ux-state done">${savedAt(f)}</span> You chose: <b>${CHOICE.find(x=>x[0]===f.response.ai)[1]}</b>.</p><p class="mvquote">${esc(f.response.why)}</p>${commonNote(d)}${noteHTML(v.id)}${finishHTML(w,d,"stretch")}`;
   return `${head}${duel}<div class="mvform">${pickHTML(v.id,"ai",CHOICE.map(([id,t,x])=>({id,t:t+". "+x})),s.d.ai,{legend:"What would you do with the AI's idea?"})}${areaHTML(v.id,"why","Why?",{rows:3,count:"why",help:"One reason that Dana could argue with."})}<div class="row">${goBtn(v.id,"Save my choice","after")}</div>${noteHTML(v.id)}</div>`;}
 
 /* ---- a calm end to each move ---- */
@@ -7892,6 +7894,7 @@ const readLink=id=>`<button class="link" data-preads="${esc(id)}">${esc(read(id)
 const mem={packs:{},changes:{}};
 function demo(method,path,body){const w=+path.split("/")[3],kind=path.split("/")[2],qs=(LSETS[w]||[]).map(i=>({id:i.id,q:i.q||i.case}));
   if(kind==="weekly")return {week:w,now:NOW,open:w>=NOW,smallest:10,missed:w>=NOW?[]:qs.slice(1,4).map((x,i)=>({...x,tried:"40 to 49",missed:["50%","40%","20%"][i]})),topics:w>=NOW?[]:[{topic:LV(w).acts[0][4].read,students:"20 to 29"}],questions:qs,pack:mem.packs[w]||null,change:mem.changes[w]||null,changes:Object.entries(mem.changes).map(([k,c])=>({week:+k,text:c.text}))};
+  if(kind==="ideas")return {smallest:10,weeks:Array.from({length:NOW},(_,i)=>i+1===NOW?{week:NOW,open:true}:{week:i+1,alike:12+i,ai:9+i%3,groups:[{name:"Group 1",alike:11+i,ai:9},{name:"Group 2",alike:14+i,ai:10}]})};
   if(kind==="pulse")return {smallest:10,weeks:Array.from({length:NOW},(_,i)=>i+1===NOW?{week:NOW,open:true}:{week:i+1,answers:"40 to 49",clear:{clear:"50%",mostly:"40%",unclear:"almost no one"},explain:{yes:"60%",partly:"30%",no:"almost no one"}})};
   const by=PERSONAS[ST.persona].name;
   if(kind==="changes")return {change:mem.changes[w]={text:body.text,by,at:new Date().toISOString(),rev:body.rev+1}};
@@ -7901,18 +7904,23 @@ const get=p=>live?CLS.get(p):Promise.resolve(demo("GET",p)),post=(p,b)=>live?CLS
 
 /* ---- staff ---- */
 if(!live||(ROLE!=="student"&&CLS.features.serverMarking)){
-  const P={week:0,d:null,pulse:null,draft:null,seq:0},EL=()=>document.getElementById("pk");
+  const P={week:0,d:null,pulse:null,ideas:null,draft:null,seq:0},EL=()=>document.getElementById("pk");
   const when=t=>new Date(t).toLocaleDateString([],{month:"short",day:"numeric"});
   const fresh=()=>P.d.pack?{title:P.d.pack.title,points:P.d.pack.points,items:P.d.pack.items.slice(),reads:P.d.pack.reads.slice()}
     :{title:`Week ${P.week} review`,points:"",items:P.d.missed.slice(0,5).map(x=>x.id),reads:[LV(P.week).acts[0][4].read,...(LV(P.week).acts[0][4].more||[])].slice(0,4)};
-  async function load(w){P.week=w;P.d=null;P.draft=null;const n=++P.seq;paint();const [d,p]=await Promise.all([get("/class/weekly/"+w),get("/class/pulse")]);if(n!==P.seq)return;
-    P.d=d||{failed:true};P.pulse=p;if(d)P.draft=fresh();paint();}
+  async function load(w){P.week=w;P.d=null;P.draft=null;const n=++P.seq;paint();const fac=live?ROLE==="faculty":ST.persona==="faculty",[d,p,i]=await Promise.all([get("/class/weekly/"+w),get("/class/pulse"),fac?get("/class/ideas"):null]);if(n!==P.seq)return;
+    P.d=d||{failed:true};P.pulse=p;P.ideas=i;if(d)P.draft=fresh();paint();}
   function paint(focus){const el=EL();if(!el)return;const a=document.activeElement,k=focus||(a&&el.contains(a)&&a.dataset.k);el.innerHTML=body();if(k){const e=el.querySelector(`[data-k="${k}"]`);if(e)e.focus();}}
   const LATER="Totals appear after the week closes.";
   const LBL={clear:{clear:"Clear",mostly:"Mostly clear",unclear:"Not clear"},explain:{yes:"Yes",partly:"Partly",no:"Not yet"}};
   function pulseHTML(D){const x=P.pulse&&P.pulse.weeks.find(v=>v.week===P.week);
     const row=(q,k)=>`<tr><th scope="row" style="text-align:left">${q}</th>${Object.entries(LBL[k]).map(([v,l])=>`<td>${l}: <b>${esc(x[k][v])}</b></td>`).join("")}</tr>`;
     return `<section class="card"><h3>Check-in answers</h3>${!x||x.open?`<p>${LATER}</p>`:x.few?`<p>Fewer than ${D.smallest} students answered, so there is no total.</p>`:`<p class="small soft">${esc(x.answers)} students answered. The whole class together, never by name. Asking a TA for contact is separate and goes to the contact list.</p><div class="tw" tabindex="0" role="region" aria-label="Check-in answers"><table class="t"><caption class="sr-only">Check-in answers for week ${P.week}</caption>${row("How clear was the week?","clear")}${row("Can they explain their four moves?","explain")}</table></div>`}</section>`;}
+  /* Faculty only: are the class's "Stretch it" ideas starting to sound the same? Wording only, one figure per group. */
+  function ideasHTML(D){if(!P.ideas)return "";const L=P.ideas.weeks,x=L.find(v=>v.week===P.week),shown=L.filter(v=>v.alike!==undefined),has=n=>n!==null&&n!==undefined,v=n=>has(n)?n:"–",ai=x&&has(x.ai);
+    return `<section class="card"><h3>How alike the ideas are</h3>${!x||x.open?`<p>${LATER}</p>`:x.few?`<p>Fewer than ${D.smallest} students handed in an idea, so there is no figure.</p>`:`<p class="small soft">From the "Stretch it" ideas for week ${P.week}. 0 means no shared words and 100 means the same words. It compares words, not how good an idea is.</p>
+      <div class="tw" tabindex="0" role="region" aria-label="How alike the ideas are"><table class="t"><tr><th>Who</th><th class="n">Like each other</th>${ai?`<th class="n">Like the AI's idea</th>`:""}</tr><tr><td><b>Whole class</b></td><td class="n">${v(x.alike)}</td>${ai?`<td class="n">${v(x.ai)}</td>`:""}</tr>${x.groups.map(g=>`<tr><td>${esc(g.name)}</td><td class="n">${v(g.alike)}</td>${ai?`<td class="n">${v(g.ai)}</td>`:""}</tr>`).join("")}</table></div>`}
+      ${shown.length>1?`<details><summary>Whole class, week by week</summary><p class="small soft">Tasks differ, so look for a steady rise over several weeks, not one high week.</p><ul>${shown.map(w=>`<li>Week ${w.week}: like each other ${v(w.alike)}${has(w.ai)?`, like the AI's idea ${v(w.ai)}`:""}</li>`).join("")}</ul></details>`:""}</section>`;}
   function packHTML(D){const d=P.draft,p=D.pack,dirty=!!p&&JSON.stringify(d)!==JSON.stringify(fresh()),miss=new Set(D.missed.map(x=>x.id)),qs=D.questions.slice().sort((a,b)=>miss.has(b.id)-miss.has(a.id));
     const own=[LV(P.week).acts[0][4].read,...(LV(P.week).acts[0][4].more||[])],reads=[...new Set([...own,...d.reads])];
     return `<section class="card" id="pkEdit"><h3>Study pack</h3><p data-k="state" tabindex="-1">${!p?"Not saved yet. Students see nothing until someone signs it off.":p.signed&&!dirty?`<b>Students can see this pack.</b> Signed off by ${esc(p.signed.by)}, ${esc(when(p.signed.at))}.`:p.signed?"<b>You have changes that aren't saved.</b> Saving takes the pack away from students until someone signs it off again.":`<b>Students can't see this yet.</b> Last saved by ${esc(p.editedBy)}. Read it through, then sign it off.`}</p>
@@ -7927,7 +7935,7 @@ if(!live||(ROLE!=="student"&&CLS.features.serverMarking)){
     return `${sel}
     <section class="card"><h3>Most missed on the first try</h3>${D.open?`<p>${LATER}</p>`:D.missed.length?`<ul class="pklist">${D.missed.map(x=>`<li><span>${esc(x.q)}</span><span class="small"><b>${esc(x.missed)}</b> missed it, of ${esc(x.tried)} students</span></li>`).join("")}</ul>`:`<p>No question was missed often, or fewer than ${D.smallest} students tried.</p>`}</section>
     <section class="card"><h3>Readings students asked the tutor about</h3>${D.open?`<p>${LATER}</p>`:D.topics.length?`<ul class="pklist">${D.topics.map(t=>`<li><span>${esc(read(t.topic))}</span><span class="small">${esc(t.students)} students</span></li>`).join("")}</ul>`:`<p>No reading was asked about by ${D.smallest} or more students.</p>`}</section>
-    ${pulseHTML(D)}${packHTML(D)}
+    ${pulseHTML(D)}${ideasHTML(D)}${packHTML(D)}
     <section class="card"><h3>What we changed</h3><p>${D.change?`Logged by ${esc(D.change.by)}, ${esc(when(D.change.at))}.`:P.week<=D.now?"<b>Nothing logged for this week yet.</b> Write down one change you made to the course because of what you saw here.":"Log one change each week."}</p>
       <label class="pkf">One change this week<textarea data-pc data-k="change" rows="3" maxlength="400">${esc(P.change!==undefined?P.change:D.change?D.change.text:"")}</textarea></label><div class="row"><button class="btn sm" data-pchange data-k="logc">Save the change</button></div>
       ${D.changes.length?`<details><summary>All changes so far</summary><ul>${D.changes.map(c=>`<li>Week ${c.week}: ${esc(c.text)}</li>`).join("")}</ul></details>`:""}</section>`;}
@@ -8272,14 +8280,21 @@ const r=await CLS.post("/class/roster/require",{on:t.checked});if(r){keep(r.clas
       ${on.length?`<ul style="list-style:none;margin:0;padding:0">${on.map(r=>vRow(r,D)).join("")}</ul>`:""}
       ${off.length?`<details data-d="off"><summary>Snoozed or removed (${off.length})</summary><ul style="list-style:none;margin:8px 0 0;padding:0">${off.map(r=>vRow(r,D)).join("")}</ul></details>`:""}
       ${D.others.length?`<div class="row" style="margin-top:8px"><label class="small">Add someone from this group <select data-add data-k="add" style="max-width:100%"><option value="">Choose…</option>${D.others.map(o=>`<option value="${esc(o.login)}">${esc(o.name)}</option>`).join("")}</select></label><button class="btn sm alt" data-addgo>Add</button></div>`:""}</section>
-    <section class="card"><details data-d="how"><summary>How this list is made</summary><ul class="small" style="padding-left:18px"><li>Fixed rules, in this order: no account yet, weekly steps not finished two weeks in a row, no activity for 10 days, far fewer steps than before, work missing in Canvas, asked for help. No AI is used.</li><li>The list is set once a week, up to ${D.size} students. Anyone contacted in the last two weeks goes to the end. Anyone left off three weeks in a row goes first.</li><li>A reason says what did or did not happen. It doesn't say why, so ask.</li><li>${SENT}</li></ul></details></section>`;}
+    <section class="card"><details data-d="how"><summary>How this list is made</summary><ul class="small" style="padding-left:18px"><li>Fixed rules, in this order: no account yet, weekly steps not finished two weeks in a row, no activity for 10 days, far fewer steps than before, work missing in Canvas, asked for help, few first tries right over two weeks, last week started in the final hours. No AI is used.</li><li>The list is set once a week, up to ${D.size} students. Anyone contacted in the last two weeks goes to the end. Anyone left off three weeks in a row goes first.</li><li>A reason says what did or did not happen. It doesn't say why, so ask.</li><li>${SENT}</li></ul></details></section>`;}
+
+  /* The Studio can't see marks in Canvas, so a TA ticks a week when the group's work is marked. */
+  function markHTML(D){const L=D.marking;if(!L||!L.length)return "";const left=L.filter(x=>!x.at).length;
+    return `<section class="card"><details data-d="mark" ${left?"open":""}><summary>Weekly marking: ${left?many(left,"week")+" to finish":"all done"}</summary><p class="small soft">Tick a week when this group's work is marked in Canvas. ${FAC?"TAs do this.":"Your instructor sees these dates and the usual time it takes."}</p>
+      <div class="row" role="group" aria-label="Weeks marked in Canvas">${L.map(x=>`<label class="small" style="min-height:40px;display:inline-flex;align-items:center;gap:8px"><input type="checkbox" data-marked="${x.week}" data-k="mk-${x.week}" ${x.at?"checked":""}> Week ${x.week}${x.at?` <span class="soft">(${esc(day(x.at))})</span>`:""}</label>`).join("")}</div></details></section>`;}
 
   /* Counts only, in group order. */
+  const days=v=>v===null||v===undefined?"–":v<1?"Under 1 day":many(v,"day");
   const cell=v=>v===null||v===undefined?"–":v;
   function vOver(O){if(!O||!O.groups)return "";const L=O.lastWeek;
     return `<section class="card"><h3>All groups, week ${O.week}</h3><p class="small soft">How much each TA has on their plate. It's not a measure of how well they teach: groups differ, and contacts are what TAs chose to record.</p>
-      <div class="tw" tabindex="0" role="region" aria-label="Contacts by group"><table class="t"><tr><th>Group</th><th>TA</th><th class="n">Students</th><th class="n">On the list</th><th class="n">Contacted</th><th class="n">Replied</th><th class="n">${L?`Credited week ${L}`:"Credited last week"}</th><th><span class="sr-only">Actions</span></th></tr>${O.groups.map(g=>`<tr><td>${esc(g.name)}</td><td>${esc(g.ta||"No TA")}</td><td class="n">${g.students}</td><td class="n">${g.listed}</td><td class="n">${g.contacted}</td><td class="n">${g.replied}</td><td class="n">${cell(g.credited)}${g.creditedPct===null?"":` (${g.creditedPct}%)`}</td><td class="n"><button class="link small" data-open="${esc(g.id)}" aria-label="Open the list for ${esc(g.name)}">Open list</button></td></tr>`).join("")}</table></div>
+      <div class="tw" tabindex="0" role="region" aria-label="Contacts by group"><table class="t"><tr><th>Group</th><th>TA</th><th class="n">Students</th><th class="n">On the list</th><th class="n">Contacted</th><th class="n">Replied</th><th class="n">Answers a request in</th><th class="n">Marks work in</th><th class="n">${L?`Credited week ${L}`:"Credited last week"}</th><th><span class="sr-only">Actions</span></th></tr>${O.groups.map(g=>`<tr><td>${esc(g.name)}</td><td>${esc(g.ta||"No TA")}</td><td class="n">${g.students}</td><td class="n">${g.listed}</td><td class="n">${g.contacted}</td><td class="n">${g.replied}</td><td class="n">${days(g.replyDays)}${g.waiting?`<br><span class="small soft">${g.waiting} waiting</span>`:""}</td><td class="n">${days(g.markDays)}${g.toMark?`<br><span class="small soft">${g.marked} of ${g.toMark} weeks</span>`:""}</td><td class="n">${cell(g.credited)}${g.creditedPct===null?"":` (${g.creditedPct}%)`}</td><td class="n"><button class="link small" data-open="${esc(g.id)}" aria-label="Open the list for ${esc(g.name)}">Open list</button></td></tr>`).join("")}</table></div>
       <p class="tiny soft">Groups of fewer than ${O.minCell} students show no percentage.${L?"":" Weekly credit shows after the first full week in the Studio."}</p>
+      <p class="tiny soft">Times are the middle value over the term, and need three or more. Answers a request: from a student asking for contact to the TA recording it. Marks work: ${O.gradebook==="canvas"?"from the due date to the TA ticking the week as marked":"from hand-in to review"}.</p>
       <div class="row"><button class="btn sm alt" data-summary data-k="sum">Copy weekly summary</button></div>
       <p class="small soft">Contact records and notes are staff records. They are in the class export (JSON), not in a student's own download. A student can still ask the university to see them.</p></section>`;}
   const summary=O=>[`CAI 3801 TA contacts, week ${O.week}`,...O.groups.map(g=>`${g.name} (${g.ta||"no TA"}): ${many(g.students,"student")}, ${g.listed} on the list, ${g.contacted} contacted, ${g.replied} replied${g.credited===null?"":`, ${g.credited} credited for week ${O.lastWeek}${g.creditedPct===null?"":` (${g.creditedPct}%)`}`}`),"Contacts are what TAs recorded. Counts only, not a comparison of TAs."].join("\n");
@@ -8288,7 +8303,7 @@ const r=await CLS.post("/class/roster/require",{on:t.checked});if(r){keep(r.clas
     if(D.failed)return '<section class="card"><p>This did not load.</p><div class="row"><button class="btn sm" data-retry>Try again</button></div></section>';
     if(!D.on)return `<section class="card"><h3>TA groups are off</h3><p>Contact lists are made for TA groups. ${FAC?"Set the groups up, then turn them on in Class settings.":"Your instructor turns them on."}</p>${FAC?'<div class="row"><button class="btn sm" data-v="groups">Canvas roster and TA groups</button></div>':""}</section>`;
     if(!D.open)return `<section class="card"><p>Contact lists start in week ${D.firstWeek}, the first week in the Studio.</p></section>`;
-    return (FAC?vOver(C.over):"")+vList(D);}
+    return (FAC?vOver(C.over):"")+vList(D)+markHTML(D);}
 
   async function copy(text,ok,box){try{await navigator.clipboard.writeText(text);toast(ok);}catch(e){if(box){const d=box.closest("details");if(d)d.open=true;box.focus();box.select();}toast("Couldn't copy. Select the text and copy it.");}}
   async function act(b,p,ok,focus){b.disabled=true;const r=await p;b.disabled=false;if(!r)return;if(ok)toast(ok);await load();if(focus)paint(focus);}
@@ -8305,6 +8320,7 @@ const r=await CLS.post("/class/roster/require",{on:t.checked});if(r){keep(r.clas
     if(has("summary"))copy(summary(C.over),"Summary copied");}
   function onChange(e){const t=e.target,d=t.dataset;
     if("group" in d){C.group=t.value;load();return;}
+    if("marked" in d){act(t,CLS.post("/class/contacts/marked",{group:C.data.group,week:+d.marked,on:t.checked}),t.checked?`Week ${d.marked} is marked`:"Tick removed",d.k);return;}
     if("replied" in d){act(t,CLS.post(`/class/contacts/${d.replied}/update`,{replied:t.checked}),"Saved",d.k);return;}
     if("outcome" in d)act(t,CLS.post(`/class/contacts/${d.outcome}/update`,{outcome:t.value}),"Saved",d.k);}
   /* A note being typed is kept while the rest of the page redraws. */
@@ -8318,7 +8334,7 @@ const r=await CLS.post("/class/roster/require",{on:t.checked});if(r){keep(r.clas
 /* Student: one plain sentence in Account. */
 (function(){
   if(!window.CLS||CLS.role!=="student")return;
-  addSlot({view:"aikey",role:"student",html:()=>CLS.features.groups?'<section class="card"><h3>Your TA may contact you</h3><p class="small">Each week your TA gets a short list of students who may want a hand, based on things like unfinished weekly steps, missing work or a request for help, and being on it never affects your grade. Your TA may keep a short note about each contact. These are staff records, so they are not in your download, but you can ask the university to see them.</p></section>':""});
+  addSlot({view:"aikey",role:"student",html:()=>CLS.features.groups?'<section class="card"><h3>Your TA may contact you</h3><p class="small">Each week your TA gets a short list of students who may want a hand, based on things like unfinished weekly steps, missing work, few first tries right, starting in the last hours or a request for help, and being on it never affects your grade. Your TA may keep a short note about each contact. These are staff records, so they are not in your download, but you can ask the university to see them.</p></section>':""});
 })();
 
 /* Class activities: votes, planted errors, the contest, the tournament and the approver.
@@ -8845,6 +8861,12 @@ if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(functi
       <div><h4>Outcomes</h4><p class="small">The course's 15 competencies, each met or not met. Import it under Outcomes.</p><a class="btn sm" href="/api/c/canvas-files/setup/outcomes.csv" download>Download outcomes</a></div>
       <div><h4>Lab rubrics</h4><p class="small">One rubric for each weekly lab, met or not met on each line. Compare it with Canvas's own template before you import.</p><a class="btn sm" href="/api/c/canvas-files/setup/rubrics.csv" download>Download rubrics</a></div>
       <div><h4>Checklist</h4><p class="small">Same weights, scale and missing-work policy in every section. Outcomes are attached to rubrics by hand.</p><a class="btn sm alt" href="/api/c/canvas-files/setup/checklist.html" target="_blank" rel="noopener">Open the checklist<span class="sr-only"> (new tab)</span></a></div></div></section>`;}
+  /* Reminders inside the Studio reach only people who open it or turned notifications on. Canvas reaches everyone. */
+  function remindCard(){const L=D.reminders||[];
+    return `<section class="card" id="cf-remind"><h3>Weekly reminder for every student</h3><p class="small">Studio notifications reach only students who turned them on. Canvas announcements reach everyone. Set these up once and Canvas posts them all term.</p>
+      ${L.length?`${steps(["In Canvas, open <b>Announcements</b>, then <b>+ Announcement</b>.","Copy the title and message below, and paste them in.","Set it to post later, at the time shown. Do this in each Canvas course."])}
+      ${L.map(r=>`<details class="small"><summary>Week ${r.week}: post ${esc(r.post)}</summary><p><b>${esc(r.title)}</b></p><textarea readonly rows="8" data-cfrtext="${r.week}" aria-label="Message for week ${r.week}" style="width:100%">${esc(r.text)}</textarea><div class="row"><button class="btn sm alt" data-cfcopy="title" data-w="${r.week}" aria-label="Copy the title for week ${r.week}">Copy title</button><button class="btn sm" data-cfcopy="text" data-w="${r.week}" aria-label="Copy the message for week ${r.week}">Copy message</button></div></details>`).join("")}
+      <p class="tiny soft">If you move a due date later, change that week's announcement in Canvas too.</p>`:'<p class="small soft">Set the class dates in Course plan first.</p>'}</section>`;}
   function creditCard(){const p=C.credit,sent=D.sent.filter(s=>s.week===C.week&&s.course===C.course)[0];
     return `<section class="card" id="cf-credit"><h3>3. Weekly practice credit</h3><p class="small">One file for each week and Canvas course, after the week closes. Credit is for finishing the four moves, never for right answers.</p>
       ${!D.creditReady?'<p class="small soft">Not available yet. It needs practice that is marked on the server.</p>':!D.courses.length?'<p class="small soft">Upload a gradebook first (step 1).</p>':`<div class="row"><label class="small">Week <select id="cf-week">${D.weeks.map(w=>`<option value="${w.week}" ${w.week===C.week?"selected":""} ${w.ready?"":"disabled"}>Week ${w.week}${w.ready?"":w.week<D.firstWeek?" (before the Studio)":" (still open)"}</option>`).join("")}</select></label>${courseSel("cf-course")}<button class="btn sm" data-cfpreview ${D.weeks.some(w=>w.ready)?"":"disabled"}>Preview</button></div>
@@ -8887,7 +8909,7 @@ if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(functi
       <div class="row"><label class="small">Week ${weekSel("cf-oweek",C.oweek)}</label>${pick("out","Learning Mastery file (CSV)")}</div>
       ${o?`<div role="status"><p class="small"><b>${esc(o.name)}</b>, Week ${o.r.week}: ${n(o.r.students,"student")}, ${n(o.r.outcomes.length,"outcome")}, ${n(o.r.results,"result")}.${o.r.replaces?` Replaces ${n(o.r.replaces,"student")} saved for this week.`:""}</p>${problems(o.r.problems)}</div>${o.r.ok?'<button class="btn sm" data-cfsave="out">Save this week</button>':""}`:""}</section>`;}
   function html(){if(!D){if(!failed)load();return `<div class="page"><h2>Canvas files</h2>${failed?'<section class="card" role="alert"><p><b>This page did not load.</b> Check your connection, then try again.</p><button class="btn sm" data-cfretry>Try again</button></section>':'<p class="soft" role="status">Loading…</p>'}</div>`;}
-    return `<div class="page cfpage"><h2>Canvas files</h2><p class="soft lede">Files that go to Canvas and come back. Nothing is sent on its own.</p>${modeCard()}${gbCard()}${setupCard()}${creditCard()}${fixCard()}${importCards()}</div>`;}
+    return `<div class="page cfpage"><h2>Canvas files</h2><p class="soft lede">Files that go to Canvas and come back. Nothing is sent on its own.</p>${modeCard()}${gbCard()}${setupCard()}${remindCard()}${creditCard()}${fixCard()}${importCards()}</div>`;}
 
   const ROUTE={gb:"/canvas-files/gradebook",miss:"/canvas-files/missing",out:"/canvas-files/outcomes"};
   const bodyOf=(k,text)=>k==="miss"?{text,...(C.mweek?{week:+C.mweek}:{}),...(C.mcourse?{course:C.mcourse}:{})}:k==="out"?{text,week:+C.oweek}:{text};
@@ -8909,6 +8931,7 @@ if(window.CLS&&CLS.features.metRubric&&CLS.features.gradebook!=="canvas")(functi
     if(g("[data-cffind]")){F.who=val("cf-fwho")||"";await findCredit();return;}
     if(b=g("[data-cffix]")){await fixCredit(b);return;}
     if(b=g("[data-cfclear]")){if(await CLS.post("/canvas-files/missing/clear",{course:b.dataset.cfclear})){toast("List cleared");load();}return;}
+    if(b=g("[data-cfcopy]")){const r=D.reminders.find(x=>x.week===+b.dataset.w),k=b.dataset.cfcopy;try{await navigator.clipboard.writeText(r[k]);toast("Copied");}catch(_){const t=document.querySelector(`[data-cfrtext="${r.week}"]`);t.focus();t.select();toast("Couldn't copy. Select the text and copy it.");}return;}
     if(g("[data-cfcols]")){const q=new URLSearchParams({course:C.course,from:val("cf-from"),to:val("cf-to"),points:val("cf-points")});
       const r=await fetch("/api/c/canvas-files/setup/columns.csv?"+q).catch(()=>null);if(!r||!r.ok){const j=r?await r.json().catch(()=>({})):{};toast(j.message||"The file didn't download. Try again.");return;}download("canvas-practice-columns.csv",await r.text());return;}
     if(b=g("[data-cfpreview]")){b.disabled=true;C.credit=await CLS.post("/canvas-files/credit/preview",{week:C.week,course:C.course});draw("[data-cffinal],[data-cfpreview]");return;}
@@ -9184,7 +9207,7 @@ const CLASS_SETTINGS=[
     {k:"courseGoal",name:"Show the whole class's progress",does:"Students see one figure for how much of the class finished the week, without names.",warn:(a,b)=>b?"":"Students no longer see the class's progress."},
     {k:"goalTarget",name:"Weekly goal",unit:"percent",does:"Sets the share of active students who need to finish the week's four steps to meet the goal, rounded up to a step of 10 and never above 90.",range:[50,100]},
     {k:"minCell",name:"Smallest group a total can describe",unit:"people",does:"Students never see a total that covers fewer people than this.",range:[10,50],warn:(a,b)=>b>a?`Totals that cover fewer than ${b} people disappear.`:""},
-    {k:"commonIdea",name:"Common idea note",does:"After \"Stretch it\", students may be told that their idea was one of the most common that week.",warn:(a,b)=>b?"":"Students no longer get the common idea note."},
+    {k:"commonIdea",name:"Common idea note",does:"After a week closes, \"Stretch it\" tells students whether their idea was one of the most common that week.",note:"It compares words only, and shows no names or counts.",warn:(a,b)=>b?"":"Students no longer get the common idea note."},
     {k:"caughtItWeek",name:"\"Caught it\" marks start in week",does:"Students can earn a mark for catching an AI mistake from this week on.",range:[1,14],warn:(a,b)=>b>a?`"Caught it" marks from before week ${b} are hidden.`:""},
     {k:"fileCheck",name:"Check my file, week 5 lab",does:"Students can check their Tableau export for common mistakes before they hand it in.",note:"The file is read in the student's browser and never uploaded, and the result isn't graded. Leave this off until staff have compared its results with 30 real files checked by hand. You and your TAs can try it on the week 5 lab page.",
       warn:(a,b)=>b?"Students will rely on this check. Turn it on only if staff have compared its results with 30 real files checked by hand.":"Students no longer see the file check."},

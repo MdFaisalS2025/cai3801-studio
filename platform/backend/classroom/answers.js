@@ -82,6 +82,8 @@ export function register(api, ctx) {
     const required = week < settingsOf(cls).firstWeek ? [] : MOVES.filter((m) => (WEEKS[week]?.requiredMoves || MOVES).includes(m));
     return { list, written, notOpened, def: { week, required, judge: list.map((x) => x.id), idea: !!text } };
   }
+  /** The week's "Stretch it" task and the AI's idea, for ideas.js. */
+  ctx.stretchOf = async (cls, week) => { const { item, idea } = (await weekOfClass(cls, week)).written.stretch; return { problem: item.problem, limit: item.limit, idea }; };
   const itemIn = (W, id) => W.list.find((x) => x.id === id) || Object.values(W.written).find((x) => x.id === id) || null;
 
   /* ---------- the summary ---------- */
@@ -197,7 +199,9 @@ export function register(api, ctx) {
     if (answers.length !== (p.n || 0)) p = await whileActive(user.id, () => withLock(lockOf(user.id), () => rebuildLocked(user.id, cls))) || p;
     const c = weekCredit(p, W.def, t.due), open = isOpen(cls, week, t, now) || user.role === 'faculty', mine = itemsFrom(answers);
     const view = (it) => viewOf(it, mine.get(it.id) || [], seed, t.limit);
+    const common = user.role === 'student' ? await ctx.commonIdea?.(cls, user.id, week) : null;
     return {
+      ...(typeof common === 'boolean' ? { commonIdea: common } : {}),
       week, now, opensAt: t.opens, dueAt: t.due, open, late: now > t.limit, ended: now > t.end, required: W.def.required,
       items: open ? W.list.map(view) : [], written: open ? Object.fromEntries(Object.entries(W.written).map(([k, it]) => [k, view(it)])) : null,
       notOpened: open ? W.notOpened : [], moves: publicMoves(c), credited: c.credited, corrected: c.corrected,

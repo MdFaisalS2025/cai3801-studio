@@ -135,7 +135,7 @@ function vBuild(){const b=B(),p=PJ[b.cur],S=b[p.id],v=S.versions[S.sel]||S.versi
     <p class="small soft">${first?"Say what the app should do and which rules it should follow.":"Describe the change you want."}</p>
     <textarea id="bprompt" aria-label="Your prompt to the code agent" placeholder="${first?"Build an app that…":"The test for … failed. Change it so…"}">${esc(draft)}</textarea>
     <details><summary>Prompt checklist</summary><div id="blive">${chipsFor(live)}</div></details>
-    <div class="row"><button class="btn" id="bgo" ${buildBusy?"disabled":""}>${buildBusy?"Building…":first?"Build it":"Update the app"}</button>${!sampleOK?`<button class="btn alt" data-bexample="${p.id}">See an example build</button>`:""}<span class="small soft" id="bstat" aria-live="polite">${sampleOK?"Runs on "+esc(AI.label):"Connect AI to build, or try the example."}</span></div>
+    <div class="row"><button class="btn" id="bgo" ${buildBusy?"disabled":""}>${buildBusy?"Building…":first?"Build it":"Update the app"}</button>${!sampleOK?`<button class="btn alt" data-bexample="${p.id}">See an example build</button>`:""}<span class="small soft" id="bstat" aria-live="polite">${sampleOK?"Runs on "+esc(AI.label):aiSource()==="student"?"Connect AI to build, or try the example.":"Try the example build."}</span></div>
     ${v&&v.fails&&v.fails.length&&!buildBusy?`<div class="note small"><b>What to add to your next prompt:</b><ul>${v.fails.slice(0,3).map(f=>`<li>${esc(f)}</li>`).join("")}</ul></div>`:""}</section>
   ${v?`<section class="card"><div class="hd"><h3>Your app, version ${S.versions.indexOf(v)+1}</h3><span class="${v.pass===n?"ok":"warn"}"><b>${v.pass==null?"…":v.pass}/${n} tests pass</b></span></div>
    <div class="browser"><div class="chrome"><i></i><i></i><i></i><span>${esc(p.id)}-v${S.versions.indexOf(v)+1}.html</span></div><iframe id="bframe" class="bframe" sandbox="allow-scripts allow-forms" title="Your app preview"></iframe></div>
@@ -159,13 +159,13 @@ function runApp(fr,p,v){let got=false;const onMsg=e=>{if(e.source!==fr.contentWi
   window.addEventListener("message",onMsg);
   fr.onload=()=>{try{fr.contentWindow.postMessage({type:"runTests",fn:p.fn,tests:p.tests},"*");}catch(e){}setTimeout(()=>{if(!got){window.removeEventListener("message",onMsg);if(v.pass==null){v.pass=0;v.results=p.tests.map(()=>({ok:false,got:"the app didn't respond (script error?)"}));v.fails=["The app has a script error. Ask the agent to fix the error, or rebuild with a simpler prompt."];save();render();}}},3500);};
   fr.srcdoc=withHarness(v.code);}
-async function buildApp(prompt){const b=B(),p=PJ[b.cur],S=b[p.id];if(buildBusy)return;if(prompt.length<12){toast("Write a fuller prompt first");return;}
+async function buildApp(prompt){const b=B(),p=PJ[b.cur],S=b[p.id];if(buildBusy||helpFirst(prompt))return;if(prompt.length<12){toast("Write a fuller prompt first");return;}
   if(!sampleOK){toast("No AI model connected. Load the example instead.");return;}
   const v=S.versions[S.versions.length-1];buildBusy=true;logPrompt("builder",prompt,{key:p.id});render();const st=()=>$("#bstat");
-  try{const sm=await getSample();let lines=0;const r=await sm(agentMessages(p,v,prompt),{modelTier:"default",cache:false,onText:({text})=>{const n=text.split("\n").length;if(n!==lines){lines=n;const s=st();if(s)s.textContent=`Writing code… ${n} lines`;}}});
+  try{const sm=await getSample();let lines=0;const r=await sm(agentMessages(p,v,prompt),{modelTier:"default",cache:false,task:"builder",fields:{project:p.id,text:prompt.slice(0,3000),code:v?v.code:""},onText:({text})=>{const n=text.split("\n").length;if(n!==lines){lines=n;const s=st();if(s)s.textContent=`Writing code… ${n} lines`;}}});
     const code=extractHTML(String(r.text||""));if(!code)throw {code:"no_html"};
     S.versions.push({prompt,code,at:Date.now(),pass:null});S.sel=S.versions.length-1;(b.draft||{})[p.id]="";logEvent("practiced","builder-"+p.id,p.week,{version:S.versions.length});}
-  catch(e){toast(e&&e.code==="no_html"?"The AI didn't return a full app. Try again, or say 'one HTML file'.":"The AI didn't answer. Try again.");}
+  catch(e){toast(e&&e.code==="no_html"?"The AI didn't return a full app. Try again, or say 'one HTML file'.":e&&/^(ai_|no_ai|slow_down)/.test(e.code||"")?String(e.message).replace(" Here is the version without AI."," Your request is still in the box."):"The AI didn't answer. Try again.");}
   buildBusy=false;save();render();}
 document.addEventListener("click",e=>{
   const bp=e.target.closest("[data-bproj]");if(bp){B().cur=bp.dataset.bproj;B().lamp=null;save();render();return;}

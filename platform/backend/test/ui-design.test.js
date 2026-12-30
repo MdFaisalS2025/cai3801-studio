@@ -1,5 +1,6 @@
 // Server behavior behind the redesigned Studio: instructor-set due dates, and what each role gets on
 // first load. Fictional people and @example.edu emails.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +11,7 @@ import { createClassroomApp } from '../classroom/app.js';
 
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cls-ui-'));
 fs.writeFileSync(path.join(site, 'studio.html'), '<!doctype html><html><head><title>S</title></head><body>studio</body></html>');
-fs.writeFileSync(path.join(site, 'index.html'), '<!doctype html><title>Canvas demo</title>');
+for (const f of ['index.html', 'waypoint.html']) fs.writeFileSync(path.join(site, f), '<!doctype html><title>Canvas demo</title>');
 fs.writeFileSync(path.join(site, 'blueprint.html'), '<!doctype html><title>Blueprint</title>');
 fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
 const store = createMemoryDocStore();
@@ -33,7 +34,7 @@ function client() {
     const sc = r.headers.get('set-cookie');
     if (sc) { const m = /cai_s=([^;]*)/.exec(sc); if (m) cookie = m[1] ? `cai_s=${m[1]}` : ''; }
     const type = r.headers.get('content-type') || '';
-    return { status: r.status, data: type.includes('json') ? await r.json() : await r.text() };
+    return { status: r.status, location: r.headers.get('location'), data: type.includes('json') ? await r.json() : await r.text() };
   }
   return { get: (p) => call('GET', p), post: (p, b) => call('POST', p, b || {}) };
 }
@@ -48,10 +49,11 @@ test('due dates: none until the instructor sets them; only real dates for weeks 
   assert.equal(j.status, 201);
   assert.deepEqual(boot((await stu.get('/')).data).class.dues, {}, 'students see no due dates yet');
 
-  const s = await prof.post('/api/c/class/settings', { dues: { 7: '2026-10-11', 8: '2026-02-30', 15: '2026-12-01', x: '2026-10-01', 9: 'Oct 18', 10: '2026-10-25' } });
+  const [day7, day10] = [7, 10].map((w) => new Date(Date.parse(termStart) + (w * 7 - 1) * 86400000).toISOString().slice(0, 10));
+  const s = await prof.post('/api/c/class/settings', { dues: { 7: day7, 8: '2026-02-30', 15: day10, x: day10, 9: 'Oct 18', 10: day10 } });
   assert.equal(s.status, 200);
-  assert.deepEqual(s.data.class.dues, { 7: '2026-10-11', 10: '2026-10-25' }, 'impossible dates, unknown weeks and free text are dropped');
-  assert.deepEqual(boot((await stu.get('/')).data).class.dues, { 7: '2026-10-11', 10: '2026-10-25' }, 'students get the dates the instructor set');
+  assert.deepEqual(s.data.class.dues, { 7: day7, 10: day10 }, 'impossible dates, unknown weeks and free text are dropped');
+  assert.deepEqual(boot((await stu.get('/')).data).class.dues, { 7: day7, 10: day10 }, 'students get the dates the instructor set');
 
   assert.equal((await stu.post('/api/c/class/settings', { dues: { 7: '2026-12-31' } })).status, 403, 'students cannot set due dates');
   assert.deepEqual((await prof.post('/api/c/class/settings', { dues: {} })).data.class.dues, {}, 'the instructor can clear them');
@@ -76,7 +78,12 @@ test('a submission moves through received, review and released, and the student 
 
 test('the static demo pages are not served by the live classroom', async () => {
   const anon = client();
-  for (const p of ['/index.html', '/blueprint.html']) {
+  const root = await anon.get('/');
+  assert.equal(root.status, 302, 'signed out, the front page goes to sign-in');
+  assert.equal(root.location, '/login');
+  const mine = await stu.get('/');
+  assert.equal(mine.status, 200); assert.match(String(mine.data), /window\.CAI_BOOT=/);
+  for (const p of ['/index.html', '/waypoint.html', '/blueprint.html']) {
     const r = await anon.get(p);
     assert.equal(r.status, 302, p);
     assert.doesNotMatch(String(r.data), /Canvas demo|Blueprint/);

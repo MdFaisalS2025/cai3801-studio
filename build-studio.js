@@ -42,20 +42,33 @@ const R = (0, eval)("(" + comp.slice(ri + 8, rj).trim().replace(/;$/, "") + ")")
 const practice = {};
 for (const id of Object.keys(R)) { const e = (R[id].ex || [])[0]; if (e) practice[id] = { q: e.q, o: e.o, a: e.a, w: e.w }; }
 const practiceStr = "const PRACTICE=" + JSON.stringify(practice).replace(/<\//g, "<\\/") + ";";
-const compStr = "const COMP_HTML=" + JSON.stringify(comp).replace(/<\//g, "<\\/") + ";";
+const compStr = "const COMP_HTML=" + JSON.stringify(comp).replace(/<\//g, "<\\/") + ";\nconst READING_T=" + JSON.stringify(Object.fromEntries(Object.entries(R).map(([id, r]) => [id, r.t]))).replace(/<\//g, "<\\/") + ";"; // every reading's title, by id
 
-const skillsJs = read(path.join(dir, "core", "week-skills.js"));
-must(!/<\/script/i.test(skillsJs), "week-skills js contains a closing script tag");
+const aitextJs = "const SAFETY=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "safety.js")) + "\nreturn module.exports;})();\n" + read(path.join(dir, "core", "ai-text.js"));
+must(!/<\/script/i.test(aitextJs), "ai-text js contains a closing script tag");
+// competencies, week skills and marking, then the week data written in content/weeks
+const skillsJs = read(path.join(dir, "core", "competencies.js")) + "\n" + read(path.join(dir, "core", "week-skills.js")) +
+  "\nconst MARK=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "item-mark.js")) + "\nreturn module.exports;})();";
+must(!/<\/script/i.test(skillsJs), "competencies, week-skills or item-mark js contains a closing script tag");
+const { WEEKS, pageJs } = require("./build-weeks.js");
+const weeksJs = pageJs(WEEKS);
+must(!/<\/script/i.test(weeksJs), "week data contains a closing script tag");
 const practiceJs = read(path.join(dir, "studio-practice.js"));
 const aiJs = read(path.join(dir, "studio-ai.js"));
 const promptsJs = read(path.join(dir, "studio-prompts.js"));
-const serverJs = read(path.join(dir, "studio-server.js"));
+// studio-account.js first: every call to the class server goes through it
+const serverJs = read(path.join(dir, "studio-account.js")) + "\n" + read(path.join(dir, "studio-server.js"));
 const buildJs = read(path.join(dir, "studio-build.js"));
 const lessonsJs = read(path.join(dir, "studio-lessons.js"));
 const notifyJs = read(path.join(dir, "studio-notify.js"));
 // the course dataset and forecast, shared with the Discount Desk, then the interactive labs that use them
 const labsJs = "const LABCORE=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "case-core.js")) + "\nreturn module.exports;})();\n" + read(path.join(dir, "studio-labs.js"));
 must(!/<\/script/i.test(labsJs), "labs js contains a closing script tag");
+// the rules of the class activities, shared with the class server
+const momentsJs = "const MOMENTS=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "moments-core.js")) + "\nreturn module.exports;})();\n";
+// Canvas mode first, then the feature files, in the order they run
+const featuresJs = momentsJs + ["canvas", "moves", "progress", "goals", "packs", "filecheck", "caseload", "moments", "evidence", "settings"].map((f) => read(path.join(dir, `studio-${f}.js`))).join("\n");
+must(!/<\/script/i.test(featuresJs), "features js contains a closing script tag");
 const uxJs = read(path.join(dir, "studio-ux.js"));
 must(!/<\/script/i.test(uxJs), "ux js contains a closing script tag");
 must(!/<\/script/i.test(notifyJs), "notify js contains a closing script tag");
@@ -63,10 +76,11 @@ must(!/<\/script/i.test(lessonsJs), "lessons js contains a closing script tag");
 must(!/<\/script/i.test(promptsJs + buildJs + serverJs), "prompts/build js contains a closing script tag");
 must(!/<\/script/i.test(aiJs), "ai js contains a closing script tag");
 must(!/<\/script/i.test(practiceJs), "practice js contains a closing script tag");
-for (const ph of ["/*__SKILLS_JS__*/", "/*__DESK_TOKENS__*/", "/*__DESK_STRINGS__*/", "/*__DESK_JS__*/", "/*__COMP_STRING__*/", "/*__PRACTICE__*/", "/*__PRACTICE_JS__*/", "/*__AI_JS__*/", "/*__PROMPTS_JS__*/", "/*__BUILD_JS__*/", "/*__LESSONS_JS__*/", "/*__NOTIFY_JS__*/", "/*__UX_JS__*/", "/*__SERVER_JS__*/"]) must(shell.includes(ph), "placeholder missing " + ph);
+for (const ph of ["/*__SKILLS_JS__*/", "/*__WEEKS_JS__*/", "/*__AITEXT_JS__*/", "/*__DESK_TOKENS__*/", "/*__DESK_STRINGS__*/", "/*__DESK_JS__*/", "/*__COMP_STRING__*/", "/*__PRACTICE__*/", "/*__PRACTICE_JS__*/", "/*__AI_JS__*/", "/*__PROMPTS_JS__*/", "/*__BUILD_JS__*/", "/*__LESSONS_JS__*/", "/*__NOTIFY_JS__*/", "/*__UX_JS__*/", "/*__SERVER_JS__*/", "/*__FEATURES_JS__*/"]) must(shell.includes(ph), "placeholder missing " + ph);
 // function replacements: inserted code contains $ sequences
 const out = shell
   .replace("/*__SKILLS_JS__*/", () => skillsJs)
+  .replace("/*__WEEKS_JS__*/", () => weeksJs)
   .replace("/*__DESK_TOKENS__*/", () => tokens)
   .replace("/*__DESK_STRINGS__*/", () => strings)
   .replace("/*__DESK_JS__*/", () => js)
@@ -74,7 +88,9 @@ const out = shell
   .replace("/*__AI_JS__*/", () => aiJs)
   .replace("/*__PROMPTS_JS__*/", () => promptsJs)
   .replace("/*__UX_JS__*/", () => uxJs)
+  .replace("/*__AITEXT_JS__*/", () => aitextJs)
   .replace("/*__SERVER_JS__*/", () => serverJs)
+  .replace("/*__FEATURES_JS__*/", () => featuresJs)
   .replace("/*__BUILD_JS__*/", () => buildJs)
   .replace("/*__LESSONS_JS__*/", () => lessonsJs)
   .replace("/*__LABS_JS__*/", () => labsJs)

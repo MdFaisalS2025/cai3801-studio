@@ -8,7 +8,7 @@ export function openAiChatClient({ id, url, model, getHeaders, jsonMode = true, 
   return {
     id,
     model,
-    async complete({ system, messages = [], json = false } = {}) {
+    async complete({ system, messages = [], json = false, maxTokens: cap, signal } = {}) {
       const body = {
         model,
         messages: [
@@ -16,22 +16,25 @@ export function openAiChatClient({ id, url, model, getHeaders, jsonMode = true, 
           ...messages.map((m) => ({ role: m.role, content: m.content })),
         ],
         temperature,
-        max_tokens: maxTokens,
+        max_tokens: cap || maxTokens,
         ...(json && jsonMode ? { response_format: { type: 'json_object' } } : {}),
       };
       const res = await doFetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...(await getHeaders()) },
         body: JSON.stringify(body),
+        signal,
       });
       if (!res.ok) {
-        const detail = await res.text().catch(() => '');
-        throw new Error(`${id} request failed: HTTP ${res.status} ${detail.slice(0, 300)}`);
+        // The body is left out on purpose: a provider's error can repeat the prompt.
+        await res.body?.cancel?.().catch(() => {});
+        throw Object.assign(new Error(`${id} request failed: HTTP ${res.status}`), { status: res.status });
       }
       const data = await res.json();
       const choice = data.choices && data.choices[0];
-      const text = (choice && choice.message && choice.message.content) || '';
-      return { text, json: json ? parseJson(text) : null, model: data.model || model, provider: id };
+      const refused = choice?.finish_reason === 'content_filter' || !!choice?.message?.refusal;
+      const text = (!refused && choice && choice.message && choice.message.content) || '';
+      return { text, json: json ? parseJson(text) : null, model: data.model || model, provider: id, refused, tokens: data.usage?.total_tokens };
     },
   };
 }

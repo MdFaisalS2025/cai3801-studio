@@ -1,5 +1,6 @@
 // Study Pods: Pod XP reaches the student, and the "solved" bonus goes only to a podmate who replied.
 // Fictional people and @example.edu emails.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

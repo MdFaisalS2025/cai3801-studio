@@ -7,15 +7,29 @@ const OLLAMA="http://localhost:11434";
 const GEMINI_FALLBACK="gemini-3.5-flash-lite";
 const AI={provider:null,model:null,label:"",models:[],sample:null};
 function pickLocalModel(names){const want=(ST.settings&&ST.settings.localModel)||"";if(want&&names.includes(want))return want;return names.find(n=>/llama3\.1|llama3|llama/i.test(n))||names[0]||null;}
-async function detectAI(){
+/* Where this class gets its AI (class setting): "student" = each person's own key, "usf" = the course's model on the
+   server, "off" = none. The server enforces it too: other AI addresses are blocked and its AI routes refuse. */
+function aiSource(){const f=(window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.features)||{};return ["usf","off"].includes(f.aiSource)?f.aiSource:"student";}
+/* A person's own key is used only after they accept the short notice on the Account page. */
+const noticeSlot=()=>"cai-ai-notice:"+uidPart();
+function keyNoticeOK(){try{return localStorage.getItem(noticeSlot())==="1";}catch(e){return false;}}
+function setKeyNotice(on){try{if(on)localStorage.setItem(noticeSlot(),"1");else localStorage.removeItem(noticeSlot());}catch(e){}}
+function aiGoes(){return AI.provider==="byok"?"Each prompt goes from this browser to "+aiDestination()+", to get an answer.":AI.provider==="server"?"Each prompt goes through our server to the course's own AI, to get an answer.":AI.provider==="ollama"?"Each prompt goes to the AI on this computer, to get an answer.":aiSource()==="off"?"AI is off in this class, so nothing is sent to one.":"";}
+/* Looking for a local model that isn't there logs an error, so the page looks only after someone asks for one. */
+const onThisComputer=()=>/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const wantsLocalAI=()=>{try{return localStorage.getItem("cai-local-ai")==="on";}catch(e){return false;}};
+async function useLocalAI(){if(window.CAI_BOOT||!onThisComputer())return false;await detectAI(true);const ok=AI.provider==="ollama";if(ok){try{localStorage.setItem("cai-local-ai","on");}catch(e){}await reconnectAI();}
+  toast(ok?"Connected to "+AI.model:"Ollama isn't running on this computer. Start it, then try again.");return ok;}
+async function detectAI(ask){
+  if(window.CAI_BOOT&&aiSource()!=="student"){const on=aiSource()==="usf"&&!!window.CAI_BOOT.ai&&!courseDown;AI.vendor=null;AI.model=null;AI.provider=on?"server":null;AI.label=on?"Course AI":"";window.CAI_AI_LABEL=on?"the course AI":"";return;}
   if(window.CAI_BOOT){const p=getProvider(),k=getKey(p),base=providerBase(p);
     const model=getModelPref(p)||(p==="gemini"?GEMINI_FALLBACK:"");
-    if(model&&(k||p==="custom"&&base)){
+    if(keyNoticeOK()&&model&&(k||p==="custom"&&base)){
       AI.provider="byok";AI.vendor=p;AI.model=model;AI.label=PROVIDERS[p].short+" ("+model+")";window.CAI_AI_LABEL=PROVIDERS[p].short;return;
     }
     AI.vendor=null;AI.model=null;window.CAI_AI_LABEL="";
     if(window.CAI_BOOT.ai){AI.provider="server";AI.label="Course AI";}else{AI.provider=null;AI.label="";}return;}
-  if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),1800);
+  if(onThisComputer()&&(ask||wantsLocalAI()))try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),1800);
     const r=await fetch(OLLAMA+"/api/tags",{signal:ctl.signal});clearTimeout(t);
     if(r.ok){const j=await r.json();AI.models=(j.models||[]).map(m=>m.name).filter(n=>!/embed|bge|minilm|e5-/i.test(n));const m=pickLocalModel(AI.models);
       if(m){AI.provider="ollama";AI.model=m;AI.label=m.replace(/:.*/,"").replace(/^llama3\.1$/,"Llama 3.1")+" on this laptop";return;}}}catch(e){}
@@ -54,8 +68,10 @@ const PROVIDERS={
   xai:{name:"xAI (Grok)",short:"Grok",kind:"openai",base:"https://api.x.ai/v1",keyUrl:"https://console.x.ai",site:"the xAI Console",cost:"Pay as you go, with occasional free credits.",
     keep:/^grok/,drop:/(image|imagine|vision)/,prefer:[/mini.*fast|fast.*mini/,/mini/,/fast/,/^grok/]},
   custom:{name:"Custom (OpenAI-compatible)",short:"Custom AI",kind:"openai",cost:"Use an endpoint you trust. It must accept browser requests."}};
+/* Google AI Studio keys start with AIza; the newer "auth" keys (the default there since 28 May 2026) start with AQ.
+   Both go in the x-goog-api-key header. */
 /* A pasted key usually says where it came from. Order matters: sk-ant and sk-or before plain sk-. */
-function guessProvider(k){k=String(k||"").trim();if(/^AIza/.test(k))return "gemini";if(/^sk-ant-/.test(k))return "anthropic";if(/^sk-or-/.test(k))return "openrouter";
+function guessProvider(k){k=String(k||"").trim();if(/^(AIza|AQ\.)/.test(k))return "gemini";if(/^sk-ant-/.test(k))return "anthropic";if(/^sk-or-/.test(k))return "openrouter";
   if(/^gsk_/.test(k))return "groq";if(/^xai-/.test(k))return "xai";if(/^sk-/.test(k))return "openai";return "";}
 /* Where requests go, in words a person can check. */
 function aiDestination(){const p=AI.vendor||getProvider();let host="";try{host=new URL(p==="gemini"?GEM:providerBase(p)).host;}catch(e){}return PROVIDERS[p].short+(host?" ("+host+")":"");}
@@ -92,6 +108,7 @@ function getModelPref(p){try{return localStorage.getItem(modelSlot(p))||"";}catc
 function setModelPref(m,p){try{if(m)localStorage.setItem(modelSlot(p),m);else localStorage.removeItem(modelSlot(p));}catch(e){}}
 function aiError(p,status,j){const P=PROVIDERS[p]||{short:"The AI"};const e=j&&j.error;const msg=(typeof e==="string"?e:(e&&e.message))||(j&&j.message)||"";
   if(status===429)return {code:"rate_limited",message:p==="gemini"?"Your free Gemini limit is used up for now. It resets daily at midnight Pacific time.":"You've hit "+P.short+"'s rate limit. Wait a minute and try again."};
+  if(/ACCESS_TOKEN_TYPE_UNSUPPORTED/.test(JSON.stringify(j||"")))return {code:"bad_key",message:"Google didn't accept this key. This can happen with its newer keys, which start with AQ. Copy the whole key again, or make a new one in Google AI Studio. If it still fails, try another provider. You don't need a key to finish the course."};
   if(status===401||status===403||(status===400&&/api[ _-]?key/i.test(msg)))return {code:"bad_key",message:P.short+" didn't accept that key. Check it on the Account page."};
   if(status===402||/credit|balance|billing|quota/i.test(msg))return {code:"no_credit",message:P.short+" says this account has no credit left. Add credit there, or pick a free option such as Gemini, Groq or an OpenRouter :free model."};
   if(status===404||/model/i.test(msg)&&status===400)return {code:"bad_model",message:P.short+" couldn't use that model. Pick another one on the Account page."};
@@ -127,7 +144,7 @@ function pickModel(p,names){const P=PROVIDERS[p];
   const ver=n=>{const m=/(\d+(?:\.\d+)?)/.exec(n);return m?parseFloat(m[1]):0;};const byNew=[...names].sort((a,b)=>ver(b)-ver(a));
   for(const re of P.prefer||[]){const m=byNew.find(n=>re.test(n)&&!/(preview|exp|beta)/.test(n))||byNew.find(n=>re.test(n));if(m)return m;}return names[0]||null;}
 /* Older code paths call these Gemini names. */
-const geminiModels=key=>listModels("gemini",key);const pickGemini=names=>pickModel("gemini",names);
+const geminiModels=key=>listModels("gemini",key);
 function splitSystem(msgs){const sys=msgs.filter(m=>m.role==="system").map(m=>m.content).join("\n\n");const rest=[];
   msgs.filter(m=>m.role!=="system").forEach(m=>{const role=m.role==="assistant"?"assistant":"user";const last=rest[rest.length-1];if(last&&last.role===role)last.content+="\n\n"+m.content;else rest.push({role,content:m.content});});
   if(!rest.length||rest[0].role!=="user")rest.unshift({role:"user",content:"(start)"});return {sys,rest};}
@@ -170,6 +187,24 @@ async function reconnectAI(){await detectAI();sampleOK=!!AI.provider;
   document.querySelectorAll("iframe").forEach(f=>{try{const w=f.contentWindow;if(w&&typeof w.initAI==="function")w.initAI();}catch(e){}});
   if(ST.persona)render();return AI;}
 
+/* The course's own AI, by named task: the server holds the rules for each task and this page sends only its fields.
+   A request without a task is refused here. If the course AI is off or over a limit, the tools switch to what they
+   show without AI. Classes from before AI settings existed use the older open route (serverChat). */
+let courseDown=false;
+async function aiTask(task,fields,opts){opts=opts||{};let r;
+  try{r=await fetch("/api/c/ai/task",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({task,fields}),signal:opts.signal});}
+  catch(e){if(e&&e.name==="AbortError")throw e;throw {code:"upstream_error",message:"AI unreachable"};}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:j.error||(r.status===503?"no_ai":"upstream_error"),message:j.message||"The course AI didn't answer."};
+  if(j.help){SAFETY.showHelp(document);throw {code:"help",message:j.text};}return j;}
+async function courseChat(input,opts){opts=opts||{};
+  if(!opts.task)throw {code:"no_task",message:"The course AI doesn't do this."};
+  try{const j=await aiTask(opts.task,opts.fields||{},opts),text=j.json!=null?JSON.stringify(j.json):String(j.text||"");
+    if(opts.json)return j.json!=null?j.json:parseLooseJSON(text);if(!text.trim())throw {code:"empty_completion",message:"No text"};
+    if(typeof opts.onText==="function")try{opts.onText({text,delta:text});}catch(e){}return {text,truncated:false};
+  }catch(e){if(e&&COURSE_OFF.includes(e.code)){courseDown=true;setTimeout(reconnectAI,0);}throw e;}}
+/* off, over the day's limit, or not set up: the tools show their no-AI version until the page is opened again.
+   Busy or slow: only this request falls back. */
+const COURSE_OFF=["no_ai","ai_off","ai_budget","ai_limit"];
 /* Classroom server: the model and its key stay on the server; this page only sends the messages. */
 async function serverChat(input,opts){opts=opts||{};let r;
   try{r=await fetch("/api/c/ai",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({messages:toMessages(input),json:!!opts.json}),signal:opts.signal});}
@@ -181,12 +216,20 @@ async function serverChat(input,opts){opts=opts||{};let r;
    JSON replies (grading evidence) are left exactly as the model quoted them. */
 const noDash=t=>String(t).replace(/\s*\u2014\s*/g,", ");
 function makeAI(){const f=makeAIRaw();if(!f)return f;
-  const g=async(input,opts)=>{const o=Object.assign({},opts||{});const on=o.onText;if(typeof on==="function")o.onText=x=>on(Object.assign({},x,{text:noDash(x.text||""),delta:noDash(x.delta||"")}));
+  const g=async(input,opts)=>{helpCheck(opts);const o=forThis(opts);const on=o.onText;if(typeof on==="function")o.onText=x=>on(Object.assign({},x,{text:noDash(x.text||""),delta:noDash(x.delta||"")}));
     const r=await f(input,o);if(r&&typeof r.text==="string")r.text=noDash(r.text);return r;};
-  g.json=f.json;return g;}
+  g.json=async(input,opts)=>{helpCheck(opts);return f.json(input,forThis(opts));};return g;}
+/* Text that may mean someone is in danger is never sent to an AI, whichever one answers: the course AI, your own key or
+   local AI (core/safety.js). The tools ask helpFirst() with everything the student typed, before anything is logged,
+   counted or cleared. helpCheck() catches any request that didn't. */
+function helpFirst(text){if(!SAFETY.needsHelp(text))return false;SAFETY.showHelp(document);return true;}
+function helpCheck(opts){const mine=Object.values((opts&&opts.fields)||{}).flatMap(v=>Array.isArray(v)?v.filter(x=>x&&x.who==="me").map(x=>x.t):typeof v==="string"?[v]:[]);
+  if(mine.some(t=>SAFETY.needsHelp(t))){SAFETY.showHelp(document);throw {code:"help",message:SAFETY.HELP_TEXT};}}
+/* task and fields are for the course's own AI. No other connection gets them. */
+function forThis(o){o=Object.assign({},o||{});if(AI.provider!=="server"){delete o.task;delete o.fields;}return o;}
 function makeAIRaw(){if(AI.provider==="claude")return AI.sample;
   if(AI.provider==="byok"){const f=(input,opts)=>byokChat(input,Object.assign({},opts||{},{json:false}));f.json=async(input,opts)=>parseLooseJSON((await byokChat(input,Object.assign({},opts||{},{json:true,onText:null}))).text);return f;}
-  if(AI.provider==="server"){const f=(input,opts)=>serverChat(input,Object.assign({},opts||{},{json:false}));f.json=(input,opts)=>serverChat(input,Object.assign({},opts||{},{json:true,onText:null}));return f;}if(AI.provider!=="ollama")return null;
+  if(AI.provider==="server"){const ask=aiSource()==="usf"?courseChat:serverChat;const f=(input,opts)=>ask(input,Object.assign({},opts||{},{json:false}));f.json=(input,opts)=>ask(input,Object.assign({},opts||{},{json:true,onText:null}));return f;}if(AI.provider!=="ollama")return null;
   const f=(input,opts)=>ollamaChat(input,opts||{});f.json=async(input,opts)=>{const r=await ollamaChat(input,Object.assign({},opts||{},{json:true,onText:null}));return parseLooseJSON(r.text);};return f;}
 const aiReady=detectAI().then(()=>{
   /* Let the embedded lab and companion use the same model: give them a window.claude-shaped hook when only the local model is present. */

@@ -7,10 +7,12 @@ A standalone learning platform for CAI 3801 (AI & Analytics for Organizations, U
 | Persona | Main jobs |
 |---|---|
 | Student | Do the weekly lesson, earn XP and badges, see their competency growth, get personalised next steps, ask the AI tutor, submit work, see feedback |
-| TA | Work the grading queue (AI suggests, TA decides), watch class activity, find students who need help, leave feedback |
+| TA | Work the grading queue (AI suggests, TA decides), watch student activity, find students who need help, leave feedback |
 | Faculty | Plan the 14 weeks and their competency targets, calibrate grading (AI vs human agreement), review cohort analytics, choose the LLM provider, manage MCP tools, sign off final grades |
 
 ## Competencies (every lesson targets 2–3)
+
+This table belongs to the early prototype and is frozen. The live course uses the fifteen competencies in `core/competencies.js`.
 
 | id | Name |
 |---|---|

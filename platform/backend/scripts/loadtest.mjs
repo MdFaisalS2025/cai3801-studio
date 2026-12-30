@@ -1,3 +1,4 @@
+import './account-fetch.mjs';
 // Simulates a class against a LOCAL classroom server and reports timings.
 //   node scripts/loadtest.mjs http://localhost:8793 <setupToken> [students=600]
 // It needs a fresh server (no accounts yet): it runs setup, then N students join and each one

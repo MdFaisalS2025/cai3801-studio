@@ -5,12 +5,16 @@
    pages fall back to their built-in examples. */
 (function () {
   if (window.claude && window.claude.use) return;
+  if (window.CAI_BOOT) return; // in a class, the class setting decides where AI comes from (studio-ai.js)
   // Only when the page itself comes from this computer. A hosted site asking for localhost makes browsers
   // show a "local network access" prompt, and Ollama can only be running on the student's own laptop anyway.
   if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
   var BASE = "http://localhost:11434";
   var state = { model: null, models: [] };
+  // Looking for Ollama when it isn't running logs an error, so wait until someone has picked local AI here.
+  var picked = false; try { picked = localStorage.getItem("cai-local-ai") === "on"; } catch (e) {}
   var ready = (async function () {
+    if (!picked) return null;
     try {
       var ctl = new AbortController(); var t = setTimeout(function () { ctl.abort(); }, 1800);
       var r = await fetch(BASE + "/api/tags", { signal: ctl.signal }); clearTimeout(t);

@@ -1,7 +1,7 @@
 # Roadmap
 
-Goal: main development done by **20 December 2026**, then 2 to 3 weeks of testing and bug fixes
-before the spring offering. Team meetings are Saturdays at 10 a.m.
+Main development was due by 20 December 2026. Now: testing and bug fixes until the spring 2027
+offering starts. Team meetings are Saturdays at 10 a.m.
 
 ## Done after the 28 November meeting
 
@@ -21,11 +21,11 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | Tutor only answered about the open reading | It now favours the whole week's readings, knows the week's plan and AI rules, and gives a clearly labelled general answer when the readings don't cover a course-related question. |
 | Tableau lab: steps in the tool, then a question only a finished worksheet can answer | Guided lab on assignments: steps checklist, an answer check (the answer stays on the server), and a link to the work. |
 | Screenshots would fill the database | Labs ask for a link (Tableau Public, OneDrive, Google Drive) instead of an upload. |
-| Grades into Canvas | "Canvas import file" on Roster & invitations, matched on SIS Login ID. Direct Canvas integration still needs USF IT approval. |
+| Grades into Canvas | "Canvas import file" on Accounts & invitations, matched on SIS Login ID. Direct Canvas integration still needs USF IT approval. |
 | AI grading help for TAs | Works with whichever AI key the TA connected. TAs approve every score. |
-| Course sequence (Dr. Uddin) | 14 weeks in the new order; 5 new draft readings marked "Draft". See `CONTENT-GUIDE.md`. |
+| Course sequence (Dr. Uddin) | 14 weeks in the new order, with a written chapter for each. See `CONTENT-GUIDE.md`. |
 | A look that is less "AI template", more memorable for students | Graph-paper notebook theme in USF green with a lime highlighter. Dot, a data point with eyes, is the mascot. The home page shows each student's own progress line across the 14 weeks. The App Builder is a workbench: test lights, Dot as a coach, the app in a browser frame. Theme notes are at the top of the "Theme" block in `studio.src.html`. |
-| Discussion at 500+ students (Sasank) | New Discussion page: groups of up to 7 per section, post first in your own words, then reply to 2 classmates. Text only, so it stays inside the free database. Staff see who took part; faculty set the weekly question. |
+| Discussion at 500+ students (Sasank) | Study Pods: groups of up to 4 per section. Post your own check-in before you answer someone else's. Pods are optional and carry no points. Staff see who took part; faculty set the weekly question. |
 | Faculty can't change content without code (Azimjon) | Course plan: "Edit the wording students see" changes any activity's title, task text and the quick-check question. New weeks and new readings still need code (see CONTENT-GUIDE.md). |
 | Security review fixes | Reading time can't grow faster than the clock; answer-check tries are counted on the server; saying no to saved prompts deletes the ones saved before. |
 | Audit of 29 November: Discount Desk said "done" before the TA had it | The lab's last step has Submit to TA, with Draft saved, Submitting and Submitted to TA. The lab counts as done only once the server has it, and it shows in the TA queue. The download stays for the standalone lab. |
@@ -47,12 +47,11 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | App Builder regression lab (Hugging Face Agents Course style) | | Run version 1 of a workflow, change one rule, rerun the same cases, show what improved and what regressed. Feeds the capstone evidence summary. |
 | Grading queue as one work surface | | Submission, rubric and feedback visible together; what needs attention today before long-term trends. |
 | Bring "Make one call" into three weeks | | Reconcile a number (week 5), interpret a forecast (week 8), supervise an agent (week 12), same format each time. |
-| Resolve content flags before the pilot | Dr. Uddin + topic owners | Five Draft readings, source checks, forecast tolerances, and products that already break even at the maximum cap (see PROFESSOR-REVIEW.md). |
+| Resolve content flags before the pilot | Dr. Uddin + topic owners | Source checks, forecast tolerances, and products that already break even at the maximum cap (see PROFESSOR-REVIEW.md). |
 | Write the content for your 2 topics | everyone | See `CONTENT-GUIDE.md`. Replace demo assignments with real ones. |
 | Hint ladder improvements | | Make hints more step-by-step for weak students. |
 | Stanford-style build lab: worked example first, then students build, with a test checklist | | Start from the App Builder. Points by checks passed. |
 | Full content editor | | Add or reorder weeks and write readings in the browser. Wording edits already work in Course plan. Big job. |
-| Discussion points | | Count "posted + 2 replies" toward participation if Dr. Uddin wants it. The data is already there. |
 | Class standing extras | | Weekly badges or streaks tied to participation. Keep it kind: no public leaderboard. |
 | Agentic AI for one business function (marketing, operations, supply chain, management) | | A second agent lab in week 11. |
 | Week 3: three prompt patterns | | Direct, ask-me-first and with-examples prompts on the same table, then one unseen row. Prepared replies when no AI is connected. |
@@ -63,7 +62,7 @@ before the spring offering. Team meetings are Saturdays at 10 a.m.
 | UX: Account connection states | | Sections are in place. Left: show which features work without a key, and clear Checking / Connected / Couldn't connect states. |
 | UX: Desk Tutor labels and context | | Open tutor / Close tutor; "Search course materials" in search mode; show the reading, its AI rule and prompts left; keep the place after a citation. |
 | UX: My Notes by week | | Group notes by week, "Jump to passage", a keyboard Add note button. |
-| UX: Discussion checklist | | Open on the current week; "Your post" and "Replies 0 of 2"; say when group replies become visible; moderation dialog shows the post and "Remove post". |
+| UX: Discussion checklist | | Open on the current week; show your check-in and open help requests; say when group replies become visible; moderation dialog shows the post and "Remove post". |
 | UX: Discount Desk contents panel | | "All 7 steps" opens Current / Complete / locked steps; preview a backup before restoring. |
 | UX: Course plan preview | | Weeks now save on their own with an unsaved-changes warning. Left: Preview as student. |
 | UX: Roster row actions | | Tabs are in place. Left: delete and disable in a row menu with named confirm dialogs, and a stacked roster table on phones. |

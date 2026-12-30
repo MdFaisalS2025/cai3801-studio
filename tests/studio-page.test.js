@@ -437,3 +437,14 @@ test("a week that doesn't load is asked for once, not in a loop, and Try again a
   const p = await moving({}, progress({})), n = () => p.calls.filter((c) => c[1] === "/me/weeks/12").length; p.run('MVS.openMove(12,"judge")'); await p.settle();
   const was = n(); assert.ok(was <= 2, was + " requests"); assert.match(p.text(), /Try again/); p.click('[data-mvx="reload|12"]'); await p.settle(); assert.equal(n(), was + 1);
 });
+test("a tap on the phone bar while a page slides in ends the slide and counts", async () => {
+  const p = open({ boot: boot("student"), api: queueApi([]) }); await p.settle(); const at = p.$('#phonebar [data-v="practice"]'); assert.ok(at);
+  p.win.__at = at; p.run("window.__skip=0;go.vt={skipTransition(){window.__skip++;}};document.elementFromPoint=()=>window.__at;document.querySelector('#phonebar').getBoundingClientRect=()=>({top:700});");
+  const tap = (y) => p.run("(()=>{const e=new Event('click',{bubbles:true});e.clientX=100;e.clientY=" + y + ";document.documentElement.dispatchEvent(e);})()");
+  tap(300); await p.settle(); assert.equal(p.run("window.__skip"), 0); assert.notEqual(p.run("ST.view"), "practice");
+  tap(720); await p.settle(); assert.equal(p.run("window.__skip"), 1); assert.equal(p.run("ST.view"), "practice");
+});
+test("the readings frame says its language, and the readings' lists have headings in order", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "studio.src.html"), "utf8"), comp = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "companion.html"), "utf8");
+  assert.match(src, /f\.srcdoc=COMP_HTML\.replace\([^;]*<html lang="en">/); assert.ok(!/class="it"[^\n]*<h4/.test(comp));
+});

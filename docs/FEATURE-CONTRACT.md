@@ -133,7 +133,7 @@ Item ids are those in `core/item-index.js`, plus up to six per week: `wNN-creati
 |---|---|---|
 | `GET /me/weeks/:n` | | `{ week, now, opensAt, dueAt, open, late, ended, required, items: [view], written: { design, say, stretch }, notOpened, moves, credited, corrected }` |
 | `POST /me/answers` | `{ itemId, stage, response, sendId }` | `{ answer, view, moves, credited }` |
-| `GET /me/progress` | | `{ lines: [{ id, name, answered, right, lastWeek, shown }], weeks: [{ week, required, moves, credited, late, corrected }], ai: { caught, missed, trusted, doubted } }` |
+| `GET /me/progress` | | `{ lines: [{ id, name, answered, right, lastWeek, shown }], weeks: [{ week, required, moves, credited, late, corrected }], ai: { caught, missed, trusted, doubted }, ended }` (`ended`: week 14 is over, so nothing more counts) |
 | `GET /students/:uid/credit?week=n` (faculty) | | `{ week, required, moves, credited, late, corrected, at, changes: [{ credited, reason, by, at }] }` |
 | `POST /students/:uid/credit` (faculty) | `{ week, credited: true, false or null, reason }` | the same. `null` goes back to the rule |
 

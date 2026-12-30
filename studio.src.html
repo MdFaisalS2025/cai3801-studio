@@ -63,7 +63,7 @@ dialog{margin:auto}#chooseB p,#chooseB ul{margin-bottom:10px}#chooseB ul{padding
 .srow{width:100%;display:grid;grid-template-columns:80px minmax(0,1fr) auto auto;gap:12px;align-items:center;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);color:inherit}
 .srow{border-bottom:0!important}.srow:hover{background:color-mix(in srgb,var(--lime) 18%,var(--sheet))}.srow.now{background:color-mix(in srgb,var(--lime) 28%,var(--sheet))}
 .srow .sw{font-weight:700;font-size:14px}.srow .stt b{display:block;font-size:16px}.srow.now .stt small,.srow.now .sdue{color:var(--ink)}.srow .stt small{color:var(--muted);font-size:13px}.srow .sdue{font-size:13px;color:var(--muted);white-space:nowrap}
-.oldgrid>summary{cursor:pointer;font-size:14px;color:var(--muted);margin-top:4px}
+.oldgrid>summary{cursor:pointer;padding:6px 0;font-size:14px;color:var(--muted);margin-top:4px}
 .steplist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .steplist li{display:grid;grid-template-columns:70px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.steplist li:first-child{border-top:0}
 .steplist .sn{font-weight:700}.steplist .st{text-align:left}.steplist .xpv{font-size:13px;color:var(--muted);white-space:nowrap}
@@ -1516,7 +1516,7 @@ function readBar(){const f=ST.readFrom,b=$("#readBack");if(!b)return;b.innerHTML
     if(ahead)items.push({t:"Get ahead",more:"to Week "+(w+1),main:true,run:press(1)});else if(nxt)items.push({t:"Next",more:STEP_NAME[nxt[1]],main:true,run:press(1)});
     if(lim)items.push({t:`${lim.used} of ${lim.max}`,more:"tutor prompts used"});}
   try{const cw=$("#compFrame").contentWindow;if(compReady&&cw&&cw.CompanionAPI&&cw.CompanionAPI.bar)cw.CompanionAPI.bar(items);}catch(e){}}
-function loadComp(hash){const f=$("#compFrame");if(!f.dataset.loaded){f.dataset.loaded="1";compPending=hash;f.addEventListener("load",()=>{compReady=true;readBar();if(compPending)sendReading(compPending);compPending=null;},{once:true});f.srcdoc=COMP_HTML;}else if(compReady&&hash)sendReading(hash);else compPending=hash;}
+function loadComp(hash){const f=$("#compFrame");if(!f.dataset.loaded){f.dataset.loaded="1";compPending=hash;f.addEventListener("load",()=>{compReady=true;readBar();if(compPending)sendReading(compPending);compPending=null;},{once:true});f.srcdoc=COMP_HTML.replace(/^(\s*<!doctype html>)?/i,'$1<html lang="en">');}else if(compReady&&hash)sendReading(hash);else compPending=hash;}
 function sendReading(h){try{const cw=$("#compFrame").contentWindow,f=ST.readFrom;cw&&cw.CompanionAPI&&cw.CompanionAPI.open(h,{week:f&&f.view==="week"?f.week:0});}catch(e){}}
 async function useCap(n){try{return window.claude&&window.claude.use?await window.claude.use(n):null}catch(e){return null}}
 function getSample(){return aiReady.then(()=>makeAI());}
@@ -1578,12 +1578,15 @@ function bgRender(){if(inField()){bgWaits=true;return;}bgWaits=false;render();}
 document.addEventListener("focusout",()=>{if(bgWaits)setTimeout(()=>{if(bgWaits&&!inField())bgRender();},600);/* after the click that left the field */});
 /* Feature files add pages with addView and put cards on existing pages with addSlot, so they never edit those pages. */
 function drawSlots(v){for(const s of SLOTS){if(s.view!==v||(s.role&&s.role!==ST.persona))continue;const h=s.html();if(!h)continue;const page=$("#view .page")||$("#view"),d=document.createElement("div");d.className="slot";d.innerHTML=h;const at=s.after&&page.querySelector(s.after);if(at)at.after(d);else if(s.where==="top"){let t=page.querySelector("h2");while(t&&t.parentElement!==page)t=t.parentElement;/* under the title, or the box that holds it */t?t.after(d):page.prepend(d);}else page.append(d);if(s.bind)s.bind(d);}}
+/* While a page slides in, the browser gives every tap to <html>. A tap on the phone bar ends the slide and counts. */
+document.addEventListener("click",e=>{const t=go.vt,b=t&&e.target===document.documentElement&&$("#phonebar");if(!b)return;const r=b.getBoundingClientRect();if(e.clientY<r.top)return;
+  t.skipTransition();requestAnimationFrame(()=>requestAnimationFrame(()=>{const at=document.elementFromPoint(e.clientX,e.clientY),x=at&&at.closest("#phonebar button");if(x)x.click();}));});
 function go(v,extra){const changed=ST.view!==v||!!(extra&&extra.week&&extra.week!==ST.week);Object.assign(ST,{view:v},extra||{});save();document.body.classList.remove("navopen");
   const run=()=>{render();window.scrollTo(0,0);const vw=$("#view");if(changed&&vw){vw.classList.add("enter");clearTimeout(go.t);go.t=setTimeout(()=>vw.classList.remove("enter"),1300);}const h=$("#view h2");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}};
   // pages slide in where the browser supports view transitions; otherwise they just appear
   let ran=false;const once=()=>{if(ran)return;ran=true;run();};
   // the browser may delay a transition (busy tab, quick clicks); the page must still change, so it runs anyway after 300 ms
-  if(changed&&document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches){const t=document.startViewTransition(once);for(const p of [t.ready,t.finished,t.updateCallbackDone])p&&p.catch(()=>{});setTimeout(once,300);}else once();}
+  if(changed&&document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches){const t=go.vt=document.startViewTransition(once),end=()=>{if(go.vt===t)go.vt=null;};if(t.finished)t.finished.then(end,end);for(const p of [t.ready,t.finished,t.updateCallbackDone])p&&p.catch(()=>{});setTimeout(once,300);}else once();}
 function bindView(){
   lbMount();bindPrompt();bindTrainer();bindAgent();bindRole();bindBuild();bindPrompts();
   const tx=$("#txt");if(tx&&tx.dataset.kind)tx.oninput=()=>{$("#wc").textContent=words(tx.value)+" words";$("#wchecks").innerHTML=checksHTML(tx.dataset.kind,tx.value);};

@@ -363,6 +363,22 @@ test('over HTTP: a forged "completed" earns nothing, saved answers do, and staff
   for (const r of [await other.get('/me/weeks/1'), theirs, await other.page()]) assert.ok(!r.text.includes(K.stu.id) && !r.text.includes('Maya'));
 });
 
+test('turning on server marking keeps the participation points students already had', async () => {
+  const K = await klass({ ...NEW_CLASS, serverMarking: false }), points = async () => (await K.stu.get('/me/participation')).data, id = K.stu.id;
+  await K.store.put('stats', id, { userId: id, classId: K.cls.id, weeks: { 1: ['w1-practice', 'w1-read'], 2: ['w2-practice'], 3: ['w3-practice'] }, quiz: { 'w1-practice': 0.8 }, tutorQ: 0, lastTs: null });
+  K.now = T('2027-01-20T12:00:00-05:00'); // week 2
+  const before = await points();
+  assert.equal((await K.fac.post('/class/features', { serverMarking: true })).status, 200);
+  assert.deepEqual(await points(), before);
+  const row = () => K.fac.get('/class/snapshot').then((r) => r.data.students.find((s) => s.id === id)); assert.equal((await row()).part.total, before.total); assert.deepEqual((await row()).quiz, { 'w1-practice': 0.8 });
+  assert.equal((await K.stu.get('/me/weeks/1')).data.credited, false, 'credit still comes from marked answers only');
+  await weekOne(K, K.stu); assert.equal((await points()).total, before.total, 'practice counts once');
+  // a later week needs marked answers, and a class that switched before this was recorded stays as it was
+  K.now = T('2027-01-27T12:00:00-05:00'); const w3 = (await points()).weeks[2]; assert.equal(w3.pts, 0);
+  const { markedFrom, ...old } = await K.store.get('classes', K.cls.id); assert.equal(markedFrom, 2); await K.store.put('classes', K.cls.id, old);
+  assert.ok((await points()).total < before.total);
+});
+
 test('credit by hand: faculty only, with a reason, logged, and undone by going back to the rule', async () => {
   const K = await klass(), url = `/students/${K.stu.id}/credit`, body = { week: 1, credited: true, reason: 'Hurricane outage on Sunday' };
   for (const who of [K.ta, K.stu]) assert.equal((await who.post(url, body)).status, 403);

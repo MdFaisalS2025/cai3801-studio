@@ -176,12 +176,15 @@ export function browserEvents(list) {
   return list.filter((e) => !['completed', 'submitted'].includes(e.verb) || (CLAIM.exec(e.object) || [])[1] === String(e.week))
     .map((e) => (e.verb === 'read' || e.score == null ? e : { ...e, score: null }));
 }
-/** A student's running stats with practice taken from their progress record instead of from the browser. */
-export function withPractice(stats, progress) {
+/** A student's running stats with practice taken from their progress record instead of from the browser.
+ *  from: the week the class started marking on the server (markedFrom). Participation points for practice up to then stay:
+ *  students can't earn them again. Weekly credit never uses them. */
+export function withPractice(stats, progress, from = 0) {
   const weeks = {}, quiz = {};
-  for (const [w, list] of Object.entries(stats?.weeks || {})) weeks[w] = list.filter((x) => !/-practice$/.test(x));
+  for (const [w, list] of Object.entries(stats?.weeks || {})) weeks[w] = list.filter((x) => +w <= from || !/-practice$/.test(x));
+  for (const [k, score] of Object.entries(stats?.quiz || {})) if (+(/^w(\d+)-practice$/.exec(k)?.[1] || 99) <= from) quiz[k] = score;
   for (const [w, x] of Object.entries(progress?.weeks || {})) {
-    if (x.judge) (weeks[w] ??= []).push(`w${w}-practice`);
+    if (x.judge && !weeks[w]?.includes(`w${w}-practice`)) (weeks[w] ??= []).push(`w${w}-practice`);
     if (x.answered) quiz[`w${w}-practice`] = round(x.right / x.answered);
   }
   return { tutorQ: 0, lastTs: null, ...(stats || {}), weeks, quiz };

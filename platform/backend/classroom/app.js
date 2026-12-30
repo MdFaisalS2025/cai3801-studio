@@ -943,7 +943,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const groupOf = new Map(owned ? (await store.find('tamembers', { classId: cid })).filter((m) => m.active && m.userId).map((m) => [m.userId, m.groupId]) : []);
     const pupils = users.filter((u) => u.role === 'student'), place = new Map(pupils.map((u, i) => [u.id, i]));
     const studentRow = (u, progress) => {
-      const st = (named ? statOf.get(u.id) : withPractice(statOf.get(u.id), progress)) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
+      const st = (named ? statOf.get(u.id) : withPractice(statOf.get(u.id), progress, cls.markedFrom)) || { weeks: {}, tutorQ: 0, quiz: {}, lastTs: null };
       const weeks = Array.from({ length: now }, (_, i) => Math.min(4, (st.weeks[i + 1] || []).length));
       const last = [st.lastTs, u.lastSeen, u.createdAt].filter(Boolean).sort().pop();
       return {
@@ -1162,6 +1162,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (n) throw new HttpError(409, 'open_work', `${n} ${n === 1 ? 'submission is' : 'submissions are'} still open here. Release or close ${n === 1 ? 'it' : 'them'} first, then switch to Canvas.`);
     };
     await openWork(req.cls);
+    // From this week practice points come from marked answers. Points for practice before it stay (withPractice in credit.js).
+    if (next.serverMarking && !settingsOf(req.cls).serverMarking) await editClass(req.user.classId, async (x) => { await openWork(x); x.markedFrom = weekOf(x); });
     const c = turn ? await ctx.switchGroups(req, next) : await editClass(req.user.classId, async (x) => { await openWork(x); x.features = { ...(x.features || {}), ...rest }; });
     dropSnap(c.id);
     res.json({ settings: settingsOf(c), class: publicClass(c, true, true) });
@@ -1300,7 +1302,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const cls = await classOf(req.user);
     const P = cls.participation || PART_DEFAULT;
     let stats = await store.get('stats', req.user.id);
-    if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', req.user.id));
+    if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', req.user.id), cls.markedFrom);
     const mine = participation(stats, weekOf(cls), P);
     res.json({ ...mine, rules: P, perWeek: partMax(P) });
   });

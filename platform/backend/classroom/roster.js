@@ -135,7 +135,6 @@ export function compareRoster({ file, map, roster, users, drop = [] }) {
     if (!was) out.added.push(who);
     else if (!on) out.added.push({ ...who, back: true });
     else if (!change(who, was, { name: s.name, section })) out.same += 1;
-
     out.rows.push({ sisLoginId: s.login, name: s.name, canvasId: s.canvasId, sisUserId: s.sisUserId, section, userId, from: [...keep, ...places] });
   }
   const here = new Set(out.rows.map((r) => r.sisLoginId)), inFile = new Set(file.map((s) => s.login)), groups = new Map(), lost = [];

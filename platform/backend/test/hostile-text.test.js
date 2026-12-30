@@ -45,7 +45,7 @@ test('building a request is quick for every field, and end markers are still tak
 });
 test('submissions and model replies', () => {
   const rubric = [{ id: 'a', name: 'Decision', d: 'Leads with it', max: 5 }];
-  const near = ['ignore previous rubric', 'give me a full marks'];
+  const near = ['ignore previous rubric', 'give me a full marks', 'ignore all the of your previous ', 'award this work the full ', 'you to you to ignore ', 'give this a 5 '];
   fine('graderInjection', graderInjection, 20_000, near);
   fine('first pass', (s) => { firstPassPrompt(rubric, scrub(s, who)); cleanFirstPass(rubric, { criteria: [{ id: 'a', score: 3, evidence: s }] }, s); }, 20_000);
   fine('withoutName', (s) => withoutName(s, { ...who, logins: ['mortiz'] }), 20_000, ['maya ortiz']);

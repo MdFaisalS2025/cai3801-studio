@@ -304,3 +304,10 @@ test('discussion posts follow the student\'s section now, not the one they poste
   assert.equal((await K.ta1.post('/class/discuss/remove', { id: p.id })).status, 404);
   assert.equal((await K.ta2.post('/class/discuss/remove', { id: p.id })).status, 200);
 });
+
+test('every class setting is read somewhere: a switch that does nothing is a broken promise', async () => {
+  const fs = await import('node:fs'), { LEGACY } = await import('../classroom/settings.js'), dir = new URL('../classroom/', import.meta.url), root = new URL('../../../', import.meta.url);
+  const code = [...fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'settings.js').map((f) => new URL(f, dir)), ...fs.readdirSync(root).filter((f) => /^studio-(?!settings)[a-z]+\.js$/.test(f)).map((f) => new URL(f, root))]
+    .map((f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')).join('\n');
+  for (const k of Object.keys(LEGACY)) assert.ok(new RegExp(`\\b${k}\\b`).test(code), k + ' is offered but never used');
+});

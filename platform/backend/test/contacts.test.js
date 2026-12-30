@@ -85,6 +85,19 @@ test('each rule fires for the plain fact behind it, and only then', () => {
   assert.deepEqual(codes(S({ weeks: { 3: full, 4: full, 5: { n: 2, finished: false } } })), ['drop']); assert.deepEqual(codes(S({ weeks: { 3: full, 4: full, 5: { n: 3, finished: false } } })), []);
   assert.deepEqual(codes(S({ missing: ['Lab 2'], asked: 5 })), ['canvas', 'asked']);
 });
+const wk = (answered, right, o = {}) => ({ n: 4, finished: true, answered, right, ...o });
+test('few first tries right: only with enough answers, over two weeks, and never from weeks before the account', () => {
+  const c = (a, b, o) => codes(S({ weeks: { 3: full, 4: a, 5: b }, ...o }));
+  assert.deepEqual(c(wk(5, 1), wk(5, 2)), ['firsttry']); assert.deepEqual(c(wk(5, 2), wk(5, 2)), [], '4 of 10 is not fewer than 40%');
+  assert.deepEqual(c(wk(3, 0), wk(4, 0)), [], '7 answers say little'); assert.deepEqual(c(wk(8, 0), full), ['firsttry'], 'one week can be enough');
+  assert.deepEqual(c(wk(8, 0), wk(3, 1), { since: 5 }), []); assert.deepEqual(c(full, full), [], 'a class without marking on the server');
+  assert.equal(reasonsFor(S({ weeks: { 4: wk(5, 1), 5: wk(5, 2) } }), { week: 6, now: WEEK6 })[0].text, 'Got 3 of 10 questions right on the first try in weeks 4 and 5');
+});
+test('started in the last hours: from the first saved answer, up to the deadline and not after it', () => {
+  const due = WEEK6 - 10 * 3600_000, c = (h, o = {}) => codes(S({ weeks: { 4: full, 5: { ...full, startedAt: due - h * 3600_000 } } }), { due, ...o });
+  assert.deepEqual(c(2), ['lasthours']); assert.deepEqual(c(6), ['lasthours']); assert.deepEqual(c(6.1), []); assert.deepEqual(c(-1), [], 'after the deadline is something else');
+  assert.deepEqual(c(2, { due: null }), [], 'no dates, no claim'); assert.deepEqual(codes(S(), { due }), [], 'never started');
+});
 test('late work is finished work: it earns no credit, but nobody is told it was not done', () => {
   const late = { judge: true, design: true, say: true, stretch: true, credited: false, late: true }; // as credit.js saves it
   assert.deepEqual(weekFrom(late), { n: 4, finished: true, credited: false });
@@ -93,7 +106,7 @@ test('late work is finished work: it earns no credit, but nobody is told it was 
   assert.deepEqual(weekFrom(undefined), { n: 0, finished: false, credited: false });
 });
 test('the words are facts: no score, risk, prediction or label', () => {
-  const all = [S({ userId: null }), S({ weeks: { 4: none, 5: none }, lastActive: WEEK6 - 20 * DAY, missing: ['A', 'B', 'C', 'D'], asked: 6 }), S({ weeks: { 3: full, 4: full, 5: none } })].flatMap((s) => reasonsFor(s, { week: 6, now: WEEK6 }));
+  const all = [S({ userId: null }), S({ weeks: { 4: none, 5: none }, lastActive: WEEK6 - 20 * DAY, missing: ['A', 'B', 'C', 'D'], asked: 6 }), S({ weeks: { 3: full, 4: full, 5: none } }), S({ weeks: { 4: wk(9, 1), 5: wk(9, 1, { startedAt: WEEK6 - 3600_000 }) } })].flatMap((s) => reasonsFor(s, { week: 6, now: WEEK6, due: WEEK6 }));
   assert.deepEqual([...new Set(all.map((r) => r.code))].sort(), [...RULES].sort());
   for (const r of all) assert.ok(!/risk|score|predict|likely|danger|weak|struggl|behind|poor|%/i.test(r.text), r.text);
   assert.ok(all.some((r) => r.text === '4 assignments missing in Canvas: A, B, C and more')); assert.ok(all.some((r) => r.text === 'Did not finish the weekly steps in weeks 4 and 5'));
@@ -346,12 +359,37 @@ test('the overview is counts in group order; small groups have no percentage', a
   await w.store.put('progress', 'usr_s1x3', { classId: w.cid, userId: 'usr_s1x3', items: {}, weeks: { 5: done(4, false) } }); // late: not counted as credited
   await w.list(); const { id } = (await a.c.post('/class/contacts/log', { login: 's1x0', how: 'Email' })).data; await a.c.post(`/class/contacts/${id}/update`, { replied: true }); await b.c.post('/class/contacts/log', { login: 's2x1', how: 'In person' });
   const o = (await w.prof.get('/class/contacts/overview')).data;
-  assert.equal(o.lastWeek, 5);
+  assert.equal(o.lastWeek, 5); const none0 = { asked: 0, waiting: 0, replyDays: null, markDays: null, marked: 0, toMark: 5 };
   assert.deepEqual(o.groups, [
-    { id: a.gid, name: 'Group 1', ta: 'Tia 1', students: 12, listed: 3, contacted: 1, replied: 1, credited: 8, creditedPct: 67 },
-    { id: b.gid, name: 'Group 2', ta: 'Tia 2', students: 3, listed: 1, contacted: 1, replied: 0, credited: 2, creditedPct: null },
+    { id: a.gid, name: 'Group 1', ta: 'Tia 1', students: 12, listed: 3, contacted: 1, replied: 1, credited: 8, creditedPct: 67, ...none0 },
+    { id: b.gid, name: 'Group 2', ta: 'Tia 2', students: 3, listed: 1, contacted: 1, replied: 0, credited: 2, creditedPct: null, ...none0 },
   ]);
   assert.deepEqual(logins(await w.list(w.prof, b.gid)), ['s2x0'], 'faculty can open any group');
+});
+
+test('how long things take: a request to its answer, and the due date to the tick; a middle value needs three', async () => {
+  const w = await world({ sizes: [5, 2] }), [a, b] = w.tas, over = async () => (await w.prof.get('/class/contacts/overview')).data.groups;
+  const ask = (login, days, help = true) => w.store.put('pulse', `usr_${login}:w5:contact`, { classId: w.cid, userId: 'usr_' + login, week: 5, help, at: new Date(time - days * DAY).toISOString() });
+  await ask('s1x0', 1); await ask('s1x1', 2); await ask('s1x2', 4); await ask('s1x3', 3); await ask('s1x4', 3, false);
+  await w.store.put('contacts', 'con_old', { classId: w.cid, sisLoginId: 's1x3', userId: 'usr_s1x3', groupId: a.gid, taId: a.id, week: 5, contactedAt: new Date(time - 9 * DAY).toISOString(), how: 'Email' });
+  for (const l of ['s1x0', 's1x1']) await a.c.post('/class/contacts/log', { login: l, how: 'Email' });
+  assert.deepEqual([(await over())[0].asked, (await over())[0].waiting, (await over())[0].replyDays], [4, 2, null], 'an earlier contact is not an answer');
+  await a.c.post('/class/contacts/log', { login: 's1x2', how: 'Email' });
+  assert.deepEqual([(await over())[0].waiting, (await over())[0].replyDays], [1, 2]);
+  // marking
+  const m = (g, week, on = true, c = a.c) => c.post('/class/contacts/marked', { group: g, week, on });
+  assert.deepEqual((await w.list()).marking, [1, 2, 3, 4, 5].map((week) => ({ week, at: null })));
+  for (const n of [3, 4, 5]) assert.equal((await m(a.gid, n)).status, 200);
+  const g = (await over())[0]; assert.deepEqual([g.marked, g.toMark], [3, 5]); assert.ok(g.markDays > 7 && g.markDays < 8, 'week 4, the middle one: ' + g.markDays);
+  const first = (await w.list()).marking[4].at; time += DAY; await m(a.gid, 5); assert.equal((await w.list()).marking[4].at, first, 'a second tick keeps the first time'); time -= DAY;
+  await m(a.gid, 5, false); assert.equal((await over())[0].marked, 2); assert.equal((await over())[0].markDays, null);
+  assert.equal((await m(a.gid, 6)).status, 400, 'this week is still open'); assert.equal((await m(a.gid, '5')).status, 400); assert.equal((await m(b.gid, 5)).status, 404, 'another group'); assert.equal((await m('grp_none', 5, true, w.prof)).status, 404);
+  assert.equal((await (await w.signIn('s1x0')).post('/class/contacts/marked', { group: a.gid, week: 5, on: true })).status, 403);
+  // a class that grades here: from hand-in to review
+  await w.store.put('classes', w.cid, { ...(await w.store.get('classes', w.cid)), features: { ...(await w.store.get('classes', w.cid)).features, gradebook: 'studio' } });
+  for (const [i, d] of [1, 2, 6].entries()) await w.store.put('subs', 'sub' + i, { classId: w.cid, userId: 'usr_s1x' + i, week: 5, submittedAt: new Date(time - 7 * DAY).toISOString(), reviewedAt: new Date(time - (7 - d) * DAY).toISOString() });
+  await w.store.put('subs', 'again', { classId: w.cid, userId: 'usr_s1x3', week: 5, submittedAt: new Date(time - DAY).toISOString(), reviewedAt: new Date(time - 3 * DAY).toISOString() });
+  const s = (await over())[0]; assert.deepEqual([s.markDays, s.marked, s.toMark], [2, 3, undefined], 'work handed in again after its review is waiting, not marked'); assert.equal((await w.list()).marking, null);
 });
 
 // ---------- the real size ----------

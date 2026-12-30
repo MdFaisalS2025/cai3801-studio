@@ -18,6 +18,7 @@ This guide is for a class that hands in and grades work in Canvas and uses TA gr
 - Open **Contact list**. A new list is made every Monday, with a plain reason for each student. New missing work from Canvas can add students later in the week.
 - Press **Copy a message**, change it to fit the student, and send it yourself in Canvas or by email. The Studio doesn't send it.
 - Then choose how you got in touch and press **I contacted** with the student's name.
+- When your group's work for a week is marked in Canvas, tick that week under **Weekly marking** on the same page.
 - Under **Not this week** you can **Snooze** a student or **Remove** them with a reason.
 - Keep notes short and factual. Write nothing about health or family. Your instructor can read the notes, and a student can ask the university to see them.
 - A student who asked for contact is on the next list. If someone needs help now, don't wait for the list.

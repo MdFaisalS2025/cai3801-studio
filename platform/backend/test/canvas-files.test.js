@@ -346,3 +346,14 @@ test('the overview says what is ready', async () => {
   const o = (await get('/canvas-files')).data;
   assert.deepEqual([o.gradebook, o.open, o.creditReady, o.weeks[3].ready, o.weeks[4].ready], ['canvas', 2, true, true, false]);
 });
+
+test('weekly reminders: one for each week with a date, the day before, in course time and in plain words', async () => {
+  const { reminders } = await import('../classroom/canvas-files.js'), zone = 'America/New_York';
+  const due = (w) => (w === 7 ? null : Date.parse('2027-01-18T04:59:00Z') + (w - 1) * 7 * 86400000 - (w >= 9 ? 3600000 : 0)), all = reminders(due, { zone });
+  assert.deepEqual(all.map((r) => r.week), [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14]);
+  assert.deepEqual([all[0].post, all[0].title], ['Sat, Jan 16, 9:00 AM', 'Week 1 is due tomorrow']); assert.match(all[0].text, /^Week 1 is due Sunday, January 17, at 11:59 PM ET\./);
+  const nine = all.find((r) => r.week === 9); assert.equal(nine.post, 'Sat, Mar 13, 9:00 AM', 'the clocks change that night'); assert.match(nine.text, /Sunday, March 14, at 11:59 PM ET/);
+  assert.match(all[0].text, /here in Canvas/); assert.ok(!/here in Canvas/.test(reminders(due, { zone, canvas: false })[0].text)); assert.equal(reminders(due, { zone, firstWeek: 4 })[0].week, 4);
+  assert.ok(all.every((r) => !/—|–/.test(r.text + r.post)));
+  assert.ok(Array.isArray((await get('/canvas-files')).data.reminders));
+});

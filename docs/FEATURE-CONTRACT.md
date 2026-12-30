@@ -51,6 +51,8 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `contacts` | id | sisLoginId, userId, groupId, taId, week, contactedAt, how, repliedAt, outcome, note, originalNote, withdrawn `{by, at}` (kept, not counted, seen by its author and faculty). Contacts and list rows also keep updatedBy, updatedAt and changes `[{field, from, by, at}]` |
 | `pulse` | `{userId}:w{n}` and `{userId}:w{n}:contact` | Two kinds of record that never mix. The first holds the check-in answers (clear, explain): no staff page, list or export may show one, only the closed week's total. The second is `{ classId, userId, week, help: true }`, the student asking their TA to contact them, which the contact list shows with their name |
 | `weektotals` | `{classId}:w{n}:{kind}` | A closed week's totals in bands (`week-totals.js`). Written once and never worked out again, so nobody can compare before and after one person's answer |
+| `commonideas` | `{classId}:w{n}` | until, few, list `[{userId}]`: whose "Stretch it" idea was a common one, worked out once after the week closes (`ideas.js`). Only while `commonIdea` is on. In no export and on no staff page |
+| `markdone` | `{groupId}:w{n}` | groupId, week, by, at: a TA ticked this group's work as marked in Canvas |
 | `goals` | `{classId}:w{n}` | day, course and groups `{n, band, base}`, opened. Worked out once a day; a band moves only when at least 3 people's work has changed. Not in any export |
 | `momententries` | `{momentId}:{userId}` | week, data |
 | `canvasdata` | `{classId}:{kind}` | imported column IDs, missing work, lab outcomes. Missing work is one record for each Canvas course (`missing-{course}`, `missing: true`), or `missing` when the course is not known. `ctx.missingWork` joins them |

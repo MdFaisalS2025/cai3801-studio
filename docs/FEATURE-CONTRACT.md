@@ -39,7 +39,6 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | Collection | Key | Fields |
 |---|---|---|
 | `roster` | `{classId}:{sisLoginId}` | name, canvasId, sisUserId, sisLoginId, section, status `active`/`dropped`, userId or null, importedAt, from `[{ course, name, section }]`: the Canvas sections the student came from. Rows that share a `course` came in one Canvas course's file, and a file changes only those rows (`coursesOf` in `roster.js`). Rows from before this field have none, and faculty are asked before one is dropped |
-
 | `tagroups` | id | name, ownerTaId, cover `{taId, from, until, by}` or null, rev |
 | `tamembers` | `{classId}:{sisLoginId}` | groupId, comfort 1 to 3 or null, active, userId or null, assignedAt |
 | `groupevents`, `accesslog` | id | add only |
@@ -80,8 +79,7 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 - `ctx.sweeps.push(async function name(cls) {})` runs once an hour for each class.
 - Totals about people that anyone may look at twice go through `weekTotals(ctx)` in `week-totals.js`.
 - `ctx.marksOf(userId, cls)` returns the student's "Caught it" marks, worked out from `progress`. Nothing else is stored.
-- `ctx.missingWork(classId)` returns `{ at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }` from the latest missing-work file of each Canvas course. An upload also calls `ctx.addMissing(cls)` (`caseload.js`), which adds it to this week's contact lists. `userId` is null
- for a student who has not joined. Added by `canvas-files.js`.
+- `ctx.missingWork(classId)` returns `{ at, rows: [{ userId, sisLoginId, canvasId, sisUserId, week, title }] }` from the latest missing-work file of each Canvas course. An upload also calls `ctx.addMissing(cls)` (`caseload.js`), which adds it to this week's contact lists. `userId` is null for a student who has not joined. Added by `canvas-files.js`.
 - `ctx.outcomeSnapshots(classId)` returns `[{ week, at, rows }]`, one saved copy of Learning Mastery for each week. Added by `canvas-files.js`.
 - Class activities (`moments.js`, rules in `core/moments-core.js`). `momentstate` `{classId}:wNN` holds `{ week, status, until, released, everyone, tas, results }`. In weeks 3 and 11 staff can start a second vote while the activity is open (`round: 2`). A vote entry then holds `option` (the first vote, never changed) and `again` (the second). No count of either is sent before release, and released results are rounded shares per round. If fewer than 5 people differ between the rounds, the second is not shown on its own. The online version has one vote. Entry ids start with the week, so a week is read with `find(..., { prefix })` and not the whole term. One flag, `released`, decides whether any view may show an answer, reveal, debrief or class result. `momententries` keeps what the student sent and, for the contest, a phrase for each try. Exact scores are worked out after release and never stored, because the entry is in the student's own download. `ctx.momentPieces(userId)` returns what one student wrote in activities, `[{ week, kind, text, at }]`, for that student's own portfolio. `CLASS_BANK_DIR` names a folder of `week-NN.json` private files for local use.
 - `CLS.wrapHelp(fn)` on the page changes the Help text: `fn` gets the HTML and returns it.
@@ -157,7 +155,7 @@ Item ids are those in `core/item-index.js`, plus up to six per week: `wNN-creati
 
 **Written answers** need enough different words with a letter in them: prompt 12, teach 8, design 15 with all four boxes filled, say 20, stretch 10 for the idea and 5 for the reason. Anything less is refused with the rule in words, and nothing is saved.
 
-**Credit.** Each entry in `moves` is `{ done, need, have }`. `credited` is true when every required move is done by `dueAt` plus 15 minutes, or when faculty said so. Right or wrong never matters. Credit once earned stays when a private item opens later. Late work is saved and never credited by itself.
+**Credit.** Each entry in `moves` is `{ done, need, have }`. `credited` is true when every required move is done by `dueAt` plus 15 minutes, or when faculty said so. Right or wrong never matters. Credit once earned stays. In time, it is marked on the answer that finished the week (`completes`). `ctx.keepCredit(cls, { weeks })` puts the same mark on work a moved due date brought in time. It runs before and after due dates, the term start or the break change, before a private file is uploaded or a quick check changes, and when a credit file is made. So dates moved earlier take no credit away. A correction by faculty always wins. A mark is part of the answer, so it survives a rebuild and is erased with the account. Raising `firstWeek` still takes a week out of credit for everyone. Late work is saved and never credited by itself.
 
 **Progress.** `right` and `lastWeek` are shares from 0 to 1, or null below 10 answers. They use the student's own first tries, weighted 0.85 for each week back.
 

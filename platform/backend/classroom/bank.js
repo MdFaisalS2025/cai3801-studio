@@ -91,6 +91,7 @@ export function register(api, ctx) {
     });
     if (problems.length) throw new HttpError(400, 'bad_file', `Nothing was saved. ${problems.slice(0, 5).join(' ')}${problems.length > 5 ? ` And ${problems.length - 5} more.` : ''}`);
     const classId = req.user.classId, at = new Date(clock()).toISOString();
+    await ctx.keepCredit?.(await store.get('classes', classId)); // a new question must not take credit away from anyone
     await withLock('bank:' + classId, async () => {
       const had = await uploaded(classId);
       if (new Set([...had.keys(), ...seen]).size > MAX_PER_CLASS) throw new HttpError(413, 'too_big', `A class can hold ${MAX_PER_CLASS} private entries.`);

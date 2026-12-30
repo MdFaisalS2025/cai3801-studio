@@ -22,7 +22,7 @@ import {
   hashPassword, verifyPassword, passwordProblem, newToken, sha256, newId, newJoinCode, normCode,
   normEmail, validEmail, parseCookies, sessionCookie, rateLimiter, passwordQueue,
 } from './security.js';
-import { weekOf as weekIn, dueAt as dueIn, defaultBreak, calendarWarnings } from './calendar.js';
+import { weekOf as weekIn, dueAt as dueIn, defaultBreak, calendarWarnings, dueDates, dueProblem } from './calendar.js';
 import { courseZone, localDate, realDate, validZone } from './courseTime.js';
 import { READING, cleanEvent } from './events.js';
 import { eraseRecords, studentRecords, streamClassExport } from './people-data.js';
@@ -214,7 +214,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const publicClass = (c, staff, code = false) => c && ({
     id: c.id, name: c.name, term: c.term, termStart: c.termStart, ...(c.breakStart === undefined ? {} : { breakStart: c.breakStart }), now: weekOf(c),
     instructor: c.instructor, aiDailyLimit: c.aiDailyLimit, sections: c.sections && c.sections.length ? c.sections : ['001'],
-    acts: staff ? (c.acts || {}) : studentActs(c.acts, settingsOf(c).serverMarking), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, features: settingsOf(c),
+    acts: staff ? (c.acts || {}) : studentActs(c.acts, settingsOf(c).serverMarking), participation: c.participation || PART_DEFAULT, dues: c.dues || {}, dueDates: dueDates(c), features: settingsOf(c), // dues: what the instructor typed. dueDates: what counts
     ...(staff ? { rosterOnly: !!c.rosterOnly, warnings: calendarWarnings(c) } : {}),
     ...(code ? { joinCode: c.joinCode, joinOpen: c.joinOpen } : {}),
   });
@@ -1107,6 +1107,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   });
   staffRoute('post', '/class/settings', { action: 'class settings', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     const termStart = dateField(req.body.termStart, 'The first day of week 1'), breakStart = dateField(req.body.breakStart, 'The week with no classes');
+    // Credit students have now stays when dates move, earlier or later (ctx.keepCredit), and work the new dates bring in time is credited.
+    const dates = Boolean(termStart) || typeof req.body.breakStart === 'string' || req.body.dues !== undefined;
+    if (dates) await ctx.keepCredit?.(req.cls);
     const c = await editClass(req.user.classId, (c) => {
       if (req.body.newCode) c.joinCode = newJoinCode();
       if (typeof req.body.joinOpen === 'boolean') c.joinOpen = req.body.joinOpen;
@@ -1115,12 +1118,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (typeof req.body.breakStart === 'string') c.breakStart = breakStart;
       if (req.body.name) c.name = oneLine(req.body.name, 120) || c.name;
       if (req.body.sections !== undefined) { const secs = cleanSections(req.body.sections); if (!secs) throw bad('Add at least one section.'); c.sections = secs; }
-      // Due dates are optional, one per week. Students only see a due date the instructor set.
-      if (req.body.dues !== undefined) c.dues = cleanDues(req.body.dues);
+      // Due dates are optional, one per week. A week without one is due on its last day. Only a date that changes is
+      // checked, so one that was stored before this rule doesn't stop other changes.
+      if (req.body.dues !== undefined) {
+        const was = c.dues || {}; c.dues = cleanDues(req.body.dues);
+        for (const w of Object.keys(c.dues)) if (c.dues[w] !== was[w]) { const p = dueProblem(c, +w); if (p) throw bad(p); }
+      }
       if (req.body.participation !== undefined) c.participation = cleanParticipation(req.body.participation, c.participation || PART_DEFAULT);
     });
+    const credited = dates ? await ctx.keepCredit?.(c) || [] : [];
     dropSnap(c.id);
-    res.json({ class: publicClass(c, true, req.user.role === 'faculty') });
+    res.json({ class: publicClass(c, true, req.user.role === 'faculty'), credited }); // credited: [{ week, n }], students the new dates gave credit
   });
 
   // Ends all open work before a class moves to Canvas. Faculty send the number they were shown, so work that arrived since is not closed unseen.
@@ -1164,6 +1172,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     for (const [k, a] of Object.entries(req.body?.acts && typeof req.body.acts === 'object' ? req.body.acts : {})) if (a?.canvasUrl && !canvasUrlOk(a.canvasUrl)) throw bad(`The Canvas link for week ${parseInt(k.slice(1), 10) || '?'} must start with https:// and be a Canvas address.`);
     const acts = cleanActivities(req.body?.acts);
     if (JSON.stringify(acts).length > 60_000) throw new HttpError(413, 'too_big', 'Too many settings.');
+    if (JSON.stringify(acts) !== JSON.stringify(req.cls.acts || {})) await ctx.keepCredit?.(req.cls); // a new quick check must not take credit away
     const c = await editClass(req.user.classId, (x) => { x.acts = acts; });
     dropSnap(c.id);
     res.json({ class: publicClass(c, true, req.user.role === 'faculty') });

@@ -48,10 +48,11 @@ test('due dates: none until the instructor sets them; only real dates for weeks 
   assert.equal(j.status, 201);
   assert.deepEqual(boot((await stu.get('/')).data).class.dues, {}, 'students see no due dates yet');
 
-  const s = await prof.post('/api/c/class/settings', { dues: { 7: '2026-10-11', 8: '2026-02-30', 15: '2026-12-01', x: '2026-10-01', 9: 'Oct 18', 10: '2026-10-25' } });
+  const [day7, day10] = [7, 10].map((w) => new Date(Date.parse(termStart) + (w * 7 - 1) * 86400000).toISOString().slice(0, 10));
+  const s = await prof.post('/api/c/class/settings', { dues: { 7: day7, 8: '2026-02-30', 15: day10, x: day10, 9: 'Oct 18', 10: day10 } });
   assert.equal(s.status, 200);
-  assert.deepEqual(s.data.class.dues, { 7: '2026-10-11', 10: '2026-10-25' }, 'impossible dates, unknown weeks and free text are dropped');
-  assert.deepEqual(boot((await stu.get('/')).data).class.dues, { 7: '2026-10-11', 10: '2026-10-25' }, 'students get the dates the instructor set');
+  assert.deepEqual(s.data.class.dues, { 7: day7, 10: day10 }, 'impossible dates, unknown weeks and free text are dropped');
+  assert.deepEqual(boot((await stu.get('/')).data).class.dues, { 7: day7, 10: day10 }, 'students get the dates the instructor set');
 
   assert.equal((await stu.post('/api/c/class/settings', { dues: { 7: '2026-12-31' } })).status, 403, 'students cannot set due dates');
   assert.deepEqual((await prof.post('/api/c/class/settings', { dues: {} })).data.class.dues, {}, 'the instructor can clear them');

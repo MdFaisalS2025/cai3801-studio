@@ -12,8 +12,9 @@ import { MARK, BY_ID, WEEKS, WEEK_MOVES, isCompetency } from './core-files.js';
 import { newToken } from './security.js';
 import {
   MOVES, GRACE_MS, MAX_TRIES, MAX_SAVES, AFTER_END_MS, RULES, opensAt, textProblem, emptyProgress, fold, foldAnswer,
-  weekCredit, updateWeek, progressLines, aiRecord, aiOutcome,
+  weekCredit, updateWeek, earnedAt, progressLines, aiRecord, aiOutcome,
 } from './credit.js';
+import { inChunks } from './groups.js';
 
 const NN = (w) => String(w).padStart(2, '0');
 const STAGED = ['call', 'pack', 'eval', 'stretch'], WRITTEN = ['design', 'say', 'stretch', 'prompt'];
@@ -102,6 +103,35 @@ export function register(api, ctx) {
     return true;
   }
   async function save(userId, classId, p) { return store.put('progress', userId, { ...p, userId, classId }); }
+  /**
+   * Credit once earned stays. Credit is worked out from the due date and what the week needs, so before either changes
+   * (dates, a private file, an instructor's quick check) and when a credit file is made, this marks the credit students have
+   * now as earned. The mark is `completes` on the answer that finished the week, the same one an answer in time gets, so the
+   * summary can still be made again from the answers and it goes when the account goes. One read of the class; only
+   * students with credit that is not marked yet cost more. Returns the weeks it marked: [{ week, n }].
+   */
+  const erasing = new Set(); // being deleted: their answers must not be written back
+  ctx.onErase?.push(async function keptCredit(user) { erasing.add(user.id); await withLock(lockOf(user.id), async () => {}); });
+  ctx.keepCredit = async (cls, { weeks = null } = {}) => {
+    if (!cls || !settingsOf(cls).serverMarking) return [];
+    const defs = new Map(), n = {}, defOf = (w) => defs.get(w) || defs.set(w, weekOfClass(cls, w).then((W) => W.def)).get(w);
+    const due = async (p) => { const out = []; for (const w of Object.keys(p.weeks || {}).map(Number)) if ((!weeks || weeks.includes(w)) && !p.weeks[w].earned) { const def = await defOf(w), at = earnedAt(p, def, dueAt(cls, w)); if (at) out.push({ w, def, at }); } return out; };
+    const todo = []; for (const p of await store.find('progress', { classId: cls.id })) if ((await due(p)).length) todo.push(p.userId);
+    await inChunks(todo, (userId) => withLock(lockOf(userId), async () => {
+      if (erasing.has(userId) || !await store.get('users', userId)) return;
+      const p = await store.get('progress', userId), writes = [];
+      for (const { w, def, at } of p ? await due(p) : []) {
+        const last = (await store.find('answers', {}, { prefix: `${userId}:w${NN(w)}-` })).find((r) => r.at === at && (r.counts || r.move === 'stretch'));
+        if (!last) { logger.error(`answers: week ${w} credit has no answer to keep it on`); continue; }
+        writes.push({ coll: 'answers', id: last.id, doc: { ...last, completes: true } });
+        p.weeks[w].earned = at; updateWeek(p, def, dueAt(cls, w)); n[w] = (n[w] || 0) + 1;
+      }
+      if (!writes.length) return;
+      writes.push({ coll: 'progress', id: userId, doc: p });
+      if (store.writeAll) await store.writeAll(writes); else for (const x of writes) await store.put(x.coll, x.id, x.doc);
+    }), 20);
+    return Object.entries(n).map(([w, k]) => ({ week: +w, n: k }));
+  };
   /** Makes a student's progress record again from their saved answers and credit corrections. */
   ctx.rebuildProgress = async (userId) => {
     const u = await store.get('users', userId), cls = u && await classOf(u);

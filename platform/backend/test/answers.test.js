@@ -398,6 +398,77 @@ test('end to end: a student answers, the deadline passes, and the Canvas credit 
   assert.deepEqual(await scores(), [['Ortiz, Maya', '1'], ['Morgan, Riley', '1']]);
 });
 
+/** All four moves of week 1, over HTTP. */
+async function weekOne(K, c) {
+  const send = async (b) => { const r = await c.post('/me/answers', { ...b, sendId: sid() }); assert.equal(r.status, 200, r.text); };
+  for (const x of (await c.get('/me/weeks/1')).data.items) for (const b of bodies(BY_ID[x.id].item, true)) await send(b);
+  await send({ itemId: 'w01-design', stage: 'only', response: written.design }); await send({ itemId: 'w01-say', stage: 'only', response: written.say });
+  await send({ itemId: 'w01-stretch', stage: 'before', response: written.own });
+}
+const PRIVATE = { week: 1, entries: [{ id: 'w01-creative', kind: 'item', data: { q: 'Which idea is new?', o: ['One', 'Two', 'Three'], a: 2, w: 'It is new.' } }] };
+
+test('credit from a moved due date stays when a private file, a quick check or an earlier date comes later', async () => {
+  const K = await klass(), riley = await K.join('Riley Morgan'), sam = await K.join('Sam Reed'), set = (b) => K.fac.post('/class/settings', b);
+  const credit = async (c) => (await c.get('/me/weeks/1')).data.credited, id = K.stu.id;
+  K.now = T('2027-01-20T12:00:00-05:00'); // two days late
+  await weekOne(K, K.stu); await weekOne(K, riley);
+  assert.equal(await credit(K.stu), false);
+  await K.fac.post(`/students/${riley.id}/credit`, { week: 1, credited: false, reason: 'Pasted nonsense' });
+  const moved = await set({ dues: { 1: '2027-01-24' } });
+  assert.deepEqual([moved.status, moved.data.credited], [200, [{ week: 1, n: 2 }]]);
+  assert.equal(await credit(K.stu), true);
+  const row = await K.fac.post('/bank', PRIVATE);
+  assert.equal(row.status, 201, row.text);
+  assert.equal((await K.stu.get('/me/weeks/1')).data.moves.judge.done, false, 'the new question is not done');
+  assert.equal(await credit(K.stu), true);
+  assert.deepEqual((await set({ dues: {} })).data.credited, []);
+  assert.equal(await credit(K.stu), true, 'the date went back, and the credit stays');
+  await set({ termStart: '2027-01-04' }); assert.equal(await credit(K.stu), true, 'so does an earlier term start');
+  // also when the summary is made again from the answers
+  await K.store.del('progress', id); assert.equal(await credit(K.stu), true);
+  // a correction by hand wins, and going back to the rule finds the credit
+  assert.equal(await credit(riley), false);
+  await K.fac.post(`/students/${riley.id}/credit`, { week: 1, credited: null, reason: 'Checked again' }); assert.equal(await credit(riley), true);
+  await K.fac.post(`/students/${id}/credit`, { week: 1, credited: false, reason: 'Copied work' }); assert.equal(await credit(K.stu), false);
+  assert.equal(await credit(sam), false, 'nothing for someone who did nothing');
+  // deleted with the account, and a later change does not bring it back
+  await K.fac.post(`/students/${id}/delete`, { confirm: 'maya.ortiz@example.edu', email: 'maya.ortiz@example.edu' });
+  await set({ dues: { 1: '2027-02-01' } });
+  for (const c of ['answers', 'progress']) assert.ok((await K.store.find(c, {})).every((x) => x.userId !== id), c);
+});
+
+test('a quick check added later takes no credit away, and an old late credit is kept when a credit file is made', async () => {
+  const K = await klass(), credit = async () => (await K.stu.get('/me/weeks/1')).data.credited;
+  K.now = T('2027-01-20T12:00:00-05:00'); await weekOne(K, K.stu);
+  // a date that moved before this rule existed: credited by the rule, with nothing saved
+  await K.store.put('classes', K.cls.id, { ...await K.store.get('classes', K.cls.id), dues: { 1: '2027-01-21' } });
+  assert.equal(await credit(), true);
+  const r = await K.fac.post('/class/activities', { acts: { 'w1-practice': { quiz: { q: 'Pick two', o: ['one', 'two'], a: 1, w: 'Because.' } } } }); assert.equal(r.status, 200, r.text);
+  assert.equal((await K.stu.get('/me/weeks/1')).data.moves.judge.done, false); assert.equal(await credit(), true);
+
+  const L = await klass(); L.now = T('2027-01-20T12:00:00-05:00'); await weekOne(L, L.stu);
+  await L.store.put('classes', L.cls.id, { ...await L.store.get('classes', L.cls.id), dues: { 1: '2027-01-21' } });
+  await L.store.put('roster', `${L.cls.id}:maya1`, { classId: L.cls.id, name: 'Ortiz, Maya', canvasId: '500001', sisUserId: 'U1', sisLoginId: 'maya1', section: '001', status: 'active', userId: L.stu.id });
+  await L.fac.post('/canvas-files/gradebook', { apply: true, text: 'Student,ID,SIS User ID,SIS Login ID,Section,Studio practice week 1 (12345)\n    Points Possible,,,,,1\n"Ortiz, Maya",500001,U1,maya1,CAI3801-001,\n' });
+  L.now = T('2027-01-23T12:00:00-05:00');
+  const p = await L.fac.post('/canvas-files/credit/preview', { week: 1 }), f = await L.fac.post('/canvas-files/credit/file', { week: 1, stamp: p.data.stamp });
+  assert.match(f.data.text, /,1\s*$/);
+  await L.store.put('classes', L.cls.id, { ...await L.store.get('classes', L.cls.id), dues: {} });
+  assert.equal((await L.stu.get('/me/weeks/1')).data.credited, true, 'Canvas was told 1');
+});
+
+test('keeping credit for a big class: one read when there is nothing to keep, and work only for those who need it', async () => {
+  const E = await engine({ now: '2027-01-20T12:00:00-05:00' }), cls = async (dues) => { const c = { ...await E.store.get('classes', 'c1'), dues, id: 'c1' }; await E.store.put('classes', 'c1', c); return c; };
+  const u = await E.user('u0'); await E.doWeek(u, 1);
+  const [answers, progress] = [await E.store.find('answers', { userId: 'u0' }), await E.store.get('progress', 'u0')];
+  for (let i = 1; i < 60; i += 1) { await E.user('u' + i); await E.store.put('progress', 'u' + i, { ...structuredClone(progress), userId: 'u' + i }); for (const a of answers) await E.store.put('answers', a.id.replace('u0', 'u' + i), { ...a, userId: 'u' + i }); }
+  const calls = {}; for (const k of ['find', 'get', 'put']) { const f = E.store[k].bind(E.store); E.store[k] = (...a) => { calls[k] = (calls[k] || 0) + 1; return f(...a); }; }
+  assert.deepEqual(await E.ctx.keepCredit(await cls({})), []); assert.equal(calls.find, 1, JSON.stringify(calls));
+  const c = await cls({ 1: '2027-01-21' }); assert.deepEqual(await E.ctx.keepCredit(c), [{ week: 1, n: 60 }]);
+  calls.find = 0; assert.deepEqual(await E.ctx.keepCredit(c), []); assert.equal(calls.find, 1, 'the second time there is nothing left to do');
+  await cls({}); assert.equal((await E.ctx.rebuildProgress('u7')).weeks[1].credited, true);
+});
+
 test('a class with no start date has no deadlines: work is saved, nothing is late or ended, and credit is not decided', async () => {
   const E = await engine({ cls: { termStart: null }, now: '2027-09-01T12:00:00-04:00' }), u = await E.user('u1');
   const v = await E.view(u, 1); assert.deepEqual([v.open, v.opensAt, v.dueAt, v.late, v.ended, v.credited], [true, null, null, false, false, null]);

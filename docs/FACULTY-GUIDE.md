@@ -13,7 +13,7 @@ This guide is for a class that hands in and grades work in Canvas, which is how 
 5. **Make the TA groups.** On the **TA groups** tab, press **Start** and choose how many students from each section each TA gets. Then **Preview groups**, **Save these groups** and **Fix these groups**.
 6. **Turn groups on.** In **Class settings**, turn on **TA groups decide who a TA can see**, then **Save changes**. The page refuses until the groups are fixed.
 7. **Send the student links.** Back on **Roster**, tick **Only students on this roster can sign up**. Make the links, send the file as a mail merge from your USF email, then delete the file. Each link works once, for 7 days.
-8. **Set the due dates.** In **Course plan**, press **Fill empty weeks from the term start**, check the dates, then **Save due dates**. Without a due date, a week never closes: no totals and no practice credit.
+8. **Set the due dates.** In **Course plan**, press **Fill empty weeks from the term start**, check the dates, then **Save due dates**. A week you leave empty is due on its last day, and students see that date. You can move a date later on. Work that is then in time gets credit, and credit a student already has is never taken back.
 9. **Choose the AI.** In **Class settings**, choose each student's own key, the course's own AI, or no AI. No credit depends on it.
 10. **Set up Canvas.** In **Canvas files**, follow parts 1 and 2 and **Open the checklist**. Try every file in a Canvas test course first.
 11. **Add the private questions.** At the bottom of **Class activities**, under **Private files**, add the week files. Then open each week and read "Not ready for students yet", if it is there. Until you add them, students get practice versions.
@@ -23,7 +23,7 @@ This guide is for a class that hands in and grades work in Canvas, which is how 
 
 **Monday**
 - **Canvas files**, part 3: choose the week that just closed and the Canvas course, then **Preview**. Read the warnings, then **Download the file** and import it in Canvas under Grades. Check that only that column changes.
-- **Canvas files**, part 4: upload the missing work list, so TA contact lists are right. Upload it before TAs open their lists.
+- **Canvas files**, part 4: upload the missing work list, so TA contact lists are right. Upload one file for each Canvas course. If TA lists for this week are already made, new students and reasons are added to them.
 - **Weekly summary**: read what the class missed. Check the study pack, then **Sign off and show students**. Students see nothing before that.
 
 **In class**

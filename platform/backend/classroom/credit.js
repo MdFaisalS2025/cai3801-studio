@@ -11,7 +11,8 @@
 //   done       true when it finishes the item
 //   ai         caught | missed | trusted | doubted, on a finished "call" item
 //   completes  true when it was the last thing needed for that week's credit, in time. Credit earned this way is kept,
-//              even if a private question is opened later and would have been needed too.
+//              even if a private question is opened later and would have been needed too. It is also set later, by
+//              ctx.keepCredit in answers.js, on work that a moved due date brought in time (earnedAt below).
 import { dueDay } from './calendar.js';
 import { realDate } from './courseTime.js';
 import { COMPETENCIES, SKILL_LINES, lineOf } from './core-files.js';
@@ -124,6 +125,12 @@ export function weekCredit(answers, weekDef, dueAt) {
     judge: m.judge.done, design: m.design.done, say: m.say.done, stretch: m.stretch.done,
     credited: fixed ? w.fix : open ? null : earned, at: w.earned || at, late: all && !earned && !open, corrected: fixed, moves: m,
   };
+}
+/** When a week's credit was earned by the rule but is not marked as kept yet, or null. Corrections by hand are not looked at. */
+export function earnedAt(p, weekDef, dueAt) {
+  const w = p.weeks[weekDef.week]; if (!w || w.earned) return null;
+  const c = weekCredit({ ...p, weeks: { [weekDef.week]: { ...w, fix: undefined } } }, weekDef, dueAt);
+  return c.credited ? c.at : null;
 }
 /** Refreshes one week of a summary: the four moves, the credit, and first tries for the staff pages. */
 export function updateWeek(p, weekDef, dueAt) {

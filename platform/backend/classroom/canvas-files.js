@@ -370,6 +370,7 @@ export function register(api, ctx) {
       if (req.body?.stamp !== x.stamp) throw refuse('changed', 'Something changed since the preview. Preview it again.');
       const rows = req.body?.only === 'changes' ? x.changes : x.sending;
       if (!rows.length) throw refuse('empty', 'There are no rows to put in the file.');
+      await ctx.keepCredit?.(cls, { weeks: [x.week] }); // what Canvas is told must not change by itself later
       const text = toCsv([
         ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', x.column.header],
         ['    Points Possible', '', '', '', '', x.column.points],

@@ -35,7 +35,7 @@ import { PART_DEFAULT, cleanParticipation, participation, cleanActivities, partM
 import { LEGACY, cleanSettings, settingsOf } from './settings.js';
 import { registerModules } from './modules.js';
 import { browserEvents, withPractice } from './credit.js';
-import { studentPage, studentCompanion } from './student-page.js';
+import { studentPage, studentCompanion, withoutStaffParts } from './student-page.js';
 import { makeSets, sendFile } from './page-files.js';
 import { createScope, taAll } from './scope.js';
 import { SECOND_MARKER, blindView } from './evidence.js';
@@ -1868,6 +1868,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const loginPage = (req, res) => { res.set('Cache-Control', 'no-store'); const e = cached('login.html'); sendBody(req, res, 'html', e.raw, e.gz); };
   for (const p of ['/login', '/setup', '/join', '/join/:code', '/reset', '/invite', '/reset/:t', '/invite/:t', '/claim', '/forgot', '/privacy']) app.get(p, loginPage);
   const studentHtml = () => { const text = read('studio.html'), e = cached('studio.html'); return (e.student ??= studentPage(text)); }; // student-page.js
+  const markedHtml = () => { const text = read('studio.html'), e = cached('studio.html'); return (e.marked ??= withoutStaffParts(text)); };
   // Its large scripts and styles go out as files of their own (page-files.js). STUDIO_FILES=off sends one page again.
   const inFiles = env.STUDIO_FILES !== 'off'; let squeeze = false;
   function pageFiles() { // kept with the file, so a new build gives new names
@@ -1927,8 +1928,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const noKeys = !isStaff && settingsOf(c).serverMarking, small = await smallPage(isStaff, noKeys, c.id), script = `<script>window.CAI_BOOT=${json};</script>`;
     res.set({ 'Cache-Control': 'no-store', 'Content-Security-Policy': `${CSP}; connect-src ${connectSrc(c, parseCookies(req.headers.cookie)[AI_HOST_COOKIE])}` });
     if (small) return sendSmall(req, res, small.replace('<head>', () => '<head>' + script));
-    const html = noKeys ? studentHtml() : read('studio.html');
-    await sendPage(req, res, await shellOf(html, cached('studio.html'), noKeys ? 'student' : 'full'), script);
+    const html = noKeys ? studentHtml() : isStaff ? read('studio.html') : markedHtml();
+    await sendPage(req, res, await shellOf(html, cached('studio.html'), noKeys ? 'student' : isStaff ? 'full' : 'marked'), script);
   }
   // The static site's demo pages (the Canvas mock-up and the design blueprint) are not part of the live classroom.
   // studio.html on disk (and index.html, the same page) holds the practice keys, so it only goes out through studio() above. The name must match a file

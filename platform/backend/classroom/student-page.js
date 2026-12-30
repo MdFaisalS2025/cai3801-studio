@@ -48,15 +48,23 @@ export function studentCompanion(html) {
   return `${html.slice(0, i)}const R=${js(R)};${html.slice(j)}`;
 }
 
-/** Throws when the page is not laid out as expected: no page is better than one with the keys in it. */
-export function studentPage(html) {
-  if (!/\b(LSETS|MOVES|PRACTICE)\b/.test(html)) return html; // a stand-in page in a test
+function without(html, parts) {
   let out = html;
-  for (const [from, to, data] of PARTS) {
+  for (const [from, to, data] of parts) {
     const i = out.indexOf(from), j = i < 0 ? -1 : out.indexOf(to, i + from.length);
     if (j < 0 || out.indexOf(from, i + 1) >= 0) throw new Error(`studio.html has changed, so its answer keys can't be taken out (${from.trim()}). Run node build-site.js, then check student-page.js.`);
     out = `${out.slice(0, i)}${from}${js(data())};${out.slice(j)}`;
   }
+  return out;
+}
+/** A student's page in a class that marks answers in the page. It keeps the practice keys, because the page needs them.
+ *  The class plans are for staff and the repairs need server marking, so neither goes to a student. */
+export const withoutStaffParts = (html) => (/\b(LSETS|MOVES|PLANS)\b/.test(html) ? without(html, PARTS.filter(([from]) => /REPAIRS|PLANS/.test(from))) : html);
+
+/** Throws when the page is not laid out as expected: no page is better than one with the keys in it. */
+export function studentPage(html) {
+  if (!/\b(LSETS|MOVES|PRACTICE)\b/.test(html)) return html; // a stand-in page in a test
+  const out = without(html, PARTS);
   const from = 'const COMP_HTML=', i = out.indexOf(from), j = out.indexOf('\n', i);
   if (i < 0) throw new Error('studio.html has changed: the readings are missing. Check student-page.js.');
   const comp = studentCompanion(JSON.parse(out.slice(i + from.length, j).trim().replace(/;$/, '')));

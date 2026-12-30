@@ -88,10 +88,13 @@ test('the page on disk can\'t be reached by writing its name another way', async
   for (const f of ['/config.js', '/icon.svg', '/manifest.webmanifest', '/companion.html', '/sw.js']) assert.equal((await raw(f)).s, 200, f);
 });
 
-test('staff, and classes marked in the page, still get the full page', async () => {
+test('staff get the full page. A class marked in the page keeps its practice keys, but gets no class plan and no repair answer', async () => {
   assert.ok(found((await openPage(K.fac)).text).length > 500);
   const cls = await K.db.get('classes', K.cid); await K.db.put('classes', K.cid, { ...cls, features: { ...LEGACY } });
-  assert.ok(found((await openPage(stu)).text).length > 500);
+  const mine = (await openPage(stu)).text, hits = found(mine);
+  assert.ok(hits.length > 500, 'the page marks answers itself, so it needs these');
+  for (const k of ['REPAIRS', 'PLANS']) assert.deepEqual(constant(mine, k), {});
+  assert.deepEqual(hits.filter((s) => s.where === 'class plan' || /-fix-/.test(s.where)).map((s) => `${s.week} ${s.where}`), []);
   await K.db.put('classes', K.cid, cls);
   assert.deepEqual(found((await openPage(stu)).text), []);
 });

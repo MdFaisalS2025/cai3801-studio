@@ -270,7 +270,7 @@ test('two claims at once make one account, a dropped student cannot claim, and a
 
 // ---------- every staff route ----------
 const PUBLIC = new Set(['GET /setup', 'POST /setup', 'POST /login', 'POST /logout', 'GET /whoami', 'GET /session', 'GET /join/:code', 'POST /join', 'GET /token/:t', 'POST /token/:t', 'POST /link/info', 'POST /link/use',
-  'POST /reset-request', 'POST /claim/info', 'POST /claim/use', 'GET /push/key', 'POST /report', 'POST /ai', 'POST /ai/task']);
+  'POST /reset-request', 'GET /my-address', 'POST /claim/info', 'POST /claim/use', 'GET /push/key', 'POST /report', 'POST /ai', 'POST /ai/task']);
 const routesOf = (router) => router.stack.filter((l) => l.route).flatMap((l) => Object.keys(l.route.methods).map((m) => ({ key: `${m.toUpperCase()} ${l.route.path}`, method: m.toUpperCase(), path: l.route.path, stack: l.route.stack.map((x) => x.handle) })));
 test('every route is public, about the signed-in person, or added with staffRoute', async () => {
   const w = await world(), all = routesOf(w.app.locals.api);

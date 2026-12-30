@@ -8,7 +8,7 @@
 // days, and only its hash is stored (tokens, kind "claim"). A mail merge can go wrong by one row, so the page shows
 // no name and no email, and the student types their NetID. Five wrong tries lock the link.
 
-import { sha256, newToken } from './security.js';
+import { sha256, newToken, asText } from './security.js';
 import { inChunks } from './groups.js';
 import { settingsOf } from './settings.js';
 
@@ -33,7 +33,7 @@ export function parseCsv(text) {
   if (cell || row.length) endRow();
   return rows;
 }
-const norm = (v) => String(v || '').trim().toLowerCase();
+const norm = (v) => asText(v || '').trim().toLowerCase();
 const local = (v) => norm(v).split('@')[0];
 /** "Ortiz, Maya" -> "Maya Ortiz" */
 const nameOf = (v) => { const t = String(v || '').replace(/\s+/g, ' ').trim(), i = t.lastIndexOf(','); return (i < 0 ? t : `${t.slice(i + 1).trim()} ${t.slice(0, i).trim()}`.trim()).slice(0, 80); };
@@ -113,7 +113,7 @@ export function compareRoster({ file, map, roster, users }) {
 }
 
 export function register(api, ctx) {
-  const { store, env, clock, logger, HttpError, bad, str, newId, rateLimiter, withLock, staffRoute, editUser, editClass, dropSnap, publicClass, publicUser, hashPassword, passwordProblem, claimEmail, releaseEmail, startSession, sendCsv } = ctx;
+  const { store, env, clock, logger, HttpError, bad, str, newId, rateLimiter, withLock, staffRoute, editUser, editClass, dropSnap, publicClass, publicUser, hashFor, passwordProblem, claimEmail, releaseEmail, startSession, sendCsv } = ctx;
   const faculty = { roles: ['faculty'] };
   const nowIso = () => new Date(clock()).toISOString();
   const domain = String(env.STUDENT_EMAIL_DOMAIN || 'usf.edu').trim().toLowerCase().replace(/^@/, '');
@@ -295,8 +295,9 @@ export function register(api, ctx) {
   });
 
   // ---------- the student's side ----------
-  const limit = rateLimiter({ max: 1500, windowMs: 60 * 60_000 }); // a whole class can sit behind one campus address
-  const slow = (req) => { if (!limit.hit(req.ip)) throw new HttpError(429, 'slow_down', 'Too many tries from this network. Try again later.'); };
+  // A whole class can sit behind one campus address, so only links that don't work are counted and one that does always
+  // opens. A link is 24 random bytes: nobody finds one by trying.
+  const deadLinks = rateLimiter({ max: ctx.most.badLink, windowMs: 60 * 60_000, now: clock });
   // One answer for a link that is unknown, used, expired, canceled or locked, so it says nothing about the student.
   const DEAD = () => new HttpError(404, 'bad_link', 'This link no longer works. Ask your instructor for a new one.');
   async function openClaim(id) {
@@ -306,17 +307,17 @@ export function register(api, ctx) {
     if (!r || r.status !== 'active' || r.userId) throw DEAD();
     return { t, r };
   }
+  const tokenOf = (req) => { const token = str(req.body?.token, 200); if (!/^[\w-]{32}$/.test(token)) throw DEAD(); return sha256(token); };
+  const openFor = (req, id) => openClaim(id).catch((e) => { throw e.code === 'bad_link' && !deadLinks.hit(req.ip) ? new HttpError(429, 'slow_down', 'Too many tries from this network. Try again later.') : e; });
   api.post('/claim/info', async (req, res) => {
-    slow(req);
-    const { t } = await openClaim(sha256(str(req.body?.token, 200)));
+    const { t } = await openFor(req, tokenOf(req));
     const cls = await store.get('classes', t.classId);
     res.json({ className: cls?.name || '', savePrompts: !settingsOf(cls).serverMarking });
   });
   api.post('/claim/use', async (req, res) => {
-    slow(req);
-    const id = sha256(str(req.body?.token, 200)), typed = local(str(req.body?.netid, 100));
+    const id = tokenOf(req), typed = local(str(req.body?.netid, 100));
     const u = await withLock('claim:' + id, async () => {
-      const { t } = await openClaim(id);
+      const { t } = await openFor(req, id);
       // Checked before the NetID, so a weak password never says whether the NetID was right, and never uses a try.
       if (!typed) throw bad('Enter your NetID.');
       const p = passwordProblem(req.body?.password, typed); if (p) throw bad(p);
@@ -327,7 +328,7 @@ export function register(api, ctx) {
         if (left <= 0) throw DEAD();
         throw new HttpError(403, 'wrong_netid', `That NetID does not go with this link. ${left} ${left === 1 ? 'try' : 'tries'} left. If the link came to you by mistake, tell your instructor.`);
       }
-      const at = nowIso(), pw = await hashPassword(req.body.password);
+      const at = nowIso(), pw = await hashFor(req, req.body.password);
       // From here on under the roster's lock, so an import, a match or a cancel can't happen in the middle.
       return withLock('roster:' + t.classId, async () => {
         const { r } = await openClaim(id);

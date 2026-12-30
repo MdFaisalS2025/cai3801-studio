@@ -271,7 +271,7 @@ export function register(api, ctx) {
     const courses = all.find((d) => d.kind === 'gradebook')?.courses || [], miss = missingLists(all);
     const due = (w) => (typeof ctx.dueAt === 'function' ? ctx.dueAt(cls, w) : null);
     res.json({
-      gradebook: S.gradebook, creditReady: creditReady(cls), firstWeek: S.firstWeek, open: subs.filter(isOpen).length,
+      gradebook: S.gradebook, creditReady: creditReady(cls), firstWeek: S.firstWeek, open: subs.filter(isOpen).length, released: subs.filter((s) => s.status === 'released').length,
       courses: courses.map((c) => ({ id: c.id, label: label(c), students: c.students.length, weeks: c.columns.map((x) => x.week), importedAt: c.importedAt })),
       weeks: Array.from({ length: WEEKS }, (_, i) => { const d = due(i + 1); return { week: i + 1, due: d, ready: i + 1 >= S.firstWeek && d !== null && ctx.clock() >= d + GRACE_MS }; }),
       sent: all.filter((d) => d.credit).map((d) => ({ course: d.course, week: d.week, at: d.at, count: Object.keys(d.scores).length })),

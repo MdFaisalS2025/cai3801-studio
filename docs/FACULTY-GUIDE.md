@@ -40,7 +40,7 @@ This guide is for a class that hands in and grades work in Canvas, which is how 
 **When something comes up**
 - A TA is away: **Roster and groups**, **TA groups**, **Set cover for an absence**. The access ends by itself.
 - A student forgot their password: **Roster & invitations**, **Support requests**, or press **Reset link** beside their name. Send it privately. It works once, for 48 hours.
-- Someone added or dropped the class: import the gradebook again.
+- Someone added or dropped the class: import the gradebook of that Canvas course again. If the page asks about a whole section, read the names before you tick it.
 - You want to know who opened a record: **Roster and groups**, **Access log**.
 - The course's own AI has a problem: **Class settings**, choose **No AI**, then **Save changes**.
 

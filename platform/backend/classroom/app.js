@@ -1671,16 +1671,17 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // Canvas gradebook import. Canvas matches rows on SIS Login ID; at USF that is usually the NetID,
   // the part of the USF email before the @. Check a few rows in Canvas's preview before you import.
   staffRoute('get', '/class/export-canvas.csv', { action: 'export for Canvas', roles: ['faculty'] }, async (req, res) => {
-    await refuseInCanvasMode(req.user);
-    const snap = await snapshot(req.user);
+    const snap = await snapshot(req.user), canvas = settingsOf(await classOf(req.user)).gradebook === 'canvas';
     // With a grade missing, this file would look complete in Canvas and not be.
     if (snap.subs.some((s) => s.blind)) throw new HttpError(409, 'second_marker', 'You still have a second mark to give, so one of these grades is hidden from you. Save your mark in Term evidence, then make this file.');
-    const keys = gradedKeys(snap);
-    const grades = releasedGrades(snap.subs);
+    // A class that grades in Canvas can still take over the grades it released here before: those columns only, no participation.
+    const grades = releasedGrades(snap.subs), has = new Set([...grades.keys()].map((k) => k.slice(k.indexOf(':') + 1)));
+    const keys = gradedKeys(snap).filter((k) => !canvas || has.has(k)), part = canvas ? [] : [1];
+    if (canvas && !keys.length) await refuseInCanvasMode(req.user);
     const label = (k) => { const m = /^w(\d+)-(\w+)$/.exec(k); return m ? `Studio W${m[1]} ${m[2] === 'lab' ? 'lab' : m[2] === 'build' ? 'assignment' : m[2]}` : k; };
-    const head = ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', 'Studio participation', ...keys.map(label)];
-    const possible = ['    Points Possible', '', '', '', '', snap.students[0]?.part?.max ?? '', ...keys.map(() => 100)];
-    const rows = snap.students.filter((st) => !st.disabled).map((st) => [st.name, '', '', String(st.email).split('@')[0], st.section || '', st.part?.total ?? '',
+    const head = ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', ...part.map(() => 'Studio participation'), ...keys.map(label)];
+    const possible = ['    Points Possible', '', '', '', '', ...part.map(() => snap.students[0]?.part?.max ?? ''), ...keys.map(() => 100)];
+    const rows = snap.students.filter((st) => !st.disabled).map((st) => [st.name, '', '', String(st.email).split('@')[0], st.section || '', ...part.map(() => st.part?.total ?? ''),
       ...keys.map((k) => grades.get(`${st.id}:${k}`) ?? '')]);
     sendCsv(res, 'cai3801-canvas-import', [head, possible, ...rows]);
   });

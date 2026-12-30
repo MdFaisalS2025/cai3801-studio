@@ -69,8 +69,8 @@ test("the demo keeps its sample name, and the tool names match the list", () => 
   assert.deepEqual(plain(p.run("Object.keys(PTOOLS)")).sort(), [...T.USE_TOOLS].sort());
 });
 test("signing out asks first when there is AI text in this browser", () => {
-  const s = read("studio-server.js"), at = s.indexOf('[data-act="signout"]\')'), h = s.slice(at, s.indexOf("clearText()", at));
-  assert.match(h, /askSignOut\(\)/); assert.ok(h.indexOf("askSignOut()") < h.indexOf('"/logout"'), "nothing is ended before the answer");
+  const s = read("studio-server.js"), at = s.indexOf('[data-act="signout"]\')'), h = s.slice(at, s.indexOf('[data-act="switch"]', at));
+  assert.match(h, /askSignOut\(\)/); assert.ok(h.indexOf("askSignOut()") < h.indexOf('"/logout"'), "nothing is ended before the answer"); assert.ok(h.includes("clearText()") && h.indexOf("askSignOut()") < h.indexOf("clearText()"), "nothing is cleared before the answer");
   for (const w of ["Download my AI-use log", "Sign out without it", "Cancel"]) assert.ok(s.includes(w), w);
   assert.ok(!/\bconfirm\(/.test(s.slice(s.indexOf("function askSignOut"), s.indexOf("function askSignOut") + 1500)));
 });

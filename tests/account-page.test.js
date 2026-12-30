@@ -62,6 +62,12 @@ test("signing out while offline clears nothing and says so", async () => {
   const w = world(), a = await w.load("maya"); a.win.location.href = "here"; w.down = true; await write(a, TEXT);
   a.click('[data-act="signout"]'); await a.settle(); assert.equal(a.win.location.href, "here"); assert.equal(unsent(a, "maya").length, 1); assert.equal(draft(a), TEXT);
 });
+test("signing out after the sign-in already ended still clears the AI text, and keeps only the unsent work", async () => {
+  for (const known of [true, false]) { const w = world(), a = await w.load("maya", { "cai-aitext:maya:companion": '{"q":"AI WORDS"}', "cai-aitext:maya:move:w12-say": '{"send":{}}' });
+    a.win.location.href = "here"; w.who = null; if (known) await write(a, TEXT); else a.run(`keepDraft(${JSON.stringify(K)},{txt:${JSON.stringify(TEXT)}})`);
+    a.click('[data-act="signout"]'); await a.settle(); a.click('[data-choose="go"]'); await a.settle(1600);
+    assert.equal(a.win.location.href, "/login"); assert.ok(!JSON.stringify(box(a)).includes("AI WORDS"), "known: " + known); assert.equal(unsent(a, "maya").length, 1); assert.ok("cai-aitext:maya:move:w12-say" in box(a)); }
+});
 test("the sign-in page offers to sign the other person out", () => { const s = read("login.html"); assert.match(s, /location\.hash==="#switch"\)return signedInAs\(me\.user,true\)/); assert.match(read("studio-account.js"), /"\/login#switch"/); });
 test("a move answer still on its way goes out when its owner is back, from any page, with the same id", async () => {
   const b = me("maya"); b.class = Object.assign({}, b.class, { features: Object.assign({}, b.class.features, { serverMarking: true }) }); const sent = [];

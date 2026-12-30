@@ -364,8 +364,8 @@ if(SRV)(function(){
   /* ---- clicks that need the server; run before the demo handlers ---- */
   document.addEventListener("click",async e=>{
     const t=e.target;const stop=()=>{e.preventDefault();e.stopImmediatePropagation();};
-    if(t.closest('[data-act="signout"]')){stop();if(aiTextHere()&&!(await askSignOut()))return;if(ACCOUNT.stopped){location.href="/login";return;}
-      await flushAll();const all=await push();if(!(await post("/logout")))return;/* still signed in, so nothing is cleared */ACCOUNT.leave(all&&!staleShown&&!failing.companion&&!failing.lab);clearText();location.href="/login";return;}
+    if(t.closest('[data-act="signout"]')){stop();if(aiTextHere()&&!(await askSignOut()))return;const gone=()=>{clearText();location.href="/login";};/* the sign-in is already over: only work the server hasn't taken stays */if(ACCOUNT.stopped)return gone();
+      await flushAll();const all=await push();if(!(await post("/logout")))return ACCOUNT.stopped?gone():undefined;/* offline: still signed in, so nothing is cleared */ACCOUNT.leave(all&&!staleShown&&!failing.companion&&!failing.lab);clearText();location.href="/login";return;}
     if(t.closest('[data-act="switch"],[data-tour],[data-persona]')){stop();return;}
     const sv=t.closest("[data-savetxt]");
     if(sv&&ROLE==="student"&&sv.dataset.savetxt.endsWith("-build")){

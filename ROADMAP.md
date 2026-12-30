@@ -21,7 +21,7 @@ offering starts. Team meetings are Saturdays at 10 a.m.
 | Tutor only answered about the open reading | It now favours the whole week's readings, knows the week's plan and AI rules, and gives a clearly labelled general answer when the readings don't cover a course-related question. |
 | Tableau lab: steps in the tool, then a question only a finished worksheet can answer | Guided lab on assignments: steps checklist, an answer check (the answer stays on the server), and a link to the work. |
 | Screenshots would fill the database | Labs ask for a link (Tableau Public, OneDrive, Google Drive) instead of an upload. |
-| Grades into Canvas | "Canvas import file" on Roster & invitations, matched on SIS Login ID. Direct Canvas integration still needs USF IT approval. |
+| Grades into Canvas | "Canvas import file" on Accounts & invitations, matched on SIS Login ID. Direct Canvas integration still needs USF IT approval. |
 | AI grading help for TAs | Works with whichever AI key the TA connected. TAs approve every score. |
 | Course sequence (Dr. Uddin) | 14 weeks in the new order, with a written chapter for each. See `CONTENT-GUIDE.md`. |
 | A look that is less "AI template", more memorable for students | Graph-paper notebook theme in USF green with a lime highlighter. Dot, a data point with eyes, is the mascot. The home page shows each student's own progress line across the 14 weeks. The App Builder is a workbench: test lights, Dot as a coach, the app in a browser frame. Theme notes are at the top of the "Theme" block in `studio.src.html`. |

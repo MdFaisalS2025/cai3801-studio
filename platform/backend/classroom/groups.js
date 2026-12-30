@@ -231,11 +231,11 @@ export function register(api, ctx) {
     const c = await locked(cid, async () => {
       if (on) {
         const [groups, list, cls] = await Promise.all([groupsOf(cid), people(cid), store.get('classes', cid)]);
-        if (!groups.length || cls.groupsState?.status !== 'fixed') throw no('TA groups are not ready. Draw them and fix them on the Roster and groups page first.');
+        if (!groups.length || cls.groupsState?.status !== 'fixed') throw no('TA groups are not ready. Draw them and fix them on the Canvas roster and TA groups page first.');
         const none = groups.find((g) => !tas.some((t) => t.id === g.ownerTaId && !t.disabled));
-        if (none) throw no(`${none.name} has no TA. Choose one on the Roster and groups page first.`);
+        if (none) throw no(`${none.name} has no TA. Choose one on the Canvas roster and TA groups page first.`);
         const ids = new Set(groups.map((g) => g.id)), out = list.filter((s) => s.on && !(s.member?.active && ids.has(s.member.groupId))).length;
-        if (out) throw no(`${out} ${out === 1 ? 'student is' : 'students are'} not in a TA group yet. Place everyone on the Roster and groups page first.`);
+        if (out) throw no(`${out} ${out === 1 ? 'student is' : 'students are'} not in a TA group yet. Place everyone on the Canvas roster and TA groups page first.`);
         const accounts = new Set(list.filter((s) => s.on).map((s) => s.userId)), loose = (await store.find('users', { classId: cid })).filter((u) => u.role === 'student' && !u.disabled && !accounts.has(u.id)).length;
         if (loose) throw no(`${loose} student ${loose === 1 ? 'account is' : 'accounts are'} not matched to the roster, so no TA would see ${loose === 1 ? 'it' : 'them'}. Match ${loose === 1 ? 'it' : 'them'}, or free the email if it belongs to someone else.`);
       }

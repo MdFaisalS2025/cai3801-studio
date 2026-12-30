@@ -313,7 +313,7 @@ export function register(api, ctx) {
     if (!readLimit.hit(req.user.id)) throw refuse(429, 'slow_down', 'Too many page loads. Wait a few minutes.');
     const cls = await classOf(req.user), now = ctx.weekOf(cls, new Date(clock())), p = await ctx.progressOf(req.user.id);
     const weeks = await Promise.all(Array.from({ length: now }, async (_, i) => { const { def } = await weekOfClass(cls, i + 1); return creditView(def, weekCredit(p, def, dueAt(cls, i + 1))); }));
-    res.json({ lines: progressLines(p, now), weeks, ai: aiRecord(p) });
+    res.json({ lines: progressLines(p, now), weeks, ai: aiRecord(p), ended: clock() > when(cls, 14).end });
   });
 
   // Faculty only: give or take away a week's credit by hand, with a reason. credited null goes back to the rule.

@@ -12,8 +12,8 @@ test("each staff page has one name in the menu, the heading and help", () => {
   for (const old of ["Roster & access", "Roster &amp; access", "Lesson planner", "Account & AI key", "AI key page"])
     for (const [n, t] of Object.entries({ server, ux, studio, companion })) assert.ok(!t.includes(old), `${n}: ${old}`);
   assert.match(ux, /\["roster","My students"\]/);
-  assert.match(ux, /\["roster","Roster &amp; invitations"\]/);
-  assert.match(server, /TITLES\.roster=ROLE==="ta"\?"My students":"Roster & invitations"/);
+  assert.match(ux, /\["roster","Accounts &amp; invitations"\]/);
+  assert.match(server, /TITLES\.roster=ROLE==="ta"\?"My students":"Accounts & invitations"/);
   assert.match(ux, /\["planner","Course plan"\]/);
   assert.match(studio, /planner:"Course plan"/);
 });

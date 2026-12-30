@@ -143,7 +143,7 @@ test('missing private files: faculty are told which weeks, on Class settings and
   const all = await gaps(); assert.deepEqual(all.map((g) => g.week), Array.from({ length: 14 }, (_, i) => i + 1)); assert.deepEqual(all.filter((g) => g.activity).map((g) => g.week), [2, 3, 4, 5, 7, 8, 11]);
   assert.equal(all[8].missing.length, 2); assert.equal(all[4].missing.length, 4);
   const page = open((await openPage(K.fac)).text, via(K.fac)); await wait(page);
-  page.run('go("classset")'); await wait(page); assert.match(page.text(), /Private week files are missing/); assert.match(page.text(), /Week 3: .*the class vote/);
+  page.run('go("classset")'); await wait(page); assert.match(page.text(), /Private files are missing for \d+ weeks?/); assert.match(page.text(), /Week 3: .*the class vote/);
   page.run('ST.mweek=3;go("moments")'); await wait(page); assert.match(page.text(), /Students see that this activity isn't ready/); assert.match(page.text(), /private file is missing/);
   await K.db.put('classes', K.cid, { ...cls, termStart: new Date(Date.now() - 100 * 86400000).toISOString().slice(0, 10), breakStart: '' });
   for (const w of [2, 3, 8]) assert.equal((await K.fac('POST', `/api/c/moments/${w}/state`, { action: 'open' })).s, 200);

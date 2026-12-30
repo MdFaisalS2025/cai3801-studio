@@ -61,11 +61,11 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 
 | Item | Where | Why |
 |---|---|---|
-| Term start date and sections | `/setup`, then **Roster & invitations** | Week numbers, reminders and due dates count from the term start. |
+| Term start date and sections | `/setup`, then **Accounts & invitations** | Week numbers, reminders and due dates count from the term start. |
 | Due dates | **Course plan**, then **Due dates** | Students see a due date only for weeks you set. |
 | Lab resources | The `LAB_CONFIG` block in `build-site.js`, which writes `site/config.js` | Optional. Without links, the lab uses its own charts from the course data. Add the class Tableau views and the Guardrail sheet when they exist. |
-| TA invitations | **Roster & invitations** | Tick the TA's sections (or All sections), then create one private link per TA. A TA with no sections sees no students. Cancel unused invites from the pending list. |
-| Student join link | **Roster & invitations** | Post it in Canvas. Close joining after the enrollment window. |
+| TA invitations | **Accounts & invitations** | Tick the TA's sections (or All sections), then create one private link per TA. A TA with no sections sees no students. Cancel unused invites from the pending list. |
+| Student join link | **Accounts & invitations** | Post it in Canvas. Close joining after the enrollment window. |
 
 
 ## Deploy over HTTPS
@@ -96,7 +96,7 @@ Run `node platform/backend/scripts/smoke.mjs https://YOUR-SERVICE` from the repo
 
 | Person | Walkthrough |
 |---|---|
-| Professor | Open `/setup` with the setup token, create the instructor account and enter the course name, term and start date. Save the section list under **Roster & invitations**, **Exports and settings**. Choose each TA's sections (or All sections), create one invite per person and deliver it privately. Check each TA's row after they register. |
+| Professor | Open `/setup` with the setup token, create the instructor account and enter the course name, term and start date. Save the section list under **Accounts & invitations**, **Exports and settings**. Choose each TA's sections (or All sections), create one invite per person and deliver it privately. Check each TA's row after they register. |
 | Student | Open the professor's join link, create a classroom account, select a section, read a lesson and finish a check. Submit work, sign out and sign back in from another browser to verify the submission persists. |
 | TA | Use the private invite to register. Check the assigned sections, grade a sample submission and route one to the professor. Verify the student's identity through the course's support channel before issuing a private reset link. |
 | Professor and student | Review the routed work, release a grade, then sign in as the student to check what they see. Preview the Canvas CSV import and check that the roster identifiers match. |

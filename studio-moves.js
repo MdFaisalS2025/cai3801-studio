@@ -171,6 +171,7 @@ const own=v=>v.attempts.filter(a=>a.stage!=="before").pop()||null,before=v=>v.at
 /* ---- loading a week ---- */
 function took(w,d){WK[w]=d;SEEN[w]=Date.now();delete ERR[w];if(d.items)d.items=[...d.items.filter(v=>v.item.k==="call"),...d.items.filter(v=>v.item.k!=="call")];markStep(w);return d;}
 function ensure(w,fresh){if(API.local){took(w,API.week(w));return WK[w];}
+  if(ERR[w]&&!fresh)return WK[w];// it failed: wait for Try again, or drawing the message would ask the server again without end
   if(LOADING[w]||(WK[w]&&!(fresh&&Date.now()-SEEN[w]>30000)))return WK[w];
   LOADING[w]=true;API.week(w).then(d=>{took(w,d);resend(w);},e=>{if(!WK[w])ERR[w]=e.message;}).then(()=>{LOADING[w]=false;redraw(w);});return WK[w];}
 function redraw(w){const b=q("#mvBoard");if(b&&ST.view==="week"&&(ST.week||NOW)===w)b.innerHTML=boardHTML(w);if(ST.view==="moves"&&cur().w===w)draw();}
@@ -193,7 +194,8 @@ async function send(w,id,stage,response,after){const s=DRAFT.get(id);if(BUSY[id]
   if(ST.view==="moves"&&cur().w===w)focusOn(ok?(after||"#mvfb"):"#mverr");
   if(stale&&!API.local){SEEN[w]=0;ensure(w,true);}// the deadline or another tab moved on: get the week again
   return ok;}
-function put(w,r){const d=WK[w];if(!d)return;const v=r.view,i=d.items.findIndex(x=>x.id===v.id);
+const TICK={n:0};
+function put(w,r){TICK.n++;const d=WK[w];if(!d)return;const v=r.view,i=d.items.findIndex(x=>x.id===v.id);
   if(i>=0)d.items[i]=v;else for(const k of MV.WRITTEN)if(d.written&&d.written[k]&&d.written[k].id===v.id)d.written[k]=v;
   if(r.moves)d.moves=r.moves;if(r.credited!=null)d.credited=r.credited;SEEN[w]=Date.now();markStep(w);}
 function resend(w){for(const id of DRAFT.ids())if(+id.slice(1,3)===w){const s=DRAFT.get(id);if(s.send)send(w,id,s.send.stage,s.send.response,"#mvh");}}
@@ -230,7 +232,7 @@ addSlot({view:"week",role:"student",after:".ux-factrow",html(){const w=ST.week||
 
 /* ---- the open move ---- */
 function cur(){const s=ST.mv||(ST.mv={w:ST.week||NOW,m:"judge",i:null});return s;}
-function openMove(w,m){ST.mv={w,m,i:null};ST.week=w;if(ST.view==="moves"){save();draw();focusOn("#mvh",true);}else go("moves");}
+function openMove(w,m){delete ERR[w];ST.mv={w,m,i:null};ST.week=w;if(ST.view==="moves"){save();draw();focusOn("#mvh",true);}else go("moves");}
 function pageHTML(){const {w,m}=cur(),d=ensure(w);
   const crumb=`<nav class="ux-crumb" aria-label="Breadcrumb"><button class="link" data-go='{"view":"week","week":${w}}'>Week ${w}</button> <span aria-hidden="true">›</span> <span>${NAME[m]}</span></nav>`;
   if(!d||!d.open)return `${crumb}<h2 id="mvh" tabindex="-1">${NAME[m]}</h2>${boardHTML(w).replace(/<h3[^>]*>[^<]*<\/h3>/,"")}`;
@@ -452,7 +454,7 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
   if(act==="use"){const v=viewById(id),k=LV(s.w).acts[2][0],n=noteText(v);ST.reflect=ST.reflect||{};const c=ST.reflect[k]||"";if(!c.includes(n))ST.reflect[k]=(c?c+"\n\n":"")+n;(ST.opened=ST.opened||{})[s.w]=k;save();go("week",{week:s.w});toast("Added to your assignment."+(v.item.next?" "+v.item.next:""));return;}
   if(act==="wrap"){const c=clientOf(+id),k=meetId(+id),m=DRAFT.get(k);m.push=0;(m.log=m.log||[]).push(["a",c.pushback[0]]);DRAFT.put(k);draw();const b=q("#mvchat");if(b)b.scrollTop=b.scrollHeight;focusOn("#mvt-ask");return;}
   if(act==="over"){const k=meetId(+id);DRAFT.get(k).over=true;DRAFT.put(k);draw();focusOn("#mvt-text");return;}
-  if(act==="reset"&&API.local){API.reset(+id);for(const k of DRAFT.ids())if(+k.slice(1,3)===+id)DRAFT.drop(k);openMove(+id,"judge");}});
+  if(act==="reset"&&API.local){API.reset(+id);TICK.n++;for(const k of DRAFT.ids())if(+k.slice(1,3)===+id)DRAFT.drop(k);openMove(+id,"judge");}});
 document.addEventListener("submit",e=>{const f=e.target.closest&&e.target.closest("[data-mvask]");if(!f)return;e.preventDefault();say(+f.dataset.mvask,q("#mvt-ask").value);});
 /* typing is kept at once in memory, and on the device a moment later */
 const T0={};const keep=id=>{clearTimeout(T0[id]);T0[id]=setTimeout(()=>{delete T0[id];DRAFT.put(id);},250);};
@@ -533,5 +535,5 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
 .mv [aria-disabled="true"]{cursor:default}.mv .btn[aria-disabled="true"]{opacity:.6}.mv .btn.alt[aria-disabled="true"]{opacity:1;color:var(--muted);border-style:dashed;box-shadow:none}
 @media (max-width:640px){.mvduel,.mvtwo,.mvmatch label,.mvpairs>div{grid-template-columns:minmax(0,1fr)}.mvduel .ai{border-left:0;border-top:1.5px solid var(--edge)}.mvtwo>section+section{border-left:0;padding-left:0;border-top:1.5px dashed var(--line);padding-top:18px}.mvtask{font-size:17px}.mvend>span{display:none}.mvk .mvr{margin-left:0}.mvboss{margin-left:0}}
 @media (prefers-reduced-motion:reduce){.mvduel .ai{animation:none}}`}));
-return {API,WK,ensure,openMove,NAME,openMoves,list};
+return {API,WK,SEEN,TICK,ensure,openMove,NAME,WHAT,openMoves,list};
 })();

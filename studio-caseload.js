@@ -3,7 +3,7 @@
 (function(){
 })();
 
-/* Faculty: "Roster and groups". A real class only; the open demo has no roster. */
+/* Faculty: "Canvas roster and TA groups". A real class only; the open demo has no roster. */
 (function(){
   if(!window.CLS||CLS.role!=="faculty")return;
   const R={tab:"roster",roster:null,groups:null,file:null,draw:null,log:null,open:null,find:"",staff:"",refused:false};
@@ -40,7 +40,7 @@
     el.innerHTML=body();el.querySelectorAll("details[data-d]").forEach(d=>{if(open.includes(d.dataset.d))d.open=true;});if(key){const b=el.querySelector(`[data-k="${CSS.escape(key)}"]`);if(b){b.focus();if(b.type==="search")b.setSelectionRange(b.value.length,b.value.length);}}}
   const TABS=[["roster","Roster"],["groups","TA groups"],["team","TA training"],["log","Access log"]];
   function body(){const D=R.tab==="roster"?R.roster:R.tab==="log"?R.log:R.groups;
-    return `<div class="rtabs" role="group" aria-label="Roster and groups sections">${TABS.map(([k,l])=>`<button class="btn sm ${R.tab===k?"":"alt"}" data-tab="${k}" data-k="tab-${k}" aria-pressed="${R.tab===k}">${l}</button>`).join("")}</div>
+    return `<div class="rtabs" role="group" aria-label="Canvas roster and TA groups sections">${TABS.map(([k,l])=>`<button class="btn sm ${R.tab===k?"":"alt"}" data-tab="${k}" data-k="tab-${k}" aria-pressed="${R.tab===k}">${l}</button>`).join("")}</div>
     <div class="rpane">${!D?'<p class="soft" role="status">Loading…</p>':D.failed?'<section class="card"><p>This did not load.</p><div class="row"><button class="btn sm" data-retry>Try again</button></div></section>':{roster:vRosterTab,groups:vGroupsTab,team:vTeam,log:vLog}[R.tab](D)}</div>`;}
 
   /* ---- roster ---- */
@@ -55,7 +55,7 @@
       <p class="tiny soft">Clear a box to leave that section out. <button class="link small" data-remap>Update the preview</button></p>
       ${fold("add","New",P.added,x=>person(x)+(x.back?" · back on the roster":""))}
       ${fold("chg","Changed",P.changed,x=>`${esc(x.name)}: ${x.what.map(w=>`${w.field} ${esc(w.from)} to ${esc(w.to)}`).join(", ")}`)}
-      ${fold("drop","No longer listed",P.dropped,person,"Their TA stops seeing them. Their account and work stay. To stop them signing in, turn the account off on Roster &amp; invitations.")}
+      ${fold("drop","No longer listed",P.dropped,person,"Their TA stops seeing them. Their account and work stay. To stop them signing in, turn the account off on Accounts &amp; invitations.")}
       ${fold("two","In two sections",P.twoSections,x=>`${esc(x.name)}: ${x.sections.map(esc).join(" and ")}, saved as ${esc(x.section)}`,"To use the other one, clear the first section above.")}
       ${fold("lnk","Possible matches, not verified",P.possible,x=>`${esc(x.name)} <span class="soft">${esc(x.email)}</span>`,"These people signed up with this name and email, but nobody checked them. The import does not link them. Confirm each one after you import.")}
       ${fold("skip","Left out",[...sk.noLogin.map(n=>[n,"no SIS Login ID"]),...P.noSection.map(n=>[n,"no section"]),...sk.twice.map(n=>[n,"listed twice, counted once"])],x=>`${esc(x[0])}: ${x[1]}`)}
@@ -78,7 +78,7 @@
   const secs=D=>Object.keys(D.sizes).sort();
   const rowSum=s=>Object.values(R.draw.quotas[s]||{}).reduce((a,b)=>a+(+b||0),0);
   function vDraw(D){const W=R.draw,tas=D.tas.filter(t=>!t.disabled);
-    if(!tas.length)return '<p>Invite your TAs on Roster &amp; invitations first.</p>';
+    if(!tas.length)return '<p>Invite your TAs on Accounts &amp; invitations first.</p>';
     if(!W)return `<p>Choose how many students from each section each TA gets. The Studio then mixes the comfort levels evenly, at random.</p><div class="row"><button class="btn ${D.groups.length?"sm alt":""}" data-draw data-k="draw">${D.groups.length?"Draw the groups again":"Start"}</button></div>`;
     const S=secs(D),P=W.preview;
     return `${box("Students for each TA",`<table class="t"><tr><th>Section</th>${tas.map(t=>`<th>${esc(t.name)}</th>`).join("")}<th class="n">Placed</th></tr>${S.map(s=>`<tr><th scope="row">${esc(s)}</th>${tas.map(t=>`<td><input type="number" min="0" max="${D.sizes[s]}" data-q="${esc(s)}|${esc(t.id)}" data-k="q-${esc(s)}-${esc(t.id)}" value="${esc((W.quotas[s]||{})[t.id]??0)}" aria-label="Section ${esc(s)}, ${esc(t.name)}" style="width:76px"></td>`).join("")}<td class="n" data-sum="${esc(s)}">${sumText(D,s)}</td></tr>`).join("")}</table>`)}
@@ -108,7 +108,7 @@
       ${D.state==="draft"&&!R.draw?`<div class="row"><button class="btn sm alt" data-fix="1">Fix these groups</button><span class="tiny soft">Groups must be fixed before you turn them on. You can unlock them again.</span></div>`:""}
       ${R.draw?"":D.groups.map(g=>vGroup(D,g)).join("")}</section>`;}
   function vTeam(D){return `<section class="card"><h3>FERPA training</h3><p>With TA groups on, a TA sees no students until you record the day they finished USF's FERPA training. It is checked every time they open something.</p>
-    ${D.tas.length?box("FERPA training dates",`<table class="t"><tr><th>TA</th><th>Training date</th><th>Status</th><th aria-label="Actions"></th></tr>${D.tas.map(t=>`<tr><td>${esc(t.name)}${t.disabled?" (off)":""}</td><td><input type="date" data-train="${esc(t.id)}" max="${esc(D.today)}" value="${esc(t.trainedAt||"")}" aria-label="Training date for ${esc(t.name)}"></td><td class="small">${t.trained?'<span class="ok">Recorded</span>':'<span class="warn">Missing</span>'}</td><td class="n"><button class="btn sm alt" data-trainsave="${esc(t.id)}" data-k="tr-${esc(t.id)}">Save</button></td></tr>`).join("")}</table>`):"<p>No TAs yet. Invite them on Roster &amp; invitations.</p>"}</section>`;}
+    ${D.tas.length?box("FERPA training dates",`<table class="t"><tr><th>TA</th><th>Training date</th><th>Status</th><th aria-label="Actions"></th></tr>${D.tas.map(t=>`<tr><td>${esc(t.name)}${t.disabled?" (off)":""}</td><td><input type="date" data-train="${esc(t.id)}" max="${esc(D.today)}" value="${esc(t.trainedAt||"")}" aria-label="Training date for ${esc(t.name)}"></td><td class="small">${t.trained?'<span class="ok">Recorded</span>':'<span class="warn">Missing</span>'}</td><td class="n"><button class="btn sm alt" data-trainsave="${esc(t.id)}" data-k="tr-${esc(t.id)}">Save</button></td></tr>`).join("")}</table>`):"<p>No TAs yet. Invite them on Accounts &amp; invitations.</p>"}</section>`;}
 
   /* ---- access log ---- */
   const seen=r=>r.kind==="student"?esc(r.student||(r.noAccount?"A student with no account yet":"A record that is not there")):r.kind==="class"?"Class settings":`${r.basis==="groups"?r.groups.map(g=>esc(g.name)+(g.via==="cover"?" (cover)":"")).join(", ")||"No group":r.basis==="sections"?"Section "+r.sections.map(esc).join(", "):"Whole class"}${r.count==null||r.basis==="class"?"":` · ${many(r.count,"student")}`}`;
@@ -168,8 +168,8 @@
   function onInput(e){const t=e.target;
     if("find" in t.dataset){R.find=t.value;paint("find");return;}
     if("q" in t.dataset){const [s,ta]=t.dataset.q.split("|");(R.draw.quotas[s]=R.draw.quotas[s]||{})[ta]=t.value===""?0:Number(t.value);R.draw.preview=null;const el=PAGE().querySelector(`[data-sum="${CSS.escape(s)}"]`);if(el)el.innerHTML=sumText(R.groups,s);const p=PAGE().querySelector("[data-savegroups]");if(p)p.closest(".panel").remove();}}
-  addView({id:"groups",title:"Roster and groups",icon:"cohort",roles:["faculty"],before:"cohort",
-    html:()=>`<div class="page"><h2>Roster and groups</h2><p class="soft lede">Who is in the class, who their TA is, and who opened what.</p><div id="rg" style="display:flex;flex-direction:column;gap:18px;min-width:0">${body()}</div></div>`,
+  addView({id:"groups",title:"Canvas roster and TA groups",icon:"cohort",roles:["faculty"],before:"cohort",
+    html:()=>`<div class="page"><h2>Canvas roster and TA groups</h2><p class="soft lede">Who is in the class, who their TA is, and who opened what.</p><div id="rg" style="display:flex;flex-direction:column;gap:18px;min-width:0">${body()}</div></div>`,
     bind:()=>{const el=PAGE();el.addEventListener("click",onClick);el.addEventListener("change",onChange);el.addEventListener("input",onInput);load();}});
 })();
 
@@ -245,7 +245,7 @@
 
   function body(){const D=C.data;if(!D)return '<p class="soft" role="status">Loading…</p>';
     if(D.failed)return '<section class="card"><p>This did not load.</p><div class="row"><button class="btn sm" data-retry>Try again</button></div></section>';
-    if(!D.on)return `<section class="card"><h3>TA groups are off</h3><p>Contact lists are made for TA groups. ${FAC?"Set the groups up, then turn them on in Class settings.":"Your instructor turns them on."}</p>${FAC?'<div class="row"><button class="btn sm" data-v="groups">Roster and groups</button></div>':""}</section>`;
+    if(!D.on)return `<section class="card"><h3>TA groups are off</h3><p>Contact lists are made for TA groups. ${FAC?"Set the groups up, then turn them on in Class settings.":"Your instructor turns them on."}</p>${FAC?'<div class="row"><button class="btn sm" data-v="groups">Canvas roster and TA groups</button></div>':""}</section>`;
     if(!D.open)return `<section class="card"><p>Contact lists start in week ${D.firstWeek}, the first week in the Studio.</p></section>`;
     return (FAC?vOver(C.over):"")+vList(D);}
 

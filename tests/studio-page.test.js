@@ -280,7 +280,7 @@ test("Home has a line with all 14 weeks, and each opens its week", async () => {
 test("the menu, Home, first call, Practice and This week work in the page a server-marked class gets", async () => {
   const { studentPage } = await import("../platform/backend/classroom/student-page.js");
   const html = studentPage(fs.readFileSync(path.join(__dirname, "..", "studio.html"), "utf8")), b = boot("student"); b.class.features = { serverMarking: true, moves: true };
-  const q = queueApi([]), p = open({ boot: b, html, api: (m, u, x) => (/progress|moves|moments|packs|goal|portfolio/.test(u) ? undefined : q(m, u, x)) }); await p.settle();
+  const q = queueApi([]), p = open({ boot: b, html, api: (m, u, x) => (u === "/me/progress" ? progress({}) : /progress|moves|moments|packs|goal|portfolio/.test(u) ? undefined : q(m, u, x)) }); await p.settle();
   assert.equal(p.run("LSETS[12].length"), 0, "no practice data in this page");
   assert.ok(p.$(".ux-first")); p.click('[data-firstpick="counter"]'); assert.match(p.$(".ux-first").textContent, /Good call/); p.click('.ux-first [data-act="hidestart"]');
   for (const v of p.run("PERSONAS.student.nav.map(n=>n[0])").concat(["week", "review", "prompt", "trainer", "agent", "role", "verify"])) { p.run(`go("${v}")`); await p.settle(); if (v !== "tutor") assert.ok(p.html().length > 100, v); assert.doesNotMatch(p.text(), /undefined|NaN/, v); }
@@ -365,4 +365,75 @@ test("the log of what students did is called Student activity, apart from Class 
 test("a TA's group card comes under the page title on Overview and My students", async () => {
   const b = inMode("ta", "canvas"); b.class.features.groups = true; b.snapshot.groups = [{ id: "g1", name: "Group 1", n: 2, joined: 2, via: "own" }]; const p = open({ boot: b, api: queueApi([]) }); await p.settle();
   for (const v of ["tahome", "roster"]) { p.run(`go("${v}")`); await p.settle(); const t = p.$$("#view h2, #view h3").map((h) => h.tagName + h.textContent); assert.match(t[0], /^H2/, v); assert.ok(t.includes("H3Your group"), v); }
+});
+
+/* what /me/progress sends: weeks 1 to 12. at: { week: [moves done] }; x: { week: fields of that week } */
+const ALLM = ["judge", "design", "say", "stretch"];
+const progress = (at, x, more) => ({ lines: [], ai: { caught: 0, missed: 0, trusted: 0, doubted: 0 }, ended: false, weeks: Array.from({ length: 12 }, (_, i) => { const w = i + 1, d = at[w] || at.all || [];
+  return Object.assign({ week: w, required: ALLM, moves: Object.fromEntries(ALLM.map((k) => { const need = k === "judge" ? 5 : 1; return [k, { need, have: d.includes(k) ? need : 0, done: d.includes(k) }]; })), credited: ALLM.every((k) => d.includes(k)), late: false, corrected: false }, (x || {})[w]); }), ...more });
+const STEPS = (...ws) => Object.fromEntries(ws.flatMap((w) => ["read", "practice", w === 12 ? "lab" : "build", "reflect"].map((k) => [`w${w}-${k}`, true])));
+const moving = async (state, answer, features, extra) => { const b = boot("student", { state: { studio: { homeSeen: true, seenStart: true, nday: 0, nwelcomed: true, nseenWeek: 12, ...state } } }); b.class.features = { serverMarking: true, gradebook: "canvas", ...features }; Object.assign(b, extra);
+  const q = queueApi([]), box = { answer }; const p = open({ boot: b, api: (m, u, y) => (u === "/me/progress" ? box.answer : /^\/me\/weeks|moments|packs|goal|portfolio/.test(u) ? undefined : q(m, u, y)) }); p.box = box; await p.settle(); return p; };
+test("Home doesn't call a week done while its moves are open, and the next required move comes next", async () => {
+  const p = await moving({ done: STEPS(12) }, progress({ 12: ["judge"] })); p.run('go("home")'); await p.settle(); const t = p.text();
+  assert.match(t, /4 of 4 steps done · 1 of 4 moves done/); assert.doesNotMatch(t, /This week is done|All four steps are done|Preview week 13|Week 12 counts/);
+  assert.match(p.$(".ux-next").textContent, /Start Design it/); assert.equal(p.$('.ux-line [aria-current="date"]').querySelector("i").textContent, "");
+  p.click(".ux-next [data-pgopen]"); await p.settle(); assert.equal(p.run("ST.view+ST.mv.w+ST.mv.m"), "moves12design");
+  p.run('go("myactivity")'); await p.settle(); assert.doesNotMatch(p.text(), /This week is done/); assert.match(p.text(), /1 of 4 moves done/); assert.match(p.$(".mynow .btn").textContent, /Start Design it/);
+  p.run('go("lessons")'); await p.settle(); assert.match(p.$(".srow.now .ws").textContent, /3 moves left/);
+});
+test("a week is done when its steps and moves are done, and it counts only when the server says so", async () => {
+  const all = { all: ALLM }, done = STEPS(...Array.from({ length: 12 }, (_, i) => i + 1));
+  const home = async (x, more) => { const p = await moving({ done }, progress(all, x, more)); p.run('go("home")'); await p.settle(); return p; };
+  const p = await home(); assert.match(p.text(), /This week is done\. Week 12 counts\./); assert.match(p.text(), /Preview week 13/); assert.match(p.text(), /Caught up/);
+  p.run('go("myactivity")'); await p.settle(); assert.match(p.text(), /This week is done\. Week 12 counts\./);
+  assert.match((await home({ 12: { credited: null } })).text(), /This week is done\. There is no due date yet/);
+  assert.match((await home({ 12: { credited: false, late: true } })).text(), /This week is done\. It isn't counted yet/);
+  assert.match((await home({ 12: { credited: false, corrected: true } })).text(), /Your instructor changed the credit/);
+  const old = await home({ 5: { moves: progress({}).weeks[4].moves, credited: false } }); assert.match(old.$("#uxMiss").parentNode.textContent, /Week 5.*4 moves left/); assert.doesNotMatch(old.text(), /Caught up/);
+  const practice = await home({ 12: { required: [], moves: progress({}).weeks[11].moves, credited: false } }); assert.match(practice.text(), /This week is done\./); assert.doesNotMatch(practice.text(), /counts/);
+  const over = await home({ 12: { moves: progress({}).weeks[11].moves, credited: false } }, { ended: true }); assert.match(over.text(), /The class has ended/); assert.ok(!over.$(".ux-next .btn")); assert.ok(!over.$("#uxMiss"));
+});
+test("moves that haven't loaded, or didn't, never count as done", async () => {
+  const done = STEPS(...Array.from({ length: 12 }, (_, i) => i + 1)), p = await moving({ done }, undefined); p.run('go("home")'); await p.settle();
+  const claims = /This week is done|Caught up|Week 12 counts|moves done/; assert.doesNotMatch(p.text(), claims); assert.match(p.text(), /Your moves didn't load/); assert.equal(p.$$(".ux-line .done").length, 0);
+  const asked = p.calls.filter((c) => c[1] === "/me/progress").length; p.run("render()"); await p.settle(); assert.equal(p.calls.filter((c) => c[1] === "/me/progress").length, asked, "no request loop");
+  p.run('go("lessons")'); await p.settle(); assert.equal(p.$$(".ws.done").length, 0); p.run('go("myactivity")'); await p.settle(); assert.doesNotMatch(p.text(), claims);
+  p.box.answer = progress({ all: ALLM }); p.click("[data-pgretry]"); await p.settle(); assert.match(p.text(), /This week is done/);
+  const slow = await moving({ done }, new Promise(() => {})); slow.run('go("home")'); await slow.settle(); assert.match(slow.text(), /Checking your moves/); assert.doesNotMatch(slow.text(), claims);
+});
+test("a class without moves, and the open demo, keep their own rule for a done week", async () => {
+  const b = boot("student", { state: { studio: { homeSeen: true, done: STEPS(12) } } }), p = open({ boot: b, api: queueApi([]) }); await p.settle(); p.run('go("home")'); await p.settle();
+  assert.match(p.text(), /All four steps are done/); assert.doesNotMatch(p.text(), /move/); assert.equal(p.run("wkStatus(12)[1]"), "Complete");
+  const d = open({ persona: "student" }); await d.settle(); assert.match(d.$(".ux-today").textContent, /of 4 moves done/); assert.match(d.$(".ux-next").textContent, /Judge it/); assert.equal(d.run("wkStatus(7)[1]===\"Complete\"&&!weekMoves(7).left.length||weekMoves(7).left.length>0"), true);
+});
+test("Dot only says what is true, and never 'the next step'", async () => {
+  const say = async (state, answer) => { const p = await moving(state, answer); return JSON.parse(p.run("JSON.stringify(ST.nlog||[])")); };
+  const cheer = (l) => l.some((n) => n.sub === "cheer");
+  assert.equal(cheer(await say({ done: STEPS(12) }, progress({ 12: ["judge"] }))), false); assert.equal(cheer(await say({ done: STEPS(12) }, undefined)), false); assert.equal(cheer(await say({ done: STEPS(12) }, progress({ all: ALLM }))), true);
+  const p = await moving({ done: STEPS(12), nwelcomed: false }, progress({ all: ALLM })), w = JSON.parse(p.run("JSON.stringify(ST.nlog[0])"));
+  assert.equal(w.sub, "welcome"); assert.match(w.body, /Week 12 is done/); assert.equal(w.act.label, "Open Week 12"); assert.doesNotMatch(w.body + w.act.label, /next step|Next:/);
+  p.run(`for(const [k,N] of Object.entries(NUDGES))for(const t of [...N.playful,...N.plain]){const c=nCtx();if(k!=="welcome"&&!c.next&&/\\{next|\\{todo|\\{stepName/.test(t))continue;const x=nFill(t,c);if(/\\{|undefined|the next step/.test(x))throw new Error(x);}`);
+  const m = await moving({ done: STEPS(12), nwelcomed: false }, progress({ 12: ["judge"] })), n = JSON.parse(m.run("JSON.stringify(ST.nlog[0])")); assert.equal(n.act.label, "Start: Design it"); m.run("nRun(ST.nlog[0])"); await m.settle(); assert.equal(m.run("ST.view+ST.mv.m"), "movesdesign");
+  const old = open({ persona: "student", state: { nday: 0, nlog: [{ id: "n1", kind: "reminders", title: "Meet Dot", body: "Hi", at: "2027-04-01T12:00:00Z", act: { open: null, label: "Start: the next step" } }] } }); await old.settle(); assert.doesNotMatch(old.run("nItemHTML(ST.nlog.find(n=>n.id==='n1'))"), /next step/);
+});
+test("Make one call is only for a student with no work on record", async () => {
+  const first = async (studio, x) => { const b = boot("student", { state: { studio } }); Object.assign(b, x); const p = open({ boot: b, api: queueApi([]) }); await p.settle(); return !!p.$(".ux-first"); };
+  assert.equal(await first({}), true); assert.equal(await first({ done: { "w3-read": true } }), false); assert.equal(await first({ reflect: { "w3-build": "A draft" } }), false);
+  assert.equal(await first({}, { grades: [{ key: "w3-build", week: 3, status: "pending" }] }), false);
+  const mv = async (answer) => !!(await moving({ homeSeen: false, seenStart: false }, answer)).$(".ux-first");
+  assert.equal(await mv(progress({})), true); assert.equal(await mv(progress({ 3: ["say"] })), false); assert.equal(await mv(undefined), false, "not known, so not claimed");
+});
+test("staff menus sit under short headings, keep every page, and the two roster pages have names that differ", async () => {
+  const b = inMode("faculty", "canvas"); b.class.features.groups = true; const p = open({ boot: b, api: queueApi([]) }); await p.settle();
+  const heads = p.$$("#side .navg"); assert.deepEqual(heads.map((g) => p.doc.getElementById(g.getAttribute("aria-labelledby")).textContent), ["Today", "Grading", "Students", "Course", "You"]);
+  for (const g of heads) assert.equal(g.getAttribute("role"), "group");
+  const ids = p.$$("#side [data-v]").map((x) => x.dataset.v); for (const v of p.run("PERSONAS.faculty.nav.map(n=>n[0])")) assert.ok(ids.includes(v) || v === "features", v);
+  const t = p.$('.navg[aria-labelledby="ng-students"]').textContent; assert.match(t, /Accounts & invitations/); assert.match(t, /Canvas roster and TA groups/);
+  for (const v of ["roster", "groups"]) { p.run(`go("${v}")`); await p.settle(); assert.equal(p.$("#view h2").textContent.trim(), p.$('#side [aria-current="page"] span').textContent.trim(), v); }
+  const a = open({ persona: "ta" }); await a.settle(); assert.deepEqual(a.$$("#side .navh").map((x) => x.textContent), ["Today", "Grading", "Students", "Course"]);
+});
+test("a week that doesn't load is asked for once, not in a loop, and Try again asks again", async () => {
+  const p = await moving({}, progress({})), n = () => p.calls.filter((c) => c[1] === "/me/weeks/12").length; p.run('MVS.openMove(12,"judge")'); await p.settle();
+  const was = n(); assert.ok(was <= 2, was + " requests"); assert.match(p.text(), /Try again/); p.click('[data-mvx="reload|12"]'); await p.settle(); assert.equal(n(), was + 1);
 });

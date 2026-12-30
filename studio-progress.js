@@ -27,9 +27,23 @@ return {often,change,toGo,advice,chapters,place,opening};
 (function(){
 if(!MVS)return;
 const API=MVS.API,ALL=MV.ALL,SHORT={judge:"Judge",design:"Design",say:"Say",stretch:"Stretch"};
-let P=null,err="",at=0,loading=false;
-function load(){if(API.local){P=API.progress();return;}
-  if(loading||(P&&Date.now()-at<15000))return;loading=true;API.progress().then(d=>{P=d;at=Date.now();err="";},e=>{err=e.message;}).then(()=>{loading=false;const r=document.querySelector("#pgroot");if(r&&ST.view==="progress"){r.innerHTML=body();drawSlots("progress");}});}
+let P=null,err="",at=0,loading=null,tick=-1;
+/* after a failure, nothing asks again for 15 seconds unless the student does */
+function load(force){if(API.local){if(force||!P||tick!==MVS.TICK.n){P=API.progress();tick=MVS.TICK.n;}return;}
+  if(loading||((P||err)&&Date.now()-at<15000))return;const was=JSON.stringify([P&&P.weeks,err]);
+  loading=API.progress().then(d=>{if(!d||!Array.isArray(d.weeks))throw new Error("The class server didn't answer.");P=d;err="";},e=>{throw e;}).catch(e=>{err=e.message;}).then(()=>{loading=null;at=Date.now();
+    const r=document.querySelector("#pgroot");if(r&&ST.view==="progress"){r.innerHTML=body();drawSlots("progress");}
+    else if(was!==JSON.stringify([P&&P.weeks,err]))again();});}
+/* pages that say how a week stands are drawn again when the record arrives, with the focus left where it was */
+function again(){if(ST.persona!=="student"||!(["home","myactivity","lessons"].includes(ST.view)||ST.view==="week"&&weekState(ST.week||NOW).done))return;
+  const key=e=>e.tagName+JSON.stringify(Object.assign({},e.dataset)),a=document.activeElement,k=a&&a.closest&&a.closest("#view")?key(a):"";bgRender();
+  if(!k||a.isConnected)return;const e=[...document.querySelectorAll("#view "+a.tagName)].find(x=>key(x)===k);if(e){if(/^H\d$/.test(e.tagName))e.setAttribute("tabindex","-1");e.focus({preventScroll:true});}}
+/* one week's moves for Home, the schedule, My activity and Dot. The week page's own copy wins when it is newer. */
+weekMoves=function(w){if(ST.persona!=="student")return null;load();if(w>NOW)return {state:"later",left:[]};
+  const row=P&&P.weeks.find(x=>x.week===w),wk=!API.local&&MVS.WK[w]&&MVS.WK[w].moves&&MVS.WK[w].required?MVS.WK[w]:null,d=wk&&(!row||(MVS.SEEN[w]||0)>at)?wk:row,ended=!!(P&&P.ended||wk&&wk.ended);
+  if(!d)return {state:P||err?"fail":"wait",left:[],ended};
+  return {state:"ok",moves:d.moves,required:d.required,left:d.required.filter(k=>!d.moves[k].done),credited:d.credited,corrected:!!d.corrected,ended};};
+weekMovesReady=function(){if(ST.persona!=="student")return null;load();return loading;};
 
 /* ---- eight skill lines: where a first try usually lands, as a point on a line ---- */
 function strip(l){const X=v=>14+v*252,x=X(l.right),was=l.lastWeek==null?null:X(l.lastWeek);
@@ -56,11 +70,11 @@ function body(){const head=`<h2>My progress</h2><p class="soft lede">This page i
    <section class="card" aria-labelledby="pgA"><h3 id="pgA">You and the AI</h3>${callsHTML(P.ai)}</section>
    <section class="card" aria-labelledby="pgL"><h3 id="pgL">Eight skills</h3><p class="small soft">Where your first tries land. Newer weeks weigh more. A line appears after 10 answers, because fewer say little.</p>${on.length?`<ul class="pgl"><li class="pgax" aria-hidden="true"><span></span><span class="tiny soft"><span>rarely right</span><span>almost always</span></span><span></span></li>${on.map(lineHTML).join("")}</ul>`:""}${off.length?`<ul class="pgl">${off.map(lineHTML).join("")}</ul>`:""}</section>
    <section class="card" aria-labelledby="pgW"><h3 id="pgW">Weekly moves</h3>${weeksHTML(P.weeks)}</section>${badges()}`;}
-addView({id:"progress",title:"My progress",icon:"skills",roles:["student"],before:"skills",html(){load();return `<div class="page pg" id="pgroot">${body()}</div>`;}});
+addView({id:"progress",title:"My progress",icon:"skills",roles:["student"],before:"skills",html(){load(true);return `<div class="page pg" id="pgroot">${body()}</div>`;}});
 /* My progress takes the place of My skills in the menu, and old links to that page lead here */
 {const _s=studentSide;studentSide=function(p){const on=ST.view==="progress";return _s(p).replace(/<button class="nv [^"]*" data-v="skills"[^>]*>([\s\S]*?)<span>[^<]*<\/span><\/button>/,(m,ic)=>`<button class="nv ${on?"on":""}" data-v="progress" ${on?'aria-current="page"':""}>${ic}<span>My progress</span></button>`);};}
 window.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest('[data-v="skills"],[data-pgopen],[data-pgretry]');if(!t||ST.persona!=="student")return;e.preventDefault();e.stopImmediatePropagation();
-  if(t.dataset.pgopen){const [w,k]=t.dataset.pgopen.split("|");MVS.openMove(+w,k);}else if(t.dataset.pgretry){err="";load();render();}else go("progress");},true);
+  if(t.dataset.pgopen){const [w,k]=t.dataset.pgopen.split("|");MVS.openMove(+w,k);}else if(t.dataset.pgretry){err="";at=0;load();render();}else go("progress");},true);
 if(ST.view==="skills")ST.view="progress";
 {const _w=weekDone;weekDone=function(w){return _w(w).replace("Your skills chart moved.","").replace("See my skills","My progress");};}
 

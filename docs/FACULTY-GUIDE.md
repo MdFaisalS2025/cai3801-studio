@@ -1,14 +1,14 @@
 # Faculty guide
 
-What to do before class starts, each week and at the end of term. Names in **bold** are the words on the screen. Server setup is in [LAUNCH.md](../LAUNCH.md).
+What to do before class starts, each week and at the end of term. Names in **bold** are the words on the screen. Server setup is in [LAUNCH.md](../LAUNCH.md). The menu lists the pages under **Today**, **Grading**, **Students**, **Course** and **You**.
 
 This guide is for a class that hands in and grades work in Canvas, which is how a new class starts.
 
 ## Before class starts
 
 1. **Create the course.** Open `/setup` with the setup code. Enter the class name, the term, the first day of week 1 (January 11, 2027) and the week with no classes (March 15, 2027).
-2. **Add your TAs.** In **Roster & invitations**, choose each TA's sections, then **Create TA invite link**. Send each link privately. It works once, for 7 days.
-3. **Import the students.** In Canvas, export the entire gradebook. In **Roster and groups**, open **Roster**, choose the file, check the preview, then import. Scores are removed on your computer. Do this once for each Canvas course.
+2. **Add your TAs.** In **Accounts & invitations**, choose each TA's sections, then **Create TA invite link**. Send each link privately. It works once, for 7 days.
+3. **Import the students.** In Canvas, export the entire gradebook. In **Canvas roster and TA groups**, open **Roster**, choose the file, check the preview, then import. Scores are removed on your computer. Do this once for each Canvas course.
 4. **Record training dates.** On the **TA training** tab, enter the day each TA finished FERPA training. With TA groups on, a TA without a date sees no students.
 5. **Make the TA groups.** On the **TA groups** tab, press **Start** and choose how many students from each section each TA gets. Then **Preview groups**, **Save these groups** and **Fix these groups**.
 6. **Turn groups on.** In **Class settings**, turn on **TA groups decide who a TA can see**, then **Save changes**. The page refuses until the groups are fixed.
@@ -38,10 +38,10 @@ This guide is for a class that hands in and grades work in Canvas, which is how 
 - In **Weekly summary**, write one change you made under **What we changed**.
 
 **When something comes up**
-- A TA is away: **Roster and groups**, **TA groups**, **Set cover for an absence**. The access ends by itself.
-- A student forgot their password: **Roster & invitations**, **Support requests**, or press **Reset link** beside their name. Send it privately. It works once, for 48 hours.
+- A TA is away: **Canvas roster and TA groups**, **TA groups**, **Set cover for an absence**. The access ends by itself.
+- A student forgot their password: **Accounts & invitations**, **Support requests**, or press **Reset link** beside their name. Send it privately. It works once, for 48 hours.
 - Someone added or dropped the class: import the gradebook again.
-- You want to know who opened a record: **Roster and groups**, **Access log**.
+- You want to know who opened a record: **Canvas roster and TA groups**, **Access log**.
 - The course's own AI has a problem: **Class settings**, choose **No AI**, then **Save changes**.
 
 ## End of term
@@ -49,6 +49,6 @@ This guide is for a class that hands in and grades work in Canvas, which is how 
 1. Send the last practice credit file, and save the last Learning Mastery export.
 2. **Term evidence**, **Week 1 and 14 tests**: add the two quiz exports, then **Work out the totals**. Only class totals are kept.
 3. Finish the pieces waiting under **Double marking**. Then open **Term report** and **Download the report**.
-4. **Roster & invitations**: **Export class records (JSON)**. This file has names, answers and TA notes. Keep it only where USF allows student records. It can't be used to restore the class.
+4. **Accounts & invitations**: **Export class records (JSON)**. This file has names, answers and TA notes. Keep it only where USF allows student records. It can't be used to restore the class.
 5. Tell students the last day they can use **Download my data** on their Account page.
 6. After the date your retention rules set, delete the accounts, then the database and its backups. The Studio doesn't delete anything by itself when the term ends. The privacy page (`/privacy`) says what stays after one account is deleted.

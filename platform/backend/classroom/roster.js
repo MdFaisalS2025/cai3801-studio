@@ -248,7 +248,7 @@ export function register(api, ctx) {
       if (stays) await store.put('roster', r.id, { ...r, userId: null, claimedAt: null }); else if (r) await store.del('roster', r.id);
     }
   });
-  // Only for someone who left and never made an account. An account is deleted on the Roster & invitations page.
+  // Only for someone who left and never made an account. An account is deleted on the Accounts & invitations page.
   staffRoute('post', '/class/roster/remove', { action: 'remove from roster', ...faculty }, async (req, res) => {
     const cid = req.user.classId, login = norm(str(req.body?.login, 100)), id = `${cid}:${login}`;
     await withLock('roster:' + cid, async () => {

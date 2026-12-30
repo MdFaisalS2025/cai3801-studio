@@ -141,7 +141,7 @@ dialog{margin:auto}#chooseB p,#chooseB ul{margin-bottom:10px}#chooseB ul{padding
 .awk{border-top:1px solid var(--line);padding:8px 0}.awk:first-of-type{border-top:0}
 .awk summary{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;cursor:pointer}
 .awk .sw{font-weight:700;font-size:14px}.awk ul{margin:8px 0 6px;padding-left:82px;font-size:14px;line-height:1.7;list-style:none}.awk .sn{display:inline-block;width:58px;font-weight:700}
-@media (max-width:640px){.srow{grid-template-columns:62px minmax(0,1fr);}.srow .sdue,.srow .ws{grid-column:2}.awk ul{padding-left:0}.awk summary{grid-template-columns:62px minmax(0,1fr)}.awk summary .ws{grid-column:2;justify-self:start}}
+@media (max-width:640px){.srow{grid-template-columns:62px minmax(0,1fr);}.srow .sdue,.srow .ws{grid-column:2;justify-self:start}.awk ul{padding-left:0}.awk summary{grid-template-columns:62px minmax(0,1fr)}.awk summary .ws{grid-column:2;justify-self:start}}
 .side .grow{flex:1}
 .who{display:flex;align-items:center;gap:10px;padding:10px;border-top:1px solid rgba(255,255,255,.16);margin-top:8px}
 .av{width:34px;height:34px;border-radius:50%;background:var(--gold);color:var(--usf-dd);display:grid;place-items:center;font:700 13px/1 var(--b);flex:none}
@@ -761,6 +761,8 @@ dialog .dh{background:var(--board)}
 .side{view-transition-name:side}
 #view{view-transition-name:view}
 .nv.on{view-transition-name:navmark}
+/* the phone bar is its own layer, above the page that slides in */
+.phonebar:not([hidden]){view-transition-name:phonebar}::view-transition-group(phonebar){z-index:5;animation:none}::view-transition-old(phonebar){display:none}::view-transition-new(phonebar){animation:none}
 .bar h1{view-transition-name:bartitle}
 ::view-transition-old(root),::view-transition-new(root){animation:none}
 ::view-transition-old(view){animation:vtOut .16s ease-in both}
@@ -815,7 +817,8 @@ body.ux-collapsible .bar .menu.ux-menu{display:inline-flex}
   .phonebar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:4px 0 0;border:0;border-top:3px solid transparent;background:none;color:var(--ink);font:600 13px/1.2 var(--b);cursor:pointer;white-space:nowrap}
   .phonebar svg{width:22px;height:22px;flex:none}.phonebar [aria-current],.phonebar .on{border-top-color:var(--link);color:var(--link);font-weight:700}.phonebar button:focus-visible{outline-offset:-3px}}
 .nvw{margin-left:auto;font-size:13px;opacity:.85;font-weight:600}
-.side .nv{min-height:44px}
+.side .nv{min-height:44px}.navg{display:flex;flex-direction:column;gap:2px}.navg+.navg{margin-top:10px}.navh{margin:0;padding:4px 10px 2px;font-size:14px;font-weight:700;color:var(--lime)}
+.ux-mvh{margin:0;font-weight:700}
 .bar .ux-bartitle{font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar .end{flex-wrap:wrap;justify-content:flex-end;min-width:0}
 .ux-weekpill{cursor:pointer;min-height:32px}.ux-weekpill[disabled]{cursor:default;opacity:1}
@@ -1164,7 +1167,12 @@ const PERSONAS={
  faculty:{name:"Dr. Nasir Uddin",role:"Faculty",ini:"NU",nav:[["fhome","Course overview","home"],["planner","Course plan","plan"],["calib","Grading calibration","calib"],["cohort","Cohort insights","cohort"],["pinsights","Prompt insights","activity"],["queue","Grading queue","queue"],["settings","AI & integrations","settings"],["features","Features","skills"]]}};
 /* One name per step everywhere: Read, Check, Apply, Reflect */
 const STEP_NAME={read:"Read",practice:"Check",build:"Apply",lab:"Apply",reflect:"Reflect"};
-function wkStatus(w){const p=weekProgress(w),n=Math.round(p*4);if(p===1)return ["done","Complete"];if(n)return ["inprog",n+" of 4 done"];if(w===NOW)return ["now","This week"];return w<NOW?["todo","Not started"]:["later","Coming up"];}
+/* The week's four moves, from the same record as My progress. null: this class has no moves. studio-progress.js fills these in.
+   state: "ok", "wait" (not here yet), "fail" (didn't load) or "later" (a week that hasn't come). Only "ok" can say a week is done. */
+let weekMoves=()=>null,weekMovesReady=()=>null;
+function wkStatus(w){const s=weekState(w),m=s.moves,n=s.n;if(s.done)return ["done","Complete"];
+  if(n===s.of)return ["inprog",m&&m.state==="ok"?m.left.length+" move"+(m.left.length===1?"":"s")+" left":"4 of 4 steps"];
+  if(n)return ["inprog",n+" of 4 done"];if(m&&m.state==="ok"&&m.required.length>m.left.length)return ["inprog","Started"];if(w===NOW)return ["now","This week"];return w<NOW?["todo","Not started"]:["later","Coming up"];}
 function termName(){return (window.CAI_BOOT&&window.CAI_BOOT.class&&window.CAI_BOOT.class.term)||"Spring 2027";}
 /* The menu, top bar, student Home and week page are in studio-ux.js. */
 
@@ -1270,7 +1278,7 @@ function facBoard(){const anim=!window.__facDrawn;window.__facDrawn=true;const W
   const med=[];for(let i=0;i<NOW;i++){const v=cums.map(c=>c[i]||0).sort((a,b)=>a-b);med.push(v.length?v[Math.floor(v.length/2)]:0);}
   const lows=COHORT.map((s,i)=>atRisk(s).length?i:-1).filter(i=>i>=0);const active=COHORT.filter(s=>s.weeks[NOW-1]>0).length;const end=med[med.length-1]||0;
   return `<header class="board ${anim?"anim":""}"><div><h2>Course overview</h2><p style="margin-top:8px">Week ${NOW} of 14: <b class="hl">${esc(LV(NOW).t)}</b></p>
-   <p style="margin-top:10px">${COHORT.length?`<b class="hl">${active} of ${COHORT.length}</b> students worked on this week so far.${lows.length?` ${lows.length} may need a check-in (dashed lines).`:""}`:"No students yet. Share the join code from Roster &amp; invitations."}</p>
+   <p style="margin-top:10px">${COHORT.length?`<b class="hl">${active} of ${COHORT.length}</b> students worked on this week so far.${lows.length?` ${lows.length} may need a check-in (dashed lines).`:""}`:"No students yet. Share the join code from Accounts &amp; invitations."}</p>
    <div class="row"><button class="btn" data-v="planner">Course plan</button><button class="btn alt" data-v="cohort">Cohort insights</button></div></div>
    <div class="art cohort"><svg viewBox="0 0 320 200" role="img" aria-label="Each student's progress so far, one line each; lime is the class median"><line x1="0" y1="182" x2="320" y2="182" stroke="rgba(255,255,255,.3)"/>
     ${cums.map((c,i)=>`<path class="${lows.includes(i)?"low":"ln"}" ${lows.includes(i)?"":'pathLength="1"'} d="${path(c)}"/>`).join("")}${med.length>1?`<path class="med" pathLength="1" d="${path(med)}"/>`:""}</svg>
@@ -1321,22 +1329,22 @@ function actPanel(l,a){const w=l.w;
      ${sec(3,`${kind==="build"?`<fieldset class="aiuse"><legend>How did you use AI?</legend>${["None","Ideas","Drafting","Checking"].map(o=>`<label><input type="radio" name="aiuse" value="${o}" ${dr.aiuse===o?"checked":""}> ${o}</label>`).join("")}</fieldset>`:""}
      <div class="row"><button class="btn" data-savetxt="${k}">${kind==="build"?"Submit":"Save reflection"}</button>${sampleOK&&kind==="reflect"?`<button class="btn alt" data-wfb="${k}">Ask AI for one tip</button>`:""}</div><p class="small" id="wfb" aria-live="polite">${ST.wfb&&ST.wfb[k]?esc(ST.wfb[k]):""}</p>`)}</div>`;}
   return "";}
-function weekDone(w){const l=LV(w);if(weekProgress(w)<1)return "";const n=LESSONS.find(x=>x.w===w+1);
+function weekDone(w){const l=LV(w);if(!weekState(w).done)return "";const n=LESSONS.find(x=>x.w===w+1);
   return `<section class="card wdone"><div class="burst" aria-hidden="true">★</div><div><h3>Week ${w} done</h3><p class="small">You practiced ${esc(linesOf(l.comps).map(([,n])=>n).join(", ").replace(/, ([^,]*)$/," and $1"))}. Your skills chart moved.</p>
    <div class="row">${n?`<button class="btn sm" data-go='{"view":"week","week":${w+1}}'>Preview week ${w+1}</button>`:""}<button class="btn sm alt" data-v="skills">See my skills</button><button class="btn sm alt" data-v="practice">Practice more</button></div></div></section>`;}
 function weekPractice(w){const items=[...PROMPT_TASKS.filter(t=>t.week===w).map(t=>["prompt","Prompt Lab: "+t.title,{ptask:t.id}]),...TRAINERS.filter(t=>t.week===w).map(t=>["trainer","Tool Trainer: "+t.title,{tr:t.id}]),...(w>=10&&w<=12?[["agent","Agent Builder",{}]]:[])];
   if(!items.length)return "";return `<div class="tryit"><b>Optional practice</b>${items.map(([v,l,x])=>`<button class="link" data-try='${esc(JSON.stringify({v,...x}))}'>${esc(l)}</button>`).join("")}</div>`;}
-function vLessons(){return `<div class="page"><h2>Schedule</h2><p class="soft lede">All 14 weeks. Each has the same four steps: Read, Check, Apply, Reflect.</p>
+function vLessons(){return `<div class="page"><h2>Schedule</h2><p class="soft lede">All 14 weeks. Each has the same four steps: Read, Check, Apply, Reflect.${weekMoves(NOW)?" A week is complete when its steps and its moves are done.":""}</p>
   <ul class="sched">${LESSONS.map(l=>{const [cls,st]=wkStatus(l.w);return `<li><button class="srow ${l.w===NOW?"now":""}" data-go='{"view":"week","week":${l.w}}' ${l.w===NOW?'aria-current="date"':""}><span class="sw">Week ${l.w}</span><span class="stt"><b>${esc(l.t)}</b><small>Apply: ${esc(actSet(l.acts[2][0]).title||l.acts[2][2])}</small></span><span class="sdue">Due ${esc(l.due)}</span><span class="ws ${cls}">${st}</span></button></li>`;}).join("")}</ul>
   <details class="oldgrid"><summary>Show as cards</summary>
-  <div class="weeks">${LESSONS.map(l=>{const p=weekProgress(l.w);return `<button class="wk ${l.w===NOW?"now":""} ${p===1?"allok":""}" aria-label="Week ${l.w}: ${esc(l.t)}, ${Math.round(p*4)} of 4 done" data-go='{"view":"week","week":${l.w}}'><span class="num" aria-hidden="true">${l.w}</span><span class="body"><span class="top small soft"><span>${l.w===NOW?"This week, ":""}${Math.round(p*4)} of 4 done</span></span><h3>${esc(l.t)}</h3><span class="prog"><i style="width:${p*100}%"></i></span></span></button>`;}).join("")}</div></details></div>`;}
+  <div class="weeks">${LESSONS.map(l=>{const p=weekProgress(l.w),[c,st]=wkStatus(l.w);return `<button class="wk ${l.w===NOW?"now":""} ${c==="done"?"allok":""}" aria-label="Week ${l.w}: ${esc(l.t)}, ${esc(st)}" data-go='{"view":"week","week":${l.w}}'><span class="num" aria-hidden="true">${l.w}</span><span class="body"><span class="top small soft"><span>${l.w===NOW&&c!=="now"?"This week, ":""}${esc(st)}</span></span><h3>${esc(l.t)}</h3><span class="prog"><i style="width:${p*100}%"></i></span></span></button>`;}).join("")}</div></details></div>`;}
 function vMyActivity(){const l=LV(NOW),nextI=l.acts.findIndex(a=>!ST.done[a[0]]),doneN=l.acts.filter(a=>ST.done[a[0]]).length;
   const stepLine=a=>{const id=a[0],d=!!ST.done[id];if(d)return "Done";if(a[1]==="lab"){const ls=LS.labStatus&&LS.labStatus();return ls?ls.txt:"Not started";}if(a[1]==="practice"){if(typeof LSETS!=="undefined"&&LSETS[NOW]){const pr=lsProgress(NOW);return pr.done?`${pr.done} of ${pr.n} done, ${pr.ok} right`:"Not started";}const q=ST.quiz["w"+NOW];return q?(q.ok?"Answered correctly":"Tried, not correct yet"):"Not started";}if(a[1]==="reflect"||a[1]==="build"){return (ST.reflect[id]||"").trim()?"Draft saved, not submitted":"Not started";}return "Not started";};
-  const btnFor=a=>a[1]==="read"||a[1]==="lab"?`data-open="${a[0]}"`:`data-step="${a[0]}"`;const nx=nextI>=0?l.acts[nextI]:null;
+  const btnFor=a=>a[1]==="read"||a[1]==="lab"?`data-open="${a[0]}"`:`data-step="${a[0]}"`;const nx=nextI>=0?l.acts[nextI]:null,ws=weekState(NOW),mv=movesNext(NOW);
   let comp={};try{comp=(LS.compState&&LS.compState())||JSON.parse(localStorage.getItem("cai-companion-v1")||"{}")||{};}catch(e){}const mins=Math.round(Object.values(comp.time||{}).reduce((a,b)=>a+b,0)/60);const notes=(comp.notes||[]).length;const earned=BADGES.filter(b=>b.test());
   return `<div class="page"><h2>My activity</h2>
-  <section class="card mynow"><span class="soft small">Week ${NOW} · due ${esc(l.due)}</span><h3>${esc(l.t)}</h3><p><b>${doneN} of 4 steps done.</b> ${l.acts.map(a=>`${STEP_NAME[a[1]]} ${ST.done[a[0]]?"✓":"○"}`).join(" · ")}</p>
-   ${nx?`<button class="btn" ${btnFor(nx)} title="${esc(actSet(nx[0]).title||nx[2])}">${({read:"Continue reading",practice:"Start the practice set",build:"Continue your assignment",lab:"Continue the lab",reflect:"Write your reflection"})[nx[1]]}</button>`:`<p class="ok"><b>This week is done.</b></p>${NOW<14?`<button class="btn alt" data-go='{"view":"week","week":${NOW+1}}'>Preview week ${NOW+1}</button>`:""}`}</section>
+  <section class="card mynow"><span class="soft small">Week ${NOW} · due ${esc(l.due)}</span><h3>${esc(l.t)}</h3><p><b>${doneN} of 4 steps done.</b> ${l.acts.map(a=>`${STEP_NAME[a[1]]} ${ST.done[a[0]]?"✓":"○"}`).join(" · ")}</p>${movesLine(NOW)}
+   ${ws.ended?`<p>The class has ended. Your work stays here to read.</p>`:mv?mv:nx?`<button class="btn" ${btnFor(nx)} title="${esc(actSet(nx[0]).title||nx[2])}">${({read:"Continue reading",practice:"Start the practice set",build:"Continue your assignment",lab:"Continue the lab",reflect:"Write your reflection"})[nx[1]]}</button>`:ws.done?`<p class="ok"><b>This week is done.</b> ${esc(creditLine(NOW))}</p>${NOW<14?`<button class="btn alt" data-go='{"view":"week","week":${NOW+1}}'>Preview week ${NOW+1}</button>`:""}`:`<p><b>All four steps are done.</b></p>`}</section>
   <section class="card"><h3>This week</h3><ul class="steplist">${l.acts.map(a=>`<li><span class="sn">${STEP_NAME[a[1]]}</span><button class="link st" ${btnFor(a)}>${esc(actSet(a[0]).title||a[2])}</button><span class="ws ${ST.done[a[0]]?"done":"todo"}">${esc(stepLine(a))}</span><span class="xpv" title="Studio XP for finishing this step. XP tracks progress; it is not a grade.">+${actPoints(a)} XP</span></li>`).join("")}</ul>
    <p class="tiny soft">XP tracks your progress in the Studio and isn't a grade. Official grades and TA feedback are in <button class="link" data-v="grades">Grades &amp; feedback</button>.</p></section>
   <section class="card"><h3>All weeks</h3>${LESSONS.map(w=>{const [cls,st]=wkStatus(w.w);return `<details class="awk"${w.w===NOW?" open":""}><summary><span class="sw">Week ${w.w}</span><span class="stt">${esc(w.t)}</span><span class="ws ${cls}">${st}</span></summary><ul>${w.acts.map(a=>`<li><span class="sn">${STEP_NAME[a[1]]}</span> ${esc(actSet(a[0]).title||a[2])} <span class="soft">· ${ST.done[a[0]]?"done":"not done"}</span></li>`).join("")}</ul><button class="link" data-go='{"view":"week","week":${w.w}}'>Open week ${w.w}</button></details>`;}).join("")}</section>

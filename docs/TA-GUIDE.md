@@ -1,6 +1,6 @@
 # TA guide
 
-What to do before class starts, each week and at the end of term. Names in **bold** are the words on the screen.
+What to do before class starts, each week and at the end of term. Names in **bold** are the words on the screen. The menu lists the pages under **Today**, **Grading**, **Students**, **Course** and **You**.
 
 This guide is for a class that hands in and grades work in Canvas and uses TA groups.
 

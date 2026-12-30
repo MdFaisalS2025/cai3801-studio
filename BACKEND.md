@@ -104,7 +104,7 @@ Tested in `platform/backend/test/resilience.test.js` (fictional people, throwawa
   can't use reset links made earlier. Changing a TA's sections cancels the reset links they made.
 - The token comes after `#` in the link, which browsers never send, so it stays out of request logs.
   Links in the older path form still open.
-- Faculty can see open TA invites on Roster & invitations and cancel one before it expires.
+- Faculty can see open TA invites on Accounts & invitations and cancel one before it expires.
 
 **Racing requests**
 - Two saves of the same progress from the same revision: one is kept, the other tab is told and is

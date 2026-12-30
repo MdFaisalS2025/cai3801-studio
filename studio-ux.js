@@ -55,7 +55,24 @@ function stepState(a){const id=a[0],t=a[1],txt=String((ST.reflect||{})[id]||"").
 const stepOpen=a=>a[1]==="read"||a[1]==="lab"?`data-open="${a[0]}"`:`data-step="${a[0]}"`;
 const STEP_VERB={read:"Read",practice:"Start the check",build:"Open the assignment",lab:"Open the lab",reflect:"Write your reflection"};
 function nextStep(w){const l=LV(w);return l.acts.find(a=>!ST.done[a[0]])||null;}
-function weekState(w){const l=LV(w),n=l.acts.filter(a=>ST.done[a[0]]).length;return {n,of:l.acts.length,done:n===l.acts.length};}
+/* A week is done when its steps and its required moves are done. Moves that haven't loaded never count as done. */
+function weekState(w){const l=LV(w),n=l.acts.filter(a=>ST.done[a[0]]).length,m=weekMoves(w);
+  return {n,of:l.acts.length,moves:m,ended:!!(m&&m.ended),done:n===l.acts.length&&(!m||m.state==="ok"&&!m.left.length)};}
+/* what the server decided about credit, in words. Nothing is worked out here. */
+function creditLine(w){const m=weekMoves(w);if(!m||m.state!=="ok"||!m.required.length)return "";
+  return m.credited===true?`Week ${w} counts.`:m.corrected?"Your instructor changed the credit for this week.":m.credited===null?"There is no due date yet, so it isn't counted yet.":"It isn't counted yet. Ask your instructor about credit.";}
+/* the next required move as a button, or "" */
+function movesNext(w,cls){const m=weekMoves(w),k=m&&m.state==="ok"&&!m.ended&&m.left[0];if(!k)return "";
+  return `<button class="btn ${cls||""}" data-pgopen="${w}|${k}">${m.moves[k].have?"Go on with":"Start"} ${MVS.NAME[k]}</button>`;}
+const retryMoves='<button class="link" data-pgretry="1">Try again</button>';
+/* the four moves with their state, or why they aren't here yet */
+function movesLine(w){const m=weekMoves(w);if(!m)return "";
+  if(m.state==="wait")return '<p class="small soft" role="status">Checking your moves…</p>';
+  if(m.state!=="ok")return `<p class="small" role="alert">Your moves didn't load, so this page can't say if the week is done. ${retryMoves}</p>`;
+  return `<p>${m.required.length?`<b>${m.required.length-m.left.length} of ${m.required.length} moves done.</b> `:""}${Object.keys(MVS.NAME).map(k=>`${MVS.NAME[k].replace(" it","")} ${m.moves[k].done?"✓":"○"}`).join(" · ")}</p>`;}
+function movesRow(w){const m=weekMoves(w);if(!m)return "";if(m.state!=="ok")return movesLine(w);
+  return `<p class="ux-mvh" id="uxMv">${m.required.length?"This week's moves decide the week's credit":"This week's moves are practice"}</p><ol class="ux-steps" aria-labelledby="uxMv">${Object.keys(MVS.NAME).map(k=>{const x=m.moves[k];
+    return `<li><button data-pgopen="${w}|${k}"><span class="ux-sn">${MVS.NAME[k].replace(" it","")}</span>${stateChip(x.done?["done","Done"]:x.have?["draft",x.have+" of "+x.need]:m.required.includes(k)?["todo","Not started"]:["later","Optional"])}</button></li>`;}).join("")}</ol>`;}
 function stateChip([c,t]){return `<span class="ux-state ${c}">${esc(t)}</span>`;}
 
 /* ---- student menu: seven places. Each opens its first page, and the page shows links to the others in its group. ----
@@ -107,22 +124,32 @@ function phoneBar(){const b=$("#phonebar");if(!b)return;const on=ST.persona==="s
 /* ---- staff menus: the work first, then what supports it ---- */
 const STAFF_ORDER={
   ta:[["queue","Grading queue"],["roster","My students"],["contacts","Contact list"],["risk","Students to check on"],["activity","Student activity"],["moments","Class activities"],["packs","Weekly summary"],["labs","Labs"],["pinsights","Prompt insights"],["discuss","Study Pod"],["tahome","Overview"],["tutor","Preview student content"]],
-  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Roster &amp; invitations"],["groups","Roster and groups"],["contacts","TA contacts"],["planner","Course plan"],["classset","Class settings"],["moments","Class activities"],["labs","Labs"],["packs","Weekly summary"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
+  faculty:[["fhome","Course overview"],["signoff","Awaiting sign-off"],["queue","Grading queue"],["roster","Accounts &amp; invitations"],["groups","Canvas roster and TA groups"],["contacts","TA contacts"],["planner","Course plan"],["classset","Class settings"],["moments","Class activities"],["labs","Labs"],["packs","Weekly summary"],["calib","Grading calibration"],["cohort","Cohort insights"],["pinsights","Prompt insights"],["discuss","Study Pod"],["settings","AI &amp; integrations"]]};
+/* The menu shows the pages under short headings. A page a feature adds without a group here goes under Course. */
+const STAFF_GROUPS=[["today","Today",["fhome","tahome","contacts","risk","moments","packs"]],["grading","Grading",["signoff","queue","calib","canvasfiles","termevidence"]],["students","Students",["roster","groups","activity","cohort","pinsights","discuss"]],["course","Course",["planner","labs","classset","settings","tutor"]],["you","You",["aikey","help"]]];
 function sideNav(){const p=PERSONAS[ST.persona];if(!p)return "";if(ST.persona==="student")return studentSide(p);
   const order=STAFF_ORDER[ST.persona]||[];const has=id=>id==="signoff"||p.nav.some(n=>n[0]===id);const icon=id=>(p.nav.find(n=>n[0]===id)||[])[2]||(id==="signoff"?"calib":"info");
   const signOn=ST.view==="queue"&&ST.qf&&ST.qf.status==="faculty";
-  const main=order.filter(([v])=>has(v)).map(([v,l])=>{const on=v==="signoff"?signOn:(ST.view===v&&!(v==="queue"&&signOn));
-    return `<button class="nv ${on?"on":""}" ${v==="signoff"?'data-signoffview="1"':`data-v="${v}"`} ${on?'aria-current="page"':""}>${ICON[icon(v)]||ICON.info}<span>${l}</span></button>`;}).join("");
-  const rest=p.nav.filter(n=>!order.some(o=>o[0]===n[0])&&n[0]!=="features").map(([v,l,ic])=>`<button class="nv ${ST.view===v?"on":""}" data-v="${v}" ${ST.view===v?'aria-current="page"':""}>${ICON[ic]||ICON.info}<span>${l}</span></button>`).join("");
+  const line=([v,l])=>{const on=v==="signoff"?signOn:(ST.view===v&&!(v==="queue"&&signOn));
+    return `<button class="nv ${on?"on":""}" ${v==="signoff"?'data-signoffview="1"':`data-v="${v}"`} ${on?'aria-current="page"':""}>${ICON[icon(v)]||ICON.info}<span>${l}</span></button>`;};
+  const pages=order.filter(([v])=>has(v)).concat(p.nav.filter(n=>!order.some(o=>o[0]===n[0])&&n[0]!=="features").map(([v,l])=>[v,esc(l)]));
+  const home=v=>(STAFF_GROUPS.find(g=>g[2].includes(v))||STAFF_GROUPS[3])[0];
+  const group=([id,name,ids],extra)=>{const mine=pages.filter(([v])=>home(v)===id).sort((a,b)=>(ids.indexOf(a[0])+1||99)-(ids.indexOf(b[0])+1||99)).map(line).join("")+(extra||"");return mine?`<div class="navg" role="group" aria-labelledby="ng-${id}"><p class="navh" id="ng-${id}">${name}</p>${mine}</div>`:"";};
+  const main=STAFF_GROUPS.slice(0,4).map(g=>group(g)).join("");
   return `<div class="brand"><i>${dotSVG("happy")}</i><span><b>CAI 3801 Studio</b><small>AI &amp; Analytics · ${esc(termName())}</small></span></div>
    <button class="nv ux-close" data-act="nav" aria-label="Close menu">${ICON.out}<span>Close menu</span></button>
-   ${main}${rest}
-   <span class="grow"></span>
+   ${main}
+   <span class="grow"></span>${UX.live()?group(STAFF_GROUPS[4]):""}
    ${UX.live()?"":`<button class="nv" data-v="features">${ICON.skills}<span>Features</span></button>`}
    <button class="nv" data-act="tour">${ICON.info}<span>Reviewer tour</span></button>
    <button class="nv" data-act="about">${ICON.info}<span>About this prototype</span></button>
    <div class="who"><span class="av">${p.ini}</span><span><b>${esc(p.name)}</b><small>${p.role}</small></span></div>
    <button class="nv" data-act="switch">${ICON.out}<span>Switch persona</span></button>`;};
+
+/* A box that scrolls sideways can be reached with Tab and says what it is. One that fits stays out of the way. */
+function uxScrollers(){document.querySelectorAll("#view .tw").forEach(b=>{const wide=b.scrollWidth>b.clientWidth+1;if(wide&&!b.hasAttribute("tabindex")){b.tabIndex=0;b.dataset.box="1";if(!b.getAttribute("role")){b.setAttribute("role","region");const c=b.querySelector("caption"),s=b.closest(".card,section,details,.page"),h=c||s&&s.querySelector("h3,h2,summary");b.setAttribute("aria-label",(h&&h.textContent.trim()||"Table").slice(0,90));}}
+  else if(!wide&&b.dataset.box&&document.activeElement!==b){for(const a of ["tabindex","role","aria-label","data-box"])b.removeAttribute(a);}});}
+addEventListener("resize",()=>{clearTimeout(uxScrollers.t);uxScrollers.t=setTimeout(uxScrollers,150);});
 
 /* ---- top bar: a labeled Menu button; the page's own heading carries the title ---- */
 function topBar(title){const p=ST.persona,student=p==="student",xp=myXP();
@@ -149,13 +176,16 @@ document.addEventListener("keydown",e=>{if(!document.body.classList.contains("na
 compactNavigation.addEventListener("change",()=>uxCloseMenu(false));
 
 /* =================== student Home: this week, the next step, work and feedback =================== */
-function vHome(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(NOW);
+function vHome(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(NOW),m=ws.moves,ok=!m||m.state==="ok";
   const G=((window.CAI_BOOT&&window.CAI_BOOT.grades)||[]);const rel=G.filter(g=>g.status==="released").sort((a,b)=>String(b.releasedAt||"").localeCompare(String(a.releasedAt||"")));
   const waiting=G.filter(g=>g.status!=="released").length;
-  const missed=LESSONS.filter(x=>x.w<NOW&&!weekState(x.w).done).slice(-3);
-  const nextHTML=nx?`<div class="ux-next"><span class="ux-k">Next step · ${STEP_NAME[nx[1]]}</span><b>${esc(actSet(nx[0]).title||nx[2])}</b>
+  const missed=ws.ended?[]:LESSONS.filter(x=>x.w<NOW&&(ok?!weekState(x.w).done:nextStep(x.w))).slice(-3);
+  const mvk=movesNext(NOW),nextHTML=ws.ended?`<div class="ux-next"><span class="ux-k">The class has ended</span><b>Your work stays here to read.</b></div>`
+    :mvk?`<div class="ux-next"><span class="ux-k">Next move</span><b>${MVS.WHAT[m.left[0]]}</b>${mvk}</div>`
+    :nx?`<div class="ux-next"><span class="ux-k">Next step · ${STEP_NAME[nx[1]]}</span><b>${esc(actSet(nx[0]).title||nx[2])}</b>
       <button class="btn" ${stepOpen(nx)}>${STEP_VERB[nx[1]]}</button></div>`
-    :`<div class="ux-next"><span class="ux-k">This week</span><b>All four steps are done.</b>${NOW<14?`<button class="btn alt" data-go='{"view":"week","week":${NOW+1}}'>Preview week ${NOW+1}</button>`:""}</div>`;
+    :!ws.done?`<div class="ux-next"><span class="ux-k">This week</span><b>All four steps are done.</b></div>`
+    :`<div class="ux-next"><span class="ux-k">This week</span><b>${m?"This week is done. "+esc(creditLine(NOW)):"All four steps are done."}</b>${NOW<14?`<button class="btn alt" data-go='{"view":"week","week":${NOW+1}}'>Preview week ${NOW+1}</button>`:""}</div>`;
   const fb=UX.live()
     ?(rel.length?`<p><b>Week ${rel[0].week} feedback is ready.</b> ${rel.length} released${waiting?`, ${waiting} waiting for review`:""}.</p>`
       :`<p>${waiting?`${waiting} submission${waiting>1?"s":""} waiting for review. Feedback shows up here when it's released.`:"No feedback yet. It shows up here when your TA releases it."}</p>`)
@@ -165,41 +195,48 @@ function vHome(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(
    <section class="ux-today" aria-labelledby="uxToday">
     <p class="ux-k">${UX.first?"Welcome":"Welcome back"}, ${esc(PERSONAS[ST.persona].name.split(/\s+/)[0])} · CAI 3801 · ${esc(termName())}</p>
     <h3 id="uxToday">Week ${NOW} of 14: ${esc(l.t)}</h3>
-    <p class="ux-meta">${ws.n} of ${ws.of} steps done${due?` · due ${esc(due)}`:""}</p>
+    <p class="ux-meta">${ws.n} of ${ws.of} steps done${m&&ok&&m.required.length?` · ${m.required.length-m.left.length} of ${m.required.length} moves done`:""}${due?` · due ${esc(due)}`:""}</p>
     <ol class="ux-steps" aria-label="This week's steps">${l.acts.map(a=>`<li><button ${stepOpen(a)}><span class="ux-sn">${STEP_NAME[a[1]]}</span>${stateChip(stepState(a))}</button></li>`).join("")}</ol>
+    ${movesRow(NOW)}
     ${nextHTML}
     <button class="link ux-open-week" data-go='{"view":"week","week":${NOW}}'>View Week ${NOW}</button>
    </section>
    ${weekLine()}
    <div class="ux-two">
     <section class="card" aria-labelledby="uxFb"><h3 id="uxFb">Grades &amp; feedback</h3>${fb}<button class="btn sm ${rel.length||!UX.live()?"":"alt"}" data-v="grades">${rel.length?"Read your feedback":"Open grades & feedback"}</button></section>
-    ${missed.length?`<section class="card" aria-labelledby="uxMiss"><h3 id="uxMiss">Catch up</h3><p class="small soft">Earlier weeks with steps left. Each opens at the step you stopped on.</p>
-      <ul class="ux-catch">${missed.map(x=>{const a=nextStep(x.w);return `<li><span>Week ${x.w}: ${esc(x.t)} <span class="soft small">· ${weekState(x.w).n} of 4</span></span><button class="btn sm alt" ${a?stepOpen(a):`data-go='{"view":"week","week":${x.w}}'`}>Resume</button></li>`;}).join("")}</ul></section>`
+    ${missed.length?`<section class="card" aria-labelledby="uxMiss"><h3 id="uxMiss">Catch up</h3><p class="small soft">Earlier weeks with ${m?"steps or moves":"steps"} left. Each opens where you stopped.</p>
+      <ul class="ux-catch">${missed.map(x=>{const a=nextStep(x.w);return `<li><span>Week ${x.w}: ${esc(x.t)} <span class="soft small">· ${esc(wkStatus(x.w)[1])}</span></span>${movesNext(x.w,"sm alt")||`<button class="btn sm alt" ${a?stepOpen(a):`data-go='{"view":"week","week":${x.w}}'`}>Resume</button>`}</li>`;}).join("")}</ul></section>`
+     :!ok?`<section class="card"><h3>Earlier weeks</h3><p class="small">${m.state==="wait"?"Checking your earlier weeks…":"Your moves didn't load, so earlier weeks can't be checked. "+retryMoves}</p><button class="btn sm alt" data-v="lessons">Schedule</button></section>`
+     :ws.ended?`<section class="card"><h3>Earlier weeks</h3><p class="small">The class has ended. Past weeks and feedback stay open in the schedule.</p><button class="btn sm alt" data-v="lessons">Schedule</button></section>`
      :`<section class="card"><h3>Caught up</h3><p class="small">Every earlier week is done. Past weeks and feedback stay open in the schedule.</p><button class="btn sm alt" data-v="lessons">Schedule</button></section>`}
    </div>
    ${courseMap()}
    <details class="course-progress"><summary>Practice XP, badges and skills <span class="soft small">(not part of your grade)</span></summary>${uxProgress()}</details></div>`;};
 function uxProgress(){const xp=myXP(),lv=level(xp),earned=BADGES.filter(b=>b.test());
-  return `<div class="grid2"><section class="card"><div class="hd"><h3>Next practice</h3></div><div class="recs">${myRecs().map((r,i)=>`<div class="rec"><span class="n">${i+1}</span><span><b>${esc(r.title)}</b><small>${esc(r.why)}</small></span><button class="btn sm alt act" data-go='${esc(JSON.stringify(r.go))}'>Go</button></div>`).join("")||emptyHTML("You are all caught up. Nice.")}</div></section>
+  return `<div class="grid2"><section class="card"><div class="hd"><h3>Next practice</h3></div><div class="recs">${myRecs().map((r,i)=>`<div class="rec"><span class="n">${i+1}</span><span><b>${esc(r.title)}</b><small>${esc(r.why)}</small></span><button class="btn sm alt act" data-go='${esc(JSON.stringify(r.go))}'>Go</button></div>`).join("")||emptyHTML("No extra practice to suggest right now.")}</div></section>
    <section class="card"><div class="hd"><h3>Practice XP: level ${lv.n}</h3><span class="small soft">${lv.into} / 500</span></div><div class="xpbar"><i style="width:${lv.into/5}%"></i></div>
     <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span>Practice XP</span><b>${xp}</b></div><div class="stat"><span>Week streak</span><b>${weekStreak()}</b></div><div class="stat"><span>Badges</span><b>${earned.length}/${BADGES.length}</b></div></div>
     <p class="tiny soft">Three different things: <b>grades</b> come from your TA, <b>participation points</b> from reading and checks, and <b>practice XP</b> is only for practice. Only you see your XP.</p></section></div>`;}
 /* the first visit: one real decision before anything else. Shown once, can be skipped, and never counted: no XP, no event, no answer on record. */
 /* It is the first request from the sign-in page's quick desk, so no practice answer is given away and it works when the server marks. */
-function firstCall(){if(UX.firstPick==null&&(ST.seenStart||(UX.live()?!UX.first:QD.first!=null)))return "";
+/* In a class it is only for a student with no work on record, whatever this browser remembers. The open demo shows it to each new visitor. */
+function anyWork(){const has=o=>Object.values(o||{}).some(Boolean),B=window.CAI_BOOT||{},m=weekMoves(NOW);if(m&&m.state!=="ok")return true;// not known yet, so don't claim it's a first visit
+  let c={};try{c=(LS.compState&&LS.compState())||{};}catch(e){}
+  return has(ST.done)||has(ST.quiz)||has(ST.reflect)||has(c.time)||(B.grades||[]).length>0||!!m&&LESSONS.some(x=>{const y=weekMoves(x.w);return y.state==="ok"&&Object.values(y.moves).some(k=>k.have);});}
+function firstCall(){if(UX.firstPick==null&&(ST.seenStart||(UX.live()?!UX.first||anyWork():QD.first!=null)))return "";
   const c=QD_CASES[0],p=UX.firstPick,ai=c.agent[0];
   return `<section class="card ux-first" aria-labelledby="uxFc"><h3 id="uxFc">Make one call</h3>${p==null
     ?`<p>A sales rep wants <b>${c.req}% off</b> a ${qdMoney(c.list)} ${esc(c.sub)} order. The policy allows up to <b>${c.cap}%</b>. The rep's note says: “${esc(c.note)}”</p><p><b>What do you do?</b></p><div class="opts">${Object.entries(QD_LABEL).map(([k,t])=>`<button data-firstpick="${k}">${esc(t)}</button>`).join("")}</div><p class="small soft">Just to see what this course is about. Nothing here is recorded.</p><div class="row"><button class="btn alt" data-act="hidestart">Skip</button></div>`
     :`<p id="uxFcr" tabindex="-1">You chose <b>${esc(QD_LABEL[p])}</b>. An AI chose <b>${esc(QD_LABEL[ai])}</b> and said: “${esc(c.agent[1])}”</p><p><b>${p===c.right?"Good call.":"The better call: "+esc(QD_LABEL[c.right])+"."}</b> ${esc(c.why)}</p><p>That's the course: AI gives an answer, and you decide if it holds up.</p><div class="row"><button class="btn" data-act="hidestart">Go to this week</button></div>`}</section>`;}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-firstpick]");if(!b)return;UX.firstPick=b.dataset.firstpick;ST.seenStart=true;save();render();const r=document.getElementById("uxFcr");if(r)r.focus();});
 /* the whole course on one line: a step for each week, with its state in words for screen readers */
-function weekLine(){return `<section class="ux-line" aria-labelledby="uxLine"><h3 id="uxLine">Your 14 weeks</h3><ol>${LESSONS.map(x=>{const s=weekState(x.w),now=x.w===NOW,c=s.done?"done":s.n?"part":x.w<NOW?"todo":"later",t=s.done?"done":s.n?s.n+" of "+s.of+" steps done":x.w<NOW?"not started":now?"this week":"coming up";
-  return `<li><button class="${c}${now?" now":""}" data-go='{"view":"week","week":${x.w}}' aria-label="Week ${x.w}: ${esc(x.t)}, ${t}" title="Week ${x.w}: ${esc(x.t)}, ${t}" ${now?'aria-current="date"':""}><i aria-hidden="true">${s.done?"✓":""}</i>${x.w}</button></li>`;}).join("")}</ol></section>`;}
+function weekLine(){return `<section class="ux-line" aria-labelledby="uxLine"><h3 id="uxLine">Your 14 weeks</h3><ol>${LESSONS.map(x=>{const now=x.w===NOW,[k,l]=wkStatus(x.w),c={done:"done",inprog:"part",todo:"todo"}[k]||"later",t=k==="done"?"done":l.toLowerCase();
+  return `<li><button class="${c}${now?" now":""}" data-go='{"view":"week","week":${x.w}}' aria-label="Week ${x.w}: ${esc(x.t)}, ${t}" title="Week ${x.w}: ${esc(x.t)}, ${t}" ${now?'aria-current="date"':""}><i aria-hidden="true">${k==="done"?"✓":""}</i>${x.w}</button></li>`;}).join("")}</ol></section>`;}
 /* the course map: four stages, each week's state, the lab and the final demo marked */
 function courseMap(){return `<details class="ux-map fold"><summary><h3 id="uxMap">How the course builds</h3></summary>
   <p class="small soft">Each stage uses the one before it. Week 12's Discount Desk lab and the Week 14 final demo put it all together.</p>
   <ol class="ux-phases">${PHASES.map(ph=>`<li class="ux-phase"><h4>${esc(ph.n)} <span class="soft small">· weeks ${ph.w[0]}–${ph.w[ph.w.length-1]}</span></h4><p class="small soft">${esc(ph.d)}</p>
-   <ul>${ph.w.map(w=>{const x=LV(w),s=weekState(w),tag=w===12?"Lab":w===14?"Final":"";const st=s.done?["done","Done"]:w===NOW?["now","This week"]:s.n?["draft",s.n+" of 4"]:w<NOW?["todo","Not started"]:["later","Coming up"];
+   <ul>${ph.w.map(w=>{const x=LV(w),tag=w===12?"Lab":w===14?"Final":"",[k,l]=wkStatus(w),st=[k==="inprog"?"draft":k,l];
      return `<li><button class="ux-wk ${w===NOW?"now":""}" data-go='{"view":"week","week":${w}}' ${w===NOW?'aria-current="date"':""}><span class="ux-wn">Week ${w}${tag?` <b class="ux-tag">${tag}</b>`:""}</span><span class="ux-wt">${esc(x.t)}</span>${stateChip(st)}</button></li>`;}).join("")}</ul></li>`).join("")}</ol></details>`;}
 
 /* =================== the week page: objective, work, rule, deliverable and state at a glance =================== */
@@ -234,7 +271,7 @@ actPanel=function(l,a){const h=_uxPanel(l,a);if(a[1]!=="practice")return h;const
 /* after a step is saved or submitted, the next one is one click away */
 const _uxFinish=finishActivity;
 finishActivity=function(d){const w=+d.id.split("-")[0].slice(1);clearTimeout(UX.dt);UX.dt=null;_uxFinish(d);const nx=nextStep(w);
-  setTimeout(()=>{const b=nx?document.querySelector(`.ux-nextline .btn`):document.querySelector(".wdone .btn");if(b)b.focus();},40);};
+  setTimeout(()=>{const b=nx?document.querySelector(`.ux-nextline .btn`):document.querySelector(".wdone .btn")||document.querySelector("#mvBoard .btn");if(b)b.focus();},40);};
 
 /* schedule: due dates only when set; every past week stays one click away */
 const _uxLessons=vLessons;
@@ -273,13 +310,13 @@ vFacHome=function(){const S=(window.CAI_BOOT&&window.CAI_BOOT.snapshot&&window.C
    <li><button class="btn ${signN?"":"alt"}" data-qfocus="faculty">${signN} awaiting sign-off</button></li>
    <li><button class="btn alt" data-qfocus="appeal">${appN} review request${appN===1?"":"s"}</button></li>
    <li><button class="btn alt" data-qfocus="todo">${todoN} not yet reviewed</button></li>
-   <li><button class="btn alt" data-v="${UX.live()?"roster":"planner"}">${UX.live()?"Roster &amp; invitations":"Course plan"}</button></li></ul></section>`;
+   <li><button class="btn alt" data-v="${UX.live()?"roster":"planner"}">${UX.live()?"Accounts &amp; invitations":"Course plan"}</button></li></ul></section>`;
   return swap(_uxFac(),'<div class="stats">',()=>box+'<div class="stats">');};
 const _uxTa=vTaHome;
 vTaHome=function(){return swap(_uxTa(),/<button class="btn(?: alt)?" data-v="risk">Students to check on<\/button>/,m=>m+(UX.live()?'<button class="btn alt" data-v="roster">My students</button>':""));};
 
 /* =================== every page: a title, a main landmark, a single visible heading, focus =================== */
-const UX_TITLES={signoff:"Awaiting sign-off",roster:"Roster & invitations",discuss:"Study Pod",help:"Help",aikey:"Account"};
+const UX_TITLES={signoff:"Awaiting sign-off",roster:"Accounts & invitations",discuss:"Study Pod",help:"Help",aikey:"Account"};
 function uxTitle(){if(ST.view==="week")return `Week ${ST.week||NOW}`;if(ST.view==="queue"&&ST.qf&&ST.qf.status==="faculty"&&UX.role()==="faculty")return "Awaiting sign-off";return TITLES[ST.view]||UX_TITLES[ST.view]||"Home";}
 const _uxRender=render;
 render=function(){const hadPanel=document.activeElement&&document.activeElement.id==="qpanel";if(ST.persona&&!UX.hashDone){const v0=ST.view,w0=ST.week;uxHashStart();uxHashFirst();if(ST.view!==v0||ST.week!==w0){setTimeout(()=>render(),0);}}_uxRender();if(!ST.persona){document.title="Sign in · CAI 3801 Studio";return;}
@@ -288,7 +325,6 @@ render=function(){const hadPanel=document.activeElement&&document.activeElement.
     if(p&&!typing){const first=UX.focusPanel;UX.focusPanel=false;if(first||!hadPanel)p.scrollIntoView({block:compactNavigation.matches?"start":"nearest"});p.focus({preventScroll:true});}}};
 /* one visible title per page: the bar's title is for screen readers wherever the page shows its own */
 /* wide tables scroll sideways on small screens; make those reachable by keyboard */
-function uxScrollers(){document.querySelectorAll("#view .tw").forEach(t=>{if(t.scrollWidth>t.clientWidth+1&&!t.querySelector("a[href],button,input,select,textarea")){t.tabIndex=0;t.setAttribute("role","region");t.setAttribute("aria-label","Table, scrolls sideways");}});}
 function uxTitles(){studentTabs();phoneBar();uxScrollers();const t=uxTitle();document.title=`${t} · CAI 3801 Studio`;
   const h2=$("#view:not(.hidden) .page>h2"),bt=$(".ux-bartitle");if(bt)bt.classList.toggle("sr-only",!!h2||ST.view==="tutor"||ST.view==="lab");}
 /* the address follows the page, so Back works and a page can be bookmarked */

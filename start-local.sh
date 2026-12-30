@@ -31,6 +31,7 @@ if [ "${1:-}" = "--share" ]; then
   fi
   echo "Starting a temporary public link. Look for the https://...trycloudflare.com address below."
   echo "It works only while this window stays open and this computer is awake."
+  export TRUST_PROXY=1 # the tunnel is a proxy and says who is really asking
   cloudflared tunnel --url "http://localhost:$port" &
   tunnel_pid=$!
 fi

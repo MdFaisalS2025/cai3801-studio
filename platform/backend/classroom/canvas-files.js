@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCsv, toCsv, safeCell } from './csv.js';
 import { RUBRICS } from './rubrics.js';
 import { settingsOf } from './settings.js';
+import { asNumber } from './security.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEEKS = 14;
@@ -248,7 +249,7 @@ export function register(api, ctx) {
   const now = () => new Date(ctx.clock()).toISOString();
   const label = (c) => [...new Set(c.students.map((s) => s.section).filter(Boolean))].slice(0, 3).join(', ') || 'Canvas course';
   const textIn = (req) => { const t = req.body?.text; if (typeof t !== 'string' || !t.trim()) throw bad('Choose a CSV file first.'); return t; };
-  const weekOfBody = (v) => { const w = Number(v); if (!okWeek(w)) throw bad('Choose a week from 1 to 14.'); return w; };
+  const weekOfBody = (v) => { const w = asNumber(v); if (!okWeek(w)) throw bad('Choose a week from 1 to 14.'); return w; };
   const creditReady = (cls) => typeof ctx.creditFor === 'function' && typeof ctx.dueAt === 'function' && settingsOf(cls).serverMarking;
   const courseOf = (courses, id) => {
     if (!courses.length) throw refuse('no_gradebook', 'Upload a gradebook export from Canvas first.');
@@ -509,9 +510,11 @@ export function register(api, ctx) {
   // Deleting an account also takes the person out of every Canvas list. app.js runs this before the account is removed.
   ctx.eraseHooks?.push(async function canvasFiles(user) {
     if (user.role !== 'student') return {};
-    const cid = user.classId, roster = await rosterOf(cid), login = low(String(user.email).split('@')[0]);
-    // Someone else's roster row may have the same login as this person's personal email, so a linked row always wins.
-    const own = roster.find((r) => r.userId === user.id) || roster.find((r) => !r.userId && low(r.sisLoginId) === login) || (roster.length ? null : { sisLoginId: login });
+    const cid = user.classId, roster = await rosterOf(cid);
+    // Only the login the roster gave this account. The name in an email proves nothing: whoever signs up as net5@gmail.example
+    // is not the student net5, and must not take net5's records along when their account goes.
+    const row = roster.find((r) => r.userId === user.id) || (user.sisLoginId && roster.find((r) => low(r.sisLoginId) === low(user.sisLoginId)));
+    const own = row ? (row.userId && row.userId !== user.id ? null : row) : user.sisLoginId ? { sisLoginId: user.sisLoginId } : null;
     if (!own) return {};
     const base = [own];
     return locked(cid, async () => {

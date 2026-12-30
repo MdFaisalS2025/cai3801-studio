@@ -9,7 +9,7 @@
 // What a student is never told early: the hint before a wrong try, the AI's part before their own answer is locked,
 // the key before the item is finished, and that a "before" answer was right or wrong until they have decided.
 import { MARK, BY_ID, WEEKS, WEEK_MOVES, isCompetency } from './core-files.js';
-import { newToken } from './security.js';
+import { newToken, asNumber } from './security.js';
 import {
   MOVES, GRACE_MS, MAX_TRIES, MAX_SAVES, AFTER_END_MS, RULES, opensAt, textProblem, emptyProgress, fold, foldAnswer,
   weekCredit, updateWeek, earnedAt, progressLines, aiRecord, aiOutcome,
@@ -326,7 +326,7 @@ export function register(api, ctx) {
   };
 
   /* ---------- routes ---------- */
-  const weekParam = (v) => { const w = Number(v); if (!Number.isInteger(w) || w < 1 || w > 14) throw bad('Choose a week from 1 to 14.'); return w; };
+  const weekParam = (v) => { const w = asNumber(v); if (!Number.isInteger(w) || w < 1 || w > 14) throw bad('Choose a week from 1 to 14.'); return w; };
   const marking = async (req, res, next) => { if (!settingsOf(await classOf(req.user)).serverMarking) throw refuse(404, 'not_found', 'No such page.'); next(); };
   api.get('/me/weeks/:n', auth(), marking, async (req, res) => {
     const w = weekParam(req.params.n);

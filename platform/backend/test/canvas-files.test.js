@@ -329,6 +329,14 @@ test('deleting an account takes the person out of every Canvas list, and nobody 
   assert.ok(!left.includes('500001"') && !left.includes('"fict0"') && left.includes('"fict1"'));
   // a personal address that happens to look like someone else's login
   assert.deepEqual(await ctx.eraseHooks[0]({ id: 'zz', role: 'student', classId: CID, email: 'fict5@mail.example' }), {});
+  // the same when nobody has claimed that login yet, and when the class has no roster at all
+  await store.put('roster', `${CID}:fict1`, { ...await store.get('roster', `${CID}:fict1`), userId: null });
+  assert.deepEqual(await ctx.eraseHooks[0]({ id: 'zz', role: 'student', classId: CID, email: 'fict1@mail.example' }), {});
+  assert.deepEqual(await ctx.eraseHooks[0]({ id: 'zz', role: 'student', classId: CID, email: 'zz@mail.example', sisLoginId: 'fict2' }), {}, "linked to someone else");
+  for (const r of await store.find('roster')) await store.del('roster', r.id);
+  assert.deepEqual(await ctx.eraseHooks[0]({ id: 'zz', role: 'student', classId: CID, email: 'fict1@mail.example' }), {});
+  assert.ok(JSON.stringify(await store.find('canvasdata')).includes('"fict1"'), 'the real student still has their records');
+  assert.notDeepEqual(await ctx.eraseHooks[0]({ id: 'zz', role: 'student', classId: CID, email: 'x@mail.example', sisLoginId: 'fict1' }), {}, 'a login the roster gave this account');
 });
 
 test('the overview says what is ready', async () => {

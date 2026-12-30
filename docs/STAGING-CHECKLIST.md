@@ -5,9 +5,10 @@ One page, professor to student, for the first hosted run. Use a staging database
 ## 1. Before anyone signs in
 
 - [ ] The instructor and USF have approved the host, the database and what student data it stores.
-- [ ] The host has `CLASS_STORE=libsql`, the database URL and token, `SETUP_TOKEN`, `COOKIE_SECURE=on`, `PUBLIC_URL` and `STUDENT_EMAIL_DOMAIN=usf.edu`.
+- [ ] The host has `CLASS_STORE=libsql`, the database URL and token, `SETUP_TOKEN`, `COOKIE_SECURE=on`, `TRUST_PROXY=1`, `PUBLIC_URL` and `STUDENT_EMAIL_DOMAIN=usf.edu`.
 - [ ] One running copy of the server (maximum instances 1).
 - [ ] `node platform/backend/scripts/smoke.mjs https://YOUR-SERVICE` passes and health shows libsql.
+- [ ] `/api/c/my-address` shows the right address on a computer and on a phone with Wi-Fi off (LAUNCH.md, **Check the addresses**).
 
 ## 2. Professor
 
@@ -31,7 +32,7 @@ One page, professor to student, for the first hosted run. Use a staging database
 
 ## 5. Grades to Canvas
 
-- [ ] Export the Canvas CSV. The SIS Login ID column is the part of the email before @. Check it matches the Canvas roster.
+- [ ] Export the Canvas CSV. The SIS Login ID column comes from the imported roster, and is empty for an account that is not matched to it. Without a roster it is the part of the email before @. Check it matches the Canvas roster.
 - [ ] Preview the import in Canvas with fictional records before importing real grades.
 
 ## 6. Before opening to every section

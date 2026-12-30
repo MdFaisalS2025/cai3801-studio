@@ -90,6 +90,14 @@ test("a failed submission leaves the changes unsent", async () => {
   assert.equal(p.run('ST.reflect["w10-build"]'), LONG); assert.match(p.text(), /Unsent changes/); assert.match(p.text(), /Not submitted/);
 });
 
+test("a save the server puts off for a moment is sent again: progress, companion, lab and activity", async () => {
+  let slow = true; const got = {};
+  const p = open({ boot: boot("student"), api: (m, u, b) => { if (m === "GET") return undefined; if (slow) return { $status: 429 }; got[u] = b; return { rev: 1 }; } }); await p.settle();
+  p.run('ST.goal="kept";save();LS.saveComp({note:"kept"});window.CAI_LAB.save({note:"kept"});logEvent("tried","w3-check",3)'); await p.settle(2000);
+  assert.deepEqual(Object.keys(got), []); slow = false; await p.settle(15000);
+  assert.equal(got["/me/state/studio"].data.goal, "kept"); assert.equal(got["/me/state/companion"].data.note, "kept"); assert.equal(got["/me/state/lab"].data.note, "kept"); assert.equal(got["/me/events"].events[0].object, "w3-check");
+});
+
 test("each state keeps its own lab work", async () => {
   const p = open({ persona: "student", state: { view: "labs", labw: 5 } }); await p.settle();
   const s = p.$("#labstate"), was = s.value, other = p.run(`LB_STATES.find(x=>x!=="${was}")`);

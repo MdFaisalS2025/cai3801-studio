@@ -9,6 +9,7 @@
 // made from the account and a random key of that week. When the week closes, the counts are saved as bands and the key and
 // every code are deleted. Until then someone with the database could match a code to an account, so nothing shows them.
 import { createHmac, randomBytes } from 'node:crypto';
+import { asNumber } from './security.js';
 import { BY_ID } from './core-files.js';
 import { answersBand, leastOf, share, weekTotals } from './week-totals.js';
 
@@ -34,7 +35,7 @@ export function register(api, ctx) {
   const { store, clock, auth, bad, HttpError, classOf, settingsOf, withLock, whileActive, staffRoute, str } = ctx;
   const totals = weekTotals(ctx), idOf = (cid, w) => `${cid}:w${w}`, now = () => new Date(clock()).toISOString();
   const weekNow = (cls) => ctx.weekOf(cls, new Date(clock()));
-  const weekParam = (v) => { const w = Number(v); if (!Number.isInteger(w) || w < 1 || w > 14) throw bad('Choose a week from 1 to 14.'); return w; };
+  const weekParam = (v) => { const w = asNumber(v); if (!Number.isInteger(w) || w < 1 || w > 14) throw bad('Choose a week from 1 to 14.'); return w; };
   const conflict = () => new HttpError(409, 'changed', 'Someone else changed this. Load it again, then make your change.');
   const revOf = (b) => { if (!Number.isInteger(b?.rev) || b.rev < 0) throw bad('Load the page again.'); return b.rev; };
 

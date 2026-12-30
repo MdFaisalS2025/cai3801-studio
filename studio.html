@@ -5644,14 +5644,14 @@ if(SRV)(function(){
   let tComp=null;
   LS.compState=()=>SRV.state.companion;
   LS.saveComp=d=>{SRV.state.companion=d;clearTimeout(tComp);tComp=setTimeout(sendComp,1500);};
-  function sendComp(){clearTimeout(tComp);tComp=null;putState("companion",SRV.state.companion,true).catch(()=>{});}
+  function sendComp(){clearTimeout(tComp);tComp=null;putState("companion",SRV.state.companion,true).catch(()=>{if(!tComp)tComp=setTimeout(sendComp,15000);});}
   pending.companion=()=>{if(!tComp)return false;sendComp();return true;};
 
   /* ---- events, prompts and submissions go to the class record ---- */
   const evq=[];let tEv=null;const _logEvent=logEvent;
   let evOut=null;
   async function sendEv(keep){const b=evOut;if(!b)return;
-    try{const r=await fetch("/api/c/me/events",{method:"POST",headers:H,body:JSON.stringify(b),keepalive:!!keep});if(r.status===401)return;if(r.status>=500)throw 0;
+    try{const r=await fetch("/api/c/me/events",{method:"POST",headers:H,body:JSON.stringify(b),keepalive:!!keep});if(r.status===401)return;if(r.status>=500||r.status===429)throw 0;
       evq.splice(0,b.events.length);evOut=null;if(evq.length)setTimeout(flushEv,300);}
     catch(e){if(!keep)setTimeout(()=>sendEv(),10000);}}
   const flushEv=(keep)=>{if(evOut){if(keep===true)sendEv(true);return;}if(!evq.length)return;evOut={events:evq.slice(0,50),bid:"b"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)};sendEv(keep===true);};
@@ -6302,13 +6302,13 @@ if(SRV)(function(){
 
   /* ---- Discount Desk lab: progress saved to the account; the memo goes to the TA ---- */
   let tLab=null;
-  function sendLab(){clearTimeout(tLab);tLab=null;putState("lab",SRV.state.lab,true).catch(()=>{});}
+  function sendLab(){clearTimeout(tLab);tLab=null;putState("lab",SRV.state.lab,true).catch(()=>{if(!tLab)tLab=setTimeout(sendLab,15000);});}
   pending.lab=()=>{if(!tLab)return false;sendLab();return true;};
   window.CAI_LAB={load:()=>SRV.state.lab||null,
     save:S=>{SRV.state.lab=JSON.parse(JSON.stringify(S));clearTimeout(tLab);tLab=setTimeout(sendLab,1500);},
     // The lab's "Submit to TA" button: saves progress now, sends the memo, and reports success only when the server has it.
     submit:async (S,kase)=>{if(ROLE!=="student")return null;const memo=String((S.memo&&S.memo.text)||"").trim();const rf=String(S.reflect||"").trim();const text=[memo,rf?"Reflection: "+rf:""].filter(Boolean).join("\n\n");
-      clearTimeout(tLab);tLab=null;SRV.state.lab=JSON.parse(JSON.stringify(S));await putState("lab",SRV.state.lab).catch(()=>{});
+      clearTimeout(tLab);tLab=null;SRV.state.lab=JSON.parse(JSON.stringify(S));await putState("lab",SRV.state.lab).catch(()=>{if(!tLab)tLab=setTimeout(sendLab,15000);});
       const r=await post("/me/submissions",{key:"w12-lab",text,aiuse:"See lab",case:kase||null});if(!r)return null;
       if(!ST.done["w12-lab"]){ST.done["w12-lab"]=true;logEvent("completed","w12-lab",12);}save();gradesAt=0;toast(`Submitted to your TA. +${actXP("w12-lab")} XP`);return {at:r.submittedAt||new Date().toISOString()};}};
 

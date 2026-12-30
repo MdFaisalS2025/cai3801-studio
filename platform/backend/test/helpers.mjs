@@ -31,22 +31,23 @@ fs.writeFileSync(path.join(site, 'ai-course.json'), JSON.stringify({ parts: {}, 
 fs.writeFileSync(path.join(site, 'login.html'), '<!doctype html><title>login</title>');
 export const PW = 'fictional pass phrase 1';
 
-export async function boot({ llm = null, env = {}, clock, inner, siteDir = site, setup = {}, skipSetup = false } = {}) {
+export async function boot({ llm = null, env = {}, clock, inner, siteDir = site, setup = {}, skipSetup = false, limits } = {}) {
   const { store, ctl } = faultyStore(inner);
   const logs = [];
   const logger = Object.fromEntries(['error', 'warn', 'log'].map((k) => [k, (...a) => logs.push(a.map(String).join(' '))]));
-  const app = createClassroomApp({ store, llm, env: { NODE_ENV: 'test', COOKIE_SECURE: 'off', AI_CLASS_DAILY_TOKENS: '2000000', AI_CLASS_TOTAL_TOKENS: '9000000', ...env }, siteDir, setupToken: 's', logger, ...(clock ? { clock } : {}) });
+  const app = createClassroomApp({ store, llm, env: { NODE_ENV: 'test', COOKIE_SECURE: 'off', AI_CLASS_DAILY_TOKENS: '2000000', AI_CLASS_TOTAL_TOKENS: '9000000', ...env }, siteDir, setupToken: 's', logger, ...(limits ? { limits } : {}), ...(clock ? { clock } : {}) });
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const client = () => {
-    let ck = '';
+    let ck = '', known = ''; // the session, and the cookie of a browser that has signed in before
     const c = async (method, p, body, h = {}) => {
-      const r = await fetch(base + p, { method, redirect: 'manual', headers: { 'content-type': 'application/json', 'x-cai-csrf': '1', ...(ck ? { cookie: ck } : {}), ...h }, body: body === undefined ? undefined : JSON.stringify(body) });
+      const r = await fetch(base + p, { method, redirect: 'manual', headers: { 'content-type': 'application/json', 'x-cai-csrf': '1', ...(ck || known ? { cookie: [ck, known].filter(Boolean).join('; ') } : {}), ...h }, body: body === undefined ? undefined : JSON.stringify(body) });
       const m = /cai_s=([^;]*)/.exec(r.headers.get('set-cookie') || ''); if (m) ck = `cai_s=${m[1]}`;
+      const k = /cai_k=([^;]*)/.exec(r.headers.get('set-cookie') || ''); if (k) known = `cai_k=${k[1]}`;
       const text = await r.text(); let data = text; try { data = JSON.parse(text); } catch { /* not JSON */ }
       return { s: r.status, d: data, text, h: r.headers };
     };
-    c.cookie = () => ck;
+    c.cookie = () => ck; c.known = (v) => (v === undefined ? known : (known = v));
     return c;
   };
   const fac = client();

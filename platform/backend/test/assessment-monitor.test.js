@@ -45,7 +45,7 @@ async function start(store, enabled = true) {
   if (!address || typeof address === 'string') throw new Error('assessment monitor test server did not get a TCP address');
   const base = `http://127.0.0.1:${address.port}/api/c`;
   async function get(token, route) {
-    const response = await fetch(base + route, { headers: { cookie: `cai_s=${token}` } });
+    const response = await fetch(base + route, { headers: { cookie: `cai_s=${token}`, 'x-cai-user': token.replace(/^session-/, '') } });
     return { status: response.status, data: await response.json() };
   }
   return { server, get, origin: `http://127.0.0.1:${address.port}` };

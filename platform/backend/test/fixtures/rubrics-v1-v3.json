@@ -1,0 +1,1593 @@
+{
+ "named": {
+  "weekly": [
+   {
+    "id": "c1",
+    "comp": "aiconcepts",
+    "name": "Uses the week's idea",
+    "max": 5,
+    "d": "Applies this week's concept correctly to the task, in the student's own words."
+   },
+   {
+    "id": "c2",
+    "comp": "critical",
+    "name": "Evidence",
+    "max": 5,
+    "d": "Numbers and claims trace to the data or readings; says what is uncertain."
+   },
+   {
+    "id": "c3",
+    "comp": "communication",
+    "name": "Communication",
+    "max": 5,
+    "d": "Clear and specific for the reader; a manager could act on it."
+   }
+  ],
+  "w11": [
+   {
+    "id": "c1",
+    "comp": "critical",
+    "name": "Problem framing",
+    "max": 5,
+    "d": "States the business decision, the users and what counts as success."
+   },
+   {
+    "id": "c2",
+    "comp": "agentic",
+    "name": "Workflow vs agent choice",
+    "max": 5,
+    "d": "Justifies the choice with the task's variability and risk; names the tools and the human gate."
+   },
+   {
+    "id": "c3",
+    "comp": "communication",
+    "name": "Communication",
+    "max": 5,
+    "d": "Clear, specific, numbers traceable; a VP could act on it."
+   }
+  ],
+  "lab": [
+   {
+    "id": "q4",
+    "comp": "critical",
+    "name": "Question 4: what the forecast can't tell you",
+    "max": 8,
+    "min": 0,
+    "d": "Says why a forecast alone cannot decide whether discounts help, in the student's words."
+   },
+   {
+    "id": "q7",
+    "comp": "design",
+    "name": "Question 7: the assumption and how to test it",
+    "max": 10,
+    "min": 0,
+    "d": "Names the assumption that customers still buy at the capped discount, and a fair test (a pilot with a comparison group)."
+   },
+   {
+    "id": "memo",
+    "comp": "communication",
+    "name": "Memo quality",
+    "max": 8,
+    "min": 0,
+    "d": "Headline first, recommendation with numbers that trace to the case, one risk, written for the VP."
+   },
+   {
+    "id": "reflect",
+    "comp": "critical",
+    "name": "Reflection on human judgment",
+    "max": 5,
+    "min": 0,
+    "d": "Where the student overruled or checked the agent, and why that mattered."
+   }
+  ],
+  "skills": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Checks the evidence, weighs alternatives and says what is uncertain."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Designs for a user and a decision, tests where it fails, and says who approves."
+   },
+   {
+    "id": "c3",
+    "comp": "communication",
+    "name": "Communication",
+    "max": 5,
+    "d": "Gives a named reader a clear recommendation, the evidence and the next step."
+   }
+  ],
+  "skills-1": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Classify each system and name the question that settles it."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Pick one system, describe the simplest version that would still do the job, and say what it must not do without a person."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Tell Dana in three sentences what that system can do and where it must stop."
+   }
+  ],
+  "skills-2": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Mark each claim as supported, unsupported or contradicted by the source, and find the invented one."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Set limits on what the assistant may read and what it says when the source runs out."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Explain the failure to Dana in three sentences, without jargon."
+   }
+  ],
+  "skills-3": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Check the row count, the control total and every number in each version's output."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Change one thing at a time, then test the best version on a table with a missing number."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Keep a change log another rep could follow: what changed, what happened, which version to use."
+   }
+  ],
+  "skills-4": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Prove each tool works with a result you can check, such as a row count or a finished run."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Keep your key out of prompts, files and screenshots, and say what you'd do if it leaked."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Record each result clearly, with the exact message and what you tried for anything that isn't ready."
+   }
+  ],
+  "skills-5": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Reconcile the two totals and check every number in the AI summary."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Choose one KPI a VP would act on, and write a rule that catches a wrong total."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Write a caption that gives the number, the comparison and what it means."
+   }
+  ],
+  "skills-6": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Show both valid results, say what each one answers, and prove the join didn't repeat rows."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Compare the formulas and write a contract someone else could follow without asking you."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Tell Sales and Finance which number to use and why, in words both would accept."
+   }
+  ],
+  "skills-7": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Compare the total with the groups inside it, and say whether the group sizes changed."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Choose the split that answers the question, comparing like with like."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Correct the AI's headline, and keep what you saw, what you think caused it and what you'd check next apart."
+   }
+  ],
+  "skills-8": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Judge the forecast on months it never saw, and check each recommendation against the range."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Set a threshold and plan a response on each side of it."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Give a recommendation on the target and say how sure you are."
+   }
+  ],
+  "skills-9": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Check how the groups were assigned, and count only what the campaign added."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Compare the choices, and plan a pilot with a result that would make you stop."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Give Dana a clear decision on the offer and the caps, with the numbers behind it."
+   }
+  ],
+  "skills-10": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Find where an unsafe message could go out, and show the run stopping."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Justify workflow or agent, and add an approval gate and a stop rule."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Write a hold message: what is stopped, why, who decides, what happens next."
+   }
+  ],
+  "skills-11": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Set the answers before you run, and report passes over total tests with both kinds of mistake."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Cover normal, limit, attack and refusal cases, and set a quality floor and a budget."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Write one page for Finance: recommendation first, cost per usable result, and one uncertainty."
+   }
+  ],
+  "skills-12": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Check the agent's recommendations against the policy and overrule it where it is wrong."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Say what the forecast can't tell you, and plan a fair test of the cap."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "File a signed memo: headline first, numbers that trace to the case, one risk."
+   }
+  ],
+  "skills-13": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Trace one number through every step and find the first place it changes."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Plan the fix, name who approves and who can pause it, and say what is logged."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Explain the biggest risk left in three sentences."
+   }
+  ],
+  "skills-14": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Check your totals and results against a baseline before you present them."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Demonstrate the policy, the human gate and one safe failure."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Give an executive recommendation and defend one limitation."
+   }
+  ],
+  "skills-v2-1": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Classify each system and name the question that settles it."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Pick one system, describe the simplest version that would still do the job, and say what it must not do without a person."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Tell Dana in three sentences what that system can do and where it must stop."
+   }
+  ],
+  "skills-v2-2": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Check every number in each version's output against the table."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Change one thing at a time, then test the best version on a table with a missing number."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Keep a change log another rep could follow: what changed, what happened, which version to use."
+   }
+  ],
+  "skills-v2-3": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Rank the sources, say which one governs and why, and name what is missing."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Build a context pack, then compare the answers with and without it, including one question it can't answer."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Write an answer for Legal that names its source and says what is still unknown."
+   }
+  ],
+  "skills-v2-4": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Reconcile the two totals and explain any difference."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Write one rule that would catch the problem next time, and show it catching a bad case."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Tell Dana what you checked, what changed, and which number to use."
+   }
+  ],
+  "skills-v2-5": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Weigh at least two explanations for the loss against the data."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Compare like with like: the same product or discount level across places."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "In your captions, keep what you saw, what you think caused it, and what you'd check next apart."
+   }
+  ],
+  "skills-v2-6": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Judge the forecast on months it never saw, not on how well it fits the past."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Say which months you held back and which simple guess the forecast has to beat."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Give a recommendation on the target and say how sure you are."
+   }
+  ],
+  "skills-v2-7": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Compare two caps and name the assumption both rely on."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Plan a pilot with a comparison group and a result that would make you stop."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Give Dana a clear go or no-go with the numbers behind it."
+   }
+  ],
+  "skills-v2-8": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Match the dashboard's totals to your control totals."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Sketch it for one reader and one decision, show it to someone, and say what you changed."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Give each chart a headline, and write the main point in words for someone who can't see it."
+   }
+  ],
+  "skills-v2-9": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Work out the cost per usable result, not just the cost per run."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Set a quality floor, a monthly budget, and what happens when either is missed."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Write one page for Finance: recommendation first, then the numbers and one uncertainty."
+   }
+  ],
+  "skills-v2-10": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Say which steps you know finished and which you are not sure about."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Add a check that stops the run, and a way to run it again without sending the report twice."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Write a short incident note: what happened, who owns it, what happens next."
+   }
+  ],
+  "skills-v2-11": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Justify how much the system decides, using how much the task varies and what a mistake costs."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Sketch the tools it can use, when it stops, and where a person approves."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Lead with your recommendation so a VP could decide from the first paragraph."
+   }
+  ],
+  "skills-v2-12": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Check the agent's recommendations against the policy and overrule it where it is wrong."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Say what the forecast can't tell you, and plan a fair test of the cap."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "File a signed memo: headline first, numbers that trace to the case, one risk."
+   }
+  ],
+  "skills-v2-13": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Say which failure would cost the business most, and why."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Cover normal, limit, attack and refusal cases, and say what the agent does when it can't decide."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "State in plain words what must be true before a pilot starts."
+   }
+  ],
+  "skills-v2-14": [
+   {
+    "id": "c1",
+    "name": "Critical thinking",
+    "comp": "critical",
+    "max": 5,
+    "d": "Check your totals and results against a baseline before you present them."
+   },
+   {
+    "id": "c2",
+    "name": "Critical design",
+    "comp": "design",
+    "max": 5,
+    "d": "Demonstrate the policy, the human gate and one safe failure."
+   },
+   {
+    "id": "c3",
+    "name": "Communication",
+    "comp": "communication",
+    "max": 5,
+    "d": "Give an executive recommendation and defend one limitation."
+   }
+  ]
+ },
+ "rows": [
+  [
+   "w1-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w1-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w1-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w2-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w2-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w2-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w3-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w3-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w3-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w4-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w4-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w4-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w5-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w5-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w5-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w6-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w6-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w6-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w7-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w7-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w7-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w8-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w8-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w8-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w9-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w9-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w9-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w10-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w10-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w10-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w11-build",
+   null,
+   "w11"
+  ],
+  [
+   "w11-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w11-reflect",
+   null,
+   "w11"
+  ],
+  [
+   "w12-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w12-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w12-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w13-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w13-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w13-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w14-build",
+   null,
+   "weekly"
+  ],
+  [
+   "w14-lab",
+   null,
+   "lab"
+  ],
+  [
+   "w14-reflect",
+   null,
+   "weekly"
+  ],
+  [
+   "w1-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w1-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w1-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w2-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w2-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w2-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w3-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w3-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w3-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w4-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w4-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w4-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w5-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w5-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w5-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w6-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w6-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w6-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w7-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w7-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w7-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w8-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w8-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w8-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w9-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w9-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w9-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w10-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w10-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w10-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w11-build",
+   1,
+   "w11"
+  ],
+  [
+   "w11-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w11-reflect",
+   1,
+   "w11"
+  ],
+  [
+   "w12-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w12-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w12-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w13-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w13-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w13-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w14-build",
+   1,
+   "weekly"
+  ],
+  [
+   "w14-lab",
+   1,
+   "lab"
+  ],
+  [
+   "w14-reflect",
+   1,
+   "weekly"
+  ],
+  [
+   "w1-build",
+   2,
+   "skills-v2-1"
+  ],
+  [
+   "w1-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w1-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w2-build",
+   2,
+   "skills-v2-2"
+  ],
+  [
+   "w2-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w2-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w3-build",
+   2,
+   "skills-v2-3"
+  ],
+  [
+   "w3-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w3-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w4-build",
+   2,
+   "skills-v2-4"
+  ],
+  [
+   "w4-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w4-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w5-build",
+   2,
+   "skills-v2-5"
+  ],
+  [
+   "w5-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w5-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w6-build",
+   2,
+   "skills-v2-6"
+  ],
+  [
+   "w6-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w6-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w7-build",
+   2,
+   "skills-v2-7"
+  ],
+  [
+   "w7-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w7-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w8-build",
+   2,
+   "skills-v2-8"
+  ],
+  [
+   "w8-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w8-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w9-build",
+   2,
+   "skills-v2-9"
+  ],
+  [
+   "w9-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w9-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w10-build",
+   2,
+   "skills-v2-10"
+  ],
+  [
+   "w10-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w10-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w11-build",
+   2,
+   "skills-v2-11"
+  ],
+  [
+   "w11-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w11-reflect",
+   2,
+   "w11"
+  ],
+  [
+   "w12-build",
+   2,
+   "skills-v2-12"
+  ],
+  [
+   "w12-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w12-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w13-build",
+   2,
+   "skills-v2-13"
+  ],
+  [
+   "w13-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w13-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w14-build",
+   2,
+   "skills-v2-14"
+  ],
+  [
+   "w14-lab",
+   2,
+   "lab"
+  ],
+  [
+   "w14-reflect",
+   2,
+   "weekly"
+  ],
+  [
+   "w1-build",
+   3,
+   "skills-1"
+  ],
+  [
+   "w1-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w1-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w2-build",
+   3,
+   "skills-2"
+  ],
+  [
+   "w2-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w2-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w3-build",
+   3,
+   "skills-3"
+  ],
+  [
+   "w3-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w3-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w4-build",
+   3,
+   "skills-4"
+  ],
+  [
+   "w4-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w4-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w5-build",
+   3,
+   "skills-5"
+  ],
+  [
+   "w5-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w5-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w6-build",
+   3,
+   "skills-6"
+  ],
+  [
+   "w6-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w6-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w7-build",
+   3,
+   "skills-7"
+  ],
+  [
+   "w7-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w7-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w8-build",
+   3,
+   "skills-8"
+  ],
+  [
+   "w8-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w8-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w9-build",
+   3,
+   "skills-9"
+  ],
+  [
+   "w9-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w9-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w10-build",
+   3,
+   "skills-10"
+  ],
+  [
+   "w10-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w10-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w11-build",
+   3,
+   "skills-11"
+  ],
+  [
+   "w11-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w11-reflect",
+   3,
+   "w11"
+  ],
+  [
+   "w12-build",
+   3,
+   "skills-12"
+  ],
+  [
+   "w12-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w12-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w13-build",
+   3,
+   "skills-13"
+  ],
+  [
+   "w13-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w13-reflect",
+   3,
+   "weekly"
+  ],
+  [
+   "w14-build",
+   3,
+   "skills-14"
+  ],
+  [
+   "w14-lab",
+   3,
+   "lab"
+  ],
+  [
+   "w14-reflect",
+   3,
+   "weekly"
+  ]
+ ]
+}

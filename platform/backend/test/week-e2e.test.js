@@ -1,6 +1,7 @@
 // One course week end to end, as four people with their own sessions: the professor, the TA for
 // section 001, the TA for section 002, and two students in different sections. Each step checks what
 // the API returns to each person and what the store holds. Fictional people and @example.edu emails.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,8 +37,9 @@ const PW = 'pw-' + Math.random().toString(36).slice(2, 12) + '-long';
 // Term start 11 weeks and 2 days ago, so this is week 12 (the Discount Desk lab week).
 const termStart = new Date(Date.now() - (11 * 7 + 2) * 86400000).toISOString().slice(0, 10);
 let server, base;
+const llm = { id: 'fake', answer: null, async complete() { return { json: this.answer, text: '{}' }; } };
 async function start() {
-  const app = createClassroomApp({ store, llm: null, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
+  const app = createClassroomApp({ store, llm, env: { COOKIE_SECURE: 'off', NODE_ENV: 'test', AI_CLASS_DAILY_TOKENS: '2000000', AI_CLASS_TOTAL_TOKENS: '9000000' }, siteDir: site, setupToken: SETUP, logger: { error() {} } });
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}`;
 }
@@ -73,7 +75,7 @@ const boot = (html) => JSON.parse(/window\.CAI_BOOT=(.*?);<\/script>/.exec(html)
 const subIds = (snap) => snap.subs.map((s) => s.id).sort();
 
 test('setup: faculty, two sections, a TA for each, a student in each', async () => {
-  const r = await prof.post('/api/c/setup', { setupToken: SETUP, name: 'Dr. Ada Quinn', email: 'quinn@example.edu', password: PW, termStart, sections: '001, 002' });
+  const r = await prof.post('/api/c/setup', { setupToken: SETUP, name: 'Dr. Ada Quinn', email: 'quinn@example.edu', password: PW, termStart, sections: '001, 002', features: { aiSource: 'usf' } });
   assert.equal(r.status, 201);
   assert.equal(weekOf(termStart), 12);
   P.code = r.data.class.joinCode;
@@ -100,7 +102,7 @@ test('setup: faculty, two sections, a TA for each, a student in each', async () 
 });
 
 test("the week's steps: reading, practice set and lab progress are saved to the right account", async () => {
-  const ev = [{ verb: 'read', object: 'r-12a', week: 12, score: 30 }, { verb: 'completed', object: 'w12-read', week: 12 }, { verb: 'completed', object: 'w12-practice', week: 12, score: 1 }];
+  const ev = [{ verb: 'read', object: 'r-8a', week: 12, score: 30 }, { verb: 'completed', object: 'w12-read', week: 12 }, { verb: 'completed', object: 'w12-practice', week: 12, score: 1 }];
   assert.equal((await riley.post('/api/c/me/events', { events: ev, bid: 'b-riley-1' })).data.n, 3);
   assert.equal((await riley.post('/api/c/me/events', { events: ev, bid: 'b-riley-1' })).data.dup, true, 'a resent batch is not counted twice');
   assert.equal((await jordan.post('/api/c/me/events', { events: ev.slice(1), bid: 'b-jordan-1' })).data.n, 2);
@@ -185,7 +187,6 @@ test('who sees what before the transfer', async () => {
   const rid = encodeURIComponent(`${P.riley}:w12-lab`);
   assert.equal((await ta1.get('/api/c/subs/' + rid)).status, 200);
   assert.equal((await ta2.get('/api/c/subs/' + rid)).status, 404, 'the other TA cannot open it');
-  assert.equal((await ta2.get(`/api/c/students/${P.riley}/state/lab`)).status, 404);
   assert.equal((await riley.get('/api/c/subs/' + rid)).status, 403);
   assert.equal((await jordan.get('/api/c/subs/' + rid)).status, 403);
 });
@@ -204,7 +205,6 @@ test('a section transfer after submitting: the work follows the student to the n
   assert.deepEqual(s1.subs, []); assert.deepEqual(s1.students, []);
   const rid = encodeURIComponent(`${P.riley}:w12-lab`);
   assert.equal((await ta1.get('/api/c/subs/' + rid)).status, 404);
-  assert.equal((await ta1.get(`/api/c/students/${P.riley}/state/lab`)).status, 404);
   const scores = Object.fromEntries(opened.rubric.map((c) => [c.id, 4]));
   assert.equal((await ta1.post(`/api/c/subs/${rid}/review`, { scores, comment: 'Grading from a stale page.', rev: opened.rev })).status, 404);
   assert.equal((await ta1.post(`/api/c/students/${P.riley}/reset-link`)).status, 404);
@@ -213,7 +213,6 @@ test('a section transfer after submitting: the work follows the student to the n
   assert.deepEqual(s2.students.map((s) => s.name).sort(), ['Jordan Avery', 'Riley Morgan']);
   assert.deepEqual(subIds(s2), [`${P.jordan}:w12-lab`, `${P.riley}:w12-lab`].sort());
   assert.equal((await ta2.get('/api/c/subs/' + rid)).status, 200);
-  assert.equal((await ta2.get(`/api/c/students/${P.riley}/state/lab`)).data.data.step, 6);
   // grades CSVs: Casey's has no rows; Drew's has both students in 002
   const csv1 = (await ta1.get('/api/c/class/export.csv')).data.trim().split(/\r?\n/);
   assert.equal(csv1.length, 1, 'only the header: ' + csv1.join(' | '));
@@ -224,9 +223,10 @@ test('a section transfer after submitting: the work follows the student to the n
 test('TA review, faculty signoff, and the student sees the feedback and a note in the bell', async () => {
   const rid = encodeURIComponent(`${P.riley}:w12-lab`);
   let sub = (await ta2.get('/api/c/subs/' + rid)).data.sub;
-  // Drew ran an AI first pass with his own key; it was unsure, so the review goes to the professor
+  // Drew asked the course AI for a first pass; it was unsure, so the review goes to the professor
   const crit = sub.rubric.map((c) => ({ id: c.id, score: 3, evidence: 'pilot the caps', confidence: 0.4 }));
-  const ai = await ta2.post(`/api/c/subs/${rid}/ai`, { json: { criteria: crit, flag: '' }, rev: sub.rev });
+  llm.answer = { criteria: crit, flag: '' };
+  const ai = await ta2.post(`/api/c/subs/${rid}/ai`, { rev: sub.rev });
   assert.equal(ai.status, 200);
   sub = ai.data.sub;
   const scores = Object.fromEntries(sub.rubric.map((c) => [c.id, Math.min(c.max, 6)]));
@@ -297,8 +297,6 @@ test('the built Studio carries the fixes from the browser walk-through', () => {
   assert.ok(html.includes("Work the server has is submitted"), 'boot marks server-confirmed work done');
   // a TA whose student moved away: the page reloads class data instead of offering work it can no longer open
   assert.ok(html.includes('function staleQueue()'), 'stale queue refresh');
-  // the course cover title is white on green (it was dark green on green, about 1.9 to 1 contrast)
-  assert.ok(html.includes('.course-cover h2{color:#fff;'), 'cover title contrast');
   // on a phone, a long page title gives way so the bell stays on screen
   assert.ok(/\.bar h1\{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis\}/.test(html), 'narrow top bar');
 });

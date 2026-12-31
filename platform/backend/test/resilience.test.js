@@ -1,10 +1,13 @@
 // Data handling and resilience: one-time links, racing requests, personal data and deletion,
 // recovery after a crash, and what the single-process design assumes. Fictional people only.
+import '../scripts/account-fetch.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createMemoryDocStore, createSqliteDocStore } from '../classroom/store.js';
@@ -32,6 +35,8 @@ function instrument(inner) {
     async get(c, id) { const v = await inner.get(c, id); if (hooks.afterGet) await hooks.afterGet(c, id); return v; },
     async put(c, id, d) { colls.add(c); if (hooks.put) await hooks.put(c, id, d); return inner.put(c, id, d); },
     async create(c, id, d) { colls.add(c); if (hooks.create) await hooks.create(c, id, d); return inner.create(c, id, d); },
+    async putIf(c, id, d, rev) { colls.add(c); if (hooks.put) await hooks.put(c, id, d); return inner.putIf(c, id, d, rev); },
+    async putMany(c, docs) { colls.add(c); return inner.putMany(c, docs); },
     del: (c, id) => inner.del(c, id),
     find: (c, w, o) => inner.find(c, w, o),
     close: () => inner.close(),
@@ -257,7 +262,7 @@ test('a student who says no to saving prompts: none kept in any app, staff view 
   assert.equal((await s.c.post('/me/prompts', { prompts: [{ tool: 'x', text: 'uma secret prompt after' }] })).data.stored, 0);
   const views = [
     (await fac.get('/class/snapshot')).text, (await fac.get('/class/export.json')).text,
-    (await ta.get(`/students/${s.id}/state/studio`)).text, (await ta.get(`/students/${s.id}/state/lab`)).text,
+    (await s.c.get('/me/state/studio')).text, (await s.c.get('/me/state/lab')).text,
   ];
   for (const v of views) assert.ok(!v.includes('uma secret prompt'), 'prompt text leaked: ' + v.slice(0, 200));
   assert.equal((await s.c.get('/me/state/lab')).data.data.step, 2, 'the rest of the lab progress is kept');
@@ -308,7 +313,8 @@ test('deleting a person removes them from every collection; exports no longer sh
   const marks = [dana.id, dana.email, 'Quilla', 'Zebedee', 'quilla-device'];
   const left = [];
   for (const { coll, d } of await allDocs(store)) { const j = JSON.stringify(d); for (const m of marks) if (j.includes(m)) left.push(`${coll}/${d.id} has ${m}`); }
-  assert.deepEqual(left, [], 'nothing about the deleted student is left');
+  // The access log keeps the random id of whose record was opened, and nothing else about them.
+  assert.deepEqual(left.filter((x) => !(x.startsWith('accesslog/') && x.endsWith(' has ' + dana.id))), [], 'nothing about the deleted student is left');
   for (const p of ['/class/export.json', '/class/export.csv', '/class/export-canvas.csv', '/class/snapshot']) {
     const r = await fac.get(p); for (const m of marks) assert.ok(!r.text.includes(m), `${p} still shows ${m}`);
   }
@@ -394,11 +400,13 @@ function startChild(dbFile, port) {
 
 test('SQLite: acknowledged writes survive a hard kill; sessions and saves work after restart; WAL is on', { timeout: 90000 }, async () => {
   const dbFile = path.join(scratch, 'crash.db');
-  const port = 8836, base = `http://127.0.0.1:${port}`;
+  // A free port each time, so two runs on one computer don't meet.
+  const port = await new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => ok(p)); }); });
+  const base = `http://127.0.0.1:${port}`;
   let srv = startChild(dbFile, port);
   await srv.ready;
   const prof = client(base);
-  const setup = await prof.post('/setup', { setupToken: SETUP, name: 'Dr. Crash', email: 'crash@example.edu', password: PW });
+  const setup = await prof.post('/setup', { setupToken: SETUP, name: 'Dr. Crash', email: 'crash@example.edu', password: PW, features: { gradebook: 'studio' } });
   assert.equal(setup.status, 201);
   const st = client(base);
   assert.equal((await st.post('/join', { code: setup.data.class.joinCode, name: 'Sam Survivor', email: 'sam@example.edu', password: PW, consent: true })).status, 201);
@@ -481,4 +489,10 @@ test('the lease does not warn after a clean restart or once the old instance sto
   t += 5 * 60_000;
   assert.equal((await claimLease({ store: s2, logger, everyMs: 0, now: () => t })).conflict, false, 'stale lease (crashed instance)');
   assert.deepEqual(logs, []);
+});
+
+test('an idle connection outlives the 60 s of a hosting proxy, on the real server and in the load test', async () => {
+  const { keepOpen } = await import('../classroom/shutdown.js'), s = keepOpen(http.createServer());
+  assert.ok(s.keepAliveTimeout > 60_000); assert.ok(s.headersTimeout > s.keepAliveTimeout);
+  for (const f of ['../classroom/server.js', '../scripts/load-class.mjs']) assert.match(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), /keepOpen\(/, f);
 });

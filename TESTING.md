@@ -39,7 +39,7 @@ Use test accounts and made-up work only on option A. No real student data on a l
 | Who | Role | How they get in |
 |---|---|---|
 | Dr. Uddin | Faculty | Opens `/setup` with the setup code from the server window |
-| One teammate | TA | Invite link from Dr. Uddin (Roster & invitations, Invite a TA) |
+| One teammate | TA | Invite link from Dr. Uddin (Accounts & invitations, Invite a TA) |
 | Everyone else | Students | Class code from Dr. Uddin, on `/join` |
 
 Each person uses their own browser. To play two roles on one computer, open a private window for
@@ -49,7 +49,7 @@ the second one. Everyone connects their own AI key under Account: Gemini, OpenAI
 
 **Dr. Uddin (faculty), first 10 minutes**
 1. `/setup`: name, email, password, class name, first day of week 1.
-2. Roster & invitations: sections `001, 002`, Save. Invite a TA and send the link. Tick the TA's section.
+2. Accounts & invitations: sections `001, 002`, Save. Invite a TA and send the link. Tick the TA's section.
 3. Copy invite message and share the class code with the students.
 
 **Students, 20 minutes**
@@ -66,7 +66,7 @@ the second one. Everyone connects their own AI key under Account: Gemini, OpenAI
 1. Accept the invite. Connect your AI key (any provider).
 2. Grading queue opens on your sections. Pick a submission, Get AI first pass, change at least one
    score, tap feedback chips, Approve & next.
-3. Roster & invitations: one student uses Forgot your password on the sign-in page; make the reset
+3. Accounts & invitations: one student uses Forgot your password on the sign-in page; make the reset
    link and send it to them.
 
 **Dr. Uddin, last 10 minutes**
@@ -86,7 +86,7 @@ Write findings in Report a problem so they're all in one list.
 
 ## 5. After testing
 
-Delete the test accounts from Roster & invitations (or delete `platform/backend/data/classroom.db`
+Delete the test accounts from Accounts & invitations (or delete `platform/backend/data/classroom.db`
 while the server is stopped) before the real class.
 
 ## New since the 28 November meeting: please also test
@@ -102,7 +102,7 @@ while the server is stopped) before the real class.
   its time. Home shows participation points and, with 5+ students, class standing.
 - **Week 5 Tableau lab.** Steps, an answer check (set one in Course plan first) and a link
   to your work. The TA sees all of it with the submission.
-- **Canvas import file** on Roster & invitations (professor).
+- **Canvas import file** on Accounts & invitations (professor).
 - **Discussion (new page in the menu).** Students are put in groups of up to 4 from their section.
   Post your own answer first (40+ words, no AI), then you see your group and reply to 2 classmates.
   The professor can change each week's question; staff see who took part and can remove a post.
@@ -118,6 +118,19 @@ On December 20, 2026, a single Node 24 process on Windows served 600 fictional s
 The 95th-percentile join took 2.07 seconds, sign-in took 2.11 seconds, saves took 14 ms and submissions took 17 ms. The first TA snapshot took 50 ms. Network latency, hosted database performance, live AI and a semester of accumulated work require separate testing.
 
 To repeat, start a fresh local classroom with a disposable SQLite file and a setup code. From `platform/backend`, run `node scripts/loadtest.mjs http://127.0.0.1:PORT SETUP_CODE 600`. The script creates the faculty, TA and student accounts.
+
+For answers marked on the server, run `node scripts/loadtest-answers.mjs` from `platform/backend`. It starts its own server with a throwaway database and takes under a minute. December 28, 2026: 650 students at the pace of finishing a week in 3 minutes, half of the answers got a reply within 6 ms and 95% within 22 ms, with no errors.
+
+For a whole class session at full size, from `platform/backend`:
+
+```
+node scripts/seed-term.mjs --fresh --groups --students 650 --tas 5 --db <new file>
+node scripts/load-class.mjs --db <that file>
+```
+
+It copies the file, starts its own server and takes about a minute: 650 page loads and 260 sign-ins in 25 seconds, then answers, saves and submissions while five TAs and faculty work. It prints times, errors, memory, and database calls and rows per request. It refuses any host but this computer. `test/scale.test.js` checks the same things by counting reads, so it doesn't depend on speed.
+
+December 28, 2026, on a shared, busy 16-thread computer, two runs each. Before: answers took 2.5 s at the median and 12.3 s at the 95th percentile, and up to 9% of requests failed. After: 12 to 14 ms and 76 to 93 ms, no errors, and at most 400 MB of memory. Most of the gain came from no longer reading the whole class again after every answer, and no longer compressing the whole page for every visit. Sign-in is still limited by password hashing, about 0.3 s of processor time each. This does not replace the test on the real host.
 
 ## Local redeploy and restore rehearsal
 

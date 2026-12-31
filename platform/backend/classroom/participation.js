@@ -37,20 +37,18 @@ export function participation(stats, now, P = PART_DEFAULT) {
   return { weeks, total, max: partMax(P) * now };
 }
 
-/** Where a total sits in the class. Needs at least 5 students so nobody can be singled out. */
-export function standing(mine, others) {
-  const n = others.length + 1;
-  if (n < 5) return { n, band: null, pct: null };
-  const below = others.filter((t) => t < mine).length;
-  const pct = below / (n - 1);
-  const band = pct >= 0.9 ? 'Top 10%' : pct >= 0.75 ? 'Top 25%' : pct >= 0.5 ? 'Top half' : pct >= 0.2 ? 'Lower half' : 'Bottom 20%';
-  return { n, band, pct: Math.round(pct * 100) };
-}
-
 // ---- per-activity settings the instructor controls ----
 export const AI_RULES = ['ok', 'tutor', 'disclose', 'no'];
 const ACT_ID = /^w\d{1,2}-(read|practice|build|lab|reflect)$/;
 const s = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/** A link to an assignment in Canvas: https, on a Canvas or USF address, with no sign-in details or port in it. */
+export function canvasUrlOk(v) {
+  if (typeof v !== 'string' || !v.trim() || v.length > 500) return false;
+  let u; try { u = new URL(v.trim()); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+  return /^([a-z0-9-]+\.)+instructure\.com$|^canvas\.([a-z0-9-]+\.)+edu$|^([a-z0-9-]+\.)*usf\.edu$/.test(u.hostname);
+}
 
 export function cleanActivity(v) {
   const o = v && typeof v === 'object' ? v : {};
@@ -79,6 +77,7 @@ export function cleanActivity(v) {
     if (steps.length) out.steps = steps;
   }
   if (typeof o.evidence === 'boolean') out.evidence = o.evidence;
+  if (canvasUrlOk(o.canvasUrl)) out.canvasUrl = new URL(o.canvasUrl.trim()).href;
   return out;
 }
 
@@ -101,9 +100,10 @@ export function answerOK(given, want, tol = 0) {
   return !!norm(given) && norm(given) === norm(want);
 }
 
-/** What students see of the settings: everything except the expected answers. */
-export function studentActs(acts) {
+/** What students see of the settings: everything except the expected answers. With server marking the instructor's own
+ *  quick-check question is marked on the server too (item wNN-own), so its key and explanation stay there. */
+export function studentActs(acts, marked = false) {
   const out = {};
-  for (const [k, v] of Object.entries(acts || {})) out[k] = v.check ? { ...v, check: { q: v.check.q } } : v;
+  for (const [k, v] of Object.entries(acts || {})) out[k] = { ...v, ...(v.check ? { check: { q: v.check.q } } : {}), ...(marked && v.quiz ? { quiz: { q: v.quiz.q, o: v.quiz.o } } : {}) };
   return out;
 }

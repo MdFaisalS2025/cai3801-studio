@@ -4,10 +4,12 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const dir = __dirname;
+execFileSync(process.execPath, [path.join(dir, "build-weeks.js")], { stdio: "inherit" });
 execFileSync(process.execPath, [path.join(dir, "sync-tutor.js")], { stdio: "inherit" });
 execFileSync(process.execPath, [path.join(dir, "build-desk.js")], { stdio: "inherit" });
 execFileSync(process.execPath, [path.join(dir, "build-waypoint.js")], { stdio: "inherit" });
 execFileSync(process.execPath, [path.join(dir, "build-studio.js")], { stdio: "inherit" });
+execFileSync(process.execPath, [path.join(dir, "build-ai-course.js")], { stdio: "inherit" });
 
 const out = path.join(dir, "site");
 fs.mkdirSync(out, { recursive: true });
@@ -17,7 +19,7 @@ function page(body) {
   return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' +
     '<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon.svg"><meta name="theme-color" content="#006747">\n' +
-    '<script src="config.js"></script>\n<script src="ollama-shim.js"></script>\n</head>\n<body>\n' + body + "\n</body>\n</html>\n";
+    '<script src="config.js"></script>\n<script src="ollama-shim.js"></script>\n</head>\n<body>\n' + body.replace(/^<html lang="en">/, "") + "\n</body>\n</html>\n";
 }
 // Every AI feature on the local site runs on Ollama (Llama on this laptop) when it is running.
 fs.copyFileSync(path.join(dir, "ollama-shim.js"), path.join(out, "ollama-shim.js"));
@@ -26,14 +28,12 @@ for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "graphs.js", "grap
 fs.copyFileSync(path.join(dir, "login.html"), path.join(out, "login.html"));
 // The blueprint is a page fragment like the others: give it a charset and a phone viewport, or "·" shows as "Â·"
 fs.writeFileSync(path.join(out, "blueprint.html"), '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n</head>\n<body>\n' + fs.readFileSync(path.join(dir, "studio-blueprint.html"), "utf8") + "\n</body>\n</html>\n");
-fs.writeFileSync(path.join(out, "index.html"), page(fs.readFileSync(path.join(dir, "waypoint.html"), "utf8")));
-fs.writeFileSync(path.join(out, "lab.html"), page(fs.readFileSync(path.join(dir, "discount-desk.html"), "utf8")));
-fs.writeFileSync(path.join(out, "studio.html"), page(fs.readFileSync(path.join(dir, "studio.html"), "utf8")));
-fs.writeFileSync(path.join(out, "companion.html"), page(fs.readFileSync(path.join(dir, "companion.html"), "utf8")));
+// The Studio is the front page. waypoint.html is the old Canvas mock-up; it keeps its own address.
+for (const [to, from] of [["index.html", "studio.html"], ["studio.html", "studio.html"], ["waypoint.html", "waypoint.html"], ["lab.html", "discount-desk.html"], ["companion.html", "companion.html"]])
+  fs.writeFileSync(path.join(out, to), page(fs.readFileSync(path.join(dir, from), "utf8")));
 
-const cfgPath = path.join(out, "config.js");
-if (!fs.existsSync(cfgPath)) {
-  fs.writeFileSync(cfgPath, `// Class resources shown inside the Discount Desk lab.
+// This template is the source of site/config.js. Change links here, not in site/, which is rebuilt every time.
+fs.writeFileSync(path.join(out, "config.js"), `// Class resources shown inside the Discount Desk lab.
 // Every entry is optional. Leave a link empty ("") and the lab uses its own built-in fallback.
 window.LAB_CONFIG = {
   // Forecast step (step 2). Any Tableau Public view URL works.
@@ -59,5 +59,4 @@ window.LAB_CONFIG = {
   makeScenario: "https://www.make.com/en/login"
 };
 `);
-}
 console.log("site ready:", fs.readdirSync(out).join(", "));

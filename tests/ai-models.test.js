@@ -15,6 +15,7 @@ function studio(fetch) {
     sessionStorage: storage(), localStorage: storage(),
   });
   vm.runInContext(source, context);
+  vm.runInContext('setKeyNotice(true)', context); // the person has accepted the note about using their own key
   return vm.runInContext('({ cleanEndpoint, cleanModel, listModels, byokChat, detectAI, setEndpoint, setModelPref, setProvider, AI })', context);
 }
 

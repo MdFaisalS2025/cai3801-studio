@@ -15,7 +15,8 @@ COPY platform/backend/llm ./llm
 COPY platform/backend/classroom ./classroom
 COPY core ./core
 COPY --from=pages /src/site ./site
-ENV SITE_DIR=/app/site PORT=8080 COOKIE_SECURE=on
+# TRUST_PROXY=1: one proxy in front. Reached directly, run it with TRUST_PROXY=off (LAUNCH.md).
+ENV SITE_DIR=/app/site PORT=8080 COOKIE_SECURE=on TRUST_PROXY=1
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 EXPOSE 8080

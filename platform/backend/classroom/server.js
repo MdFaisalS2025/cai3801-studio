@@ -7,9 +7,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDocStore } from './store.js';
 import { createClassroomApp } from './app.js';
+import { NEW_CLASS } from './settings.js';
 import { createProvider } from '../llm/index.js';
 import { newToken } from './security.js';
 import { claimLease } from './lease.js';
+import { createShutdown, keepOpen } from './shutdown.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -25,23 +27,19 @@ const siteDir = path.resolve(env.SITE_DIR || path.join(here, '..', '..', '..', '
 // One server per database (see lease.js). LEASE=off turns the check off.
 const lease = env.LEASE === 'off' ? null : await claimLease({ store, logger: console });
 if (lease) console.log(`single-instance lease claimed (${lease.id})${lease.conflict ? ', but another server holds it: see the warning above' : ''}`);
-for (const sig of ['SIGTERM', 'SIGINT']) {
-  process.once(sig, () => {
-    const done = () => process.exit(0);
-    setTimeout(done, 2000).unref();
-    (lease ? lease.release() : Promise.resolve()).catch(() => {}).then(() => store.close?.()).catch(() => {}).finally(done);
-  });
-}
-
-const users = await store.find('users');
+const users = await store.find('users', {}, { newest: 1 }); // is there anyone yet?
 const setupToken = env.SETUP_TOKEN || (users.length ? null : newToken(9));
-const app = createClassroomApp({ store, llm, env, siteDir, setupToken });
+const app = createClassroomApp({ store, llm, env, siteDir, setupToken, newClass: NEW_CLASS });
 const port = Number(env.PORT || 8080);
-app.listen(port, env.HOST || '0.0.0.0', () => {
-  console.log(`classroom server on :${port} (store=${store.kind}, ai=${llm ? llm.id : 'off'}, site=${siteDir})`);
+const server = app.listen(port, env.HOST || '0.0.0.0', () => {
+  console.log(`classroom server on :${port} (store=${store.kind}, ai=${llm ? llm.id : 'off'}, proxies trusted=${app.get('trust proxy') || 'none'}, site=${siteDir})`);
+  app.locals.warmPage().catch((e) => console.error('page files', e?.message || e));
   if (!users.length) {
     console.log(env.SETUP_TOKEN
       ? 'First run. Open /setup and use SETUP_TOKEN from your server configuration.'
       : `First run. Open /setup and use this setup code: ${setupToken}`);
   }
 });
+keepOpen(server);
+const stop = createShutdown({ server, lease, store, background: () => app.locals.background });
+for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, stop);

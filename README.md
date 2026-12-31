@@ -28,7 +28,7 @@ check AI-suggested scores before anything reaches a student.
   after the first professor account exists.
 
 The step-by-step test plan is in `TESTING.md`, and a printable version is
-`CAI3801-Studio-Testing-Guide.docx`. The [class launch guide](LAUNCH.md) covers hosting, section setup and a pilot before opening enrollment. What the server uses, how it stores data and what to choose next is in `BACKEND.md`.
+`CAI3801-Studio-Testing-Guide.docx`. The [class launch guide](LAUNCH.md) covers hosting, section setup and a pilot before opening enrollment. What changed for faculty is in the [release notes](docs/RELEASE-NOTES.md). The [faculty guide](docs/FACULTY-GUIDE.md) and the [TA guide](docs/TA-GUIDE.md) say what to do week by week. What the server uses, how it stores data and what to choose next is in `BACKEND.md`.
 
 ## A week in the classroom
 
@@ -48,7 +48,7 @@ one per audience:
 | Name | Where | For |
 |---|---|---|
 | **Classroom** | `http://localhost:8080/` from the start scripts (or the hosted address) | Real students, TAs and the professor. Accounts, saved work, submissions to TAs. |
-| **Interactive demo** | `site/studio.html` | Showing the course. Opens with a one-minute Discount Desk decision, then pick Student, TA or Faculty. Nothing is saved to a server. |
+| **Interactive demo** | `site/index.html` | Showing the course. Opens with a one-minute Discount Desk decision, then pick Student, TA or Faculty. Nothing is saved to a server. |
 | **Standalone lab** | `site/lab.html` | The Discount Desk lab on its own (for Canvas). Students download the case file and upload it. |
 
 Anything under `sites/` on your computer is an old export and isn't part of the repository.
@@ -58,7 +58,7 @@ Anything under `sites/` on your computer is an old export and isn't part of the 
 | Folder or file | What it is |
 |---|---|
 | `studio.src.html`, `studio-*.js` | The Studio: lessons, weeks, practice, grading queue, staff pages |
-| `companion.html`, `tutor-engine.js` | Readings and the Desk Tutor |
+| `companion.html`, `tutor-engine.js` | Readings and the AI tutor |
 | `desk.src.html`, `core/` | The Discount Desk lab |
 | `login.html` | Sign-in, join with a class code, setup, password reset |
 | `platform/backend/classroom/` | The server: accounts, roles, saving work, grading, exports |

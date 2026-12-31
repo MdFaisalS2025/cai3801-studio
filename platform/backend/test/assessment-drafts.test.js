@@ -23,7 +23,7 @@ async function start(store, enabled = true) {
   if (!address || typeof address === 'string') throw new Error('classroom test server did not get a TCP address');
   const base = `http://127.0.0.1:${address.port}/api/c`;
   const call = async (token, method, route, body) => {
-    const headers = { cookie: `cai_s=${token}` };
+    const headers = { cookie: `cai_s=${token}`, 'x-cai-user': token.replace(/^session-/, '') };
     if (method !== 'GET') {
       headers['content-type'] = 'application/json';
       headers['x-cai-csrf'] = '1';

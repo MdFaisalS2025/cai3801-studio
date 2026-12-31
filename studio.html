@@ -7429,7 +7429,8 @@ function boardHTML(w){const d=WK[w];
   if(!d)return ERR[w]?`<h3 id="mvBh">This week's four moves</h3><p role="alert">${esc(ERR[w])} Your saved work is safe.</p><button class="btn sm" data-mvx="reload|${w}">Try again</button>`:`<h3 id="mvBh">This week's four moves</h3><p class="soft" role="status">Getting your moves…</p>`;
   if(!d.open)return `<h3 id="mvBh">This week's four moves</h3><p>Week ${w} opens ${d.opensAt?esc(new Date(d.opensAt).toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"long",month:"long",day:"numeric"})):"later"}.</p>`;
   const left=openMoves(d),k=left[0]||MV.ALL.find(x=>!d.moves[x].done),busy=k&&(k==="judge"?d.moves.judge.have:stateOf(d,k));
-  return `<div class="mvbh"><h3 id="mvBh">This week's four moves</h3>${d.credited?'<span class="ux-state done">Counts</span>':""}</div>${trackHTML(w,d,k)}
+  return `<div class="mvbh"><h3 id="mvBh">This week's four moves</h3>${d.credited?'<span class="ux-state done">Counts</span>':""}</div>
+   ${Number(w)===3?'<div class="mvflorida"><button type="button" class="btn alt" data-florida-lab>Explore a worked example — Florida</button><span class="small soft">Optional · Ungraded · 5 minutes</span></div>':""}${trackHTML(w,d,k)}
    <p class="mvline">${countsLine(d)}</p>
    <div class="row">${k&&!d.ended?`<button class="btn" data-mvx="open|${k}">${busy?"Go on with":"Start"} ${NAME[k]}</button><span class="small soft mvwhat">${WHAT[k]}</span>`:`<button class="btn alt" data-mvx="open|judge">Look back at your moves</button>`}</div>
    <p class="small soft">${fair}${API.local&&w<NOW?" In the sample history Maya has already finished this week. Try its moves yourself.":""}</p>${d.corrected?'<p class="small">Your instructor corrected the credit for this week.</p>':""}`;}
@@ -7717,7 +7718,7 @@ if(window.CLS)window.addEventListener("click",e=>{const t=e.target.closest&&e.ta
   document.body.appendChild(d);d.addEventListener("close",()=>d.remove());d.addEventListener("click",x=>{const b=x.target.closest("[data-x]");if(!b)return;d.close();if(b.dataset.x==="out"){t.dataset.sure="1";t.click();}else{const id=n[0],k=/-(design|say|stretch)$/.exec(id);openMove(+id.slice(1,3),k?k[1]:"judge");if(!k){cur().i=id;draw();}}});d.showModal();},true);
 
 document.head.appendChild(Object.assign(document.createElement("style"),{textContent:`
-.mvboard{border-block:1.5px solid var(--line);padding:18px 0 20px;display:flex;flex-direction:column;gap:12px}.mvbh{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.mvboard h3{font-size:22px}
+.mvboard{border-block:1.5px solid var(--line);padding:18px 0 20px;display:flex;flex-direction:column;gap:12px}.mvbh{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.mvboard h3{font-size:22px}.mvflorida{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .mvline{margin:0;max-width:70ch}.mvwhat{flex:1 1 220px}
 .mvt{position:relative;height:164px;max-width:640px;width:100%}.mvt>svg{position:absolute;inset:0 0 auto;width:100%;height:120px;overflow:visible}
 .mvt>svg path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}.mvt .ahead{stroke:var(--muted);stroke-width:2;stroke-dasharray:2 7}.mvt .ln{stroke:var(--link);stroke-width:4}
@@ -7766,6 +7767,67 @@ document.head.appendChild(Object.assign(document.createElement("style"),{textCon
 @media (max-width:640px){.mvduel,.mvtwo,.mvmatch label,.mvpairs>div{grid-template-columns:minmax(0,1fr)}.mvduel .ai{border-left:0;border-top:1.5px solid var(--edge)}.mvtwo>section+section{border-left:0;padding-left:0;border-top:1.5px dashed var(--line);padding-top:18px}.mvtask{font-size:17px}.mvend>span{display:none}.mvk .mvr{margin-left:0}.mvboss{margin-left:0}}
 @media (prefers-reduced-motion:reduce){.mvduel .ai{animation:none}}`}));
 return {API,WK,SEEN,AFTER,TICK,ensure,openMove,NAME,WHAT,openMoves,list};
+})();
+
+// Optional Week 3 debrief. No network, storage, grades or course-state writes.
+;(function floridaDebrief(){
+if(typeof document==='undefined'||!document.addEventListener)return;
+document.addEventListener('click',event=>{
+ if(!event.target.closest?.('[data-florida-lab]')||document.querySelector('dialog[data-florida]'))return;
+ const dialog=document.createElement('dialog');
+ dialog.dataset.florida='';dialog.setAttribute('aria-label','Guided example — Florida');
+ dialog.style.cssText='width:min(920px,96vw);max-width:96vw;max-height:94dvh;border:0;border-radius:20px;padding:0;background:#f6f8f4;overflow:auto;margin:auto';
+ document.body.append(dialog);
+ const root=dialog.appendChild(document.createElement('div')).attachShadow({mode:'open'});
+ const rows=[['Machines', 24574, -1976], ['Phones', 15092, 1355], ['Chairs', 11169, -38], ['Accessories', 5862, 750], ['Paper', 2426, 833]];
+ const captions=['Promote paper. It earned about 34 cents per sales dollar, the strongest margin in this group.','Promote machines. They brought in $24,574, more revenue than any other group shown.','Test phones. They earned $1,355 on $15,092 in sales, while machines lost $1,976.'];
+ const prompts=['Rank by profit per dollar of sales. Report the strongest margin.','Name the best seller by sales and give a reason in two sentences.','Use profit dollars to recommend a product. Flag a high seller that lost money.'];
+ const fmt=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+ const id=n=>root.getElementById(n);
+ const letter=i=>'ABC'[i];
+ let first,second,metric=2,hide=false;
+ root.innerHTML=`<style>
+ *{box-sizing:border-box}article{background:#f6f8f4;color:#153c33;font:16px/1.5 system-ui,sans-serif}header{background:#073e33;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center}small,b,button{font-weight:700}header small,.ey{font-size:12px;letter-spacing:1.3px;text-transform:uppercase}header small{color:#deee66}main{padding:4% 5%}h1{font:700 clamp(26px,4vw,38px)/1.1 Georgia,serif;margin:12px 0}p{margin:10px 0 18px}.ey{color:#43675c}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #9ab5ab;border-radius:10px;background:white;padding:10px;max-width:100%}button{font-weight:650;cursor:pointer;min-height:44px}button:hover{border-color:#006747;box-shadow:0 0 0 2px #006747}button:focus-visible,:focus-visible{outline:3px solid #b36b00;outline-offset:3px}header button{background:transparent;color:white}.go{background:#074d3d;color:white;padding:11px 20px}.options{display:grid;gap:12px;margin-bottom:16px}.pick{text-align:left;display:flex;gap:16px;align-items:center;font-weight:450;padding:16px}.tag{background:#e5f0ad;color:#123c32;border-radius:50%;padding:6px;flex:0 0 36px;text-align:center;font-weight:bold}.panel{padding:16px;background:white;border:1px solid #d4e0d9;border-radius:12px;margin:14px 0}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bar{display:grid;grid-template-columns:28% 1fr 27%;align-items:center;gap:4px;padding:7px 0;font-size:14px}.track{height:18px;background:linear-gradient(90deg,#eef3ef 49.5%,#648379 49.5% 50.5%,#eef3ef 50.5%);position:relative}.track i{position:absolute;height:100%;border-radius:3px}.value{text-align:right;font-variant-numeric:tabular-nums}textarea{width:100%;min-height:100px}footer{padding:14px 5%;border-top:1px solid #cddbd3;font-size:13px}input[type=text]{width:145px}#feedback{font-weight:bold;margin:12px 0}.notice{background:#edf3ce;padding:14px;border-radius:10px;margin:14px 0} @media(max-width:480px){.bar{font-size:12px}.pick{padding:10px;gap:8px}article{font-size:15px}}
+ </style><article><header><small>Guided example • Florida | 2014–17</small><button id="exit">Close</button></header><main></main><footer>Optional practice • Staff-written examples • Closing clears your work. No grades or uploads.</footer></article>`;
+ const main=root.querySelector('main');
+ const page=(n,title,body)=>{main.innerHTML=`<div class="ey">Week 03 &nbsp; / &nbsp; ${n} of 4</div><h1 tabindex="-1">${title}</h1>${body}`;main.querySelector('h1').focus();dialog.scrollTop=0};
+ id('exit').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.showModal();
+ function vote(revote){
+ page(revote?3:1,revote?'Which note would you send now?':'One promotion. Three pitches.',`<p>This ungraded example uses Florida for everyone. Keep your TA-assigned state for your own work.</p><p>Dana wants to test a product that earned the most <b>profit dollars</b> among five selected Florida subcategories. Which analyst’s note would you send her?</p><div class="options">${captions.map((s,i)=>`<button class="pick" data-choice="${i}"><span class="tag">${letter(i)}</span>${s}</button>`).join('')}</div>${revote?'<button id="back">Review evidence</button>':'<small>Choose a note to reveal the source data.</small>'}`);
+ root.querySelectorAll('.pick').forEach(el=>el.onclick=()=>{const i=Number(el.dataset.choice);if(revote){second=i;finish()}else{first=i;audit()}});
+ if(revote)id('back').onclick=audit;
+ }
+ function audit(){
+ page(2,'What changes when the metric changes?',`<p>Your first vote was <b>${letter(first)}</b>. Compare the rankings, then hide one value to test whether a recommendation still holds.</p>
+ <div class="row"><label>Rank by <select id="metric"><option value="2">Profit dollars</option><option value="1">Sales</option><option value="3">Profit margin</option></select></label><label><input type="checkbox" id="hide"> Hide phone profit</label></div>
+ <div class="panel"><div id="bars"></div><div aria-live="polite" id="insight"></div></div>
+ <b>Check the five-row total</b><p>Use the displayed whole dollars. Each row is rounded separately. Restore any hidden value. Add the profit figures, including losses. Enter a negative number for a loss.</p>
+ <form class="row"><input id="total" aria-label="Total profit" type="text" placeholder="Total profit"><button>Check total</button><button type="button" id="hint">Hint</button></form>
+ <div role="status" id="feedback"></div><button class="go" id="again" hidden>Vote again →</button>`);
+ id('metric').value=metric;id('hide').checked=hide;
+ function draw(){
+ metric=+id('metric').value;hide=id('hide').checked;
+ const ranked=rows.map(r=>[r[0],hide&&r[0]==='Phones'&&metric!==1?null:metric===3?r[2]/r[1]*100:r[metric]]).sort((a,b)=>a[1]===null?1:b[1]===null?-1:b[1]-a[1]);
+ const max=Math.max(...ranked.map(r=>Math.abs(r[1])));
+ id('bars').innerHTML=ranked.map(([name,v])=>`<div class="bar"><span>${name}</span><span class="track" aria-hidden="true"><i style="${v<0?'right':'left'}:50%;width:${Math.abs(v)*50/max}%;background:${v<0?'#b24f32':'#007555'}"></i></span><b class="value">${v===null?'Missing':metric===3?v.toFixed(1)+'%':fmt(v)}</b></div>`).join('');
+ id('insight').textContent=hide?'Sales are complete. Without one profit value, neither the profit nor the margin winner is certain.':metric===3?'Paper earns the most per sales dollar. Margin = profit ÷ sales.':metric===1?'Machines sell the most. Switch to profit to check whether that volume paid off.':'Phones lead on profit dollars. These figures describe past results, not the effect of a new promotion.';
+ if(hide){id('again').hidden=true;id('feedback').textContent='Restore the missing profit to verify a total.'}else id('feedback').textContent='';
+ }
+ id('metric').onchange=draw;id('hide').onchange=draw;draw();
+ id('hint').onclick=()=>{metric=2;id('metric').value='2';draw();id('feedback').textContent=hide?'Restore the missing value first.':'Combine the two losses, then add the three gains.'};
+ id('total').oninput=()=>{id('again').hidden=true};
+ root.querySelector('form').onsubmit=e=>{e.preventDefault();const s=id('total').value.trim().replace('−','-').replace('$','');const n=Number(s.replaceAll(',',''));const ok=!hide&&/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.00?)?$/.test(s)&&n===rows.reduce((sum,r)=>sum+r[2],0);
+ id('feedback').textContent=hide?'Restore the missing value first.':ok?'Correct. The five rounded rows earned $924 overall.':n===59123?'That is sales. Use profit dollars.':n===-924?'Check the sign. Do the gains exceed the losses?':'Check all five profit values and keep their signs.';id('again').hidden=!ok};
+ id('again').onclick=()=>vote(true);
+ }
+ function finish(){
+ page(4,'Brief Dana',`<div class="notice"><b>First vote ${letter(first)} → Final vote ${letter(second)}</b><br>${second===2?'C fits Dana’s objective. Historical profit supports a test, not a guarantee.':second===1?'B answers a sales question. Machines lost $1,976. C answers Dana’s profit question.':'A optimizes margin rather than total profit. C identifies the profit leader.'}</div><b>The instructions behind the notes</b>${prompts.map((s,i)=>`<p><b>${letter(i)}</b> &nbsp; ${s}</p>`).join('')}<label for="note"><b>Rewrite the prompt for another manager.</b> Specify the metric, scope and what to do if a number is missing.</label><textarea id="note" maxlength="1500"></textarea><p><b>Apply it to your TA-assigned state</b></p><label for="transfer">For Ohio, New York, Pennsylvania or Texas, which two rankings would you compare before making a recommendation? What would change your mind?</label><textarea id="transfer" maxlength="1000"></textarea><div class="row"><button class="go" id="save">Download my debrief</button><button id="reset">Try again</button></div><div role="status" id="msg"></div>`);
+ id('reset').onclick=()=>{metric=2;hide=false;vote(false)};
+ id('save').onclick=()=>{const note=id('note').value.trim();if(!note){id('msg').textContent='Write your revised prompt first.';return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['Guided example — Florida | Week 3\nFirst: '+letter(first)+'\nFinal: '+letter(second)+'\nFive-row profit verified: $924\nMy revised prompt:\n'+note+'\nAssigned-state reflection: '+id('transfer').value.trim()],{type:'text/plain'}));a.download='Florida-debrief.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+ }
+ vote(false);
+});
 })();
 
 /* The private progress record and the story chapters.

@@ -15,6 +15,7 @@ COPY platform/backend/package.json platform/backend/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY platform/backend/llm ./llm
 COPY platform/backend/classroom ./classroom
+COPY platform/backend/assessment ./assessment
 # core comes from the build: build-weeks.js writes week-skills.js and item-index.js there
 COPY --from=pages /src/core ./core
 COPY content ./content

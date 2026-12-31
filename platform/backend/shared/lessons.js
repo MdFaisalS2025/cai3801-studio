@@ -107,6 +107,24 @@ export const LESSONS = Object.freeze([
   ]),
 ]);
 
+// Reporting labels are additive metadata: the legacy competency field below remains the source used by grading.
+const LAB_REPORTING_COMPETENCIES = Object.freeze({
+  'rubric-check': ['critical-thinking', 'descriptive-analytics'],
+  'rubric-judge': ['critical-thinking', 'ai-literacy', 'generative-ai-literacy'],
+  'rubric-tools': ['ai-literacy', 'ai-literacy'],
+  'rubric-build': ['agentic-ai-business', 'critical-design'],
+  'rubric-reconcile': ['critical-thinking', 'descriptive-analytics'],
+  'rubric-diagnose': ['diagnostic-analytics', 'diagnostic-analytics'],
+  'rubric-caption': ['data-storytelling', 'critical-design'],
+  'rubric-forecast': ['predictive-analytics', 'predictive-analytics'],
+  'rubric-whatif': ['prescriptive-analytics', 'critical-thinking', 'creativity'],
+  'rubric-dashboard': ['critical-design', 'communication', 'data-storytelling'],
+  'rubric-agent-design': ['agentic-ai-business', 'critical-design', 'prompt-engineering-business'],
+  'rubric-desk': ['critical-thinking', 'agentic-ai-business', 'critical-design'],
+  'rubric-eval': ['agentic-ai-business', 'agentic-ai-business', 'agentic-ai-business'],
+  'rubric-final': ['agentic-ai-business', 'communication', 'creativity'],
+});
+
 function rubric(id, title, criteria) {
   return {
     id,
@@ -116,6 +134,7 @@ function rubric(id, title, criteria) {
       name,
       max: 5,
       competency,
+      reportingCompetency: LAB_REPORTING_COMPETENCIES[id]?.[i] || null,
       descriptors: {
         5: `${focus}: complete, accurate and backed by specific evidence.`,
         3: `${focus}: mostly there, with gaps or weak evidence.`,

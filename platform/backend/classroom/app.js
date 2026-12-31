@@ -44,6 +44,7 @@ import { AI_HOST_COOKIE, connectSrc, aiOpen, firstPassOpen } from './ai-source.j
 import { scrub } from './ai-tasks.js';
 import { SAFETY } from './core-files.js';
 import { isOpen } from './canvas-files.js';
+export { assessmentCompletionSummary } from './assessments.js';
 
 // The Discount Desk's scoring code (core/case-core.js) is the same file the lab page and the bulk grader
 // use. The server recomputes every objective check from the submitted case, so a student can't send scores.

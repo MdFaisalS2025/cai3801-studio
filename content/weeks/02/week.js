@@ -5,7 +5,7 @@ module.exports = {
   lesson: {
     comps: ["critical", "design", "communication", "creativity", "genai", "llm", "context", "prompt"],
     ag: [],
-    read: { id: "2a", n: "2.1", t: "Tokens, Context and Temperature", more: ["2b"] },
+    read: { id: "2a", n: "2.1", t: "Tokens, Context and Temperature", more: ["2b", "2c"] },
     build: "Lab 1: find out why the assistant made up a policy",
     reflect: "When would a company not want an LLM in the loop?",
     due: "Jan 24",

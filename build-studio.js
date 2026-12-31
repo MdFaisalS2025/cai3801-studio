@@ -42,6 +42,10 @@ const R = (0, eval)("(" + comp.slice(ri + 8, rj).trim().replace(/;$/, "") + ")")
 const practice = {};
 for (const id of Object.keys(R)) { const e = (R[id].ex || [])[0]; if (e) practice[id] = { q: e.q, o: e.o, a: e.a, w: e.w }; }
 const practiceStr = "const PRACTICE=" + JSON.stringify(practice).replace(/<\//g, "<\\/") + ";";
+const competencyChecks = require("./content/competency-checks.js");
+must(Array.isArray(competencyChecks) && competencyChecks.length === 15, "the optional competency-check bank must contain 15 checks");
+must(new Set(competencyChecks.map((x) => x.id)).size === competencyChecks.length && competencyChecks.every((x) => Number.isInteger(x.week) && x.week >= 1 && x.week <= 14 && Array.isArray(x.options) && x.options.length === 4 && Number.isInteger(x.answer) && x.answer >= 0 && x.answer < 4), "optional competency-check ids or answers are invalid");
+const competencyChecksJs = "const COMPETENCY_CHECKS=" + JSON.stringify(competencyChecks).replace(/<\//g, "<\\/") + ";";
 const compStr = "const COMP_HTML=" + JSON.stringify(comp).replace(/<\//g, "<\\/") + ";\nconst READING_T=" + JSON.stringify(Object.fromEntries(Object.entries(R).map(([id, r]) => [id, r.t]))).replace(/<\//g, "<\\/") + ";"; // every reading's title, by id
 
 const aitextJs = "const SAFETY=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "safety.js")) + "\nreturn module.exports;})();\n" + read(path.join(dir, "core", "ai-text.js"));
@@ -68,7 +72,7 @@ must(!/<\/script/i.test(labsJs), "labs js contains a closing script tag");
 const improveJs = "const IMPROVE=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "improve-core.js")) + "\nreturn module.exports;})();\n";
 const momentsJs = "const MOMENTS=(()=>{const module={exports:{}};\n" + read(path.join(dir, "core", "moments-core.js")) + "\nreturn module.exports;})();\n";
 // Canvas mode first, then the feature files, in the order they run
-const featuresJs = momentsJs + improveJs + ["canvas", "moves", "progress", "goals", "improve", "packs", "plans", "filecheck", "caseload", "moments", "evidence", "settings"].map((f) => read(path.join(dir, `studio-${f}.js`))).join("\n");
+const featuresJs = competencyChecksJs + "\n" + momentsJs + improveJs + ["canvas", "moves", "progress", "goals", "improve", "packs", "plans", "filecheck", "caseload", "moments", "evidence", "settings"].map((f) => read(path.join(dir, `studio-${f}.js`))).join("\n") + "\n" + read(path.join(dir, "studio-assessment.js"));
 must(!/<\/script/i.test(featuresJs), "features js contains a closing script tag");
 const uxJs = read(path.join(dir, "studio-ux.js"));
 must(!/<\/script/i.test(uxJs), "ux js contains a closing script tag");

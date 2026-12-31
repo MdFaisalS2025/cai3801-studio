@@ -73,5 +73,10 @@ export const COLLECTIONS = Object.freeze([
   { name: 'topiccodes', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'topickeys', owner: 'none', student: false, klass: false, erase: 'keep' },
   { name: 'doublemarks', owner: 'list', student: false, klass: true, erase: 'unlink' },
+  // Private, ungraded Week 1 and Week 14 assessment records. Attempts and results belong to the student;
+  // the frozen form version belongs to the class and contains no student data.
+  { name: 'assessmentAttempts', owner: 'user', student: true, klass: true, erase: 'delete' },
+  { name: 'assessmentFinals', owner: 'user', student: true, klass: true, erase: 'delete' },
+  { name: 'assessmentCohorts', owner: 'none', student: false, klass: true, erase: 'keep' },
 ]);
 export const collectionsWhere = (test) => COLLECTIONS.filter(test).map((c) => c.name);

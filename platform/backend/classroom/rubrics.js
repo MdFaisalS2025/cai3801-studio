@@ -45,10 +45,10 @@ export const RUBRIC_WEEKLY = [
 // The Discount Desk lab: the judgment items of the lab's 100-point rubric (core/case-core.js RUBRIC, the
 // same one the bulk grader uses). Its 69 automatic points are recomputed on the server from the case.
 export const RUBRIC_LAB = [
-  { id: 'q4', comp: 'critical', name: 'Question 4: what the forecast can\'t tell you', max: 8, min: 0, d: 'Says why a forecast alone cannot decide whether discounts help, in the student\'s words.' },
-  { id: 'q7', comp: 'design', name: 'Question 7: the assumption and how to test it', max: 10, min: 0, d: 'Names the assumption that customers still buy at the capped discount, and a fair test (a pilot with a comparison group).' },
-  { id: 'memo', comp: 'communication', name: 'Memo quality', max: 8, min: 0, d: 'Headline first, recommendation with numbers that trace to the case, one risk, written for the VP.' },
-  { id: 'reflect', comp: 'critical', name: 'Reflection on human judgment', max: 5, min: 0, d: 'Where the student overruled or checked the agent, and why that mattered.' },
+  { id: 'q4', comp: 'critical', reportingCompetency: 'critical-thinking', name: 'Question 4: what the forecast can\'t tell you', max: 8, min: 0, d: 'Says why a forecast alone cannot decide whether discounts help, in the student\'s words.' },
+  { id: 'q7', comp: 'design', reportingCompetency: 'critical-design', name: 'Question 7: the assumption and how to test it', max: 10, min: 0, d: 'Names the assumption that customers still buy at the capped discount, and a fair test (a pilot with a comparison group).' },
+  { id: 'memo', comp: 'communication', reportingCompetency: 'data-storytelling', name: 'Memo quality', max: 8, min: 0, d: 'Headline first, recommendation with numbers that trace to the case, one risk, written for the VP.' },
+  { id: 'reflect', comp: 'critical', reportingCompetency: 'critical-thinking', name: 'Reflection on human judgment', max: 5, min: 0, d: 'Where the student overruled or checked the agent, and why that mattered.' },
 ];
 // the rows of versions 2 and 3, written out so nothing outside the two frozen files can change them
 const threeRows = (d) => [
@@ -57,7 +57,9 @@ const threeRows = (d) => [
   { id: 'c3', name: 'Communication', comp: 'communication', max: 5, d: d[2] },
 ];
 const WEEKS = Array.from({ length: 14 }, (_, i) => i + 1);
-export const RUBRICS = { weekly: RUBRIC_WEEKLY, w11: RUBRIC_W11, lab: RUBRIC_LAB, skills: RUBRIC_SKILLS,
+// Keep the grading-facing historical rubric byte-for-byte compatible; reporting labels are used only in the additive audit/report map above.
+const RUBRIC_LAB_GRADING = RUBRIC_LAB.map(({ reportingCompetency: _reportingCompetency, ...criterion }) => criterion);
+export const RUBRICS = { weekly: RUBRIC_WEEKLY, w11: RUBRIC_W11, lab: RUBRIC_LAB_GRADING, skills: RUBRIC_SKILLS,
   ...Object.fromEntries(Object.entries(WEEK_SKILLS_V3).map(([w, d]) => ['skills-' + w, threeRows(d)])),
   ...Object.fromEntries(Object.entries(WEEK_SKILLS_V2).map(([w, d]) => ['skills-v2-' + w, threeRows(d)])),
   // version 4 without a week's detail, for pooled agreement, then by week

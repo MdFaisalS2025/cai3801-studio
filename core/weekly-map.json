@@ -1,0 +1,886 @@
+{
+  "version": 1,
+  "term": "Spring 2027",
+  "weeks": [
+    {
+      "week": 1,
+      "title": "Introduction to AI & Analytics",
+      "lesson": {
+        "ref": "lesson-week-1",
+        "progressKey": "w1-read"
+      },
+      "readings": [
+        "1d",
+        "1a",
+        "1b",
+        "1c"
+      ],
+      "practice": {
+        "ref": "practice-week-1",
+        "week": 1
+      },
+      "mission": {
+        "ref": "mission-week-1",
+        "week": 1
+      },
+      "lab": {
+        "ref": "guided-lab-week-1",
+        "kind": "guided",
+        "week": 1
+      },
+      "skills": [
+        "week-1-critical-thinking",
+        "week-1-critical-design",
+        "week-1-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "aiconcepts",
+        "systems"
+      ],
+      "ag": [],
+      "reading": {
+        "id": "1d",
+        "n": "1.1",
+        "t": "AI and Analytics: The Map",
+        "more": [
+          "1a",
+          "1b",
+          "1c"
+        ]
+      },
+      "assignment": "Classify five business systems, then sketch your final project",
+      "reflection": "Where have you already met AI at work or in school?",
+      "due": "Jan 17",
+      "skillDefinitions": [
+        "Classify each system and name the question that settles it.",
+        "Pick one system, describe the simplest version that would still do the job, and say what it must not do without a person.",
+        "Tell Dana in three sentences what that system can do and where it must stop."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Generate a second plausible system classification and compare its trade-offs.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "title": "How Generative AI Works",
+      "lesson": {
+        "ref": "lesson-week-2",
+        "progressKey": "w2-read"
+      },
+      "readings": [
+        "2a",
+        "2b",
+        "2c",
+        "2e"
+      ],
+      "practice": {
+        "ref": "practice-week-2",
+        "week": 2
+      },
+      "mission": {
+        "ref": "mission-week-2",
+        "week": 2
+      },
+      "lab": {
+        "ref": "guided-lab-week-2",
+        "kind": "guided",
+        "week": 2
+      },
+      "skills": [
+        "week-2-critical-thinking",
+        "week-2-critical-design",
+        "week-2-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "aiconcepts",
+        "responsible"
+      ],
+      "ag": [],
+      "reading": {
+        "id": "2a",
+        "n": "2.1",
+        "t": "Tokens, Context and Temperature",
+        "more": [
+          "2b"
+        ]
+      },
+      "assignment": "Lab 1: find out why the assistant made up a policy",
+      "reflection": "When would a company not want an LLM in the loop?",
+      "due": "Jan 24",
+      "skillDefinitions": [
+        "Mark each claim as supported, unsupported or contradicted by the source, and find the invented one.",
+        "Set limits on what the assistant may read and what it says when the source runs out.",
+        "Explain the failure to Dana in three sentences, without jargon."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Offer another way to ground the answer, then explain what evidence it would need.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "title": "Business Prompting",
+      "lesson": {
+        "ref": "lesson-week-3",
+        "progressKey": "w3-read"
+      },
+      "readings": [
+        "2d"
+      ],
+      "practice": {
+        "ref": "practice-week-3",
+        "week": 3
+      },
+      "mission": {
+        "ref": "mission-week-3",
+        "week": 3
+      },
+      "lab": {
+        "ref": "guided-lab-week-3",
+        "kind": "guided",
+        "week": 3
+      },
+      "skills": [
+        "week-3-critical-thinking",
+        "week-3-critical-design",
+        "week-3-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "creativity",
+        "aiconcepts"
+      ],
+      "ag": [],
+      "reading": {
+        "id": "2d",
+        "n": "3.1",
+        "t": "Prompt Engineering for Business"
+      },
+      "assignment": "Lab 2: improve one prompt three times and check it against a control total",
+      "reflection": "Which change to your prompt made the biggest difference?",
+      "due": "Jan 31",
+      "skillDefinitions": [
+        "Check the row count, the control total and every number in each version's output.",
+        "Change one thing at a time, then test the best version on a table with a missing number.",
+        "Keep a change log another rep could follow: what changed, what happened, which version to use."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Try a different prompt framing and note what useful output it could unlock.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "title": "Tools & Setup",
+      "lesson": {
+        "ref": "lesson-week-4",
+        "progressKey": "w4-read"
+      },
+      "readings": [
+        "3a"
+      ],
+      "practice": {
+        "ref": "practice-week-4",
+        "week": 4
+      },
+      "mission": {
+        "ref": "mission-week-4",
+        "week": 4
+      },
+      "lab": {
+        "ref": "guided-lab-week-4",
+        "kind": "guided",
+        "week": 4
+      },
+      "skills": [
+        "week-4-critical-thinking",
+        "week-4-critical-design",
+        "week-4-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "responsible"
+      ],
+      "ag": [],
+      "reading": {
+        "id": "3a",
+        "n": "4.1",
+        "t": "Your AI Key, Kept Safe"
+      },
+      "assignment": "Readiness checkpoint: prove each tool works",
+      "reflection": "Which tool gave you trouble, and what fixed it?",
+      "due": "Feb 7",
+      "skillDefinitions": [
+        "Prove each tool works with a result you can check, such as a row count or a finished run.",
+        "Keep your key out of prompts, files and screenshots, and say what you'd do if it leaked.",
+        "Record each result clearly, with the exact message and what you tried for anything that isn't ready."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Find an alternate safe setup path for a student blocked by a tool requirement.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "title": "Descriptive Analytics",
+      "lesson": {
+        "ref": "lesson-week-5",
+        "progressKey": "w5-read"
+      },
+      "readings": [
+        "4a",
+        "4c",
+        "6a",
+        "6b",
+        "6c"
+      ],
+      "practice": {
+        "ref": "practice-week-5",
+        "week": 5
+      },
+      "mission": {
+        "ref": "mission-week-5",
+        "week": 5
+      },
+      "lab": {
+        "ref": "guided-lab-week-5",
+        "kind": "guided",
+        "week": 5
+      },
+      "skills": [
+        "week-5-critical-thinking",
+        "week-5-critical-design",
+        "week-5-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "computational"
+      ],
+      "ag": [],
+      "reading": {
+        "id": "4a",
+        "n": "5.1",
+        "t": "Reconcile Before You Chart",
+        "more": [
+          "4c",
+          "6a",
+          "6b",
+          "6c"
+        ]
+      },
+      "assignment": "Lab 3: Tableau to Make, then audit the AI summary",
+      "reflection": "Describe a time a total fooled you.",
+      "due": "Feb 14",
+      "skillDefinitions": [
+        "Reconcile the two totals and check every number in the AI summary.",
+        "Choose one KPI a VP would act on, and write a rule that catches a wrong total.",
+        "Write a caption that gives the number, the comparison and what it means."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Propose another clear view of the same verified KPI for a different reader.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "title": "Data & Business Context",
+      "lesson": {
+        "ref": "lesson-week-6",
+        "progressKey": "w6-read"
+      },
+      "readings": [
+        "2f",
+        "2b"
+      ],
+      "practice": {
+        "ref": "practice-week-6",
+        "week": 6
+      },
+      "mission": {
+        "ref": "mission-week-6",
+        "week": 6
+      },
+      "lab": {
+        "ref": "guided-lab-week-6",
+        "kind": "guided",
+        "week": 6
+      },
+      "skills": [
+        "week-6-critical-thinking",
+        "week-6-critical-design",
+        "week-6-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "computational",
+        "aiconcepts"
+      ],
+      "ag": [],
+      "reading": {
+        "id": "2f",
+        "n": "6.1",
+        "t": "Context Engineering for Business"
+      },
+      "assignment": "Lab 4: two valid answers from one table, and a metric contract",
+      "reflection": "Which word at your job or school means different things to different people?",
+      "due": "Feb 21",
+      "skillDefinitions": [
+        "Show both valid results, say what each one answers, and prove the join didn't repeat rows.",
+        "Compare the formulas and write a contract someone else could follow without asking you.",
+        "Tell Sales and Finance which number to use and why, in words both would accept."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Suggest an alternate metric definition and state when it would be more useful.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "title": "Diagnostic Analytics",
+      "lesson": {
+        "ref": "lesson-week-7",
+        "progressKey": "w7-read"
+      },
+      "readings": [
+        "4b",
+        "4d"
+      ],
+      "practice": {
+        "ref": "practice-week-7",
+        "week": 7
+      },
+      "mission": {
+        "ref": "mission-week-7",
+        "week": 7
+      },
+      "lab": {
+        "ref": "guided-lab-week-7",
+        "kind": "guided",
+        "week": 7
+      },
+      "skills": [
+        "week-7-critical-thinking",
+        "week-7-critical-design",
+        "week-7-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "systems",
+        "aiconcepts"
+      ],
+      "ag": [],
+      "reading": {
+        "id": "4b",
+        "n": "7.1",
+        "t": "Why Furniture Loses Money",
+        "more": [
+          "4d"
+        ]
+      },
+      "assignment": "Lab 5: a trend that changes when you split it by group",
+      "reflection": "Which 'why' question surprised you?",
+      "due": "Feb 28",
+      "skillDefinitions": [
+        "Compare the total with the groups inside it, and say whether the group sizes changed.",
+        "Choose the split that answers the question, comparing like with like.",
+        "Correct the AI's headline, and keep what you saw, what you think caused it and what you'd check next apart."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Offer a second explanation for the pattern and identify the evidence that could distinguish it.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "title": "Predictive Analytics",
+      "lesson": {
+        "ref": "lesson-week-8",
+        "progressKey": "w8-read"
+      },
+      "readings": [
+        "5a"
+      ],
+      "practice": {
+        "ref": "practice-week-8",
+        "week": 8
+      },
+      "mission": {
+        "ref": "mission-week-8",
+        "week": 8
+      },
+      "lab": {
+        "ref": "guided-lab-week-8",
+        "kind": "guided",
+        "week": 8
+      },
+      "skills": [
+        "week-8-critical-thinking",
+        "week-8-critical-design",
+        "week-8-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "aiconcepts",
+        "computational"
+      ],
+      "ag": [],
+      "reading": {
+        "id": "5a",
+        "n": "8.1",
+        "t": "Reading a Forecast"
+      },
+      "assignment": "Lab 6: forecast your state and plan for the range",
+      "reflection": "How confident should a VP be in your forecast?",
+      "due": "Mar 7",
+      "skillDefinitions": [
+        "Judge the forecast on months it never saw, and check each recommendation against the range.",
+        "Set a threshold and plan a response on each side of it.",
+        "Give a recommendation on the target and say how sure you are."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Sketch another response to forecast uncertainty and say when it fits.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "title": "Prescriptive Analytics",
+      "lesson": {
+        "ref": "lesson-week-9",
+        "progressKey": "w9-read"
+      },
+      "readings": [
+        "5b",
+        "5c"
+      ],
+      "practice": {
+        "ref": "practice-week-9",
+        "week": 9
+      },
+      "mission": {
+        "ref": "mission-week-9",
+        "week": 9
+      },
+      "lab": {
+        "ref": "guided-lab-week-9",
+        "kind": "guided",
+        "week": 9
+      },
+      "skills": [
+        "week-9-critical-thinking",
+        "week-9-critical-design",
+        "week-9-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "computational",
+        "systems"
+      ],
+      "ag": [],
+      "reading": {
+        "id": "5b",
+        "n": "9.1",
+        "t": "What-If: The Discount Cap",
+        "more": [
+          "5c"
+        ]
+      },
+      "assignment": "Lab 7: a campaign memo and a discount cap",
+      "reflection": "Which assumption worries you most?",
+      "due": "Mar 14",
+      "skillDefinitions": [
+        "Check how the groups were assigned, and count only what the campaign added.",
+        "Compare the choices, and plan a pilot with a result that would make you stop.",
+        "Give Dana a clear decision on the offer and the caps, with the numbers behind it."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Propose another action under the stated constraints and name its trade-off.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "title": "AI Agents & Automation",
+      "lesson": {
+        "ref": "lesson-week-10",
+        "progressKey": "w10-read"
+      },
+      "readings": [
+        "7a",
+        "3b",
+        "3c"
+      ],
+      "practice": {
+        "ref": "practice-week-10",
+        "week": 10
+      },
+      "mission": {
+        "ref": "mission-week-10",
+        "week": 10
+      },
+      "lab": {
+        "ref": "guided-lab-week-10",
+        "kind": "guided",
+        "week": 10
+      },
+      "skills": [
+        "week-10-critical-thinking",
+        "week-10-critical-design",
+        "week-10-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "agentic",
+        "systems"
+      ],
+      "ag": [
+        "ag-tools",
+        "ag-instructions",
+        "ag-hitl"
+      ],
+      "reading": {
+        "id": "7a",
+        "n": "10.1",
+        "t": "Agentic AI for Business: Workflow or Agent?",
+        "more": [
+          "3b",
+          "3c"
+        ]
+      },
+      "assignment": "Lab 8: draft first, publish only after approval",
+      "reflection": "Where does your design need a person?",
+      "due": "Mar 28",
+      "skillDefinitions": [
+        "Find where an unsafe message could go out, and show the run stopping.",
+        "Justify workflow or agent, and add an approval gate and a stop rule.",
+        "Write a hold message: what is stopped, why, who decides, what happens next."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Imagine an alternate workflow and identify where human review belongs.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 11,
+      "title": "AI Performance & Cost",
+      "lesson": {
+        "ref": "lesson-week-11",
+        "progressKey": "w11-read"
+      },
+      "readings": [
+        "6e",
+        "6d",
+        "2c"
+      ],
+      "practice": {
+        "ref": "practice-week-11",
+        "week": 11
+      },
+      "mission": {
+        "ref": "mission-week-11",
+        "week": 11
+      },
+      "lab": {
+        "ref": "guided-lab-week-11",
+        "kind": "guided",
+        "week": 11
+      },
+      "skills": [
+        "week-11-critical-thinking",
+        "week-11-critical-design",
+        "week-11-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "agentic",
+        "computational"
+      ],
+      "ag": [
+        "ag-eval",
+        "ag-trace",
+        "ag-cost"
+      ],
+      "reading": {
+        "id": "6e",
+        "n": "11.1",
+        "t": "Tokonomics for Business",
+        "more": [
+          "6d",
+          "2c"
+        ]
+      },
+      "assignment": "Lab 9: test an agent, then brief Finance on cost and return",
+      "reflection": "Which failure would hurt your function most?",
+      "due": "Apr 4",
+      "skillDefinitions": [
+        "Set the answers before you run, and report passes over total tests with both kinds of mistake.",
+        "Cover normal, limit, attack and refusal cases, and set a quality floor and a budget.",
+        "Write one page for Finance: recommendation first, cost per usable result, and one uncertainty."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Suggest a different test case that could reveal a meaningful failure.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 12,
+      "title": "AI Governance",
+      "lesson": {
+        "ref": "lesson-week-12",
+        "progressKey": "w12-read"
+      },
+      "readings": [
+        "2e",
+        "7b",
+        "7d",
+        "7c"
+      ],
+      "practice": {
+        "ref": "practice-week-12",
+        "week": 12
+      },
+      "mission": {
+        "ref": "mission-week-12",
+        "week": 12
+      },
+      "lab": {
+        "ref": "discount-desk-week-12",
+        "kind": "discount-desk",
+        "week": 12
+      },
+      "skills": [
+        "week-12-critical-thinking",
+        "week-12-critical-design",
+        "week-12-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "agentic",
+        "responsible"
+      ],
+      "ag": [
+        "ag-guardrails",
+        "ag-hitl",
+        "ag-mcp"
+      ],
+      "reading": {
+        "id": "2e",
+        "n": "12.1",
+        "t": "LLMs Inside the Enterprise",
+        "more": [
+          "7b",
+          "7d",
+          "7c"
+        ]
+      },
+      "assignment": "Guardrail agent in Make, then the Discount Desk lab",
+      "reflection": "Where did your judgment change the outcome?",
+      "due": "Apr 11",
+      "skillDefinitions": [
+        "Check the agent's recommendations against the policy and overrule it where it is wrong.",
+        "Say what the forecast can't tell you, and plan a fair test of the cap.",
+        "File a signed memo: headline first, numbers that trace to the case, one risk."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Propose another governance control and explain which risk it addresses.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 13,
+      "title": "Capstone Integration",
+      "lesson": {
+        "ref": "lesson-week-13",
+        "progressKey": "w13-read"
+      },
+      "readings": [
+        "9a"
+      ],
+      "practice": {
+        "ref": "practice-week-13",
+        "week": 13
+      },
+      "mission": {
+        "ref": "mission-week-13",
+        "week": 13
+      },
+      "lab": {
+        "ref": "guided-lab-week-13",
+        "kind": "guided",
+        "week": 13
+      },
+      "skills": [
+        "week-13-critical-thinking",
+        "week-13-critical-design",
+        "week-13-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "systems"
+      ],
+      "ag": [
+        "ag-trace",
+        "ag-eval"
+      ],
+      "reading": {
+        "id": "9a",
+        "n": "13.1",
+        "t": "Agents Across the Business"
+      },
+      "assignment": "Checkpoint 1: prove the pieces agree",
+      "reflection": "What did tracing one number teach you about your project?",
+      "due": "Apr 18",
+      "skillDefinitions": [
+        "Trace one number through every step and find the first place it changes.",
+        "Plan the fix, name who approves and who can pause it, and say what is logged.",
+        "Explain the biggest risk left in three sentences."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Offer an alternate integration or evidence check and explain its value.",
+          "graded": false
+        }
+      ]
+    },
+    {
+      "week": 14,
+      "title": "Executive Presentation",
+      "lesson": {
+        "ref": "lesson-week-14",
+        "progressKey": "w14-read"
+      },
+      "readings": [
+        "8a"
+      ],
+      "practice": {
+        "ref": "practice-week-14",
+        "week": 14
+      },
+      "mission": {
+        "ref": "mission-week-14",
+        "week": 14
+      },
+      "lab": {
+        "ref": "guided-lab-week-14",
+        "kind": "guided",
+        "week": 14
+      },
+      "skills": [
+        "week-14-critical-thinking",
+        "week-14-critical-design",
+        "week-14-communication"
+      ],
+      "moment": null,
+      "competencies": [
+        "critical",
+        "design",
+        "communication",
+        "creativity",
+        "agentic"
+      ],
+      "ag": [
+        "ag-hitl",
+        "ag-eval"
+      ],
+      "reading": {
+        "id": "8a",
+        "n": "14.1",
+        "t": "What a Strong Project Proves"
+      },
+      "assignment": "Final project: brief your manager, then the Pricing Desk agent",
+      "reflection": "What would you build next?",
+      "due": "Apr 25",
+      "skillDefinitions": [
+        "Check your totals and results against a baseline before you present them.",
+        "Demonstrate the policy, the human gate and one safe failure.",
+        "Give an executive recommendation and defend one limitation."
+      ],
+      "reportingSkills": [
+        {
+          "id": "creativity",
+          "definition": "Present another way to demonstrate the result to an executive audience.",
+          "graded": false
+        }
+      ]
+    }
+  ]
+}

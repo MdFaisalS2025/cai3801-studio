@@ -5,7 +5,7 @@ module.exports = {
   lesson: {
     comps: ["critical", "design", "communication", "creativity", "context", "descriptive"],
     ag: [],
-    read: { id: "2f", n: "6.1", t: "Context Engineering for Business" },
+    read: { id: "2f", n: "6.1", t: "Context Engineering for Business", more: ["2b"] },
     build: "Lab 4: two valid answers from one table, and a metric contract",
     reflect: "Which word at your job or school means different things to different people?",
     due: "Feb 21",

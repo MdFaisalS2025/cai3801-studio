@@ -26,8 +26,15 @@ function course() {
   const [prompts, facts] = values([read("studio-practice.js")], ["PROMPT_TASKS.map(({id,title,brief})=>({id,title,brief}))", "VP_FACTS.map(f=>({ask:f[2].source,answer:f[3]}))"]);
   const [projects] = values([read("studio-build.js")], ["PROJECTS.map(({id,title,brief,sig,ret,data})=>({id,title,brief,sig,ret,data}))"]);
   const { WEEKS } = require("./content/index.js");
-  const parts = Object.fromEntries(ch.map(([k, src, text]) => [k, { src, text }]));
-  if (Object.keys(parts).length !== ch.length) throw new Error("build-ai-course.js: two reading parts share a key");
+  const parts = {};
+  for (const [k, src, text] of ch) {
+    const part = { src, text };
+    if (parts[k]) {
+      if (JSON.stringify(parts[k]) !== JSON.stringify(part)) throw new Error("build-ai-course.js: shared reading key has different content: " + k);
+      continue;
+    }
+    parts[k] = part;
+  }
   return { parts, prompts, facts, projects,
     weeks: WEEKS.map((w) => ({ week: w.week, topic: w.topic, reflect: w.lesson.reflect })) };
 }

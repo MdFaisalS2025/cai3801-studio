@@ -227,6 +227,7 @@ function boardHTML(w){const d=WK[w];
   if(!d.open)return `<h3 id="mvBh">This week's four moves</h3><p>Week ${w} opens ${d.opensAt?esc(new Date(d.opensAt).toLocaleDateString("en-US",{timeZone:"America/New_York",weekday:"long",month:"long",day:"numeric"})):"later"}.</p>`;
   const left=openMoves(d),k=left[0]||MV.ALL.find(x=>!d.moves[x].done),busy=k&&(k==="judge"?d.moves.judge.have:stateOf(d,k));
   return `<div class="mvbh"><h3 id="mvBh">This week's four moves</h3>${d.credited?'<span class="ux-state done">Counts</span>':""}</div>
+   ${Number(w)===4&&ST.persona==="student"?'<div class="mvflorida"><button type="button" class="btn alt" data-w4help>Get setup help or draft a TA message</button><span class="small soft">Optional · Ungraded</span></div>':""}
    ${Number(w)===3?'<div class="mvflorida"><button type="button" class="btn alt" data-florida-lab>Explore a worked example — Florida</button><span class="small soft">Optional · Ungraded · 5 minutes</span></div>':""}${trackHTML(w,d,k)}
    <p class="mvline">${countsLine(d)}</p>
    <div class="row">${k&&!d.ended?`<button class="btn" data-mvx="open|${k}">${busy?"Go on with":"Start"} ${NAME[k]}</button><span class="small soft mvwhat">${WHAT[k]}</span>`:`<button class="btn alt" data-mvx="open|judge">Look back at your moves</button>`}</div>
@@ -625,4 +626,101 @@ document.addEventListener('click',event=>{
  }
  vote(false);
 });
+})();
+
+// Week 4 help draft. All report values come from fixed choices.
+;(function weekFourHelp(){
+  const cases = [
+    ['Tableau','Sales look doubled','Open the course data and compare row count and Sales with the same source slice.',
+     'Sales appear twice as high as expected.','Look for an imported total row or a second copy of the file.','Compare the same filters and date range in the source and worksheet.','Which source or filter should I check next?'],
+    ['Tableau','A count or total differs','Compare row count and total Sales with the course reference for the same filters.',
+     'The count or total differs.','Check the selected sheet and whether the first row contains headers.','Compare SUM(Sales) and the count of data rows with the reference.','Can you confirm the expected slice and aggregation?'],
+    ['Make.com','Success but no row','Read one sample row from the course Google Sheet.',
+     'The run finished but returned no row.','Check the spreadsheet and tab selected in the module.','Run once with one known sample and inspect the returned fields.','Which range or filter should I inspect next?'],
+    ['Make.com','Wrong row or fields','Read a known sample row from the course Google Sheet.',
+     'The returned fields differ from the sample.','Compare the selected tab and column headers with the sample.','Compare each mapped field with the original row.','Can you help me check the column mapping?'],
+    ['AI connection','401 invalid API key','Run a known-answer check through the course AI connection.',
+     'The connection reports 401 invalid API key.','Check the selected provider and re-enter the key privately in account settings without extra spaces.','Retry the known-answer check once.','Can you confirm the provider and connection settings I should use?'],
+    ['AI connection','429 quota exceeded','Run a known-answer check through the course AI connection.',
+     'The connection reports 429 quota exceeded.','Pause requests. Do not add billing.','Wait for the indicated retry time before testing once more.','Is there a course alternative while I wait?'],
+    ['AI connection','The answer is wrong','Test with four amounts of $400, $300, $200 and $100.',
+     'The answer did not report both four rows and $1,000.','Verify all four numbers were supplied exactly once.','Request an exact row count and sum, then check both independently.','How should I record an incorrect result despite a working connection?'],
+    ...['Canvas','Studio','Course Google account'].map(tool=>[tool,'Access blocked',
+      'Open the assigned course resource in '+tool+'.','I cannot open the resource.',
+      'Check that the active account matches the course account.','Try the original course link in a fresh browser session.',
+      'Could you check access or direct me to the person who manages it?'])
+  ];
+  const outcomes=['Still blocked','Different problem','Waiting to retry','Resolved'];
+  function draft(index,attempts,result){
+    if(!Number.isInteger(index)||!cases[index]||!Number.isInteger(result)||!outcomes[result])return '';
+    const [tool,,test,observed,first,next,question]=cases[index];
+    const tried=[first,next].filter((_,i)=>attempts[i]===true);
+    const request=['Request: '+question,'Request: The symptom changed. Which check should I run next?',
+      'Request: '+question,'No help requested. Record the successful result in the readiness table.'][result];
+    return ['CAI 3801 • Week 4 • '+tool,'Check: '+test,'Initial issue: '+observed,
+      'Steps tried: '+(tried.length?tried.join(' '):'None yet.'),'Current status: '+outcomes[result],request].join('\n');
+  }
+  // End help model.
+  if(typeof document==='undefined'||!document.addEventListener)return;
+  document.addEventListener('click',event=>{
+    const opener=event.target.closest?.('[data-w4help]');
+    if(!opener||document.querySelector('dialog[data-w4draft]'))return;
+    const dialog=document.createElement('dialog');
+    dialog.dataset.w4draft='';
+    dialog.setAttribute('aria-label','Week 4 setup help');
+    dialog.style.cssText='width:min(650px,94vw);max-width:94vw;max-height:92dvh;margin:auto;padding:0;border:0;border-radius:16px;background:#f7f9f5;overflow:auto';
+    document.body.append(dialog);
+    const root=dialog.appendChild(document.createElement('div')).attachShadow({mode:'open'});
+    const get=id=>root.getElementById(id);
+    root.innerHTML=`<style>
+      *{box-sizing:border-box}article{font:16px/1.5 system-ui;color:#123b31;background:#f7f9f5;color-scheme:light}
+      header{display:flex;justify-content:space-between;align-items:center;background:#073e33;padding:14px 5%;color:#e0f072}
+      main{padding:4% 5%}h2{font-size:24px;line-height:1.2;margin:0}p{margin:10px 0}
+      button,select,textarea{background:white;font:inherit;color:#143e32;border:1px solid #739a8c;border-radius:9px;padding:10px;min-height:44px;max-width:100%}
+      button{cursor:pointer;font-weight:650}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #c88008;outline-offset:2px}
+      select,textarea{display:block;width:100%;margin:6px 0 14px}label{display:block;margin:10px 0}
+      section{background:#e6f1e9;border-radius:12px;padding:14px}input{width:18px;height:18px;vertical-align:middle}
+      #copy{background:#006747;color:white}small{display:block;margin:10px 0}textarea{font-size:15px}
+    </style><article><header><b>WEEK 04 &nbsp; / &nbsp; SETUP</b><button id="close">Close</button></header>
+    <main><h2>Get help with a blocked step</h2>
+    <p>Choose the closest symptom. Try the checks you can and mark only what you actually did.</p>
+    <label><b>1. What happened?</b><select id="issue"><option value="">Choose a tool and symptom</option>
+    ${cases.map(([tool,title],i)=>`<option value="${i}">${tool} · ${title}</option>`).join('')}</select></label>
+    <div id="detail" hidden><section><b>2. What have you tried?</b><p id="goal"></p>
+    <label><input type="checkbox" id="first"> <span id="a"></span></label>
+    <label><input type="checkbox" id="next"> <span id="b"></span></label></section>
+    <label><b>3. Where are you now?</b><select id="status"><option value="">Choose a result</option>
+    ${outcomes.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}</select></label></div>
+    <div id="output" hidden><label><b id="heading">Review your message</b><textarea id="report" rows="8" readonly></textarea></label>
+    <p id="tip"></p><button id="copy">Copy draft</button> <button id="reset">Start over</button></div>
+    <p role="status" id="notice"></p><small>Optional and ungraded. Nothing is sent or saved by Studio. Closing clears this draft. Complete the regular readiness table separately.</small></main></article>`;
+    const issue=get('issue'),status=get('status'),report=get('report');
+    function render(){
+      const active=issue.value!=='',ready=active&&status.value!=='';
+      get('detail').hidden=!active;
+      get('output').hidden=!ready;
+      get('notice').textContent='';
+      report.value='';
+      if(!active)return;
+      const row=cases[+issue.value];
+      get('goal').textContent=row[2];
+      get('a').textContent=row[4];get('b').textContent=row[5];
+      if(!ready)return;
+      report.value=draft(+issue.value,[get('first').checked,get('next').checked],+status.value);
+      const solved=status.value==='3';
+      get('heading').textContent=solved?'Your personal notes':'Review your TA message';
+      get('tip').textContent=solved?'Record the actual result in Studio. This note does not verify readiness.':'Paste into your usual TA channel. If the exact error differs, add the relevant wording after removing names, keys and account details.';
+    }
+    issue.onchange=()=>{status.value='';get('first').checked=get('next').checked=false;render();};
+    status.onchange=get('first').onchange=get('next').onchange=render;
+    get('reset').onclick=()=>{issue.value='';issue.onchange();issue.focus();};
+    get('copy').onclick=async()=>{
+      if(!report.value)return;
+      try{await navigator.clipboard.writeText(report.value);get('notice').textContent='Copied. Nothing has been sent.';}
+      catch{report.focus();report.select();get('notice').textContent='Text selected. Use Copy on your device.';}
+    };
+    get('close').onclick=()=>dialog.close();
+    dialog.onclose=()=>{dialog.remove();if(opener.isConnected)opener.focus();};
+    dialog.showModal();
+  });
 })();

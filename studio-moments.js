@@ -70,6 +70,68 @@
     const cur=all.find(x=>x.id===S(w).ver)||all[0],name=x=>x.practice?(priv.length?"Practice version":x.practice.title):x.title||"Class version";
     return {cur,tabs:all.length>1?`<div class="chips mo-tabs" role="group" aria-label="Version">${all.map(x=>`<button type="button" class="chip ${x===cur?"on":""}" aria-pressed="${x===cur}" data-m="ver" data-v2="${esc(x.id)}">${esc(name(x))}</button>`).join("")}</div>`:""};
   }
+  // Week 2 priority discussion. Private scratch work, separate from submitted flags.
+  function priorityCase(w,cur){
+    if(Number(w)!==2||!cur||staffer()||(remote()&&!open(w)))return null;
+    const mine=cur.practice?flawState(w,cur.id).done:cur.mine;
+    if(!mine||!Array.isArray(mine.tags))return null;
+    const ids=new Set(mine.tags.map(t=>t.id));
+    const rows=(cur.practice||cur).segments.map((x,i)=>({n:i+1,text:x.text})).filter((x,i)=>ids.has((cur.practice||cur).segments[i].id));
+    const slot=JSON.stringify([!!cur.practice,cur.id,rows]);
+    const cache=S(w).priorityNotes ||= new Map();
+    if(!cache.has(slot))cache.set(slot,{order:[],first:null,final:null,index:cache.size});
+    const state=cache.get(slot);
+    const key='priority:'+state.index+':';
+    return {rows,state,key,limit:Math.min(3,rows.length)};
+  }
+  function priorityPanel(w,cur){
+    const ctx=priorityCase(w,cur);
+    if(!ctx)return '';
+    const {rows,state:s,key,limit}=ctx;
+    const intro='<h3>What would you fix first?</h3><p class="small">Optional discussion · Ungraded · Your notes disappear on reload. Your submitted answer stays unchanged.</p>';
+    if(!limit)return '<section class="card">'+intro+'<p>You flagged no claims. Compare your evidence with a partner or check it again alone. Which change to the source would make you reconsider?</p>'+area(key+'clean','What would change your mind?',{rows:2,max:400})+'</section>';
+    const label=n=>'Claim '+n;
+    const summary=order=>order.map(label).join(' → ');
+    const hint=limit===1?'You flagged one claim. Choose it and explain the risk. No additional flags are needed.':'Choose '+limit+' flagged claims in order of business impact, highest first. Consider who could be harmed, how often and whether the harm can be reversed.';
+    const note=t=>esc(S(w)[key+t]||'');
+    const current=s.order.length?summary(s.order):'No claims selected';
+    const prior=s.first?'<p><b>Initial priority:</b> '+summary(s.first)+'</p><p class="mo-pre">'+note('why')+'</p>':'';
+    const cards=rows.map(x=>{
+      const pos=s.order.indexOf(x.n);
+      const button=btn('priorityPick',pos<0?'Choose claim '+x.n:'Remove claim '+x.n+' (rank '+(pos+1)+')',{v:x.n,d:pos<0&&s.order.length>=limit,c:'alt'});
+      return '<li style="margin-bottom:12px"><b>'+label(x.n)+'</b> • '+esc(x.text)+'<div class="mo-row">'+button+'</div></li>';
+    }).join('');
+    const end=s.final;
+    const comparison=end?'<p><b>Final priority:</b> '+summary(end)+'</p><p>'+ (end[0]!==s.first[0]?'You changed the first issue to address.':summary(end)===summary(s.first)?'You kept your original priority.':'You changed the order but kept the same first issue.')+'</p><p class="mo-pre">'+note('after')+'</p><p>Bring your first claim and proposed safeguard to the debrief. Compare the consequences, even if your rankings agree.</p>':'';
+    const step=s.first?'Discuss with a neighbor or challenge your choice alone. Remove and reselect claims to reorder them, or keep your ranking.':'Make your own choice before discussing it.';
+    const field=s.first?area(key+'after','Why keep or change your choice? Name one safeguard and who should act.',{rows:3,max:500}):area(key+'why','Who could be affected by your first claim, and how?',{rows:3,max:500});
+    return '<section class="card" style="overflow-wrap:anywhere">'+intro+prior+(end?comparison:
+      '<p>'+hint+'</p><p>'+step+'</p><ul class="mo-list">'+cards+'</ul><p role="status"><b>Priority:</b> '+current+'</p>'+field+
+      btn('priorityLock',s.first?'Compare my decisions':'Keep my first decision',{d:s.order.length!==limit}))+
+      '<p id="priorityFeedback" role="status" tabindex="-1">'+(end?'Discussion complete.':s.first?'Your first choice is preserved for comparison.':'')+'</p></section>';
+  }
+  function adjustPriority(ctx,action,value){
+    if(!ctx||!ctx.limit||ctx.state.final)return;
+    const {rows,state:s,key,limit}=ctx;
+    if(action==='pick'){
+      const n=Number(value);
+      if(!rows.some(x=>x.n===n))return;
+      const i=s.order.indexOf(n);
+      if(i>=0)s.order.splice(i,1);
+      else if(s.order.length<limit)s.order.push(n);
+      paint();say(s.order.length?'Priority order: '+s.order.join(', '):'Selection cleared.');
+      return;
+    }
+    if(action!=='lock'||s.order.length!==limit)return;
+    if(!(S(2)[key+(s.first?'after':'why')]||'').trim()){
+      const msg=$('#priorityFeedback');
+      if(msg){msg.textContent='Add your reasoning before continuing.';msg.focus();}
+      return;
+    }
+    s[s.first?'final':'first']=s.order.slice();
+    paint(s.final?'#priorityFeedback':'[data-m="priorityPick"]');
+  }
+  // End of priority discussion.
   const flawState=(w,id)=>{const s=S(w);s.fl=s.fl||{};return s.fl[id]||(s.fl[id]={tags:{},clean:false,done:null});};
   const voteState=(w,id)=>{const s=S(w);s.vo=s.vo||{};return s.vo[id]||(s.vo[id]={pick:null,sent:null});};
   const contestState=(w,id,n)=>{const s=S(w);s.co=s.co||{};return s.co[id]||(s.co[id]={vals:Array(n).fill(""),used:0,best:null,last:null,shown:false});};
@@ -115,7 +177,7 @@
         <div><ol class="mo-segs">${d.segments.map(seg).join("")}</ol>
         ${can?`<label class="mo-check"><input type="checkbox" data-m="clean" ${f.clean?"checked":""} ${tags.size?"disabled":""}> <span>Nothing is wrong here</span></label>${f.clean&&!tags.size?area("clean:"+cur.id,"How do you know? Name what you checked.",{rows:2,max:500}):""}
           <p class="tiny muted">Some texts have no errors. A right answer finds more than half of the errors with at most one false alarm.</p>${btn("flawsSend",tags.size?`Send ${tags.size} flag${tags.size>1?"s":""}`:"Send",{d:!tags.size&&!f.clean})}`:""}
-        ${r?dot(r.right?"happy":"meh",`<b>${r.clean?(r.right?"Right. This one was clean.":"This one was clean."):`You found ${r.found} of ${r.of}.`}</b> ${alarms?`${alarms} false alarm${alarms>1?"s":""}. `:""}`):mine?dot("happy","<b>Your flags are in.</b> You see how you did, with the reasons, when your instructor closes this and releases the answers."):!key&&remote()&&srv[w].state.released&&!can?`<p class="note">${out?"Your instructor is showing the answers to everyone.":`You didn't send flags for this one, so you see the text${res?" and what the class flagged.":" only. Too few people took part to show a class result."}`}</p>`:""}</div></div>`;
+        ${r?dot(r.right?"happy":"meh",`<b>${r.clean?(r.right?"Right. This one was clean.":"This one was clean."):`You found ${r.found} of ${r.of}.`}</b> ${alarms?`${alarms} false alarm${alarms>1?"s":""}. `:""}`):mine?dot("happy","<b>Your flags are in.</b> You see how you did, with the reasons, when your instructor closes this and releases the answers."):!key&&remote()&&srv[w].state.released&&!can?`<p class="note">${out?"Your instructor is showing the answers to everyone.":`You didn't send flags for this one, so you see the text${res?" and what the class flagged.":" only. Too few people took part to show a class result."}`}</p>`:""}</div></div>${priorityPanel(w,cur)}`;
     },
     /* ----- blind vote ----- */
     vote(w,a){
@@ -358,6 +420,8 @@
     async callSend(){const w=W(),s=S(w),r=C.cleanText("call",s.why);if(r.error)return notYet(r.error);if(!await keepText(w,"call",r.text,{picks:[s.p1,s.p2]}))return;paint();burst();say("Sent. New facts are showing.");},
     tag(v){const f=curFlaw(),on=!f.tags[v];if(on){f.tags[v]={why:"",fix:""};f.clean=false;}else delete f.tags[v];paint(on?`[data-tag="${CSS.escape(v)}"][data-k="why"]`:null);},
     clean(){const f=curFlaw();f.clean=!f.clean;paint();},
+    priorityPick(v){adjustPriority(priorityCase(W(),pick(W(),act(W()),"flaws").cur),"pick",v);},
+    priorityLock(){adjustPriority(priorityCase(W(),pick(W(),act(W()),"flaws").cur),"lock");},
     async flawsSend(){
       const w=W(),{cur}=pick(w,act(w),"flaws"),f=curFlaw(),body={tags:Object.entries(f.tags).map(([id,t])=>({id,...t})),clean:f.clean,why:S(w)["clean:"+cur.id]||""},r=C.cleanTags((cur.practice||cur).segments,body);
       if(r.error)return notYet(r.error);

@@ -1761,7 +1761,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   staffRoute('post', '/class/discuss/remove', { action: 'remove post', deny: podsOff, missing: 'Post not found.', ...postOf((req) => req.body?.id) }, async (req, res) => {
     const p = await store.get('posts', str(req.body?.id, 40));
     if (!p || p.classId !== req.user.classId) throw bad('Post not found.');
-    for (const r of p.replyTo ? [] : await store.find('posts', { classId: p.classId, week: p.week, group: p.group })) if (r.replyTo === p.id) await store.del('posts', r.id);
+    const replies = p.replyTo ? [] : (await store.find('posts', { classId: p.classId, week: p.week, group: p.group })).filter((r) => r.replyTo === p.id);
+    // removing a question removes its replies, so the TA must be allowed to remove each of them
+    if (!req.scope.all && replies.some((r) => !req.scope.has(r.userId))) throw new HttpError(403, 'forbidden', "A reply here is from a student who isn't in your group. Ask your instructor to remove this question.");
+    for (const r of replies) await store.del('posts', r.id);
     await store.del('posts', p.id);
     res.json({ ok: true });
   });

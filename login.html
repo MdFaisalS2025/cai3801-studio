@@ -50,7 +50,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,body){const r=await fetch("/api/c"+path,body?{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify(body)}:{});let j={};try{j=await r.json();}catch(e){}if(!r.ok)throw Object.assign(new Error(j.message||"Something went wrong. Try again."),{status:r.status});return j;}
 /* A personal link works once. It is kept for this tab only, so a reload before it is used doesn't lose it. */
-const LINK=k=>{let t=decodeURIComponent(location.hash.slice(1));try{if(t)sessionStorage.setItem("cai-link:"+k,t);else t=sessionStorage.getItem("cai-link:"+k)||"";}catch(e){}return t;};
+const LINK=k=>{let t=decodeURIComponent(location.hash.slice(1));try{if(t)sessionStorage.setItem("cai-link:"+k,Date.now()+"|"+t);else{/* kept ten minutes, so a reload works */const [at,...v]=(sessionStorage.getItem("cai-link:"+k)||"").split("|");if(Date.now()-at<600000)t=v.join("|");else sessionStorage.removeItem("cai-link:"+k);}}catch(e){}return t;};
 const linkUsed=()=>{try{["reset","invite","claim"].forEach(k=>sessionStorage.removeItem("cai-link:"+k));}catch(e){}};
 /* The link was not refused: the server could not be asked. */
 function linkWait(){$("#card").innerHTML=`<h1>We couldn't check your link</h1><p class="sub" role="alert">Your link may still be good. Check your connection and try again.</p><button class="btn" type="button" id="again">Try again</button>`;$("#again").onclick=()=>location.reload();}

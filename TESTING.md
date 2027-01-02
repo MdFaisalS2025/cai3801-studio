@@ -52,6 +52,8 @@ the second one. Everyone connects their own AI key under Account: Gemini, OpenAI
 2. Accounts & invitations: sections `001, 002`, Save. Invite a TA and send the link. Tick the TA's section.
 3. Copy invite message and share the class code with the students.
 
+4. **Class settings**: for this test, set grading to the Studio and turn on Study Pods. A new class grades in Canvas and has pods off, so the steps below on handing in, grading and discussion need this.
+
 **Students, 20 minutes**
 1. Join with the code. Pick a section. Connect your AI key (any provider).
 2. This week: do the reading (answer the check inside it, write the reflection), the quick check,
@@ -63,9 +65,9 @@ the second one. Everyone connects their own AI key under Account: Gemini, OpenAI
 6. Use Report a problem for anything odd, even small things.
 
 **TA, 15 minutes**
-1. Accept the invite. Connect your AI key (any provider).
-2. Grading queue opens on your sections. Pick a submission, Get AI first pass, change at least one
-   score, tap feedback chips, Approve & next.
+1. Accept the invite.
+2. Grading queue opens on your sections. Pick a submission, set the
+   scores (an AI first pass shows only if the server has its own model and faculty turned it on), tap feedback chips, Approve & next.
 3. Accounts & invitations: one student uses Forgot your password on the sign-in page; make the reset
    link and send it to them.
 

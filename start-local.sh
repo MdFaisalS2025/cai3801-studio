@@ -15,8 +15,8 @@ port="${PORT:-8080}"
 echo "Building the site..."
 node "$root/build-site.js" > /dev/null
 
-if [ ! -d "$backend/node_modules" ]; then
-  echo "Installing server packages (first run only)..."
+if [ ! -d "$backend/node_modules" ] || [ "$backend/package-lock.json" -nt "$backend/node_modules/.package-lock.json" ]; then
+  echo "Installing server packages (only when they changed)..."
   (cd "$backend" && npm ci --no-audit --no-fund)
 fi
 

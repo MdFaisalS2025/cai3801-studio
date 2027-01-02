@@ -14,7 +14,7 @@ module.exports = {
 msg: "Our assistant told a customer we give refunds within 90 days. We don't. Before I switch it back on, tell me why it said that.",
     task: "Lab 1: compare two replies, find the invented claim, and explain why the model wrote it.",
     steps: [
-      "The customer asked: \"Can I return a lamp I bought 45 days ago?\" The only source supplied was: \"Returns are accepted within 30 days with a receipt.\"",
+      "The customer asked: \"Can I return a lamp I bought 45 days ago?\" Our policy says: \"Returns are accepted within 30 days with a receipt.\" The assistant that wrote Reply 1 was never given it.",
       "Reply 1: \"Yes! We accept returns within 90 days, so you're all set.\" Reply 2: \"Our policy allows returns within 30 days, so a 45-day return isn't covered. A manager can review exceptions.\"",
       "Mark every claim in both replies as supported, unsupported or contradicted by the source. One claim in Reply 2 isn't in the source either. Find it.",
       "The instructions said: \"Be friendly and always help the customer.\" Which words made the invented answer more likely?",

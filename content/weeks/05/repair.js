@@ -30,7 +30,7 @@ module.exports = [
       "The number of products in the store"
     ],
     a: 2,
-    w: "It answers the choice she has to make, and it comes with something to compare it to."
+    w: "It answers the choice they have to make, and it comes with something to compare it to."
   },
   {
     id: "w05-fix-communication",

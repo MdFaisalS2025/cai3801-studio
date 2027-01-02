@@ -7,7 +7,7 @@ if(!MVS)return;
 const I=IMPROVE,live=!!window.CLS,F=live?CLS.features:{improve:true,ledger:true},API=MVS.API;
 const NAME={critical:"Critical thinking",design:"Critical design",communication:"Communication",creativity:"Creativity"};
 const q=s=>document.querySelector(s),first=live?F.firstWeek||1:1;
-let D=null,err="",at=0,busy=false,pickSkill={},edit={},msg={};
+let D=null,err="",at=0,busy=false,loading=false,sends=0,pickSkill={},edit={},msg={};
 
 /* ---- Dana's message, with who gains and what it costs ---- */
 const VAL=[["who","Who gains"],["number","The number that moves"],["cost","What it costs"],["risk","What could go wrong"]];
@@ -18,7 +18,7 @@ if(!F.improve&&!F.ledger)return;
 /* ---- the record: from the server, or worked out here with the same rules in the open demo ---- */
 function local(){const S=ST.improve||(ST.improve={rep:{},led:{}}),p=API.progress(),item=r=>(REPAIRS[r.week]||[]).find(x=>x.id===r.itemId);
   return {week:NOW,improve:{weakest:I.weakest(p.lines),items:Object.fromEntries(I.REPAIR_WEEKS.filter(w=>w<=NOW).map(w=>[w,(REPAIRS[w]||[]).map(x=>MARK.redactItem(x,"demo"))])),
-    records:Object.values(S.rep).sort((a,b)=>a.week-b.week).map(r=>{const back=r.skill?I.recheckOf(r.skill,LSETS[r.week+1]):null;let seen=null;
+    records:Object.values(S.rep).sort((a,b)=>a.week-b.week).map(r=>{const back=r.skill&&!r.early?I.recheckOf(r.skill,LSETS[r.week+1]):null;let seen=null;
       if(back&&r.week+1<=NOW){const d=API.week(r.week+1),v=back.itemId&&d.items.find(x=>x.id===back.itemId),a=v&&v.done?v.attempts.filter(x=>x.stage!=="before")[0]:null;seen=back.move?d.moves[back.move].done?"done":null:a?a.correct?"right":"wrong":null;}
       return Object.assign({},r,{back,seen,reveal:r.right!=null&&item(r)?MARK.revealItem(item(r)):null});})},
     ledger:Object.values(S.led).sort((a,b)=>a.week-b.week)};}
@@ -27,11 +27,11 @@ function saveLocal(path,b){const S=ST.improve,no=m=>{throw new Error(m);},now=ne
   else{const r=S.rep[b.week]||{week:b.week,skill:null,itemId:null,tries:0,right:null,text:"",note:null};
     if(b.note)r.note=b.note;else if(b.rule!==undefined)r.text=b.rule;
     else{const it=REPAIRS[b.week].find(x=>x.id===b.itemId),c=MARK.markItem(it,"only",{pick:b.pick}).correct;if(c===null)no("Choose an answer first.");Object.assign(r,{skill:it.comp,itemId:it.id,tries:r.tries+1});r.right=c?true:r.tries>=I.REPAIR_TRIES?false:null;}
-    r.at=now;S.rep[b.week]=r;}
+    r.at=now;if(r.right!=null&&r.early===undefined){const k=r.week+1<=NOW&&I.recheckOf(r.skill,LSETS[r.week+1]),d=k&&API.week(r.week+1);r.early=!!(k&&(k.move?d.moves[k.move].done:(d.items.find(x=>x.id===k.itemId)||{}).done));}S.rep[b.week]=r;}
   save();return local();}
-function load(force){if(!live){D=local();return;}if(busy||!force&&Date.now()-at<30000)return;busy=true;
-  fetch("/api/c/me/improve").then(r=>r.ok?r.json():null,()=>null).then(d=>{busy=false;at=Date.now();if(d){D=d;err="";}else if(!D)err="Your repairs didn't load.";paint();});}
-async function send(path,body,w,focus){if(busy)return;busy=true;msg[w]="";
+function load(force){if(!live){D=local();return;}if(busy||loading||!force&&Date.now()-at<30000)return;loading=true;const was=sends;
+  fetch("/api/c/me/improve").then(r=>r.ok?r.json():null,()=>null).then(d=>{loading=false;if(was!==sends)return;at=Date.now();if(d){D=d;err="";}else if(!D)err="Your repairs didn't load.";paint();});}
+async function send(path,body,w,focus){if(busy)return;busy=true;sends++;msg[w]="";
   try{if(live){const r=await fetch("/api/c"+path,{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify(body)}),j=await r.json().catch(()=>null);if(!r.ok||!j)throw new Error(j&&j.message||"The class server didn't answer. Try again.");D=j;at=Date.now();}
     else D=saveLocal(path,body);edit={};DRAFT.drop(did(w));}
   catch(e){msg[w]=e instanceof TypeError?"You seem to be offline. Your text is still here.":e.message;}

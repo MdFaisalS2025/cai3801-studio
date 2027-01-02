@@ -165,7 +165,7 @@ async function buildApp(prompt){const b=B(),p=PJ[b.cur],S=b[p.id];if(buildBusy||
   try{const sm=await getSample();let lines=0;const r=await sm(agentMessages(p,v,prompt),{modelTier:"default",cache:false,task:"builder",fields:{project:p.id,text:prompt.slice(0,3000),code:v?v.code:""},onText:({text})=>{const n=text.split("\n").length;if(n!==lines){lines=n;const s=st();if(s)s.textContent=`Writing code… ${n} lines`;}}});
     const code=extractHTML(String(r.text||""));if(!code)throw {code:"no_html"};
     S.versions.push({prompt,code,at:Date.now(),pass:null});S.sel=S.versions.length-1;(b.draft||{})[p.id]="";logEvent("practiced","builder-"+p.id,p.week,{version:S.versions.length});}
-  catch(e){toast(e&&e.code==="no_html"?"The AI didn't return a full app. Try again, or say 'one HTML file'.":e&&/^(ai_|no_ai|slow_down)/.test(e.code||"")?String(e.message).replace(" Here is the version without AI."," Your request is still in the box."):"The AI didn't answer. Try again.");}
+  catch(e){toast(e&&e.code==="no_html"?"The AI didn't return a full app. Try again, or say 'one HTML file'.":e&&/^(ai_|no_ai|slow_down|bad_key|no_credit|bad_model|rate_limited|no_key)/.test(e.code||"")?String(e.message).replace(" Here is the version without AI."," Your request is still in the box."):"The AI didn't answer. Try again.");}
   buildBusy=false;save();render();}
 document.addEventListener("click",e=>{
   const bp=e.target.closest("[data-bproj]");if(bp){B().cur=bp.dataset.bproj;B().lamp=null;save();render();return;}

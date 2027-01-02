@@ -16,7 +16,7 @@ msg: "Sales says our margin is 30%. Finance says 13.6%. They used the same table
     steps: [
       "In your state's data, work out profit margin two ways: the average of each order's margin, and total profit divided by total sales.",
       "Explain in one sentence what question each number answers.",
-      "Join the Zip Code sheet. Compare rows and total Sales before and after, and fix any repeated code.",
+      "Do \"Fix the join\" in this week's lab. Compare rows and total Sales before and after, and fix any repeated or missing code.",
       "Write the metric contract: name, formula, what one row is, rows to leave out, unit, owner and date.",
       "Ask an AI for the margin twice: once with only the data, once with your contract first. No key? Say what you'd expect from each and why.",
       "Do the context pack exercise in this week's practice set and bring your notes here with its button.",

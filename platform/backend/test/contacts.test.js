@@ -83,7 +83,7 @@ test('each rule fires for the plain fact behind it, and only then', () => {
   assert.deepEqual(codes(S({ weeks: null })), [], 'no practice record in this class yet: nothing is claimed');
   assert.deepEqual(codes(S({ lastActive: WEEK6 - 9.9 * DAY })), []); assert.deepEqual(codes(S({ lastActive: WEEK6 - 10 * DAY })), ['quiet']);
   assert.deepEqual(codes(S({ weeks: { 3: full, 4: full, 5: { n: 2, finished: false } } })), ['drop']); assert.deepEqual(codes(S({ weeks: { 3: full, 4: full, 5: { n: 3, finished: false } } })), []);
-  assert.deepEqual(codes(S({ missing: ['Lab 2'], asked: 5 })), ['canvas', 'asked']);
+  assert.deepEqual(codes(S({ missing: ['Lab 2'], asked: 5 })), ['asked', 'canvas']);
 });
 const wk = (answered, right, o = {}) => ({ n: 4, finished: true, answered, right, ...o });
 test('few first tries right: only with enough answers, over two weeks, and never from weeks before the account', () => {
@@ -115,8 +115,8 @@ const row = (id, code, o = {}) => ({ sisLoginId: id, userId: id, reasons: code ?
 test('order: the rules in turn, then more reasons, then fewer steps; recent contacts last; three weeks of waiting first', () => {
   const ids = (l) => l.map((x) => x.sisLoginId);
   const people = [row('asked', 'asked'), row('drop', 'drop'), row('fine', null), row('late', 'twoweeks', { done: 5 }), row('nothing', 'twoweeks', { done: 0 }), row('two', ['twoweeks', 'asked'], { done: 7 }), row('new', 'noaccount'), row('talked', 'noaccount', { recent: true }), row('later', 'noaccount', { snoozed: true }), row('waited', 'asked', { waited: 3 })];
-  assert.deepEqual(ids(pickList(people, 20).list), ['waited', 'new', 'two', 'nothing', 'late', 'drop', 'asked', 'talked']);
-  const cut = pickList(people, 2); assert.deepEqual(ids(cut.list), ['waited', 'new']); assert.deepEqual(ids(cut.waiting), ['two', 'nothing', 'late', 'drop', 'asked'], 'someone just contacted is not waiting');
+  assert.deepEqual(ids(pickList(people, 20).list), ['waited', 'asked', 'new', 'two', 'nothing', 'late', 'drop', 'talked']);
+  const cut = pickList(people, 2); assert.deepEqual(ids(cut.list), ['waited', 'asked']); assert.deepEqual(ids(cut.waiting), ['new', 'two', 'nothing', 'late', 'drop'], 'someone just contacted is not waiting');
 });
 test('week after week, nobody who qualifies waits more than four weeks while four lists can hold everyone', () => {
   const lists = [], seen = new Map(), N = 48, size = 12;
@@ -137,8 +137,8 @@ test('a TA gets their own group, with reasons, and the list stays the same all w
   await w.store.put('canvasdata', w.cid + ':missing', { classId: w.cid, kind: 'missing', at: 'x', rows: [{ login: 's1x3', sisLoginId: 's1x3', week: 4, title: 'Lab 2' }] });
   const l = await w.list();
   assert.deepEqual([l.week, l.group, l.counts], [6, a.gid, { students: 5, listed: 5, contacted: 0, replied: 0 }]);
-  assert.deepEqual(l.list.map((x) => [x.login, x.code]), [['s1x4', 'noaccount'], ['s1x0', 'twoweeks'], ['s1x1', 'drop'], ['s1x3', 'canvas'], ['s1x2', 'asked']]);
-  assert.deepEqual([l.list[0].name, l.list[0].email, l.list[0].userId], ['Stu1x4 Last', 's1x4@example.edu', null]);
+  assert.deepEqual(l.list.map((x) => [x.login, x.code]), [['s1x2', 'asked'], ['s1x4', 'noaccount'], ['s1x0', 'twoweeks'], ['s1x1', 'drop'], ['s1x3', 'canvas']]);
+  assert.deepEqual([l.list[1].name, l.list[1].email, l.list[1].userId], ['Stu1x4 Last', 's1x4@example.edu', null]);
   assert.deepEqual((await w.list(b.c)).list.map((x) => x.login), ['s2x0']);
   await w.steps('s1x0', [4, 4, 4, 4, 4]); time += 3 * DAY;
   assert.deepEqual(logins(await w.list()), logins(l)); assert.equal((await w.store.find('contactlists')).length, 2);

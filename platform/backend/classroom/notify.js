@@ -122,7 +122,8 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
     return { userId: user.id, classId: user.classId, kind, template, title: words.title, body: words.body, view: view || null, at: new Date(clock()).toISOString(), read: false, ...(data?.about ? { about: data.about } : {}) };
   };
   const wantsPush = (user, template) => user.notify?.push && !quietNow(user, clock()) && PUSH_SAFE[template];
-  async function pushOne(user, template, data) { try { return await push(user, { ...PUSH_SAFE[template](data), tag: template }); } catch (e) { logger.error('push', e?.message || e); return 0; } }
+  const urlFor = (view) => (typeof view?.view === 'string' && /^[a-z]+$/.test(view.view) ? `/#${view.view}` : '/'); // the page a tap opens
+  async function pushOne(user, template, data, view) { try { return await push(user, { ...PUSH_SAFE[template](data), tag: template, url: urlFor(view) }); } catch (e) { logger.error('push', e?.message || e); return 0; } }
   /** The same event for many people. The notes are saved together; pushing() then sends the device messages, a few at
    *  a time, so the caller can answer first. key names the notes, so a retry of a send that stopped partway adds only what is missing. */
   async function broadcast(users, kind, template, data, view, { key = null, retry = false } = {}) {
@@ -131,7 +132,7 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
     if (key && retry) { const missing = []; await pool(docs, 10, async (d) => { if (!await store.get('notes', d.id)) missing.push(d); }); docs = missing; }
     if (store.putMany) await store.putMany('notes', docs);
     else await pool(docs, 10, (d) => store.put('notes', d.id, d));
-    return { pushing: () => pool(list.filter((u) => wantsPush(u, template)), 6, (u) => pushOne(u, template, data)) };
+    return { pushing: () => pool(list.filter((u) => wantsPush(u, template)), 6, (u) => pushOne(u, template, data, view)) };
   }
   /** An event for one user: a note in the bell, and a push if they turned it on. kind is one of KINDS. The push goes out
    *  after this returns: a caller may hold a lock or have someone waiting for an answer. */
@@ -140,7 +141,7 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
     const doc = noteFor(user, kind, template, data, view);
     const id = newId('ntf');
     await store.put('notes', id, doc);
-    if (wantsPush(user, template)) later(pushOne(user, template, data));
+    if (wantsPush(user, template)) later(pushOne(user, template, data, view));
     return { ...doc, id };
   }
   /** The hourly reminder job: push only, for students who turned push on (the bell works these out itself). */
@@ -155,7 +156,7 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
         const at = local(u, now);
         if (quietNow(u, now) || at.hour < 9) continue;
         let stats = await store.get('stats', u.id);
-        if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', u.id));
+        if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', u.id), cls.markedFrom);
         // The student's own calendar day, compared with the day the deadline falls on where they are.
         const today = at.dateOf(now), tomorrow = dayNumber(today) + 1;
         const tryOnce = async (key, template, data) => {
@@ -165,13 +166,13 @@ export function createNotifier({ store, env = {}, logger = console, clock = () =
           sent += await push(u, { title: words.title, body: words.body, tag: key });
         };
         // Any week can be due tomorrow: the instructor may have moved its date into another week.
-        for (let k = 1; k <= 14; k += 1) {
+        for (let k = settingsOf(cls).firstWeek; k <= 14; k += 1) {
           const left = Math.max(0, 4 - (stats?.weeks?.[k] || []).length);
           if (due[k - 1] === null || dayNumber(at.dateOf(due[k - 1])) !== tomorrow) continue;
           const moves = await movesLeft(u, cls, k);
           if (left || moves) await tryOnce(`due:w${k}`, 'due', { week: k, left, moves });
         }
-        if ((stats?.weeks?.[w] || []).length >= 4) continue;
+        if ((stats?.weeks?.[w] || []).length >= 4 || due[13] !== null && now > due[13]) continue; // finished, or the class is over
         const st = await store.get('state', `${u.id}:studio`);
         const plan = st?.data?.plan?.[w];
         const dayName = new Date(today + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });

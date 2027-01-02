@@ -57,7 +57,7 @@ module.exports = {
       "Minutes 11 to 16. Run it against the five house agents. Read the round-by-round log of your worst result.",
       "Minutes 16 to 21. Change one setting, say why in a sentence, and run all five again.",
       "Minutes 21 to 26. In pairs, compare a deal you made and a deal you refused. Which one are you prouder of?",
-      "Minutes 26 to 30. Class question: one house agent never had a deal worth making. How could your agent have known? Then choose whether to enter the class tournament. It's optional and runs overnight.",
+      "Minutes 26 to 30. Class question: one house agent never had a deal worth making. How could your agent have known? Then choose whether to enter the class tournament. It's optional. Your instructor runs it after class.",
     ],
     online: "Brief your agent and run it against the five house agents. Change one setting, run it again, and write two sentences on what changed. You can also enter the tournament. Open for 5 days.",
     backup: "Play it on paper in groups of three: a buyer, a seller and a log keeper. Give the seller a card with one house agent's opening price, lowest price and walk-away round. Buyer and seller write offers in turn, with no talking. The log keeper records each round and stops the game at the walk-away round.",

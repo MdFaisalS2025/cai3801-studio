@@ -184,12 +184,14 @@ export function register(api, ctx) {
       const c = courses.get(id) || courses.set(id, { id, names: [], students: 0, importedAt: '' }).get(id);
       c.names = [...new Set([...c.names, ...r.from.filter((f) => f.course === id).map((f) => f.name)])].sort(); c.students += 1; if (r.importedAt > c.importedAt) c.importedAt = r.importedAt;
     }
+    // Same Canvas ID under a new login: their NetID changed.
+    const renamed = (u) => { const was = u.sisLoginId && rows.find((r) => r.status === 'dropped' && r.userId === u.id && r.canvasId), now = was && on.find((r) => !r.userId && r.canvasId === was.canvasId); return (now && waiting.find((w) => w.login === now.sisLoginId)) || null; };
     res.json({
       importedAt: rows.map((r) => r.importedAt).sort().pop() || null, rosterOnly: !!req.cls.rosterOnly, active: on.length, claimed: on.length - waiting.length, waiting,
       courses: [...courses.values()].sort((a, b) => a.names.join().localeCompare(b.names.join())), noSource: on.filter((r) => !r.from?.length).length, // noSource: imported before the Canvas course was kept
       links: { live: count('live'), none: count('none'), locked: count('locked'), expired: count('expired') },
       dropped: rows.filter((r) => r.status === 'dropped').map((r) => ({ login: r.sisLoginId, name: r.name, section: r.section, account: !!r.userId })),
-      unmatched: rows.length ? users.filter((u) => u.role === 'student' && !u.sisLoginId).map((u) => ({ id: u.id, name: u.name, email: u.emailFreedAt ? null : u.email, freed: !!u.emailFreedAt, section: u.section || null, maybe: waiting.find((r) => looksLike(u, { name: r.name, sisLoginId: r.login })) || null })) : [],
+      unmatched: rows.length ? users.filter((u) => u.role === 'student' && (!u.sisLoginId || renamed(u))).map((u) => ({ id: u.id, name: u.name, email: u.emailFreedAt ? null : u.email, freed: !!u.emailFreedAt, section: u.section || null, maybe: renamed(u) || waiting.find((r) => looksLike(u, { name: r.name, sisLoginId: r.login })) || null })) : [],
     });
   });
 
@@ -273,7 +275,10 @@ export function register(api, ctx) {
       const r = await store.get('roster', id), u = await store.get('users', req.student.id);
       if (!r) throw new HttpError(404, 'not_found', 'No such student on the roster.');
       if (r.userId) throw new HttpError(409, 'taken', 'That student already has an account.');
-      if (!u || u.role !== 'student' || u.sisLoginId) throw bad('That account is already matched.');
+      // A NetID that changed in Canvas: the account still holds the old name's place, which the import dropped. It moves here.
+      const before = u?.role === 'student' && u.sisLoginId ? await store.get('roster', `${cid}:${u.sisLoginId}`) : null, renamed = !!before && before.status === 'dropped' && before.userId === u.id && !!before.canvasId && before.canvasId === r.canvasId;
+      if (!u || u.role !== 'student' || (u.sisLoginId && !renamed)) throw bad('That account is already matched.');
+      if (renamed) { await store.put('roster', before.id, { ...before, userId: null }); await ctx.dropMember(cid, before.sisLoginId); }
       // An account whose email was freed gets the roster's email back, once faculty say whose account it is.
       if (u.emailFreedAt) {
         const email = emailOf(r.sisLoginId);

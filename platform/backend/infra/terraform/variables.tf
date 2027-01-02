@@ -42,7 +42,7 @@ variable "llm_provider" {
 variable "gemini_model" {
   description = "Gemini model on Vertex AI."
   type        = string
-  default     = "gemini-2.5-flash"
+  default     = "gemini-3.5-flash"
 }
 
 variable "openai_base_url" {

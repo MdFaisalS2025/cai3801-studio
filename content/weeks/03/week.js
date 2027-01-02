@@ -16,7 +16,7 @@ msg: "Our reps paste sales tables into chatbots and get mush back. Show me what 
     steps: [
       "Open Practice, then Prompt Lab, and pick \"Caption a chart\". Say who asked, what decision it supports and what the prompt must not do.",
       "Write version 1 the way a busy rep would. Check its numbers against the table: how many rows, and what total?",
-      "Change one thing (the reader, the data, the format or a rule) and run it again. Do it twice more.",
+      "Change one thing (the reader, the data, the format or a rule) and run it again. Do it twice more. No AI connected? Use the Prompt repair bench in this week's lab and copy its change log.",
       "Keep a change log: what you changed, what happened, any number that was wrong.",
       "Test the best version with one number removed from the table. It should say the number is missing.",
       "Lab 2: use your best version's rules on the city budget table in this week's practice set. Show the row count and the control total next to the AI's answer.",

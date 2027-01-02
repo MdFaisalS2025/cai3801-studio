@@ -5,7 +5,7 @@ module.exports = {
   lesson: {
     comps: ["critical", "design", "communication", "creativity", "ailit", "agentic"],
     ag: [],
-    read: { id: "1d", n: "1.1", t: "AI and Analytics: The Map", more: ["1a", "1b", "1c"], optional: ["1b", "1c"] },
+    read: { id: "1d", n: "1.1", t: "AI and Analytics: The Map", more: ["1a", "1b", "1c"], optional: ["1c"] },
     build: "Classify five business systems, then sketch your final project",
     reflect: "Where have you already met AI at work or in school?",
     due: "Jan 17",

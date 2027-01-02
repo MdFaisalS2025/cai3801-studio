@@ -18,7 +18,7 @@ module.exports = {
         "A rounding error"
       ],
       a: 1,
-      usual: "New orders. The data hasn't changed since Week 4.",
+      usual: "New orders. The file is fixed, so a higher total means repeated rows.",
       done: "The total matches before any filter is set."
     },
     {

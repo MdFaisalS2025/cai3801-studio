@@ -19,3 +19,9 @@ site/
 submissions/
 grading-output/
 **/dev-accounts.json
+*.csv
+*.xlsx
+*.db
+*.db-*
+*.pem
+/week-*.json

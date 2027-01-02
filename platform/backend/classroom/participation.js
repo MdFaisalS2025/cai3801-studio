@@ -31,10 +31,11 @@ export function weekParticipation(stats, w, P = PART_DEFAULT) {
   return { w, pts: Math.round(pts * 10) / 10, readMin: Math.round(secs / 6) / 10, checked: done.includes(`w${w}-practice`), reflected: done.includes(`w${w}-reflect`) };
 }
 
-export function participation(stats, now, P = PART_DEFAULT) {
+/** from: the class's first week in the Studio. Weeks before it count for nothing and cost nothing. */
+export function participation(stats, now, P = PART_DEFAULT, from = 1) {
   const weeks = Array.from({ length: now }, (_, i) => weekParticipation(stats, i + 1, P));
-  const total = Math.round(weeks.reduce((a, x) => a + x.pts, 0) * 10) / 10;
-  return { weeks, total, max: partMax(P) * now };
+  const total = Math.round(weeks.slice(from - 1).reduce((a, x) => a + x.pts, 0) * 10) / 10;
+  return { weeks, total, max: partMax(P) * Math.max(0, now - from + 1) };
 }
 
 // ---- per-activity settings the instructor controls ----

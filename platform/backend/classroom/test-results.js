@@ -120,6 +120,9 @@ export function analyze(weeks, setOf, { enrolled = null, isTask = () => false, m
     return { value, low: value - 1.96 * error, high: value + 1.96 * error };
   };
 
+  // How much students differ, inside each order: the two tests are not equally hard, and that is not a difference between students.
+  const spreadOf = (groups) => (groups.length ? Math.sqrt(groups.reduce((s, g) => s + (g.length - 1) * variance(g), 0) / groups.reduce((s, g) => s + g.length - 1, 0)) : null);
+
   const itemStats = (people) => {
     const stats = new Map();
     for (const id of new Set([...people.values()].flatMap((m) => [...m.keys()]))) {
@@ -139,7 +142,7 @@ export function analyze(weeks, setOf, { enrolled = null, isTask = () => false, m
     completion: { week1: big(first.size), week14: big(last.size), both: big(bothCount), used: big(swapped.length), enrolled: big(enrolled) },
     balanced,
     uniqueWeek1: estimate((p) => p.u1), uniqueWeek14: estimate((p) => p.u14), change: estimate((p) => p.u14 - p.u1),
-    spread: orders.length ? Math.sqrt(variance(swapped.map((p) => p.u14 - p.u1))) : null,
+    spread: spreadOf(orders.map((o) => o.map((p) => p.u14 - p.u1))),
     sharedWeek1: estimate((p) => p.s1), sharedWeek14: estimate((p) => p.s14), sharedChange: estimate((p) => p.s14 - p.s1),
     exposure: estimate((p) => (p.s14 - p.s1) - (p.u14 - p.u1)),
     items,

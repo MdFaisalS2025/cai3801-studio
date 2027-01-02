@@ -27,7 +27,7 @@ This guide is for a class that hands in and grades work in Canvas and uses TA gr
 - **Weekly summary** shows what the class missed after a week closes. The numbers are rounded, and small groups are left out.
 - **Class plans** has the plan for each week, what a finished step looks like, and replies you can adapt for common lab problems. It has the answers, so don't share it with students.
 - **Student activity** shows how many of the four weekly steps each student did. It is a log, not the same as **Class activities**, the live activity you run together.
-- You can write the study pack there and press **Save**. **Sign off and show students** makes it visible to students.
+- In **Weekly summary** you can write the study pack and press **Save**. **Sign off and show students** makes it visible to students.
 - If your instructor named you for a week in **Class activities**, you can press **Open in class** and **Close it**. You see the answers when students do.
 
 **Marking**

@@ -19,12 +19,12 @@ const get=p=>live?CLS.get(p):Promise.resolve(demo("GET",p)),post=(p,b)=>live?CLS
 
 /* ---- staff ---- */
 if(!live||(ROLE!=="student"&&CLS.features.serverMarking)){
-  const P={week:0,d:null,pulse:null,ideas:null,draft:null,seq:0},EL=()=>document.getElementById("pk");
+  const P={week:0,saved:"",d:null,pulse:null,ideas:null,draft:null,seq:0},EL=()=>document.getElementById("pk");
   const when=t=>new Date(t).toLocaleDateString([],{month:"short",day:"numeric"});
   const fresh=()=>P.d.pack?{title:P.d.pack.title,points:P.d.pack.points,items:P.d.pack.items.slice(),reads:P.d.pack.reads.slice()}
     :{title:`Week ${P.week} review`,points:"",items:P.d.missed.slice(0,5).map(x=>x.id),reads:[LV(P.week).acts[0][4].read,...(LV(P.week).acts[0][4].more||[])].slice(0,4)};
   async function load(w){P.week=w;P.d=null;P.draft=null;const n=++P.seq;paint();const fac=live?ROLE==="faculty":ST.persona==="faculty",[d,p,i]=await Promise.all([get("/class/weekly/"+w),get("/class/pulse"),fac?get("/class/ideas"):null]);if(n!==P.seq)return;
-    P.d=d||{failed:true};P.pulse=p;P.ideas=i;if(d)P.draft=fresh();paint();}
+    P.d=d||{failed:true};P.pulse=p;P.ideas=i;if(d){P.draft=fresh();P.saved=JSON.stringify(P.draft);}paint();}
   function paint(focus){const el=EL();if(!el)return;const a=document.activeElement,k=focus||(a&&el.contains(a)&&a.dataset.k);el.innerHTML=body();if(k){const e=el.querySelector(`[data-k="${k}"]`);if(e)e.focus();}}
   const LATER="Totals appear after the week closes.";
   const LBL={clear:{clear:"Clear",mostly:"Mostly clear",unclear:"Not clear"},explain:{yes:"Yes",partly:"Partly",no:"Not yet"}};
@@ -43,7 +43,7 @@ if(!live||(ROLE!=="student"&&CLS.features.serverMarking)){
       <label class="pkf">What to review<textarea data-pf="points" data-k="points" rows="6" maxlength="1500" placeholder="One idea on each line. Point to the idea, not the answer.">${esc(d.points)}</textarea></label>
       <fieldset class="pkset"><legend>Practice questions, up to 8</legend>${qs.map(q=>`<label><input type="checkbox" data-pi="${esc(q.id)}" data-k="i-${esc(q.id)}" ${d.items.includes(q.id)?"checked":""}><span>${esc(q.q)}${miss.has(q.id)?" <b>(often missed)</b>":""}</span></label>`).join("")}</fieldset>
       <fieldset class="pkset"><legend>Readings</legend>${reads.map(r=>`<label><input type="checkbox" data-pr="${esc(r)}" data-k="r-${esc(r)}" ${d.reads.includes(r)?"checked":""}><span>${esc(read(r))}</span></label>`).join("")}</fieldset>
-      <div class="row"><button class="btn sm" data-psave data-k="save">Save</button>${p?`<button class="btn sm alt" data-psign="${p.signed?"off":"on"}" data-k="sign" ${dirty?"disabled":""}>${p.signed?"Take it back":"Sign off and show students"}</button>`:""}</div></section>`;}
+      <div class="row"><button class="btn sm" data-psave data-k="save">Save</button>${p?`<button class="btn sm alt" data-psign="${p.signed?"off":"on"}" data-k="sign" ${dirty?"disabled":""}>${p.signed?"Take it back":"Sign off and show students"}</button>`:""}<button class="link small" data-pload data-k="load">Load the saved version</button></div></section>`;}
   function body(){const D=P.d,sel=`<label class="small">Week <select data-pweek data-k="week">${Array.from({length:14},(_,i)=>`<option value="${i+1}" ${i+1===P.week?"selected":""}>${i+1}</option>`).join("")}</select></label>`;
     if(!D)return sel+'<p class="soft" role="status">Loading…</p>';
     if(D.failed)return sel+'<section class="card"><p>This did not load.</p><div class="row"><button class="btn sm" data-pweekagain>Try again</button></div></section>';
@@ -56,12 +56,12 @@ if(!live||(ROLE!=="student"&&CLS.features.serverMarking)){
       ${D.changes.length?`<details><summary>All changes so far</summary><ul>${D.changes.map(c=>`<li>Week ${c.week}: ${esc(c.text)}</li>`).join("")}</ul></details>`:""}</section>`;}
   async function busy(b,p){b.disabled=true;const r=await p;b.disabled=false;return r;}
   async function click(e){const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-    if("preads" in d)return;if("pweekagain" in d)return load(P.week);
-    if("psave" in d){const r=await busy(b,post("/class/packs/"+P.week,{...P.draft,rev:P.d.pack?P.d.pack.rev:0}));if(r){P.d.pack=r.pack;P.draft=fresh();toast("Saved. It needs a sign-off before students see it.");paint("state");}return;}
+    if("preads" in d)return;if("pload" in d){if(await confirmDialog({title:"Load the saved version?",body:"What you typed here is dropped.",ok:"Load it",no:"Keep typing"})){P.change=undefined;load(P.week);}return;}if("pweekagain" in d)return load(P.week);
+    if("psave" in d){const r=await busy(b,post("/class/packs/"+P.week,{...P.draft,rev:P.d.pack?P.d.pack.rev:0}));if(!r)paint("save");if(r){P.d.pack=r.pack;P.draft=fresh();P.saved=JSON.stringify(P.draft);toast("Saved. It needs a sign-off before students see it.");paint("state");}return;}
     if("psign" in d){const on=d.psign==="on",r=await busy(b,post(`/class/packs/${P.week}/sign`,{rev:P.d.pack.rev,on}));if(r){P.d.pack=r.pack;toast(on?"Students can see the pack now":"Students can't see the pack any more");paint("state");}return;}
     if("pchange" in d){const r=await busy(b,post("/class/changes/"+P.week,{text:EL().querySelector("[data-pc]").value,rev:P.d.change?P.d.change.rev:0}));if(r){P.change=undefined;P.d.change=r.change;P.d.changes=[...P.d.changes.filter(c=>c.week!==P.week),{week:P.week,text:r.change.text}].sort((x,y)=>x.week-y.week);toast("Change logged");paint("logc");}}}
   function input(e){const t=e.target,d=t.dataset;
-    if("pweek" in d){if(e.type==="change"){P.change=undefined;load(+t.value);}return;}
+    if("pweek" in d){if(e.type==="change"){const w=+t.value;if(P.draft&&JSON.stringify(P.draft)!==P.saved||P.change!==undefined){confirmDialog({title:"Change week without saving?",body:`What you wrote for week ${P.week} isn't saved.`,ok:"Change week",no:"Stay here"}).then(y=>{if(y){P.change=undefined;load(w);}else paint("week");});return;}load(w);}return;}
     if("pc" in d){P.change=t.value;return;}
     if("pf" in d)P.draft[d.pf]=t.value;
     else if(e.type==="change"&&("pi" in d||"pr" in d)){const l="pi" in d?P.draft.items:P.draft.reads,id=d.pi||d.pr,i=l.indexOf(id);if(t.checked&&i<0){if(l.length>=(d.pi?8:6)){t.checked=false;toast(`Choose up to ${d.pi?8:6}.`);return;}l.push(id);}if(!t.checked&&i>=0)l.splice(i,1);}

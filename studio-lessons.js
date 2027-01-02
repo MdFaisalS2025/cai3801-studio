@@ -99,7 +99,7 @@ function lsPackHTML(K,it,st){const sel=st.sel||[],log=st.log||[],last=log[log.le
   const reply=last?`<div class="laisays" aria-live="polite"><span class="tiny soft">Reply ${log.length} · read about ${last.reduce((a,i)=>a+it.sources[i].tok,0).toLocaleString("en-US")} tokens · prepared for this exercise, not a live AI</span><p>“${esc(lr.say)}”</p></div><p class="lwhy"><b class="${lr.ok?"ok":"bad"}">${lr.ok?"Good pack.":"Not there yet."}</b> ${esc(lr.fb)}</p>`:"";
   const debrief=it.debrief&&(st.done||(typeof ST!=="undefined"&&ST.persona&&ST.persona!=="student"))?lsDebriefHTML(it):"";
   if(st.done)return `<ol class="ltrail"><li><span>First pack</span>${esc(lsPackNames(it,log[0]))}: “${esc(lsPackReply(it,log[0]).say)}”</li><li><span>Final pack</span>${esc(lsPackNames(it,last))}: “${esc(lr.say)}”</li><li><span>No policy</span>${esc(S2.o[st.s2])}</li><li><span>Why</span>${esc(st.text)}</li></ol><p class="lwhy"><b class="${st.ok?"ok":"bad"}">${st.ok?"Well built.":"Worth another look later."}</b> ${esc(it.w)}</p><button class="btn sm alt" data-lx="${K}|use">Add this to my assignment</button>${debrief}`;
-  const pick=`<p class="small"><b>1.</b> Tick what goes in the pack.</p><div class="lopts">${it.sources.map((x,j)=>`<label class="lchk"><input type="checkbox" data-lc="${K}|${j}" ${sel.includes(j)?"checked":""} ${st.good?"disabled":""}><span><b>${esc(x.t)}</b> <span class="tiny soft">${esc(x.meta)}</span><br>${esc(x.body)}</span></label>`).join("")}</div>${st.good?"":`<div class="row"><button class="btn sm" data-lx="${K}|run">${log.length?"Run it again":"See the reply"}</button>${log.length>=3?`<button class="link small" data-lx="${K}|showpack">Show a pack that works</button>`:""}</div>`}${reply}`;
+  const pick=`<p class="small"><b>1.</b> Select what goes in the pack.</p><div class="lopts">${it.sources.map((x,j)=>`<label class="lchk"><input type="checkbox" data-lc="${K}|${j}" ${sel.includes(j)?"checked":""} ${st.good?"disabled":""}><span><b>${esc(x.t)}</b> <span class="tiny soft">${esc(x.meta)}</span><br>${esc(x.body)}</span></label>`).join("")}</div>${st.good?"":`<div class="row"><button class="btn sm" data-lx="${K}|run">${log.length?"Run it again":"See the reply"}</button>${log.length>=3?`<button class="link small" data-lx="${K}|showpack">Show a pack that works</button>`:""}</div>`}${reply}`;
   if(!st.good)return pick+debrief;
   const two=lsChoiceHTML(K,"stress",2,S2,st.s2,st.s2n);
   const three=s2done?`<label class="small" for="lp-${K}"><b>3.</b> ${log.length>1?"What did you change between your first pack and your last, and why?":"Why did you leave the other sources out?"}</label><textarea id="lp-${K}" data-lp="${K}" rows="3">${esc(st.text||"")}</textarea><button class="btn sm" data-lx="${K}|packdone">Finish</button>`:"";
@@ -155,7 +155,7 @@ function lsNote(it,st){if(it.k==="pack")return lsPackNote(it,st);
 const PORT_FROM=[["w06-context-pack","Context pack"],["w11-cost-ledger","Cost estimate"],["w11-approval-tests","Agent test"]];
 const PORT_FIELDS=[["book","Link to your reconciled workbook",1],["decision","The one decision you want your manager to make",2],["failure","One failure you found, and what you changed",2],["person","One case that must go to a person, and why",2],["pause","Who can pause the agent",1],["measure","What you'll check each week, and the result that stops the pilot",2],["expand","The evidence that would justify expanding the pilot",2]];
 function portEvidence(){return PORT_FROM.map(([id,t])=>{const w=lsWeekOf(id),it=lsItemAt(id),st=lsRoot()[id];return {w,t,note:it&&st&&st.done?lsNote(it,st):""};});}
-function portVals(){const P=ST.port||{};if(P.book==null){const g=ST.gev||{},k=["w14-build","w13-build","w9-build","w8-build","w7-build","w5-build"].find(k=>g[k]);if(k)return Object.assign({},P,{book:g[k]});}return P;}
+function portVals(){const P=ST.port||{};if(P.book==null){const g=ST.gev||{},k=["w14-build","w13-build"].find(k=>g[k]);if(k)return Object.assign({},P,{book:g[k]});}return P;}
 function portfolioHTML(){const P=portVals();
   return `<section class="port" aria-labelledby="portH"><h4 id="portH">Evidence portfolio</h4><p class="small soft">Your work from earlier weeks, plus a short decision log and pilot plan.</p>
    <ul class="portl">${portEvidence().map(e=>`<li><b>${esc(e.t)}</b> <span class="tiny soft">Week ${e.w}</span>${e.note?`<details><summary class="small">Ready. See what will be added</summary><p class="small portn">${esc(e.note)}</p></details>`:`<p class="small">Not done yet. <button class="link small" data-go='{"view":"week","week":${e.w}}'>Open Week ${e.w}</button></p>`}</li>`).join("")}</ul>
@@ -184,7 +184,7 @@ function lsItemHTML(key,it,n){const st=lsSt(key),fin=lsFinal(it,st);const dis=fi
   else if(it.k==="pack")body=lsPackHTML(K,it,st);
   else if(it.k==="eval")body=lsEvalHTML(K,it,st);
   else if(it.k==="ledger")body=lsLedgerHTML(K,it,st);
-  else if(it.k==="spot")body=`<p class="lspot">${it.parts.map((p,j)=>Array.isArray(p)?`<button data-lx="${K}|pick|${j}" ${dis} class="${fin?(p[1]?"right":j===st.pick?"wrong":""):""}">${esc(p[0])}</button>`:esc(p)).join("")}</p><p class="tiny soft">Click the part that's wrong.</p>`;
+  else if(it.k==="spot")body=`<p class="lspot">${it.parts.map((p,j)=>Array.isArray(p)?`<button data-lx="${K}|pick|${j}" ${dis} class="${fin?(p[1]?"right":j===st.pick?"wrong":""):""}">${esc(p[0])}</button>`:esc(p)).join("")}</p><p class="tiny soft">Click the part that answers the question.</p>`;
   else if(it.k==="call"){const cpre=it.calc?lsCalcHTML(K,it,st):"";
     if(it.calc&&!st.calcDone)body=cpre;
     else if(st.first==null)body=cpre+`<p class="small"><b>${it.calc?"2":"1"}.</b> Your call first, before you see the AI.</p><div class="lopts">${MARK.callOrder(it).map(j=>`<button data-lx="${K}|first|${j}">${esc(it.o[j])}</button>`).join("")}</div>`;
@@ -241,7 +241,7 @@ function lsMaybeComplete(w){const pr=lsProgress(w);const id=`w${w}-practice`;ST.
   toast(`Practice set done: ${pr.ok} of ${pr.n} right${missed.length?`. ${missed.length} will come back as warm-ups.`:"."}`);}
 function lsAct(key,act,arg){const it=lsItemAt(key);if(!it)return;const st=lsSt(key);if(lsFinal(it,st)&&act!=="example"&&act!=="use")return;
   if(act==="pick"){st.pick=+arg;st.tries=(st.tries||0)+1;st.ok=lsGrade(it,st);}
-  else if(act==="run"||act==="showpack"){if(act==="showpack"){st.sel=[...it.best];st.shown=true;}const sel=[...(st.sel||[])].sort((a,b)=>a-b);if(!sel.length){toast("Tick at least one source first.");return;}
+  else if(act==="run"||act==="showpack"){if(act==="showpack"){st.sel=[...it.best];st.shown=true;}const sel=[...(st.sel||[])].sort((a,b)=>a-b);if(!sel.length){toast("Select at least one source first.");return;}
     st.log=[...(st.log||[]),sel];if(st.log.length>12)st.log.splice(1,1);st.tries=(st.tries||0)+1;st.good=!!lsPackReply(it,sel).ok;}
   else if(act==="stress"){if(!st.good||st.s2===it.stress.a||(st.s2n||0)>=LTRIES)return;st.s2=+arg;st.s2n=(st.s2n||0)+1;}
   else if(act==="packdone"){if(!st.good||st.s2==null)return;const el=document.getElementById("lp-"+key);const t=(el?el.value:st.text||"").trim();if(t.split(/\s+/).filter(Boolean).length<8){toast("Explain it in at least a full sentence (8 words or more).");return;}st.text=t;st.done=true;st.ok=lsGrade(it,st);}
@@ -267,7 +267,7 @@ function lsAct(key,act,arg){const it=lsItemAt(key);if(!it)return;const st=lsSt(k
   else if(act==="check"){if(it.k==="blank"){const el=document.getElementById("lb-"+key);st.val=el?el.value:st.val;if(!String(st.val||"").trim()){toast("Type an answer first.");return;}}
     if(it.k==="prompt"){const el=document.getElementById("lp-"+key);st.text=el?el.value:st.text;}
     if(it.k==="match"&&Object.keys(st.sel||{}).length<it.pairs.length){toast("Choose a match for every row first.");return;}
-    if(it.k==="multi"&&!(st.sel||[]).length){toast("Tick at least one.");return;}
+    if(it.k==="multi"&&!(st.sel||[]).length){toast("Select at least one.");return;}
     st.tries=(st.tries||0)+1;st.ok=lsGrade(it,st);}
   const rv=key.startsWith("r:");if(rv&&st.ok){ST.lrev=(ST.lrev||[]).filter(k=>k!==key.slice(2));toast("Reviewed. Nice.");}
   if(!rv&&lsFinal(it,st))lsMaybeComplete(lsWeekOf(key));
@@ -321,7 +321,7 @@ document.addEventListener("click",e=>{
     else if(o.from){const st=lsSt(o.from);text=st.text||null;}
     libUse(o,text);return;}
   const lc=e.target.closest("[data-libcopy]");if(lc){const p=libMine().find(y=>y.id===lc.dataset.libcopy);if(p&&navigator.clipboard)navigator.clipboard.writeText(p.text).then(()=>toast("Copied"),()=>toast("Couldn't copy"));return;}
-  const ld=e.target.closest("[data-libdel]");if(ld){ST.library=libMine().filter(y=>y.id!==ld.dataset.libdel);save();render();return;}
+  const ld=e.target.closest("[data-libdel]");if(ld){confirmDialog({title:"Remove this prompt?",body:"It leaves your library for good.",ok:"Remove"}).then(y=>{if(!y)return;ST.library=libMine().filter(x=>x.id!==ld.dataset.libdel);save();render();const h=document.querySelector("#view h2");if(h){h.tabIndex=-1;h.focus();}});return;}
   const lw=e.target.closest("[data-libweek]");if(lw){ST.libweek=+lw.dataset.libweek;save();render();return;}
 });
 document.addEventListener("change",e=>{
@@ -341,7 +341,7 @@ document.addEventListener("input",e=>{const pf=e.target.closest&&e.target.closes
   const k=e.target.closest&&e.target.closest("[data-lk]");if(k){lsSt(k.dataset.lk).calcVal=k.value;}});
 /* My activity shows the review queue and links to it */
 {const _ma=vMyActivity;vMyActivity=function(){const n=lsReviewKeys(null).length,saved=libMine().length;
-  const card=`<section class="card"><h3>Practice and prompts</h3><p class="small">${n?`<b>${n} missed item${n>1?"s":""}</b> waiting for review. Getting them right later is how they stick.`:"Nothing waiting for review."} ${saved?`${saved} prompt${saved>1?"s":""} in your library.`:""}</p><div class="row">${n?`<button class="btn sm" data-v="review">Review what you missed</button>`:""}<button class="btn sm alt" data-v="library">Open the Prompt library</button></div></section>`;
+  const card=`<section class="card"><h3>Practice and prompts</h3><p class="small">${n?`<b>${n} missed item${n>1?"s":""}</b> waiting for review. Getting them right later is how they stick.`:sHas("review")?"Nothing waiting for review.":""} ${saved?`${saved} prompt${saved>1?"s":""} in your library.`:""}</p><div class="row">${n?`<button class="btn sm" data-v="review">Review what you missed</button>`:""}<button class="btn sm alt" data-v="library">Open the Prompt library</button></div></section>`;
   return swap(_ma(),'<section class="card"><h3>All weeks</h3>',m=>card+m);};}
 
 /* the demo: move saved practice answers once (the class does this in studio-server.js, after its state loads) */

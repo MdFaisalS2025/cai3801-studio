@@ -7,7 +7,7 @@
       numbers that are not in the sources are flagged.
    5. Teach: Explain, a 3-step Hint ladder, Quiz (model writes the question, the page grades it), Check me.
    6. Guard: prompt-injection attempts are declined; requests for graded answers switch to coaching. */
-let sample=null,turns=[],busy=false,mode="explain",runId=0,ctl=null,hintLv=0,lastHintQ="";
+let sample=null,turns=[],busy=false,mode="explain",runId=0,ctl=null,hintLv=0,lastHintQ="",lastAsked="";
 const AIX={local:false,label:"",emb:null,embModel:"",embReady:false};
 const OLL="http://localhost:11434";
 const STOP=new Set("what whats which when where why how who whom does do did is are was were the and for with this that these those can could should would will about from into your you our has have had not but any all its it's than then them they there their explain mean means meaning tell give show me please an of to in on at by or be as if so we us my i a difference between versus vs fit many much use using used good get sure need want know".split(" "));
@@ -105,7 +105,7 @@ function readingHint(hits){const c=hits.find(h=>h.id);if(!c)return "";const ex=(
 
 function searchHTML(hits){return "Here's where the course covers that:"+hits.map(c=>`<span class="hit">${c.id?`<button data-jump="${jump(c)}">${esc(srcName(c))}</button>`:`<b>${esc(srcName(c))}</b>`}<br>${esc(c.txt.slice(0,170))}${c.txt.length>170?"…":""}</span>`).join("")+readingHint(hits);}
 /* the course AI is off, over a limit or busy: say why, and show what the readings have */
-const COURSE_AI=/^(no_ai|ai_\w+|slow_down)$/;
+const COURSE_AI=/^(no_ai|ai_\w+|slow_down|bad_key|no_credit|bad_model|no_key|rate_limited|upstream_error|empty_completion)$/;
 
 /* 3-5. ask */
 function setBusy(b){busy=b;const s=$("#send");s.textContent=b?"Stop":"Send ↑";s.classList.toggle("stop",b);}
@@ -122,7 +122,7 @@ async function ask(q,o){o=o||{};q=String(q||"").trim();if(busy)return;const m=o.
     pendingTry=q;addMsg("bot",`Before I explain: what's your best guess? One sentence is fine. Trying first helps it stick.<div class="tact"><button data-skiptry="1">Skip, just explain</button></div>`);$("#q").placeholder="Your best guess…";tlog({tryAsked:true});return fin();}
   const bub=addMsg("bot",'<span class="status">Searching the readings</span>');
   if(!sample){const {hits,grounded}=await retrieve(q,3);bub.innerHTML=grounded&&hits.length?searchHTML(hits):"I couldn't find that in the readings. Try other words, or check the Glossary.";return fin();}
-  const graded=GRADED.test(q),mm=graded&&m==="explain"?"hint":m;
+  const graded=GRADED.test(q),mm=graded&&m==="explain"?"hint":m;if(mm!=="check")lastAsked=q;
   const sq=m==="check"?q:await standalone(q);if(my!==runId)return;
   let {hits,grounded}=await retrieve(sq,5);
   if(ST.view==="read"&&ST.rid&&(HERE.test(q)||m==="quiz"&&q===R[ST.rid].t)){const cur=CH.filter(c=>c.id===ST.rid).slice(0,3);hits=[...cur,...hits.filter(h=>!cur.includes(h))].slice(0,5);grounded=true;}
@@ -137,7 +137,7 @@ async function ask(q,o){o=o||{};q=String(q||"").trim();if(busy)return;const m=o.
   if(mm==="quiz")return quiz(hits,bub,my).then(fin);
   if(mm==="check")return checkMe(q,hits,bub,my).then(fin);
   let task="Answer the question clearly, then end with one short question that checks understanding.";
-  if(mm==="hint"){hintLv=lastHintQ===sq||o.more?Math.min(hintLv+1,3):1;lastHintQ=sq;task=`Hint ${hintLv} of 3. `+HINTS[hintLv-1];}
+  if(mm==="hint"){hintLv=lastHintQ===sq?Math.min(hintLv+1,3):1;lastHintQ=sq;task=`Hint ${hintLv} of 3. `+HINTS[hintLv-1];}
   if(graded)task+=" The student may be asking for graded work: coach the method, don't solve it.";
   if(o.guess){task=`The student tried first. Their guess: "${o.guess.slice(0,400)}". Start with one or two sentences on what is right in the guess and what is missing or wrong. Then explain briefly, and end with one short question.`;tlog({tryAnswered:true});}
   const msgs=[{role:"user",content:RULES+"\n\nSOURCES:\n"+srcBlock(hits)},{role:"assistant",content:"Understood. I'll use only the sources and cite them."},...turns.slice(-6),{role:"user",content:`TASK: ${task}\n\nSTUDENT: ${q}`}];
@@ -183,14 +183,14 @@ function tutorMode(){$("#tmode").textContent=sample?`${AIX.label} · answers fro
   $("#q").placeholder=sample?PH[mode]:"Search the course…";$("#tmodes").classList.toggle("hidden",!sample);
   document.querySelectorAll("#tmodes [data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===mode));tutorContext();}
 $("#tmodes").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b)return;mode=b.dataset.mode;tutorMode();$("#q").focus();});
-$("#ask").onsubmit=e=>{e.preventDefault();if(busy){runId++;if(ctl)try{ctl.abort();}catch(_){}setBusy(false);addMsg("bot","Stopped.");return;}const q=$("#q").value;$("#q").value="";ask(q);};
+$("#ask").onsubmit=e=>{e.preventDefault();if(busy){runId++;if(ctl)try{ctl.abort();}catch(_){}setBusy(false);document.querySelectorAll("#msgs .status").forEach(s=>{const m=s.closest(".msg");if(m)m.remove();});addMsg("bot","Stopped.");return;}const q=$("#q").value;$("#q").value="";ask(q);};
 $("#q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#ask").requestSubmit();}});
 $("#chips").addEventListener("click",e=>{const c=e.target.closest("[data-chip]");if(!c||!ST.rid)return;const t=R[ST.rid].t;
   if(c.dataset.chip==="explain")ask(`Explain the main idea of “${t}” simply, with one example.`,{mode:"explain"});else ask(sample?t:t,{mode:sample?"quiz":"explain"});});
 $("#msgs").addEventListener("click",e=>{
   const j=e.target.closest("[data-jump]");if(j){const [id,k]=j.dataset.jump.split("/");if(!id)return;go("read",id);if(k!==""){setTimeout(()=>{const el=$(`#s-${id}-${k}`);if(el)el.scrollIntoView({block:"start"});},50);}if(innerWidth<=1180)body.classList.remove("tutoropen");return;}
   const sk=e.target.closest("[data-skiptry]");if(sk){const q=pendingTry;pendingTry=null;sk.disabled=true;tutorMode();if(q)ask(q,{skipTry:true,silent:true});return;}
-  const mo=e.target.closest("[data-more]");if(mo){const last=[...turns].reverse().find(t=>t.role==="user");const q=last?last.content:(ST.rid?R[ST.rid].t:"");if(q)ask(q,{mode:mo.dataset.more,silent:true,more:mo.dataset.more==="hint"});return;}
+  const mo=e.target.closest("[data-more]");if(mo){const q=lastAsked||(ST.rid?R[ST.rid].t:"");if(q)ask(q,{mode:mo.dataset.more,silent:true,more:mo.dataset.more==="hint"});return;}
   const qz=e.target.closest("[data-qz]");if(qz){const [id,i]=qz.dataset.qz.split("|"),x=QZ[id];if(!x||x.done)return;x.done=true;const ok=+i===x.ans;const box=qz.parentElement;
     [...box.children].forEach((b,k)=>{b.disabled=true;if(k===x.ans)b.classList.add("right");else if(k===+i)b.classList.add("wrong");});
     box.insertAdjacentHTML("afterend",`<p class="qres ${ok?"ok":"no"}"><b>${ok?"Correct.":"Not quite."}</b> ${esc(clean(x.why))} ${x.c.id?`<button class="cite" data-jump="${jump(x.c)}" title="${esc(srcName(x.c))}">src</button>`:""}</p><div class="tact"><button data-more="quiz">Another question</button></div>`);

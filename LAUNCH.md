@@ -70,7 +70,7 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 
 ## Deploy over HTTPS
 
-**Cloud Run.** Deploy the repository root as a source deployment using the included Dockerfile. Select a region near the database, configure billing alerts and **run exactly one server process: set the maximum number of instances to 1** (`--max-instances 1`) and leave it there. Two at once could save the same student's work in the wrong order, because the locks live in the server's memory. The service can scale to zero between requests. Its local filesystem is disposable. Set the following on the service revision. [Cloud Run overview](https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run)
+**Cloud Run.** Deploy the repository root as a source deployment using the included Dockerfile. Select a region near the database, configure billing alerts and **run exactly one server process: set the maximum number of instances to 1** (`--max-instances 1`) and leave it there. Two at once could save the same student's work in the wrong order, because the locks live in the server's memory. The service can scale to zero between requests. Then the hourly jobs only run when something calls them, so set `CRON_TOKEN` and the hourly job below. Its local filesystem is disposable. Set the following on the service revision. [Cloud Run overview](https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run)
 
 | Setting | Pilot value |
 |---|---|
@@ -83,6 +83,8 @@ The hosted classroom is the real course. The static site (`site/index.html` and 
 | LLM_PROVIDER | none |
 | PUBLIC_URL (required) | The service's public HTTPS origin. Once the URL is assigned, update the revision before copying invitation links. |
 | STUDENT_EMAIL_DOMAIN (required) | usf.edu. Students must join with that email, so the Canvas export matches the roster. |
+| CRON_TOKEN (required if the service can sleep) | A long random secret. Add the hourly Cloud Scheduler job in `BACKEND.md`. It sends the reminders and TA contact lists, and clears old sign-ins and closed class votes. |
+| ASSESSMENT_DRAFTS_ENABLED | Leave it out. `1` turns on an ungraded Week 1 and Week 14 assessment inside the Studio. Its questions and answers are in the public repository, and the Canvas tests already do this job. |
 | COURSE_TZ | Optional. The course time zone for weeks, due dates, reminders, daily AI limits and export file names. Defaults to America/New_York. |
 | AI_CLASS_DAILY_TOKENS, AI_CLASS_TOTAL_TOKENS | Required for the course's own AI, and only then. Without both it stays off. |
 | AI_TIMEOUT_MS | Optional. How long the server waits for the course's own AI, in milliseconds. Defaults to 20000. The App Builder and first passes get three times as long. |
@@ -120,6 +122,12 @@ Have one section use the pilot through a full assignment and grading cycle. Reco
 
 ## Recovery and end of term
 
-The class JSON export omits credentials and has no restore operation. Use the database provider's backups for disaster recovery. Before enrollment, create a restore point containing a fictional account, submission and released grade. Restore into a separate database, connect a private staging service to it and verify sign-in, submission history and the grade. Document who can perform the restore, the measured recovery time, the oldest recoverable point and where any separately retained copies are stored.
+**If the professor forgets the password,** nobody else can make the link. On a computer with the class database's settings, run this from `platform/backend`. It prints a link that works once, for one hour:
+
+```
+node scripts/faculty-reset.mjs professor@usf.edu
+```
+
+The class JSON export omits credentials and has no restore operation. Use the database provider's backups for disaster recovery. Before enrollment, create a restore point containing a fictional account, submission and released grade. Restore into a separate database, connect a private staging service to it and verify sign-in, submission history and the grade. Set `NUDGES=off` on the restored copy, so it never sends reminders to real students. Document who can perform the restore, the measured recovery time, the oldest recoverable point and where any separately retained copies are stored.
 
 Export released grades for Canvas and confirm the import against the roster. Handle class exports, remaining accounts, backups and eventual deletion according to the institution's agreed retention schedule. The Studio doesn't delete anything by itself at the end of the term.

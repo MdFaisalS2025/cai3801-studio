@@ -12,9 +12,10 @@ const kindOfWeek = (w) => (REPAIR_WEEKS.includes(w) ? "repair" : NOTE_WEEKS.incl
 const distinct = (t) => new Set(String(t == null ? "" : t).toLowerCase().match(/[\p{L}\p{N}$%]+/gu) || []).size;
 /** The skill to work on: the lowest of the four that already has a line, or null when none has one yet. */
 function weakest(lines) {
-  let low = null;
-  for (const id of IMPROVE_SKILLS) { const l = (lines || []).find((x) => x.id === id); if (l && l.shown && (!low || l.right < low.right)) low = l; }
-  return low ? low.id : null;
+  // Critical thinking has enough answers weeks before the others do. With nothing to compare it with, it isn't the weakest.
+  const on = IMPROVE_SKILLS.map((id) => (lines || []).find((x) => x.id === id)).filter((l) => l && l.shown);
+  const low = on.reduce((a, b) => (!a || b.right < a.right ? b : a), null);
+  return low && on.some((l) => l.right > low.right) ? low.id : null;
 }
 /** Where the skill comes back next week: one of that week's checks, or "Stretch it" for creativity. items: [{ id, comp }] */
 function recheckOf(skill, items) {

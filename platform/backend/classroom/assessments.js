@@ -15,7 +15,7 @@ export function assessmentCompletionSummary(eligibleEnrollmentIds, finals) {
 }
 
 export function register(api, ctx) {
-  const { store, env, auth, HttpError, bad, withLock, clock, classOf, scopeFor, staffRoute } = ctx;
+  const { store, env, auth, HttpError, bad, withLock, clock, classOf, scopeFor, staffRoute, whileActive, weekOf } = ctx;
   const enabled = env.ASSESSMENT_DRAFTS_ENABLED === '1';
   const assessmentView = (a) => a ? ({
     id: a.id, enrollmentId: a.enrollmentId, studentId: a.studentId, occasion: a.occasion, formId: a.formId,
@@ -27,6 +27,10 @@ export function register(api, ctx) {
     if (!ASSESSMENT_OCCASIONS[req.params.occasion]) throw new HttpError(404, 'not_found', 'Assessment drafts are unavailable for this week.');
     return req.params.occasion;
   };
+  /** The closing assessment shows the explanations of both, so it can't be taken early. */
+  async function opened(req, occasion) {
+    if (occasion === 'week14' && weekOf(await classOf(req.user)) < 14) throw new HttpError(403, 'not_open', 'The Week 14 assessment opens in week 14.');
+  }
   const keyOf = (enrollmentId, occasion) => `${enrollmentId}:${occasion}`;
   async function frozenCohort(classId) {
     return withLock(`assessment-cohort:${classId}`, async () => {
@@ -89,8 +93,9 @@ export function register(api, ctx) {
     if (JSON.stringify(req.body).length > 16_000) throw new HttpError(413, 'too_big', 'Assessment draft is too large.');
     if (!Number.isInteger(req.body.baseRev) || req.body.baseRev < 0) throw bad('Reload this assessment before saving.');
     if (req.body.comfort != null && !ASSESSMENT_COMFORT.has(req.body.comfort)) throw bad('Choose one of the three comfort levels.');
+    await opened(req, occasion);
     const cohortVersion = await frozenCohort(req.user.classId);
-    const out = await withLock(`assessment:${attemptId}`, async () => {
+    const out = await whileActive(req.user.id, () => withLock(`assessment:${attemptId}`, async () => {
       if (await store.get('assessmentFinals', attemptId)) return { closed: true };
       const prev = await store.get('assessmentAttempts', attemptId);
       if (prev && (prev.enrollmentId !== enrollmentId || prev.studentId !== req.user.id || prev.occasion !== occasion)) throw new HttpError(404, 'not_found', 'Assessment draft not found.');
@@ -105,23 +110,24 @@ export function register(api, ctx) {
       };
       await store.put('assessmentAttempts', attemptId, attempt);
       return { attempt: assessmentView({ ...attempt, id: attemptId }), rev: attempt.rev };
-    });
-    if (out.closed) throw new HttpError(409, 'assessment_closed', 'This assessment has already been finalized.');
-    if (out.stale) return res.status(409).json({ error: 'stale', message: 'This assessment draft changed since you opened it.', ...out });
+    }));
+    if (out.closed) throw new HttpError(409, 'assessment_closed', 'You already finished this test.');
+    if (out.stale) return res.status(409).json({ error: 'stale', message: 'This test changed in another tab. Reload the page.', ...out });
     res.json(out);
   });
   api.post('/me/assessments/:occasion/finalize', auth('student'), async (req, res) => {
     const occasion = occasionOf(req), enrollmentId = `${req.user.classId}:${req.user.id}`, attemptId = keyOf(enrollmentId, occasion);
-    const out = await withLock(`assessment:${attemptId}`, async () => {
+    await opened(req, occasion);
+    const out = await whileActive(req.user.id, () => withLock(`assessment:${attemptId}`, async () => {
       const existing = await store.get('assessmentFinals', attemptId);
       if (existing) return { final: existing, duplicate: true };
       const attempt = await store.get('assessmentAttempts', attemptId);
       if (!attempt || attempt.enrollmentId !== enrollmentId || attempt.studentId !== req.user.id || attempt.occasion !== occasion) throw new HttpError(404, 'not_found', 'Assessment draft not found.');
-      if (attempt.formVersion !== ASSESSMENT_BANK_V1.version) throw new HttpError(409, 'assessment_version_unavailable', 'This assessment form version is unavailable.');
+      if (attempt.formVersion !== ASSESSMENT_BANK_V1.version) throw new HttpError(409, 'assessment_version_unavailable', 'This version of the test is closed. Tell your instructor.');
       if (!Number.isInteger(req.body?.baseRev) || req.body.baseRev !== attempt.rev) return { stale: true, rev: attempt.rev, attempt: assessmentView(attempt) };
       const items = ASSESSMENT_BANK_V1.items;
-      if (attempt.itemIds.length !== items.length || items.some((item) => !Number.isInteger(attempt.responses?.[item.id]))) throw bad('Answer all 20 assessment items before finalizing.');
-      if (!attempt.errorResponse?.incorrectClaimId || !attempt.errorResponse?.correctedPercentage) throw bad('Complete both parts of the seeded error task before finalizing.');
+      if (attempt.itemIds.length !== items.length || items.some((item) => !Number.isInteger(attempt.responses?.[item.id]))) throw bad('Answer all 20 questions before you finish.');
+      if (!attempt.errorResponse?.incorrectClaimId || !attempt.errorResponse?.correctedPercentage) throw bad('Choose the wrong claim and type the correct return rate before you finish.');
       const final = { userId: req.user.id, classId: req.user.classId, enrollmentId, studentId: req.user.id, occasion,
         formId: attempt.formId, formVersion: attempt.formVersion, cohortVersion: attempt.cohortVersion, responseRevision: attempt.rev,
         correctCount: items.reduce((sum, item) => sum + (attempt.responses[item.id] === item.answerIndex ? 1 : 0), 0), itemCount: items.length,
@@ -129,8 +135,8 @@ export function register(api, ctx) {
         errorTask: scoreSeededErrorTask(attempt.errorResponse), finalizedAt: new Date(clock()).toISOString() };
       const created = await store.create('assessmentFinals', attemptId, final);
       return { final: created ? { ...final, id: attemptId } : await store.get('assessmentFinals', attemptId), duplicate: !created };
-    });
-    if (out.stale) return res.status(409).json({ error: 'stale', message: 'This assessment draft changed since you opened it.', rev: out.rev, attempt: out.attempt });
+    }));
+    if (out.stale) return res.status(409).json({ error: 'stale', message: 'This test changed in another tab. Reload the page.', rev: out.rev, attempt: out.attempt });
     const close = occasion === 'week14' ? out.final : await store.get('assessmentFinals', keyOf(enrollmentId, 'week14'));
     res.json({ final: finalView(out.final, !!close), duplicate: !!out.duplicate });
   });

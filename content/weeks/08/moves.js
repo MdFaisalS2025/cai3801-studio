@@ -64,7 +64,7 @@ module.exports = {
       "Minutes 3 to 9. On your own, find the pattern that repeats, the direction it's heading, and the month that doesn't belong. Decide what to do about that month.",
       "Minutes 9 to 14. Enter 12 forecasts and two sentences on how you got them. You have 5 tries, and your best one counts.",
       "Minutes 14 to 18. In pairs, compare one month where you disagree. What did each of you assume?",
-      "Minutes 18 to 22. See the hidden months, your average miss, and the miss of the simple guess: same month last year.",
+      "Minutes 18 to 22. See how you did against the simple guess: same month last year. If nobody will enter online, your instructor closes the contest now and the hidden months show. Otherwise they show after the online days.",
       "Minutes 22 to 25. Class question: the simple guess was free. When would your extra work be worth paying for?",
     ],
     online: "The contest stays open for 5 days. Enter 12 forecasts and your two sentences on your own. You have 5 tries. Each try tells you if you're ahead of the simple guess. Your average miss shows when the contest closes. Post one line in the week's discussion: which month was hardest, and why? Leave out your score.",

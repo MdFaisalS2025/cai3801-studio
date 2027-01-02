@@ -52,14 +52,14 @@ module.exports = {
     title: "Would you send this reply?",
     minutes: 20,
     steps: [
-      "Hand out the customer's question, the policy and the reply. Say that some lines are fine and some aren't. Don't say how many. (2 min)",
-      "Work alone. Mark each numbered line \"send\" or \"stop\". For each \"stop\", write the policy line that settles it. (6 min)",
-      "Compare in pairs. For any line you marked differently, put a finger on the words in the policy. (4 min)",
-      "Go through the reply one line at a time by show of hands. Reveal each answer after the vote. (5 min)",
+      "Hand out the source and the AI's answer. Say that some lines are fine and some aren't. Don't say how many. (2 min)",
+      "Work alone. Mark each numbered line \"send\" or \"stop\". For each \"stop\", write the line in the source that settles it. (6 min)",
+      "Compare in pairs. For any line you marked differently, put a finger on the words in the source. (4 min)",
+      "Go through the answer one line at a time by show of hands. Reveal each answer after the vote. (5 min)",
       "Ask which error would cost the most if it were sent, and why. (3 min)"
     ],
     online: "Open for 5 days. Mark each line and give a reason for every one you flag. You see the answers when the class activity closes. Then name the error you think would cost Dana the most.",
-    backup: "One printed page: the question and policy on top, the numbered reply below. Students mark it with a pen. The instructor reads the key aloud.",
+    backup: "One printed page: the source on top, the numbered answer below. Students mark it with a pen. The instructor reads the key aloud.",
     data: {
       title: "The reply that almost went out",
       intro: "A customer wrote on March 28: \"I bought a lamp and a clearance chair from you on March 3. The chair only arrived on March 26, and it has a cracked leg. I have my receipt. What can I do?\" Here is the assistant's draft. Some lines are fine. Flag only what the policy doesn't support, and say how you'd fix it.",
@@ -88,7 +88,7 @@ module.exports = {
     "w02-repeat-not-proof": "Running it five times tells you about the model. Did any run bring in new evidence? See Section 2.1.",
     "w02-no-document": "List everything the assistant could see when it answered. Is the policy on your list? See Section 2.2.",
     "w02-no-store-column": "Before you read the AI's view, look for the column that would answer the manager's question.",
-    "w02-risk-or-control": "For each example, ask if it causes harm or prevents it. Start with the one that prevents it. Section 2.2 can help.",
+    "w02-risk-or-control": "For each example, ask if it causes harm or prevents it. Start with the one that prevents it. Prompt injection is an order hidden in the text an AI reads. A data leak is private data going somewhere it shouldn't.",
     "w02-refund-rollout": "For each option, ask what it would catch if the chatbot gave a wrong refund answer.",
     "w02-dot-temperature": "Imagine an answer that is wrong five times in a row. Does each sentence still hold? See Section 2.1.",
     "w02-reply-cost": "Work out the tokens read and the tokens written separately. Each has its own price per million.",

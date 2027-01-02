@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createClassroomApp } from '../classroom/app.js';
 import { createMemoryDocStore, createSqliteDocStore } from '../classroom/store.js';
 import { sha256 } from '../classroom/security.js';
 import { ASSESSMENT_BANK_V1 } from '../assessment/bank-v1.js';
 
-const siteDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../../site');
+const siteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../site');
 
 async function start(store, enabled = true) {
   const app = createClassroomApp({
@@ -34,6 +35,7 @@ async function start(store, enabled = true) {
   return { server, call, origin: `http://127.0.0.1:${address.port}` };
 }
 
+const WEEK14 = new Date(Date.now() - 93 * 86400_000).toISOString().slice(0, 10); // a class that started 93 days ago is in week 14
 async function seedStore(store = createMemoryDocStore()) {
   await store.put('classes', 'class-a', { id: 'class-a', term: 'Fall 2026' });
   await store.put('classes', 'class-b', { id: 'class-b', term: 'Fall 2026' });
@@ -102,6 +104,9 @@ test('assessment drafts save, resume after restart, and keep week 1 and week 14 
   assert.equal(stale.status, 409);
   assert.equal(stale.data.attempt.rev, 1);
 
+  const early = await running.call(tokens['student-a'], 'PUT', '/me/assessments/week14', { baseRev: 0, responses: { 'a1-system-type': 3 } });
+  assert.equal(early.status, 403, 'the closing test opens in week 14');
+  await store.put('classes', 'class-a', { ...await store.get('classes', 'class-a'), termStart: WEEK14 });
   const closing = await running.call(tokens['student-a'], 'PUT', '/me/assessments/week14', {
     baseRev: 0, responses: { 'a1-system-type': 3 }, comfort: 'not-yet',
   });
@@ -180,6 +185,7 @@ test('assessment finalization is server-scored, idempotent, and delays explanati
   const { store, tokens } = await seedStore();
   let running = await start(store);
   t.after(async () => { if (running?.server.listening) await new Promise((resolve) => running.server.close(resolve)); });
+  await store.put('classes', 'class-a', { ...await store.get('classes', 'class-a'), termStart: WEEK14 });
   const wrongResponses = Object.fromEntries(ASSESSMENT_BANK_V1.items.map((item) => [item.id, (item.answerIndex + 1) % item.options.length]));
   for (const occasion of ['week1', 'week14']) {
     const saved = await running.call(tokens['student-a'], 'PUT', `/me/assessments/${occasion}`, {

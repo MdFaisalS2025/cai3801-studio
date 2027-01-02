@@ -35,7 +35,7 @@ module.exports = {
     },
     {
       step: "Turn it into a monthly number.",
-      q: "The Binders cap adds $15,824 in sales over four years. How much is that a month?",
+      q: "The Binders cap adds $15,825 in sales over four years. How much is that a month?",
       o: [
         "About $1,319",
         "About $330",

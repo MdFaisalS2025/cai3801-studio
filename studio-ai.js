@@ -107,7 +107,8 @@ function setKey(k,remember,p){try{sessionStorage.removeItem(keySlot(p));localSto
 function getModelPref(p){try{return localStorage.getItem(modelSlot(p))||"";}catch(e){return "";}}
 function setModelPref(m,p){try{if(m)localStorage.setItem(modelSlot(p),m);else localStorage.removeItem(modelSlot(p));}catch(e){}}
 function aiError(p,status,j){const P=PROVIDERS[p]||{short:"The AI"};const e=j&&j.error;const msg=(typeof e==="string"?e:(e&&e.message))||(j&&j.message)||"";
-  if(status===429)return {code:"rate_limited",message:p==="gemini"?"Your free Gemini limit is used up for now. It resets daily at midnight Pacific time.":"You've hit "+P.short+"'s rate limit. Wait a minute and try again."};
+  if(status===429&&p!=="gemini"&&/insufficient_quota|billing|credit/i.test(JSON.stringify(j||"")))return {code:"no_credit",message:P.short+" says this account has no credit left. Add credit there, or pick a free option such as Gemini or Groq."};
+  if(status===429)return {code:"rate_limited",message:p==="gemini"?"You've hit a Gemini limit. Wait a minute and try again. If it still fails, your daily limit is used up. It resets at midnight Pacific time.":"You've hit "+P.short+"'s rate limit. Wait a minute and try again."};
   if(/ACCESS_TOKEN_TYPE_UNSUPPORTED/.test(JSON.stringify(j||"")))return {code:"bad_key",message:"Google didn't accept this key. This can happen with its newer keys, which start with AQ. Copy the whole key again, or make a new one in Google AI Studio. If it still fails, try another provider. You don't need a key to finish the course."};
   if(status===401||status===403||(status===400&&/api[ _-]?key/i.test(msg)))return {code:"bad_key",message:P.short+" didn't accept that key. Check it on the Account page."};
   if(status===402||/credit|balance|billing|quota/i.test(msg))return {code:"no_credit",message:P.short+" says this account has no credit left. Add credit there, or pick a free option such as Gemini, Groq or an OpenRouter :free model."};
@@ -149,7 +150,7 @@ function splitSystem(msgs){const sys=msgs.filter(m=>m.role==="system").map(m=>m.
   msgs.filter(m=>m.role!=="system").forEach(m=>{const role=m.role==="assistant"?"assistant":"user";const last=rest[rest.length-1];if(last&&last.role===role)last.content+="\n\n"+m.content;else rest.push({role,content:m.content});});
   if(!rest.length||rest[0].role!=="user")rest.unshift({role:"user",content:"(start)"});return {sys,rest};}
 async function postJSON(p,url,key,body,signal){const P=PROVIDERS[p];let r;
-  try{r=await fetch(url,{method:"POST",headers:Object.assign({"content-type":"application/json"},authHeaders(p,key)),body:JSON.stringify(body),signal:signal||AbortSignal.timeout(60000),credentials:"omit",redirect:"error"});}
+  try{r=await fetch(url,{method:"POST",headers:Object.assign({"content-type":"application/json"},authHeaders(p,key)),body:JSON.stringify(body),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000),credentials:"omit",redirect:"error"});}
   catch(e){if(e&&e.name==="AbortError")throw e;throw {code:"upstream_error",message:"Couldn't reach "+P.short+". Check your connection."};}
   const j=await r.json().catch(()=>({}));return {r,j};}
 async function byokChat(input,opts,connection){
@@ -164,7 +165,7 @@ async function byokChat(input,opts,connection){
     if(opts.json)body.generationConfig.responseMimeType="application/json";
     const {r,j}=await postJSON(p,`${GEM}/models/${encodeURIComponent(model)}:generateContent`,key,body,opts.signal);if(!r.ok)throw aiError(p,r.status,j);
     const c=j.candidates&&j.candidates[0];text=((c&&c.content&&c.content.parts)||[]).map(x=>x.text||"").join("");truncated=!!(c&&c.finishReason==="MAX_TOKENS");blocked=!!(j.promptFeedback&&j.promptFeedback.blockReason);}
-  else if(P.kind==="anthropic"){const {sys,rest}=splitSystem(msgs);const body={model,max_tokens:4096,temperature:temp,messages:rest};
+  else if(P.kind==="anthropic"){const {sys,rest}=splitSystem(msgs);const body={model,max_tokens:16000,messages:rest};/* no temperature: newer Claude models refuse it */
     if(opts.json)body.system=(sys?sys+"\n\n":"")+"Reply with JSON only, no other text.";else if(sys)body.system=sys;
     const {r,j}=await postJSON(p,P.base+"/messages",key,body,opts.signal);if(!r.ok)throw aiError(p,r.status,j);
     text=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");truncated=j.stop_reason==="max_tokens";blocked=j.stop_reason==="refusal";}

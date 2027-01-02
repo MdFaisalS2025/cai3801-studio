@@ -35,3 +35,7 @@ Thumbs.db
 
 # Local browser-test output
 .playwright-mcp/
+
+# Canvas exports, rosters and private week files saved in this folder by mistake
+*.csv
+/week-*.json

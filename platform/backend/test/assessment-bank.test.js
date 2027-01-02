@@ -73,8 +73,8 @@ test('seeded return-rate error scores identification and labeled correction sepa
   assert.deepEqual(scoreSeededErrorTask({ incorrectClaimId: 'return-count-and-orders', correctedPercentage: '5%' }), {
     identification: { score: 0, max: 1 }, correction: { score: 1, max: 1 },
   });
-  assert.deepEqual(scoreSeededErrorTask({ incorrectClaimId: 'return-rate', correctedPercentage: '5' }), {
-    identification: { score: 1, max: 1 }, correction: { score: 0, max: 1 },
+  assert.deepEqual(scoreSeededErrorTask({ incorrectClaimId: 'return-rate', correctedPercentage: '5' }), { // the box is labeled (%), so the sign is optional
+    identification: { score: 1, max: 1 }, correction: { score: 1, max: 1 },
   });
 });
 

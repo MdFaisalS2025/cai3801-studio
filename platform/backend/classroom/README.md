@@ -65,8 +65,8 @@ they change.
 Deploy (from the `cai/` folder, after `node build-site.js`):
 
 ```
-gcloud run deploy cai3801 --source . --region us-central1 --max-instances 1 \
-  --set-env-vars CLASS_STORE=libsql,LLM_PROVIDER=none,COOKIE_SECURE=on,TRUST_PROXY=1,PUBLIC_URL=https://YOUR-URL \
+gcloud run deploy cai3801 --source . --region us-central1 --max-instances 1 --memory 1Gi \
+  --set-env-vars CLASS_STORE=libsql,LLM_PROVIDER=none,COOKIE_SECURE=on,TRUST_PROXY=1,STUDENT_EMAIL_DOMAIN=usf.edu,PUBLIC_URL=https://YOUR-URL \
   --set-secrets TURSO_DATABASE_URL=turso-url:latest,TURSO_AUTH_TOKEN=turso-token:latest,SETUP_TOKEN=setup-token:latest
 ```
 
@@ -84,11 +84,11 @@ Things to tell students, also shown on the Account page:
 
 | Name | Default | Use |
 |---|---|---|
-| `CLASS_STORE` | `sqlite` | `libsql` (Turso; use with Cloud Run), `sqlite` (one file, one server), `firestore` (small classes only), `memory` (tests) |
-| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | | For `libsql`. Without a URL it uses a local file. |
+| `CLASS_STORE` | `sqlite`; in production it must be set | `libsql` (Turso; use with Cloud Run), `sqlite` (one file, one server), `firestore` (small classes only), `memory` (tests) |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | | For `libsql`. Without a URL it uses a local file, but in production the server stops instead, unless `ALLOW_LOCAL_DB=on`. |
 | `TURSO_CONCURRENCY` | 20 | Most database calls at once, for `libsql` |
 | `COURSE_TZ` | `America/New_York` | Time zone for weeks, due dates and reminders |
-| `CLASS_DB` | `./data/classroom.db` | SQLite or local libSQL file. Back it up. |
+| `CLASS_DB` | `./data/classroom.db` | SQLite or local libSQL file. To back it up, see below. |
 | `CLASS_BANK_DIR` | off | Local use only: a folder of private week files (`week-01.json` to `week-14.json`), read at startup. Uploads in Class activities win over it |
 | `SITE_DIR` | `../../site` | Built site (`node build-site.js`) |
 | `LLM_PROVIDER` | none | Leave unset for the free setup (everyone uses their own key). Set `vertex-gemini` only if the course pays for a shared model that USF has approved; `openai-compatible` for Ollama on a laptop. Read "The course's own AI" in `BACKEND.md` first. |
@@ -100,10 +100,18 @@ Things to tell students, also shown on the Account page:
 | `ANSWER_LIMIT` | `150` | Most answers one student can send in 10 minutes |
 | `PUBLIC_URL` | from the request | Base for invite and reset links, e.g. `https://studio.example.org` |
 | `PORT`, `HOST` | `8080`, `0.0.0.0` | |
+| `CRON_TOKEN` | off | Lets a scheduler run the hourly jobs on a server that sleeps (see `BACKEND.md`) |
+| `ASSESSMENT_DRAFTS_ENABLED` | off | `1` turns on the ungraded Week 1 and Week 14 assessment |
+
+**Back up a SQLite file.** Don't copy it while the server runs: the newest data is in a second file. From `platform/backend`, this makes a complete copy at any time:
+
+```
+node -e "const s=require('node:sqlite');s.backup(new s.DatabaseSync('data/classroom.db'),'data/backup.db').then(()=>console.log('saved'))"
+```
 
 ## Security choices
 
-- Passwords: scrypt (N=2^15, r=8, p=3, which OWASP rates equal to N=2^17, r=8, p=1 with a quarter of the memory) with a per-user salt; at least 10 characters. At most 4 hashes run at once. When 200 more are waiting, sign-in answers 503 and asks people to try again in a few seconds. One address can hold at most three quarters of those places and one email 4, so a flood leaves room for others.
+- Passwords: scrypt (N=2^15, r=8, p=3, which OWASP rates equal to N=2^17, r=8, p=1 with a quarter of the memory) with a per-user salt; at least 10 characters. At most 3 hashes run at once. When 200 more are waiting, sign-in answers 503 and asks people to try again in a few seconds. One address can hold at most three quarters of those places and one email 4, so a flood leaves room for others.
 - AI keys stay in each person's browser (this tab only, unless they tick "remember on this device") and go only to the AI company they chose. A TA's key is never used on student work: the AI first pass runs only on the server's own model.
 - Sessions: 256-bit random tokens, stored only as SHA-256 hashes; cookie is HttpOnly, SameSite=Lax, Secure on HTTPS; 14 days.
 - CSRF: every state-changing call needs the `x-cai-csrf` header and a same-host Origin.

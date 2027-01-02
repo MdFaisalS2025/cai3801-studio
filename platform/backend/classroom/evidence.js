@@ -151,7 +151,7 @@ export function register(api, ctx) {
     const out = await withLock('doublemarks:' + cid, async () => {
       const old = await piecesOf(cid), taken = new Set(old.filter((p) => p.week === week).map((p) => p.userId)), codes = new Set(old.map((p) => p.code)), students = await people(cid), active = new Set(students.map((u) => u.id));
       const canvas = settingsOf(cls).gradebook === 'canvas', copies = canvas ? await snaps(cid) : [];
-      const rubric = rubricStamp(`w${week}-build`, true).rubric, owner = new Map();
+      const rubric = rubricStamp(`w${week}-build`, true, settingsOf(cls).topicRow).rubric, owner = new Map();
       if (canvas && settingsOf(cls).groups) { const g = new Map((await store.find('tagroups', { classId: cid })).map((x) => [x.id, x.ownerTaId])); for (const m of await store.find('tamembers', { classId: cid })) if (m.active && m.userId) owner.set(m.userId, g.get(m.groupId) || null); }
       const pool = canvas
         ? students.filter((u) => !copies.some((s) => s.week === week) || fromCopy(copies, week, u.id, rubric)).map((u) => { const m = fromCopy(copies, week, u.id, rubric); return { userId: u.id, rubric, by: owner.get(u.id) || null, first: m && { marks: m, by: owner.get(u.id) || null, at: now() } }; })

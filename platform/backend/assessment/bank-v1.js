@@ -191,7 +191,7 @@ export const ASSESSMENT_BANK_V1 = Object.freeze({
 export function scoreSeededErrorTask({ incorrectClaimId, correctedPercentage } = {}) {
   const expected = ASSESSMENT_BANK_V1.errorTask.answer;
   const answer = String(correctedPercentage ?? '').trim();
-  const percent = /^(\d+(?:\.\d+)?)\s*(?:%|percent(?:age)?)$/i.exec(answer);
+  const percent = /^(\d+(?:\.\d+)?)\s*(?:%|percent(?:age)?)?$/i.exec(answer);
   return {
     identification: { score: incorrectClaimId === expected.incorrectClaimId ? 1 : 0, max: 1 },
     correction: { score: percent && Number(percent[1]) === expected.correctedPercentage ? 1 : 0, max: 1 },

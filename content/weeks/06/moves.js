@@ -1,4 +1,4 @@
-// Week 6 moves. The five-state margins and the $2,297,201 control total are course data. The rest is Dana's scenario.
+// Week 6 moves. The five-state margins and the $2,296,919 control total are course data. The rest is Dana's scenario.
 module.exports = {
   week: 6,
   design: {
@@ -23,7 +23,7 @@ module.exports = {
   },
   say: {
     reader: "Dana Reyes",
-    prompt: "In this scenario, Dana is about to walk on stage with a slide that says total sales are $2,352,640. You know the control total is $2,297,201. Someone joined the Zip Code sheet, some postal codes were listed twice, and their sales counted twice. She has two minutes. Write 3 to 5 sentences: what to change on the slide, why the number was too high, and how she can be sure the new one is right.",
+    prompt: "In this scenario, Dana is about to walk on stage with a slide that says total sales are $2,352,640. You know the control total is $2,296,919. Someone joined the Zip Code sheet, some postal codes were listed twice, and their sales counted twice. She has two minutes. Write 3 to 5 sentences: what to change on the slide, why the number was too high, and how she can be sure the new one is right.",
     checks: [
       "Dana could fix the slide after reading only my first sentence.",
       "I explain the repeated codes without using the word \"join\".",
@@ -135,7 +135,7 @@ module.exports = {
     "w06-join-check": "You won't always be there to notice. Which rule compares two things that should match every time? See Section 6.3.",
     "w06-zip-join": "Write the sales next to each code, once for every matching row. Then ask what a fix has to change so next month is right too. See Section 6.3.",
     "w06-two-margins": "Add the two profits, then add the two sales figures. Divide only after you've added. See Section 6.2.",
-    "w06-metric-contract": "For each item, ask: if this were missing, could two people get different numbers? See Section 6.2.",
+    "w06-metric-contract": "Ask what two people need to get the same number, and who settles it when the rule changes. See Section 6.2.",
     "w06-dot-margin": "Think back to the 30% and the 13.6%. Would each sentence have helped to settle that argument? See Section 6.2."
   }
 };

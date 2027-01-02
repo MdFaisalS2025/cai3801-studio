@@ -317,7 +317,7 @@ export function register(api, ctx) {
         if (arrived > t.limit) rec.late = true;
         let own = null;
         if (final && marked) {
-          if (it.kind === 'call') { own = before.v === it.v ? markOf(it, before).correct : null; rec.ai = aiOutcome(it.item.ai.pick === it.item.a, correct); }
+          if (it.kind === 'call') { own = before.v === it.v ? markOf(it, before).correct : null; const how = aiOutcome(it.item.ai.pick === it.item.a, correct, response.pick === MARK.aiFor(it.item).pick); if (how) rec.ai = how; }
           const first = it.kind === 'call' ? own : attempt === 1 ? correct : null;
           if (it.item.measured && typeof first === 'boolean') rec.first = first ? 1 : 0;
           if (staged && it.kind !== 'call' && before.v === it.v) own = markOf(it, before).correct;

@@ -41,7 +41,7 @@ const callOrder = (it, seed) => shuffle(it.o.length, [it.id, it.v, seed == null 
 /* ---------- reading an answer ---------- */
 const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const num = (x) => { const t = String(x ?? "").replace(/[$,%\s]/g, ""); return /^-?(\d+(\.\d*)?|\.\d+)$/.test(t) ? parseFloat(t) : null; };
-const norm = (x) => String(x ?? "").toLowerCase().replace(/[^a-z0-9.]+/g, " ").trim();
+const norm = (x) => String(x ?? "").toLowerCase().replace(/[^a-z0-9.]+/g, " ").replace(/\.(?!\d)/g, " ").replace(/\s+/g, " ").trim().replace(/^(a|an|the) (?=.)/, "");
 const near = (v, want, tol) => { const n = num(v); return n != null && Math.abs(n - want) <= tol; };
 const words = (t) => String(t || "").trim().split(/\s+/).filter(Boolean).length;
 const typed = (v) => (typeof v === "string" && v.trim() !== "" && v.length <= 200) || Number.isFinite(v);
@@ -77,7 +77,7 @@ function positions(it, slot, ids) {
 const MARK = {
   mcq(it, r) { const i = at(it, "o", r.pick); if (i < 0) return no("pick"); return yes(i === it.a, i !== it.a && it.no && it.no[i] ? { note: it.no[i] } : {}); },
   multi(it, r) { const p = positions(it, "o", r.sel); if (!p || !p.length) return no("sel"); return yes(p.length === it.a.length && p.every((i) => it.a.includes(i))); },
-  blank(it, r) { if (!typed(r.val)) return no("val"); return yes(it.n ? near(r.val, it.n.v, it.n.tol) : it.a.some((x) => norm(x) === norm(r.val))); },
+  blank(it, r) { if (!typed(r.val) || it.n && num(r.val) == null) return no("val"); return yes(it.n ? near(r.val, it.n.v, it.n.tol) : it.a.some((x) => norm(x) === norm(r.val))); },
   match(it, r) {
     if (!isObj(r.sel)) return no("sel");
     const left = idsOf(it, "left"), right = idsOf(it, "right"), keys = Object.keys(r.sel);

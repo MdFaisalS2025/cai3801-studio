@@ -245,5 +245,5 @@ test('the Canvas export never puts one account under another student\'s login', 
   const cell = async () => Object.fromEntries((await x.fac('GET', A + '/class/export-canvas.csv')).text.split('\n').slice(1).filter((l) => /Five/.test(l)).map((l) => [/Real/.test(l) ? 'real' : 'twin', l.includes('net5')]));
   assert.deepEqual(await cell(), { real: false, twin: true }, 'no roster: the email is all there is');
   await x.db.put('roster', `${x.cid}:net5`, { classId: x.cid, sisLoginId: 'net5', name: 'Five, Real', section: '001', status: 'active', userId: real.id });
-  assert.deepEqual(await cell(), { real: true, twin: false }); assert.ok(twin.id);
+  assert.deepEqual(await cell(), { real: true }, 'an account with no login of its own has no line'); assert.ok(twin.id);
 }));

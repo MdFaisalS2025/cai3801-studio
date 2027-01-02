@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { createClassroomApp, assessmentCompletionSummary } from '../classroom/app.js';
 import { createMemoryDocStore } from '../classroom/store.js';
 import { sha256 } from '../classroom/security.js';
@@ -36,7 +37,7 @@ async function start(store, enabled = true) {
   const app = createClassroomApp({
     store,
     env: { COOKIE_SECURE: 'off', ASSESSMENT_DRAFTS_ENABLED: enabled ? '1' : '0' },
-    siteDir: new URL('../../../site', import.meta.url).pathname,
+    siteDir: fileURLToPath(new URL('../../../site', import.meta.url)),
     logger: { error() {} },
   });
   const server = app.listen(0, '127.0.0.1');

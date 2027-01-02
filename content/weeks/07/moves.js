@@ -53,7 +53,7 @@ module.exports = {
     title: "The flawed diagnosis",
     minutes: 25,
     steps: [
-      "Hand out the table and the memo. Between two and four lines have a problem. Flagging a good line costs you a point. (2 min)",
+      "Hand out the table and the memo. Don't say how many lines are wrong. Flagging a good line counts against you. (2 min)",
       "Work alone, without AI. For each line you flag, name the problem: the number, the logic, or a guess dressed as a fact. (8 min)",
       "Compare in threes. Keep only the flags that all three of you can defend from the table. (5 min)",
       "Submit, then go through the key. Spend the most time on the lines people flagged that were fine. (6 min)",
@@ -71,7 +71,7 @@ module.exports = {
         { id: "s3", text: "California did worst on margin, because it sold far more Tables than anyone else.", flaw: { why: "California sold the most, but its margin of −0.7% is the best of the five. The line mixes up size and rate.", fix: "California sold the most Tables and came closest to breaking even, at −0.7%." } },
         { id: "s4", text: "The three states that usually sell Tables at 40% off each lost 32 to 34 cents on every dollar of Tables they sold.", flaw: null },
         { id: "s5", text: "This proves that cutting the discount would make Tables profitable.", flaw: { why: "The deeper discounts and the worse margins go together in these five states. That fits the idea, but it isn't proof. Costs could differ, and a higher price could lose buyers.", fix: "Margins are worse where the usual discount is deeper. That makes discounts the first thing to test." } },
-        { id: "s6", text: "Together, the five states lost $12,360 on $90,909 of Table sales, or about 13.6%.", flaw: null },
+        { id: "s6", text: "Together, the five states lost about $12,360 on $90,909 of Table sales, or about 13.6%.", flaw: null },
         { id: "s7", text: "Reps in these states discount deeply because they're afraid of losing the account.", flaw: { why: "The table shows discounts, not reasons. Nobody asked the reps. It's a guess written as a fact.", fix: "We don't know why reps go to 40%. I'd ask five of them and read the notes on those orders." } },
         { id: "s8", text: "Next, we should compare orders for the same table at 20% off and at 40% off.", flaw: null }
       ],
@@ -100,7 +100,7 @@ module.exports = {
     "w07-diagnostic-question": "Three of these can be answered by reading a number off a chart. Which one needs an explanation?",
     "w07-tables-or-discounts": "If the product were the problem, what would you expect to see for a different product? Now look at the states.",
     "w07-change-formula": "You're measuring growth from a starting point. Which year is the starting point?",
-    "w07-margin-drivers": "Match the signs first: which drivers would raise the margin, and which would lower it? Then use the sizes to check that the total is −5.",
+    "w07-margin-drivers": "Match the signs first: which drivers would raise the margin, and which would lower it? The margin bridge in Reading 7.1 has the sizes. Discounts were the biggest driver.",
     "w07-no-prior-year": "What would the card need in order to show a change? Check which years the dataset covers.",
     "w07-sales-down-profit-up": "For each option, ask what it does to sales and what it does to the profit on each sale. You need the two to move in opposite directions.",
     "w07-dot-blames-product": "One sentence jumps from a pattern to a cause. What other explanation fits the same pattern? See Section 7.3.",

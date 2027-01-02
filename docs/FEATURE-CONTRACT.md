@@ -62,6 +62,8 @@ Every record has `classId`. Records about one student have `userId`, or `sisLogi
 | `changes` | `{classId}:w{n}` | text, by, at, rev: one change to the course each week |
 | `topiccodes`, `topickeys` | `{classId}:w{n}:{topic}:{code}`, `{classId}:w{n}` | Count each student once per tutor topic. Deleted when the week closes |
 | `doublemarks` | id | |
+| `assessmentCohorts` | `{classId}` | cohortVersion, formId, frozenAt: the test version this class uses. Made once |
+| `assessmentAttempts`, `assessmentFinals` | one per student and occasion (`week1`, `week14`) | The saved draft, and the finished test. A finished test never changes. Both are off unless `ASSESSMENT_DRAFTS_ENABLED=1` |
 
 ## Shared functions other modules may rely on
 

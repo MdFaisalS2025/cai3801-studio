@@ -9,7 +9,7 @@ test("faculty: usual times and what is waiting; a dash until there is enough", a
   const p = await cls("faculty", (m, u) => (u === "/class/contacts/overview" ? { on: true, week: 6, minCell: 10, lastWeek: 5, gradebook: "canvas", groups: [group(), group({ id: "g2", name: "Group 2", replyDays: null, markDays: 1, waiting: 0 })] } : u.startsWith("/class/contacts") ? list(null) : undefined));
   p.run('go("contacts")'); await p.settle(); const rows = [...p.$("#ct table").querySelectorAll("tr")].map((r) => r.textContent);
   assert.match(rows[1], /Group <1>/); assert.match(rows[1], /2\.5 days1 waiting/); assert.match(rows[1], /Under 1 day3 of 5 weeks/); assert.match(rows[2], /–1 day3 of 5/);
-  assert.match(p.$("#ct").textContent, /ticking the week as marked/); assert.equal(p.$("[data-marked]"), null);
+  assert.match(p.$("#ct").textContent, /checking off the week as marked/); assert.equal(p.$("[data-marked]"), null);
 });
 test("a TA ticks a week as marked, and can take it back", async () => {
   const at = { 4: "2027-02-10T15:00:00Z" }, sent = [];

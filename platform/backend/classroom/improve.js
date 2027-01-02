@@ -18,7 +18,7 @@ export function register(api, ctx) {
 
   /** One repair as its student sees it. The key goes out only when the tries are over. */
   function repairView(r, p, now) {
-    const it = r.itemId && itemsOf(r.week).find((x) => x.id === r.itemId), over = r.right != null, back = r.skill ? I.recheckOf(r.skill, nextItems(r.week)) : null;
+    const it = r.itemId && itemsOf(r.week).find((x) => x.id === r.itemId), over = r.right != null, back = r.skill && !r.early ? I.recheckOf(r.skill, nextItems(r.week)) : null;
     const seen = !back || r.week + 1 > now ? null : back.move ? p.weeks?.[r.week + 1]?.[back.move] === true ? 'done' : null : p.items?.[back.itemId]?.first === 1 ? 'right' : p.items?.[back.itemId]?.first === 0 ? 'wrong' : null;
     return { week: r.week, skill: r.skill || null, itemId: r.itemId || null, tries: r.tries || 0, right: r.right ?? null, text: r.text || '', note: r.note || null, at: r.at, reveal: over && it ? MARK.revealItem(it) : null, back, seen };
   }
@@ -68,8 +68,11 @@ export function register(api, ctx) {
       if (old && old.itemId !== it.id) throw refuse(409, 'started', 'You already started a repair for another skill this week.');
       const { correct } = MARK.markItem(it, 'only', { pick: str(b.pick, 80) });
       if (correct === null) throw bad('Choose an answer first.');
-      const tries = (old?.tries || 0) + 1;
-      return store.put('improve', id, { ...base, skill: it.comp, itemId: it.id, tries, right: correct ? true : tries >= I.REPAIR_TRIES ? false : null, at: now() });
+      const tries = (old?.tries || 0) + 1, right = correct ? true : tries >= I.REPAIR_TRIES ? false : null;
+      // A repair done late can come after next week's question on the skill. That answer says nothing about the repair.
+      const back = right === null ? null : I.recheckOf(it.comp, nextItems(week)), p = back ? await ctx.progressOf(req.user.id) : null;
+      const early = Boolean(back) && (back.move ? p.weeks?.[week + 1]?.[back.move] === true : p.items?.[back.itemId]?.first != null);
+      return store.put('improve', id, { ...base, skill: it.comp, itemId: it.id, tries, right, ...(early ? { early } : {}), at: now() });
     });
     res.json(await overview(req.user, cls));
   });

@@ -53,7 +53,7 @@
     }
     const st=remote()?srv[w].state:null,shut=st&&st.status==="closed";
     return `${st&&st.status==="online"?`<div class="note">Online version. Open until ${esc(localDay(st.until))}.</div>`:""}${shut?`<div class="note">This activity is closed.${st.released?" You can still read it.":" The answers aren't out yet."}</div>`:""}
-      <div class="mo-body">${BODY[a.type](w,a)}</div>${w===14&&staffer()&&shut?closing():""}
+      ${w===11&&EXTRA_VIEWS[VIEW]?`<p>${btn("week","See last week's bargaining results",{v:10,c:"alt sm"})}</p>`:""}<div class="mo-body">${BODY[a.type](w,a)}</div>${w===14&&staffer()&&shut?closing():""}
       ${more("How this runs in class",`<ol class="mo-list">${a.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>${a.online?`<h4>Online version</h4><p>${esc(a.online)}</p>`:""}${!remote()&&["vote","flaws","contest"].includes(a.type)?`<p class="small muted">In this practice version nobody has to close anything. The answers show as soon as you finish.</p>`:""}`)}`;
   }
   function closing(){
@@ -189,6 +189,8 @@
     /* ----- pick four, defend one ----- */
     portfolio(w,a){
       const d=a.data,s=S(w),sent=sentText(w,"portfolio"),pv=["evidence","portfolio"].find(v=>EXTRA_VIEWS[v]),cap=x=>x[0].toUpperCase()+x.slice(1);
+      if(sent&&!s.filled){s.filled=true;const keys=picksOf(a).map(p=>[p.move,"pk-"+p.move]).concat([["change","pk-revisit"],["defense","pk-defend"]]);let at=null;/* the boxes start with what was saved, so a second save keeps all of it */
+        for(const part of String(sent.text).split("\n\n")){const k=keys.find(x=>part.startsWith(x[0][0].toUpperCase()+x[0].slice(1)+": "));if(k){at=k[1];if(s[at]===undefined)s[at]=part.slice(k[0].length+2);else at=null;}else if(at)s[at]+="\n\n"+part;}}
       if(remote()&&!s.pieces){s.pieces=[];CLS.get("/me/moment-pieces").then(r=>{if(r&&r.pieces.length){s.pieces=r.pieces;paint();}});}
       return `${pv?`<p>${btn("goto","Open my portfolio",{c:"alt sm",v:pv})}</p>`:""}${(s.pieces||[]).length?more(`What you wrote in class activities (${s.pieces.length})`,s.pieces.map(p=>`<div class="card"><span class="mo-tag">Week ${p.week}</span>${lines(p.text)}</div>`).join("")):""}
         ${sent?`<p class="note mo-pre">${esc(sent.text)}</p>`:""}
@@ -235,8 +237,8 @@
   const released=d=>!!(d&&d.state.released);
   function staffPage(w,a){
     const d=stf[w],st=d?d.state.status:"locked",on=st==="open"||st==="online",run=d&&d.canRun,fac=role()==="faculty";
-    const buttons=confirmFor==="again"?`<div class="note"><p>Start the second vote now? The first votes are kept, and nobody can change them. No counts show until you close it.</p><div class="mo-row">${btn("state","Yes, vote again",{v:"again"})}${btn("noConfirm","Cancel",{c:"alt"})}</div></div>`:confirmFor==="everyone"?`<div class="note"><p>Show every error and its reason to all students, also those who didn't send flags? After this, the activity can't open again.</p><div class="mo-row">${btn("state","Yes, show everyone",{v:"everyone"})}${btn("noConfirm","Cancel",{c:"alt"})}</div></div>`:confirmFor?`<div class="note"><p>Close it now? Students can't send anything after this. ${fac?"Everyone sees the results and the debrief.":"If enough people took part, everyone sees the results and the debrief."} A vote is counted once.</p><div class="mo-row">${btn("state","Yes, close it",{v:"close"})}${btn("noConfirm","Cancel",{c:"alt"})}</div></div>`
-      :`<div class="mo-row">${d&&d.canVoteAgain?btn("ask","Vote again",{v:"again"}):""}${on?btn("ask","Close it",{v:"close",c:d&&d.canVoteAgain?"alt":""}):btn("state","Open in class",{v:"open"})}${st!=="online"?btn("state","Open online for 5 days",{c:"alt",v:"online"}):""}${fac&&st==="closed"&&!released(d)?btn("state","Release the answers",{v:"release"}):""}${fac&&st==="closed"&&released(d)&&d.flaws.length&&!d.everyone?btn("ask","Show answers to everyone",{c:"alt",v:"everyone"}):""}${on&&!released(d)?btn("state","Hide it again",{c:"alt",v:"lock"}):""}</div>`;
+    const buttons=confirmFor==="again"?`<div class="note"><p>Start the second vote now? The first votes are kept, and nobody can change them. No counts show until you close it.</p><div class="mo-row">${btn("state","Yes, vote again",{v:"again"})}${btn("noConfirm","Cancel",{c:"alt"})}</div></div>`:confirmFor==="everyone"?`<div class="note"><p>Show every error and its reason to all students, also those who didn't send flags? After this, the activity can't open again.</p><div class="mo-row">${btn("state","Yes, show everyone",{v:"everyone"})}${btn("noConfirm","Cancel",{c:"alt"})}</div></div>`:confirmFor?`<div class="note"><p>Close it now? Students can't send anything after this. ${fac?"Everyone sees the results and the debrief.":"If enough people took part, everyone sees the results and the debrief."} A vote is counted once.${d&&d.contest?" The contest can't open again once the hidden months show. If absent students still need to enter, open it online first.":""}</p><div class="mo-row">${btn("state","Yes, close it",{v:"close"})}${btn("noConfirm","Cancel",{c:"alt"})}</div></div>`
+      :`<div class="mo-row">${d&&d.canVoteAgain?btn("ask","Vote again",{v:"again"}):""}${on?btn("ask","Close it",{v:"close",c:d&&d.canVoteAgain?"alt":""}):d&&d.contest&&released(d)?"":btn("state","Open in class",{v:"open"})}${st!=="online"&&!(d&&d.contest&&released(d))?btn("state","Open online for 5 days",{c:"alt",v:"online"}):""}${fac&&st==="closed"&&!released(d)?btn("state","Release the answers",{v:"release"}):""}${fac&&st==="closed"&&released(d)&&d.flaws.length&&!d.everyone?btn("ask","Show answers to everyone",{c:"alt",v:"everyone"}):""}${on&&!released(d)?btn("state","Hide it again",{c:"alt",v:"lock"}):""}</div>`;
     const ctl=!live()?`<div class="note">In a signed-in class you open and close the activity here and see how many took part.</div>`:!d?`<p class="muted" role="status">Loading…</p>`:`<div class="card"><div class="mo-row"><b>Status</b>${pill(w)}${d.state.until?`<span class="small muted">until ${esc(localDay(d.state.until))}</span>`:""}</div>
       ${d.note?`<p class="note">${fac?"Closed. Students can't see the answers yet, because few people took part.":esc(d.note)}</p>`:""}${run?buttons:`<p class="small muted">Your instructor opens and closes this week.${d.key?"":" You see the answers after the class has done it."}</p>`}
       ${d.missing.length?`<div class="note${d.notReady?" bad":""}"><b>${d.notReady?"Students see that this activity isn't ready":"Not ready for students yet"}</b>${list(d.missing)}</div>`:""}${staffNumbers(w,d)}
@@ -324,11 +326,11 @@
     const el=document.activeElement;let id=null,pos=null;
     if(el&&root.contains(el)){const k=["f","tag","num","set","tone","m"].find(x=>el.dataset[x]!==undefined);if(k)id=`[data-${k}="${CSS.escape(el.dataset[k])}"]${el.dataset.v2!==undefined?`[data-v2="${CSS.escape(el.dataset.v2)}"]`:""}${el.dataset.k?`[data-k="${el.dataset.k}"]`:""}`;try{pos=el.selectionStart;}catch(e){}}
     const name=d=>d.querySelector("summary").textContent,was=new Set([...root.querySelectorAll("details[open]")].map(name));
-    root.innerHTML=inner();
+    const had=!!(el&&root.contains(el));root.innerHTML=inner();
     root.querySelectorAll("details").forEach(d=>{if(was.has(name(d)))d.open=true;});
     const to=(focus&&root.querySelector(focus))||(id&&root.querySelector(id));
     if(to&&!to.disabled){to.focus({preventScroll:!focus});if(pos!=null&&!focus)try{to.setSelectionRange(pos,pos);}catch(e){}}
-    else if(id||focus)focusH();
+    else if(id||focus||had)focusH();
     const chat=$("#moChat");if(chat)chat.scrollTop=chat.scrollHeight;
   }
   const focusH=()=>{const h=root&&root.querySelector("h2");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}};

@@ -17,6 +17,7 @@ test("staff: totals wait for the week to close, and saving a change to a signed 
   p.click("[data-psign]"); await p.settle(); assert.match(p.$('[data-k="state"]').textContent, /Students can see this pack/);
   p.type('[data-pf="title"]', "New title"); assert.equal(p.$("[data-psign]").disabled, true, "an unsaved change can't be signed");
   D = weekly({ open: true, missed: [], topics: [] }); p.$("[data-pweek]").value = "12"; p.$("[data-pweek]").dispatchEvent(new Ev("change")); await p.settle();
+  assert.match(p.$("#askDlg").textContent, /isn't saved/, "typed text is never dropped without asking"); p.click("[data-askok]"); await p.settle();
   assert.equal(p.$("#pk").textContent.match(/Totals appear after the week closes\./g).length, 3);
 });
 test("student: a signed pack is drawn as text, and nothing is drawn without one", async () => {

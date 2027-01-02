@@ -783,7 +783,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (!submitLimit.hit(req.user.id)) throw new HttpError(429, 'slow_down', 'Too many submissions. Wait a few minutes.');
     await refuseInCanvasMode(req.user);
     const key = str(req.body.key, 40);
-    if (!/^w\d{1,2}-(build|reflect|lab)$/.test(key)) throw bad('Unknown activity.');
+    if (!/^w([1-9]|1[0-4])-(build|reflect)$|^w12-lab$/.test(key)) throw bad('Unknown activity.');
     const text = str(req.body.text, 20000); if (text.length < 15) throw bad('Write a little more first.');
     const id = `${req.user.id}:${key}`;
     // The lab sends its whole case (the same export as the downloaded case file). The server keeps it and
@@ -800,7 +800,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       const prev = await store.get('subs', id);
       if (prev && prev.status === 'released') throw new HttpError(409, 'released', 'This was already graded. Ask for a human review instead.');
       // The same work again (a double click, or a retry after the answer was lost) is not a new version.
-      if (prev && sameWork(prev, text, str(req.body.aiuse, 20) || 'None', kase)) return prev;
+      if (prev && prev.status !== 'closed' && sameWork(prev, text, str(req.body.aiuse, 20) || 'None', kase)) return prev;
       const version = (prev?.version || 0) + 1, at = new Date().toISOString();
       const S = settingsOf(await classOf(req.user)), stamp = rubricStamp(key, S.metRubric, S.topicRow);
       const next = {
@@ -875,7 +875,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   api.get('/me/export', auth(), async (req, res) => {
     const records = await studentRecords(store, req.user.id, visibleIn(await classOf(req.user), true));
     res.set('Content-Disposition', 'attachment; filename="my-cai3801-data.json"');
-    res.json({ account: publicUser(req.user), ...records });
+    const { createdAt, lastSeen, consentAt, promptConsentAt, sisLoginId } = req.user; // what the privacy page says is kept about the account
+    res.json({ account: { ...publicUser(req.user), createdAt, lastSeen, consentAt, promptConsentAt, sisLoginId }, ...records });
   });
 
   // ---------- notifications ----------
@@ -921,8 +922,11 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     res.json({ prefs: notePrefs(u) });
   });
   api.post('/me/push/off', auth(), async (req, res) => {
-    for (const d of await store.find('pushsubs', { userId: req.user.id })) await store.del('pushsubs', d.id);
-    const u = await editUser(req.user.id, (v) => { v.notify = { ...(v.notify || {}), push: false }; });
+    // With an endpoint, only that device. Without one (an older page), all of them.
+    const all = await store.find('pushsubs', { userId: req.user.id }), one = typeof req.body?.endpoint === 'string' ? sha256(req.body.endpoint) : null;
+    const gone = all.filter((d) => !one || d.id === one);
+    for (const d of gone) await store.del('pushsubs', d.id);
+    const u = await editUser(req.user.id, (v) => { v.notify = { ...(v.notify || {}), push: gone.length < all.length }; });
     res.json({ prefs: notePrefs(u) });
   });
   const pushTestLimit = rateLimiter({ max: 5, windowMs: 60 * 60_000 });
@@ -958,6 +962,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // For Cloud Scheduler (or any cron): runs the reminder job once. Off unless CRON_TOKEN is set.
   app.post('/api/c/cron/nudges', async (req, res) => {
     if (!env.CRON_TOKEN || req.get('x-cron-token') !== env.CRON_TOKEN) return res.status(404).json({ error: 'not_found', message: 'No such API route.' });
+    await sweep(); // on a server that sleeps, the hourly cleanup above never gets its turn
     res.json({ sent: await remind() });
   });
 
@@ -1074,7 +1079,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       return {
         id: u.id, name: u.name, email: u.email, section: u.section || null, ...(owned ? { groupId: groupOf.get(u.id) || null } : {}), disabled: !!u.disabled, createdAt: u.createdAt, lastSeen: u.lastSeen || null,
         weeks, lastActive: Math.floor((Date.now() - Date.parse(last)) / DAY), quiz: st.quiz || {}, // how often someone asks the tutor is left out: it is theirs
-        part: (() => { const p = participation(st, now, P); return { weeks: p.weeks.map((x) => x.pts), readMin: p.weeks.map((x) => x.readMin), total: p.total, max: p.max }; })(),
+        part: (() => { const p = participation(st, now, P, settingsOf(cls).firstWeek); return { weeks: p.weeks.map((x) => x.pts), readMin: p.weeks.map((x) => x.readMin), total: p.total, max: p.max }; })(),
       };
     };
     const students = pupils.map((u) => studentRow(u, progressOf.get(u.id)));
@@ -1120,6 +1125,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   const groupsRule = (msg) => (req) => (req.scope.basis === 'groups' ? new HttpError(403, 'faculty_only', msg) : null);
   staffRoute('post', '/students/:uid/reset-link', { action: 'reset link', deny: groupsRule('Your instructor sends reset links in this class. Ask them to send one to this student.') }, async (req, res) => {
     const s = req.student;
+    if (s.disabled) throw bad('This account is turned off. Turn it on first.');
     const link = await makeLink(req, 'reset', { userId: s.id }, 48);
     await store.del('resetreq', s.id);
     dropSnap(s.classId);
@@ -1247,7 +1253,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       // Due dates are optional, one per week. A week without one is due on its last day. Only a date that changes is
       // checked, so one that was stored before this rule doesn't stop other changes.
       if (req.body.dues !== undefined) {
-        const was = c.dues || {}; c.dues = cleanDues(req.body.dues);
+        // dueWeeks: only these weeks changed, so a week saved in another tab stays.
+        const was = c.dues || {}, only = Array.isArray(req.body.dueWeeks) ? req.body.dueWeeks.map(String) : null, sent = cleanDues(req.body.dues);
+        c.dues = only ? { ...Object.fromEntries(Object.entries(was).filter(([w]) => !only.includes(w))), ...Object.fromEntries(Object.entries(sent).filter(([w]) => only.includes(w))) } : sent;
         for (const w of Object.keys(c.dues)) if (c.dues[w] !== was[w]) { const p = dueProblem(c, +w); if (p) throw bad(p); }
       }
       if (req.body.participation !== undefined) c.participation = cleanParticipation(req.body.participation, c.participation || PART_DEFAULT);
@@ -1291,6 +1299,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     // From this week practice points come from marked answers. Points for practice before it stay (withPractice in credit.js).
     if (next.serverMarking && !settingsOf(req.cls).serverMarking) await editClass(req.user.classId, async (x) => { await openWork(x); x.markedFrom = weekOf(x); });
     const c = turn ? await ctx.switchGroups(req, next) : await editClass(req.user.classId, async (x) => { await openWork(x); x.features = { ...(x.features || {}), ...rest }; });
+    if (next.firstWeek !== undefined) await ctx.keepCredit?.(c); // weeks that count from now on are credited from what is already done
     dropSnap(c.id);
     res.json({ settings: settingsOf(c), class: publicClass(c, true, true) });
   });
@@ -1298,10 +1307,13 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   // What each activity allows (AI use, attempts, points, prompt limit, steps and an answer check).
   staffRoute('post', '/class/activities', { action: 'activity settings', roles: ['faculty'], kind: 'class' }, async (req, res) => {
     for (const [k, a] of Object.entries(req.body?.acts && typeof req.body.acts === 'object' ? req.body.acts : {})) if (a?.canvasUrl && !canvasUrlOk(a.canvasUrl)) throw bad(`The Canvas link for week ${parseInt(k.slice(1), 10) || '?'} must start with https:// and be a Canvas address.`);
-    const acts = cleanActivities(req.body?.acts);
+    const sent = cleanActivities(req.body?.acts), only = Array.isArray(req.body?.only) ? new Set(req.body.only.map(String)) : null;
+    // only: the activities this save is about. The rest stay as they are now, also when another tab just saved them.
+    const merged = (have) => (only ? { ...Object.fromEntries(Object.entries(have || {}).filter(([k]) => !only.has(k))), ...Object.fromEntries(Object.entries(sent).filter(([k]) => only.has(k))) } : sent);
+    const acts = merged(req.cls.acts);
     if (JSON.stringify(acts).length > 60_000) throw new HttpError(413, 'too_big', 'Too many settings.');
     if (JSON.stringify(acts) !== JSON.stringify(req.cls.acts || {})) await ctx.keepCredit?.(req.cls); // a new quick check must not take credit away
-    const c = await editClass(req.user.classId, (x) => { x.acts = acts; });
+    const c = await editClass(req.user.classId, (x) => { x.acts = merged(x.acts); });
     dropSnap(c.id);
     res.json({ class: publicClass(c, true, req.user.role === 'faculty') });
   });
@@ -1429,7 +1441,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const P = cls.participation || PART_DEFAULT;
     let stats = await store.get('stats', req.user.id);
     if (settingsOf(cls).serverMarking) stats = withPractice(stats, await store.get('progress', req.user.id), cls.markedFrom);
-    const mine = participation(stats, weekOf(cls), P);
+    const mine = participation(stats, weekOf(cls), P, settingsOf(cls).firstWeek);
     res.json({ ...mine, rules: P, perWeek: partMax(P) });
   });
   // Checks a lab answer without sending the expected answer to the browser.
@@ -1555,7 +1567,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const text = str(req.body?.text, 1200);
     const replyTo = req.body?.replyTo ? str(req.body.replyTo, 40) : null;
     const kind = req.body?.kind === 'ping' ? 'ping' : 'checkin';
-    const tool = kind === 'ping' ? (str(req.body?.tool, 30) || 'Tableau / Lab') : null;
+    const tool = kind === 'ping' ? (str(req.body?.tool, 30) || 'Lab / Build') : null;
     const screenshot = cleanScreenshot(req.body?.screenshot);
 
     const posts = await store.find('posts', { classId: req.user.classId, week: w, group });
@@ -1566,7 +1578,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
       if (!to) throw bad('That post is not in your Study Pod.');
       if (to.userId === req.user.id) throw bad('Reply to a podmate, not to yourself.');
       if (to.kind !== 'ping' && !mine.some((p) => !p.replyTo && (p.kind || 'checkin') === 'checkin')) {
-        throw bad('Post your own sanity check first.');
+        throw bad('Share your own draft first.');
       }
       const minWords = to.kind === 'ping' ? 5 : 15;
       if (text.split(/\s+/).filter(Boolean).length < minWords) throw bad(`Write at least ${minWords} words in your reply.`);
@@ -1652,14 +1664,18 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (target.userId === req.user.id) throw bad('Tag a podmate’s screenshot, not your own.');
     const posts = await store.find('posts', { classId: req.user.classId, week: w, group });
     if (!posts.some((p) => p.userId === req.user.id && !p.replyTo && (p.kind || 'checkin') === 'checkin')) {
-      throw bad('Post your own sanity check first.');
+      throw bad('Share your own draft first.');
     }
     const allowed = new Set(['Looks solid', 'Check labels/fields', 'Same issue here']);
     const tag = str(req.body?.tag, 30);
-    if (!allowed.has(tag)) throw bad('Invalid verification tag.');
-    target.tags = [...(target.tags || []).filter((t) => t.userId !== req.user.id), { userId: req.user.id, name: req.user.name, tag, ts: new Date().toISOString() }];
-    await store.put('posts', target.id, target);
-    res.json({ ok: true, tags: target.tags });
+    if (!allowed.has(tag)) throw bad('Choose one of the tags shown.');
+    const tags = await withLock('post:' + target.id, async () => { // two podmates can tag the same post at once
+      const now = await store.get('posts', target.id); if (!now) throw bad('Post not found in your Study Pod.');
+      now.tags = [...(now.tags || []).filter((t) => t.userId !== req.user.id), { userId: req.user.id, name: req.user.name, tag, ts: new Date().toISOString() }];
+      await store.put('posts', now.id, now);
+      return now.tags;
+    });
+    res.json({ ok: true, tags });
   });
 
   // Mark a Ping Pod question solved (+10 bonus Helper XP) or escalate to TAs after 24 hours
@@ -1667,7 +1683,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const w = dWeek(req.params.week), group = await dGroupOf(req.user);
     const ping = await store.get('posts', str(req.body?.postId, 40));
     if (!ping || ping.classId !== req.user.classId || ping.group !== group || ping.week !== w || ping.kind !== 'ping') {
-      throw bad('Ping post not found in your Study Pod.');
+      throw bad('That question is not in your Study Pod.');
     }
     if (ping.userId !== req.user.id) throw new HttpError(403, 'forbidden', 'Only the student who asked can update this ping.');
     const action = str(req.body?.action, 20);
@@ -1692,8 +1708,9 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
         });
       }
     } else if (action === 'escalate') {
+      if (ping.status !== 'open') throw bad(ping.status === 'solved' ? 'This question is already marked solved.' : 'Your TA already has this question.');
       if ((Date.now() - Date.parse(ping.ts)) / 3600_000 < 24) {
-        throw bad('Give your Study Pod 24 hours to respond before escalating to TAs.');
+        throw bad('Give your Study Pod 24 hours to answer before you ask a TA.');
       }
       ping.status = 'escalated';
       ping.escalatedAt = new Date().toISOString();
@@ -1744,6 +1761,10 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
   staffRoute('post', '/class/discuss/remove', { action: 'remove post', deny: podsOff, missing: 'Post not found.', ...postOf((req) => req.body?.id) }, async (req, res) => {
     const p = await store.get('posts', str(req.body?.id, 40));
     if (!p || p.classId !== req.user.classId) throw bad('Post not found.');
+    const replies = p.replyTo ? [] : (await store.find('posts', { classId: p.classId, week: p.week, group: p.group })).filter((r) => r.replyTo === p.id);
+    // removing a question removes its replies, so the TA must be allowed to remove each of them
+    if (!req.scope.all && replies.some((r) => !req.scope.has(r.userId))) throw new HttpError(403, 'forbidden', "A reply here is from a student who isn't in your group. Ask your instructor to remove this question.");
+    for (const r of replies) await store.del('posts', r.id);
     await store.del('posts', p.id);
     res.json({ ok: true });
   });
@@ -1805,7 +1826,7 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     const roster = await store.find('roster', { classId: req.user.classId }), given = new Map(roster.filter((r) => r.userId).map((r) => [r.userId, r.sisLoginId]));
     const local = (st) => String(st.email).split('@')[0].toLowerCase(), seen = new Map(); for (const st of snap.students) seen.set(local(st), (seen.get(local(st)) || 0) + 1);
     const loginOf = (st) => (roster.length ? given.get(st.id) || '' : seen.get(local(st)) > 1 ? '' : String(st.email).split('@')[0]);
-    const rows = snap.students.filter((st) => !st.disabled).map((st) => [st.name, '', '', loginOf(st), st.section || '', ...part.map(() => st.part?.total ?? ''),
+    const rows = snap.students.filter((st) => !st.disabled && loginOf(st)).map((st) => [st.name, '', '', loginOf(st), st.section || '', ...part.map(() => st.part?.total ?? ''),
       ...keys.map((k) => grades.get(`${st.id}:${k}`) ?? '')]);
     sendCsv(res, 'cai3801-canvas-import', [head, possible, ...rows]);
   });
@@ -1965,6 +1986,8 @@ export function createClassroomApp({ store, llm, env = process.env, siteDir, log
     if (err.code === 'not_text' || (err instanceof TypeError && err.message === 'Cannot convert object to primitive value')) return res.status(400).json({ error: 'bad_request', message: 'Something in that request has the wrong form.' });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad_request', message: 'Body is not valid JSON.' });
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'too_big', message: 'That request is too large.' });
+    // A broken address or an encoding nobody uses: Express names these itself, and they are the sender's mistake.
+    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: 'bad_request', message: 'That request could not be read.' });
     logger.error(err);
     res.status(500).json({ error: 'internal', message: 'Something went wrong.' });
   });

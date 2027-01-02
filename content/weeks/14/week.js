@@ -19,7 +19,7 @@ msg: "You're ready for a region of your own. Your regional manager wants a brief
       "Part 2: set the policy from your what-if, build the Pricing Desk agent and run the three tests. Add two of your own: a quote exactly at the minimum, and a product with no policy.",
       "Fill in the evidence portfolio below and add it to your submission.",
       "Rehearse with a classmate: the decision, the results, one failed test and what a person did about it. Time it at five minutes or less. Section 14.2 has a plan.",
-      "Record a 3 to 5 minute briefing: headline, a map click, one live request, one decision you'd keep for a person, and one limitation you can defend.",
+      "Record a 3 to 5 minute briefing: headline, a map click and the slider, one live request, one decision you'd keep for a person, and one limitation you can defend.",
       "Submit the documents and the video link as the Final Project assignments ask.",
     ],
   },

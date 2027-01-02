@@ -16,8 +16,9 @@ Write-Host 'Building the site...'
 node (Join-Path $root 'build-site.js') | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'The site build failed.' }
 
-if (-not (Test-Path (Join-Path $backend 'node_modules'))) {
-  Write-Host 'Installing server packages (first run only)...'
+$installed = Join-Path $backend 'node_modules\.package-lock.json'
+if (-not (Test-Path $installed) -or (Get-Item (Join-Path $backend 'package-lock.json')).LastWriteTime -gt (Get-Item $installed -Force).LastWriteTime) {
+  Write-Host 'Installing server packages (only when they changed)...'
   Push-Location $backend
   try {
     npm ci --no-audit --no-fund

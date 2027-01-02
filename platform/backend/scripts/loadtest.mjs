@@ -31,6 +31,7 @@ const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.mi
 const fac = client();
 const setup = await fac('POST', '/api/c/setup', { setupToken, name: 'Load Faculty', email: 'load.faculty@example.test', password: 'load-test-faculty-1', termStart: '2026-08-24' });
 await fac('POST', '/api/c/class/settings', { sections: '001,002,003,004,005,006' });
+await fac('POST', '/api/c/class/features', { gradebook: 'studio' }); // new classes grade in Canvas, and this test hands work in here
 const code = setup.class.joinCode;
 const invitation = await fac('POST', '/api/c/class/ta-invite', { all: true });
 const ta = client();

@@ -14,7 +14,7 @@ module.exports = {
       o: [
         "It opened with no error",
         "It looks the same as the video",
-        "It shows 9,993 rows and total sales of $2,297,201"
+        "It shows 9,993 rows and total sales of $2,296,919"
       ],
       a: 2,
       usual: "It opened with no error. A file can open with rows missing.",

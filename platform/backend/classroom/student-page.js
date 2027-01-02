@@ -37,14 +37,18 @@ const texts = (x) => (typeof x === 'string' ? [x] : x && typeof x === 'object' ?
 const marked = Object.values(BY_ID).map(({ item: it }) => ({ q: words(it.q), o: words(texts(it.o).join(' ')), why: texts([it.w, it.no, it.ai]).map(words) }));
 const repeats = (e) => { const q = words(e.q), o = words(e.o.join(' ')), w = words(e.w); return marked.some((m) => alike(q, m.q) || alike(o, m.o) || m.why.some((x) => alike(w, x))); };
 
-/** The reading companion without the checks that repeat a marked question. */
+/** The reading companion without the questions that repeat a marked one. */
 export function studentCompanion(html) {
   const from = 'const R={', i = html.indexOf(from);
   if (i < 0) return html;
   const j = html.indexOf('\nconst GLOSS_EXTRA', i);
   if (j < 0) throw new Error('companion.html has changed, so its repeated questions can\'t be taken out. Check student-page.js.');
   const R = new Function(`return ${html.slice(i + from.length - 1, j).trim().replace(/;$/, '')}`)(); // our own file, the same way build-studio.js reads it
-  for (const r of Object.values(R)) if (r.ex) r.ex = r.ex.filter((e) => !repeats(e));
+  for (const r of Object.values(R)) {
+    if (r.ex) r.ex = r.ex.filter((e) => !repeats(e));
+    // "Your turn" boxes too. The section stays, because later sections are found by their place.
+    for (const s of r.sec || []) if (s.call && repeats({ q: s.call.case, o: s.call.o, w: s.call.why })) { delete s.call; s.p = [...(s.p || []), "The question for this section is in the week's practice set."]; }
+  }
   return `${html.slice(0, i)}const R=${js(R)};${html.slice(j)}`;
 }
 

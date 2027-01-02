@@ -367,7 +367,7 @@ export function register(api, ctx) {
       if (cur.everyone) throw new HttpError(409, 'revealed', 'Everyone has the answers now, so this can\'t take new entries.');
       const counted = Object.values(cur.results?.votes || {}).some((v) => v.ready);
       if (act === 'open' && counted) throw new HttpError(409, 'counted', 'The vote is already counted. Open the online version instead.');
-      const out = { ...cur, status: act, openedAt: cur.openedAt || iso(), until: act === 'online' ? now() + ONLINE_DAYS * DAY : null };
+      const out = { ...cur, ...(act === 'open' && cur.round === 2 ? { round: 1 } : {}), status: act, openedAt: cur.openedAt || iso(), until: act === 'online' ? now() + ONLINE_DAYS * DAY : null };
       await save(out); return out;
     });
     forget(classId);

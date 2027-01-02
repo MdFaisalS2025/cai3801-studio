@@ -61,8 +61,14 @@ function weekState(w){const l=LV(w),n=l.acts.filter(a=>ST.done[a[0]]).length,m=w
 /* what the server decided about credit, in words. Nothing is worked out here. */
 function creditLine(w){const m=weekMoves(w);if(!m||m.state!=="ok"||!m.required.length)return "";
   return m.credited===true?`Week ${w} counts.`:m.corrected?"Your instructor changed the credit for this week.":m.credited===null?"There is no due date yet, so it isn't counted yet.":"It isn't counted yet. Ask your instructor about credit.";}
+/* Days with no class: before week 1 opens, or the week off. null on any other day. */
+const UX_DAY=d=>new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+function termGap(){const C=window.CAI_BOOT&&window.CAI_BOOT.class;if(!C||!C.termStart)return null;const at=d=>Date.parse(d+"T05:00:00Z"),t=Date.now();
+  if(NOW===1&&t<at(C.termStart))return {early:true,opens:UX_DAY(C.termStart)};
+  if(C.breakStart&&t>=at(C.breakStart)&&t<at(C.breakStart)+7*864e5)return {off:true,opens:UX_DAY(new Date(at(C.breakStart)+7*864e5).toISOString().slice(0,10))};
+  return null;}
 /* the next required move as a button, or "" */
-function movesNext(w,cls){const m=weekMoves(w),k=m&&m.state==="ok"&&!m.ended&&m.left[0];if(!k)return "";
+function movesNext(w,cls){if((termGap()||{}).early)return "";const m=weekMoves(w),k=m&&m.state==="ok"&&!m.ended&&m.left[0];if(!k)return "";
   return `<button class="btn ${cls||""}" data-pgopen="${w}|${k}">${m.moves[k].have?"Go on with":"Start"} ${MVS.NAME[k]}</button>`;}
 const retryMoves='<button class="link" data-pgretry="1">Try again</button>';
 /* the four moves with their state, or why they aren't here yet */
@@ -81,7 +87,7 @@ const SMENU=[["home","Home","home",["home"]],["week","This week","week",["week",
   ["labs","Labs","lab",["labs","lab"]],["class","Class activities","discuss",["moments","discuss"]],["tutor","Readings &amp; tutor","tutor",["tutor"]],["progress","My progress","skills",["progress","skills","grades","portfolio","myactivity","myprompts"]]];
 const STAB={week:"This week",lessons:"Schedule",labs:"Labs",moments:"Class activities",discuss:"Study Pod",practice:"Practice",review:"Review what you missed",library:"Prompt library",build:"App Builder",progress:"My progress",skills:"My skills",portfolio:"My portfolio",grades:"Grades &amp; feedback",myactivity:"My activity",myprompts:"My prompting"};
 const SALWAYS=["week","review"];// pages every student has that are not in the persona's list
-const sNav=()=>PERSONAS.student.nav,sHas=id=>sNav().some(n=>n[0]===id)||SALWAYS.includes(id)||!!(EXTRA_VIEWS[id]&&EXTRA_VIEWS[id].roles.includes("student"));
+const sNav=()=>PERSONAS.student.nav,sHas=id=>id==="review"?!(window.CLS&&CLS.features.serverMarking):sNav().some(n=>n[0]===id)||SALWAYS.includes(id)||!!(EXTRA_VIEWS[id]&&EXTRA_VIEWS[id].roles.includes("student"));
 const sGroup=v=>SMENU.find(g=>g[3].includes(v)||(EXTRA_VIEWS[v]&&EXTRA_VIEWS[v].menu===g[0]));
 /* the pages of a group that get a link: on in this class, in menu order */
 function sTabs(g){const own=sNav().filter(n=>EXTRA_VIEWS[n[0]]&&EXTRA_VIEWS[n[0]].menu===g[0]&&!g[3].includes(n[0])).map(n=>n[0]);
@@ -89,7 +95,7 @@ function sTabs(g){const own=sNav().filter(n=>EXTRA_VIEWS[n[0]]&&EXTRA_VIEWS[n[0]
 const sTabName=id=>id==="grades"||!STAB[id]?esc((sNav().find(n=>n[0]===id)||[])[1]||TITLES[id]):STAB[id];
 const sFirst=g=>g[0]==="home"||g[0]==="tutor"?g[0]:sTabs(g)[0];
 /* An old link always lands somewhere: a page this class doesn't have opens the first page of its group, or Home. */
-const SPAGES=["home","week","lessons","grades","practice","prompt","trainer","agent","role","verify","review","library","build","labs","lab","myactivity","myprompts","tutor"];
+const SPAGES=["home","week","lessons","grades","practice","prompt","trainer","agent","role","verify","library","build","labs","lab","myactivity","myprompts","tutor"];
 function sPage(v){if(v==="skills")return sHas("progress")?"progress":"skills";const e=EXTRA_VIEWS[v];
   if(SPAGES.includes(v)||sHas(v)||(e&&e.roles.includes("student")))return v;const g=sGroup(v);return (g&&sFirst(g))||"home";}
 function studentSide(p){
@@ -179,8 +185,9 @@ compactNavigation.addEventListener("change",()=>uxCloseMenu(false));
 function vHome(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(NOW),m=ws.moves,ok=!m||m.state==="ok";
   const G=((window.CAI_BOOT&&window.CAI_BOOT.grades)||[]);const rel=G.filter(g=>g.status==="released").sort((a,b)=>String(b.releasedAt||"").localeCompare(String(a.releasedAt||"")));
   const waiting=G.filter(g=>g.status!=="released").length;
-  const missed=ws.ended?[]:LESSONS.filter(x=>x.w<NOW&&(ok?!weekState(x.w).done:nextStep(x.w))).slice(-3);
+  const behind=ws.ended?[]:LESSONS.filter(x=>x.w<NOW&&x.w>=((window.CLS&&CLS.features.firstWeek)||1)&&(ok?!weekState(x.w).done:nextStep(x.w))),missed=behind.slice(-3),gap=ws.ended?null:termGap(),past=due&&nDue(NOW)!=null&&nDayNum(nDue(NOW))<nDayNum(Date.now());
   const mvk=movesNext(NOW),nextHTML=ws.ended?`<div class="ux-next"><span class="ux-k">The class has ended</span><b>Your work stays here to read.</b></div>`
+    :gap&&gap.early?`<div class="ux-next"><span class="ux-k">Starts soon</span><b>Week 1 opens ${esc(gap.opens)}.</b></div>`
     :mvk?`<div class="ux-next"><span class="ux-k">Next move</span><b>${MVS.WHAT[m.left[0]]}</b>${mvk}</div>`
     :nx?`<div class="ux-next"><span class="ux-k">Next step · ${STEP_NAME[nx[1]]}</span><b>${esc(actSet(nx[0]).title||nx[2])}</b>
       <button class="btn" ${stepOpen(nx)}>${STEP_VERB[nx[1]]}</button></div>`
@@ -195,7 +202,7 @@ function vHome(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(
    <section class="ux-today" aria-labelledby="uxToday">
     <p class="ux-k">${UX.first?"Welcome":"Welcome back"}, ${esc(PERSONAS[ST.persona].name.split(/\s+/)[0])} · CAI 3801 · ${esc(termName())}</p>
     <h3 id="uxToday">Week ${NOW} of 14: ${esc(l.t)}</h3>
-    <p class="ux-meta">${ws.n} of ${ws.of} steps done${m&&ok&&m.required.length?` · ${m.required.length-m.left.length} of ${m.required.length} moves done`:""}${due?` · due ${esc(due)}`:""}</p>
+    <p class="ux-meta">${ws.n} of ${ws.of} steps done${m&&ok&&m.required.length?` · ${m.required.length-m.left.length} of ${m.required.length} moves done`:""}${due?` · ${past?"was due":"due"} ${esc(due)}`:""}</p>${gap&&gap.off?`<p class="small">No classes this week. Week ${NOW+1} opens ${esc(gap.opens)}.</p>`:""}
     <ol class="ux-steps" aria-label="This week's steps">${l.acts.map(a=>`<li><button ${stepOpen(a)}><span class="ux-sn">${STEP_NAME[a[1]]}</span>${stateChip(stepState(a))}</button></li>`).join("")}</ol>
     ${movesRow(NOW)}
     ${nextHTML}
@@ -205,7 +212,7 @@ function vHome(){const l=LV(NOW),nx=nextStep(NOW),ws=weekState(NOW),due=dueText(
    <div class="ux-two">
     <section class="card" aria-labelledby="uxFb"><h3 id="uxFb">Grades &amp; feedback</h3>${fb}<button class="btn sm ${rel.length||!UX.live()?"":"alt"}" data-v="grades">${rel.length?"Read your feedback":"Open grades & feedback"}</button></section>
     ${missed.length?`<section class="card" aria-labelledby="uxMiss"><h3 id="uxMiss">Catch up</h3><p class="small soft">Earlier weeks with ${m?"steps or moves":"steps"} left. Each opens where you stopped.</p>
-      <ul class="ux-catch">${missed.map(x=>{const a=nextStep(x.w);return `<li><span>Week ${x.w}: ${esc(x.t)} <span class="soft small">· ${esc(wkStatus(x.w)[1])}</span></span>${movesNext(x.w,"sm alt")||`<button class="btn sm alt" ${a?stepOpen(a):`data-go='{"view":"week","week":${x.w}}'`}>Resume</button>`}</li>`;}).join("")}</ul></section>`
+      <ul class="ux-catch">${missed.map(x=>{const a=nextStep(x.w);return `<li><span>Week ${x.w}: ${esc(x.t)} <span class="soft small">· ${esc(wkStatus(x.w)[1])}</span></span>${movesNext(x.w,"sm alt")||`<button class="btn sm alt" ${a?stepOpen(a):`data-go='{"view":"week","week":${x.w}}'`}>Resume</button>`}</li>`;}).join("")}</ul>${behind.length>3?`<p class="small">And ${behind.length-3} earlier week${behind.length>4?"s":""}. <button class="link" data-v="lessons">Open the schedule</button></p>`:""}</section>`
      :!ok?`<section class="card"><h3>Earlier weeks</h3><p class="small">${m.state==="wait"?"Checking your earlier weeks…":"Your moves didn't load, so earlier weeks can't be checked. "+retryMoves}</p><button class="btn sm alt" data-v="lessons">Schedule</button></section>`
      :ws.ended?`<section class="card"><h3>Earlier weeks</h3><p class="small">The class has ended. Past weeks and feedback stay open in the schedule.</p><button class="btn sm alt" data-v="lessons">Schedule</button></section>`
      :`<section class="card"><h3>Caught up</h3><p class="small">Every earlier week is done. Past weeks and feedback stay open in the schedule.</p><button class="btn sm alt" data-v="lessons">Schedule</button></section>`}

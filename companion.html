@@ -332,7 +332,7 @@ input[type=text]{background:var(--sheet);border:1px solid var(--line);border-rad
 .selbtn{position:fixed;z-index:70;background:var(--ink);color:var(--sheet);border:0;border-radius:6px;padding:7px 11px;font:600 13px/1 var(--ui);cursor:pointer;transform:translate(-50%,-120%)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--sheet);padding:10px 16px;border-radius:8px;z-index:90;font-size:14px}
 mark.note{background:var(--yellow-soft);color:inherit}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}.msg .status::after{animation:none}}
 
 /* Reading pages */
 .main{background-image:none}
@@ -484,7 +484,7 @@ const R={
   {h:"Divide by what you can use",p:["A failed run still costs money. Divide the cost per run by the share that pass: for A, $0.0128 ÷ 0.80 = $0.0160.","This leaves out people's time. If someone spends two minutes fixing each failed note, that can cost far more than the tokens. Say so in your estimate."]},
   {h:"Quality first, then cost",p:["Set the lowest pass rate you'll accept before you look at price. With a floor of 80 of 100, B isn't allowed yet, even at about a third of the cost. That tells you what to do next: use A today, find out why B fails, and switch when it clears the floor on a fresh test.","With only 100 runs, 78 and 80 are close. A bigger test would make the choice safer."]},
   {h:"Ways to spend less",list:["Send less: a tighter context pack.","Ask for less: a set length and format.","Use a smaller model for easy cases and a larger one for hard ones.","Don't use a model where a formula or a rule will do.","Set a monthly budget and decide now what happens when it runs out."]},
-  {h:"Tell Finance in one page",p:["Lead with the recommendation and its number. Show the cost per usable result, the monthly total and the quality floor. End with the assumption that would change your mind.","For example: <em>Run setup A for 5,000 notes a month, about $64 in tokens. Setup B would cost about $22, but it misses our quality floor today.</em>"]}],
+  {h:"Tell Finance in one page",p:["Lead with the recommendation and its number. Show the cost per usable result, the monthly total and the quality floor. End with the assumption that would change your mind.","For example: <em>Choose process B. A usable report costs $0.10 in tokens, against $0.12 for process A. With review time it is $0.54 against $0.92. B passes 90 of 100 reports, and our floor is 85.</em>"]}],
  ex:[{q:"A run costs $0.01 and half the runs pass your checks. What does one usable result cost?",o:["$0.005","$0.01","$0.02","$0.05"],a:2,w:"$0.01 ÷ 0.5 = $0.02. You pay for the failures too."},
      {q:"Setup B is cheaper but misses your quality floor. What do you do first?",o:["Use B anyway","Lower the floor","Use the setup that meets the floor and find out why B fails","Stop using AI"],a:2,w:"The floor comes before price. Fix the cheap option, then test it again."}]},
 "6d":{t:"Telling the Story to Leadership",ic:"❝",min:3,
@@ -497,7 +497,7 @@ const R={
    "Try the same briefing for a USF club’s event budget. Ask a partner to play the treasurer and push back on your largest assumption. Revise your Superstore briefing so it can answer a similar challenge with a source, a number, or a specific plan to obtain the missing evidence."]},
   {h:"Three beats",list:["<b>Situation:</b> one number that matters, with its comparison (Furniture profit fell 40% against last year).","<b>Evidence:</b> the two or three facts that explain it, each traceable to your dashboard.","<b>Recommendation:</b> one action, its expected effect, and who has to approve it."]},
   {h:"Say what you are unsure of",p:["Every analysis rests on assumptions: the data is complete, the trend continues, customers react to price the way they did last year. Name the one that would change your recommendation if it were wrong, and the check you would run next. Leaders trust analysts who say this out loud."]},
-  {h:"Your turn",call:{case:"You recorded a 3 to 5 minute briefing for the VP. The first 30 seconds need one headline sentence with your numbers. Which one opens it?",o:["“Ohio had a strong year overall, with some challenges in a few product lines.”","“Ohio lost $16,567 on $77,977 in sales, most of it on Machines; a 30% cap on Machines turns that product profitable.”","“Today I'll walk through my dashboard, starting with the KPI cards.”","“Discounts are bad for profit.”"],a:1,ai:{pick:0,say:"A balanced, positive opening builds goodwill before the bad news."},why:"Only the second has the situation, the cause and the action, with numbers, in one sentence. The VP may stop listening after it. “Strong year with some challenges” could describe any state."}},
+  {h:"Your turn",call:{case:"You are recording a 3 to 5 minute briefing for the VP. The first 30 seconds need one headline sentence with your numbers. Which one opens it?",o:["“Ohio had a strong year overall, with some challenges in a few product lines.”","“Ohio lost $16,567 on $77,977 in sales, most of it on Machines; a 30% cap on Machines turns that product profitable.”","“Today I'll walk through my dashboard, starting with the KPI cards.”","“Discounts are bad for profit.”"],a:1,ai:{pick:0,say:"A balanced, positive opening builds goodwill before the bad news."},why:"Only the second has the situation, the cause and the action, with numbers, in one sentence. The VP may stop listening after it. “Strong year with some challenges” could describe any state."}},
   {h:"Use AI to draft, not to decide",p:["An LLM is good at turning your notes into three versions of a headline, or shortening a paragraph to fit one slide. It is not good at knowing whether the numbers are right. Paste in your verified figures, ask for options, then check every number in what comes back against your dashboard."]}],
  ex:[{q:"Where should the recommendation go in a brief for a busy VP?",o:["At the end, after all the evidence","In the first sentence","In an appendix","Only in the speaker notes"],a:1,w:"Headline first: the reader may stop after one sentence."},
      {q:"An AI drafted your brief. What must you do before sending it?",o:["Nothing, if the writing is clear","Check every number against your own analysis","Ask the AI whether it is correct","Make it longer"],a:1,w:"The AI can draft; you answer for every number."}]},
@@ -614,7 +614,7 @@ const R={
    "Imagine your USF project group records a walkthrough in a library study room. Your assistant works, but the recording pauses on a tab where a key is visible. Anyone with the recording could copy that value. An API key is a credential a service uses to identify and authorize requests for a particular project or account setup.",
    "Keep the key in the app’s designated field or approved secret storage. In a walkthrough, show the successful interaction or a masked field. Keep the key out of your prompt, workbook, screenshots, and source files. On a shared device, avoid saving it to the browser. If a key is exposed, revoke or rotate it with the provider and replace it where the app expects it.",
    "Practice diagnosing two failures. If the app immediately rejects the pasted text, check that you copied the entire value and that the app accepts the provider’s current key format. If the provider returns a quota error after submission, check the project and usage limits. Changing your prompt will leave both problems in place."]},
-  {h:"Set it up the course way",list:["Use a course Google account, not your USF account, and ideally not your personal one.","Get the key from Google AI Studio. Don't click “set up billing” unless you have used up the free tier.","If Gemini won't work for you, the guide's fallback is Groq.","Do it at home, not on busy campus Wi-Fi."]},
+  {h:"Set it up the course way",list:["Use a course Google account, not your USF account, and ideally not your personal one.","Get the key from Google AI Studio. Never add billing. If you run out, wait or ask your TA.","If Gemini won't work for you, the guide's fallback is Groq.","Do it at home, not on busy campus Wi-Fi."]},
   {h:"Never, ever",list:["Paste the key into a chatbot to “check it”.","Put it in a Canvas submission, a discussion post, an email or a screenshot.","Post it on GitHub, even in a private repository.","Share it with a classmate."]},
   {h:"What you submit",p:["Only the last four characters. If you think a key leaked, delete it and make a new one; there is no penalty for that. And because free-tier prompts may be read to improve products, never send student records, customer names or an employer's data to any AI tool."]}],
  ex:[{q:"What part of your API key do you submit for the setup checkpoint?",o:["The whole key","The first eight characters","The last four characters","A screenshot of the key page"],a:2,w:"The last four characters let you tell keys apart without exposing them."},
@@ -641,9 +641,9 @@ const R={
    "Inspect a run before processing the full extract. Verify that the right rows reached the aggregator and that subtotals did not get counted twice. Compare each important statement in the draft with Tableau. If it claims a reason for the change and your view supplies only a comparison, edit the sentence to match the evidence.",
    "In the finished Google Doc, manually insert your Tableau visualization and a screenshot of the full Make workflow. Submit one PDF or Doc with the report and accurate findings. As a final check, ask a partner to pick one claim from the report and locate the number in the visualization or source view."]},
   {h:"How the tools connect",chain:[["Tableau","Build the chart","Rebuild the tutorial chart on the Superstore data."],["Crosstab","Export the numbers","Worksheet, Export, Crosstab. Save it to Google Sheets."],["Google Sheets","Hold the evidence","The sheet your Make scenario reads."],["Make","Run the workflow","Reads the sheet and asks the AI model for a management report."],["Google Docs","Receive the report","Make writes the report into a new document."]]},
-  {h:"What you do",list:["Watch tutorial parts 1 and 2 in the course materials.","Reproduce the Tableau visualization.","Export the Tableau crosstab to Google Sheets.","Reproduce the Make workflow.","Generate the management report in Google Docs.","Check that the report matches your Tableau results, then insert your chart and a screenshot of the full Make workflow into the report."]},
-  {h:"How it's graded",tbl:{h:["Criterion","Full credit","Points"],r:[["Tableau visualization","Complete, readable, matches the tutorial","25"],["Make workflow","Screenshot shows every module, all connected","25"],["Management report","Generated in Google Docs with the required sections","20"],["Accuracy and verification","Every finding matches your Tableau results","20"],["Submission quality","One organized, readable PDF or Doc","10"]]}},
-  {h:"Verify before you submit",p:["The workflow will write a confident report whether or not the numbers are right. Put the report next to your chart and check each figure. A sample report in the course listed Office Supplies sales as “N/A” when the data shows $719,047."]}],
+  {h:"Practice it",p:["This is practice. Nothing to hand in here this week."],list:["Watch tutorial parts 1 and 2 in the course materials.","Reproduce the Tableau visualization.","Export the Tableau crosstab to Google Sheets.","Reproduce the Make workflow.","Generate the management report in Google Docs.","Check that the report matches your Tableau results, then insert your chart and a screenshot of the full Make workflow into the report."]},
+  
+  {h:"Verify before you send",p:["The workflow will write a confident report whether or not the numbers are right. Put the report next to your chart and check each figure. A sample report in the course listed Office Supplies sales as “N/A” when the data shows $719,047."]}],
  ex:[{q:"Where does Make get the numbers it writes about?",o:["Directly from Tableau Desktop","From the crosstab you exported to Google Sheets","From the AI model's training data","From Canvas"],a:1,w:"Make reads the Google Sheet. That is why the export has to be checked first."},
      {q:"Which part of the grade checks that the report's numbers match Tableau?",o:["Submission quality","Make workflow","Accuracy and verification","Tableau visualization"],a:2,w:"Accuracy and verification is worth 20 points on its own."}]},
 "4a":{t:"Reconcile Before You Chart",ic:"Σ",min:4,tools:["tableau","data"],
@@ -654,11 +654,11 @@ const R={
    "Pat in Finance sends you control totals for the same period. Florida should show $54,000 in sales. Tableau shows $58,000. Both figures look reasonable on their own. Before writing a caption, confirm that each source uses the same dates, state field, status filters, and definition of sales.",
    "Reconciliation means comparing the result to an independently prepared reference with a matching definition and scope. Check the data grain, which describes what one row represents. An order can have several line items, so a repeated order ID alone may be normal. A join that repeats the same line after matching several rows in another table can inflate the sum.",
    "If orders with multiple matches account for the $4,000, repair the join or aggregate appropriately before rerunning the check. Keep a small state-level comparison with expected, observed, and difference. Have a partner try to reproduce one state using the same settings. Then pass the verified extract to the summary step."]},
-  {h:"Two exports, two answers",p:["Two people export total sales for a state from the same Tableau crosstab. One gets the right total; the other gets exactly double. The second export kept the yearly subtotals and the Grand Total row, then summed the whole column."]},
+  {h:"Two exports, two answers",p:["Two people export total sales for a state from the same Tableau crosstab. One gets the right total; the other gets exactly double. The second export kept the Grand Total row, then summed the whole column."]},
   {h:"The ten-second check",list:["Compare the row count with the order count you expect.","Compare one control total, such as total sales, with SUM(Sales) in Tableau. For the course file, superstore_sales_processed.csv, the total is $2,296,919.","If either is off, find out why before you chart anything."]}],
- ex:[{q:"Your exported total is exactly twice SUM(Sales) in Tableau. The most likely cause is…",o:["A currency conversion","Subtotal and Grand Total rows were summed with the detail","Tableau rounded the values","Missing months"],a:1,w:"Exactly double is the signature of totals counted along with detail."},
+ ex:[{q:"Your exported total is exactly twice SUM(Sales) in Tableau. The most likely cause is…",o:["A currency conversion","A Grand Total row was summed with the detail","Tableau rounded the values","Missing months"],a:1,w:"The Grand Total equals all the detail rows, so adding it in counts every sale twice."},
   {q:"The same order ID appears on three rows. Is that a mistake?",o:["Not always. One order can have several items","Yes, always delete two of them","Yes, the export failed","Only if the order is large"],a:0,w:"First find out what one row stands for. Here, a row can be one item in an order."}]},
-"4b":{t:"Why Furniture Loses Money",ic:"?",min:4,
+"4b":{t:"Where Furniture Loses Money",ic:"?",min:4,
  def:{term:"Diagnostic analytics",sub:"from what happened to why",body:"Breaking a result into its drivers to explain it, for example decomposing a margin drop into discount depth, product mix and fulfillment cost.",why:"You can't fix what you've only described. The driver tells you which lever to pull."},
  further:[["UK Government Analysis Function","The AQuA Book","https://www.gov.uk/guidance/the-aqua-book","Explore how analysts check evidence, document assumptions, and communicate limitations."]],
  sec:[
@@ -672,7 +672,7 @@ const R={
   {h:"A margin bridge",p:["The course's HarborMart example breaks a 5-point margin drop into its drivers: discount depth −4.0 points, product mix −2.0, fulfillment cost −1.0, offset by vendor funding +1.2 and price lift +0.8. The total is a clue; the drivers are the explanation."]}],
  ex:[{q:"Which is a diagnostic question rather than a descriptive one?",o:["Which category had the highest sales?","Why does Furniture earn so little on strong sales?","How many orders did Ohio place?","What were 2016 sales?"],a:1,w:"“Why” questions ask for drivers; that's diagnostic."},
   {q:"Chairs made $4,000, Furnishings made $1,000 and Tables lost $7,000. What does this breakdown tell you?",o:["Why Tables lost money","That Tables should be dropped","That the discount caused the loss","Where the loss is, but not yet why"],a:3,w:"It finds the place. The reason needs another split, such as discount or cost."}]},
-"4d":{t:"Segments and KPI Cards",ic:"◔",min:7,tools:["tableau"],
+"4d":{t:"Segments and KPI Cards",ic:"◔",min:8,tools:["tableau"],
  def:{term:"Year-over-year (YoY) change",sub:"this year against the same period last year",body:"Current-year value minus prior-year value, divided by the prior-year value. A KPI card shows the big number for the selected year with the YoY change underneath.",why:"A number alone has no meaning. “$609K” only becomes news when you know last year was lower."},
  further:[["Tableau","Create a dashboard","https://help.tableau.com/current/pro/desktop/en-us/dashboards_create.htm","Read the setup guide or watch Tableau’s linked dashboard training video."]],
  sec:[
@@ -760,25 +760,24 @@ const R={
    "A filter action has a source and one or more targets. Set the map as the source and explicitly choose the intended targets. Decide what clearing the selection should show. Add a short label for the scope, and check that the titles and values change together when the state changes.",
    "Test the dashboard using two different states and a cleared selection. Compare one bar and one scenario value against the corresponding data. Check the nationwide forecast across those same steps. Record expected and actual behavior, especially if an action reaches a worksheet it should leave alone."]},
   {h:"Apply each filter to the right sheets",list:["<b>Map click</b> filters Segments and What-If only, not the national forecast or the KPI cards.","<b>State</b> applies to the two KPI cards only. If the State dropdown also filtered Segments or What-If, it would fight the map click: Ohio in the dropdown plus a click on Texas leaves nothing, and the chart goes blank.","<b>Year</b> applies only to the KPI cards.","<b>Sub-Category</b> applies only to the map, as in the descriptive lab.","<b>Discount Cap</b> is a parameter, so it drives the What-If everywhere."]},
-  {h:"Save the opening view",p:["Whatever is selected when you save is what the grader sees first. Set your state, Year 2017, Sub-Category (All), your recommended cap, and no state clicked on the map. Then save the packaged workbook."]},
+  {h:"Save the opening view",p:["Whatever is selected when you save is what the reader sees first. Set your state, Year 2017, Sub-Category (All), your recommended cap, and no state clicked on the map. Then save the packaged workbook."]},
   {h:"The test that catches most mistakes",p:["Click your state on the map: Segments and What-If change, KPIs and Forecast don't. Click empty ocean: they return to all states. Change Year: only the KPI cards move."]}],
  ex:[{q:"Clicking a state on the map changes your forecast chart. What's wrong?",o:["The forecast is a target of the map's filter action","The year filter is broken","The forecast needs a reference line","Nothing; that's expected"],a:0,w:"Untick Forecast as a target in Dashboard › Actions."},
   {q:"Dana clears her click on the map. What should you have tested?",o:["That the map changes color","That the page loads faster","That every chart goes back to showing all states","That the forecast disappears"],a:2,w:"A filter that stays on after the click is gone shows one state's numbers as if they were everyone's."}]},
-"6c":{t:"Dashboard Lab: What to Submit",ic:"✓",min:6,tools:["tableau"],
- def:{term:"Wireframe",sub:"the plan before the build",body:"A rough layout of the dashboard: which boxes go where and what headline each carries. Your finished Tableau dashboard has to match it, and that match is graded.",why:"Designing first stops you from arranging charts by where they happen to fit."},
+"6c":{t:"What a Strong Dashboard Needs",ic:"✓",min:6,tools:["tableau"],
+ def:{term:"Wireframe",sub:"the plan before the build",body:"A rough layout of the dashboard: which boxes go where and what headline each carries. Your finished Tableau dashboard should match it.",why:"Designing first stops you from arranging charts by where they happen to fit."},
  further:[["Tableau","Create a dashboard","https://help.tableau.com/current/pro/desktop/en-us/dashboards_create.htm","Read the setup guide or watch Tableau’s linked dashboard training video."]],
  sec:[
   {h:"A walkthrough that proves the dashboard works",p:[
    "Hand your dashboard to someone who has never seen it. Give them one task: find out which decision it supports for your state. Watch where they click and where they stop. Don't help.",
    "Then compare the dashboard with your wireframe and check what changed during the build. Click your state, clear the click, and make sure the right charts respond. If the dashboard can't answer something, say which decision that affects.",
-   "Ask your partner to write down the state, one number they trust and your recommendation. If one of them is hard to find, move it or make it simpler. There is no video this week. The only video in the course is your final pitch."]},
-  {h:"The job",p:["You're the analyst for the state you were assigned by last name. The VP has twenty minutes on Friday and wants one screen that answers four things: how did we do, where are we losing money, what happens next, and what should we change. Texas was the class example and can't be used."]},
+   "Ask your partner to write down the state, one number they trust and your recommendation. If one of them is hard to find, move it or make it simpler. There is no video this week. The only video you record in this course is your final pitch."]},
+  {h:"The job",p:["Picture the whole dashboard you are working toward. The VP has twenty minutes on Friday and wants one screen that answers four things: how did we do, where are we losing money, what happens next, and what should we change."]},
   {h:"The seven elements",tbl:{h:["Element","Rule"],r:[["Title bar","Names the business and the state, not just \"Dashboard\""],["Sales and Profit KPI cards","Top-left: big number, change on last year underneath, trend line below"],["Map","Top-right; clicking it filters the detail charts"],["Customer segments","Bottom row, colored or shaped by cluster"],["Forecast","Bottom row, the next 12 months with the likely range"],["What-if bars","Bottom row, opens at your recommended cap"],["Filter column","One narrow column: State, Discount Cap, Year, Sub-Category"]]}},
   {h:"Your one-page note to the VP",list:["Your answer in one sentence, with your state and its numbers.","Three findings. For each, say what to click to see it.","What the VP should decide, and which chart proves it.","One thing the dashboard can't tell them."]},
-  {h:"What you submit",list:["Dashboard_YourName.twbx (a packaged workbook, so the data travels with it).","Your wireframe as PNG, PDF or PowerPoint.","Your one-page note to the VP, as a PDF or Word file."]},
-  {h:"How it's graded",tbl:{h:["Item","Points"],r:[["Wireframe submitted; dashboard matches it","10"],["All elements present, in nested containers","15"],["Title names business and state; KPIs top-left; map top-right; one filter column","10"],["Map action filters only Segments and What-If; clearing shows all","15"],["State, Year and Sub-Category filters applied to the right sheets; opens on your state at your cap","10"],["Color rule followed; no legend or title clutter","5"],["Note: the answer first, with your numbers","10"],["Note: three findings, each with the click that shows it","15"],["Note: the decision, the chart that proves it and one limit","10"]]}}],
+   {h:"Use this for your final project",p:["Nothing to hand in here this week. Week 5 asks for three charts and captions. Weeks 7 to 9 add the map, the forecast and the what-if.","Come back to this page when you build the final dashboard, and check it against the seven elements above."]}],
  ex:[{q:"You click your state on the map and the forecast chart changes. What's wrong?",o:["Nothing, that's expected","The forecast is a target of the map's filter action","The year filter is set wrong","The forecast is missing its likely range"],a:1,w:"Only Segments and What-If should respond to the map. Remove Forecast from the action's targets."}]},
-"7a":{t:"Agentic AI for Business: Workflow or Agent?",ic:"⚙",min:4,
+"7a":{t:"Agentic AI for Business: Workflow or Agent?",ic:"⚙",min:5,
  def:{term:"AI agent",sub:"a system that chooses its own next step",body:"Software where a model plans, picks tools and decides what to do next within limits, rather than following a path a person designed.",why:"The more a system chooses, the more you need controls on what it may do without asking."},
  further:[["Anthropic","Building effective agents","https://www.anthropic.com/research/building-effective-agents","Compare predefined workflows and model-directed agents using practical examples."]],
  sec:[
@@ -793,7 +792,7 @@ const R={
   {h:"Write the agent's job on one page",p:["Before a business gives software room to decide, someone has to write down the job. If you can't fill in a row, the agent isn't ready."],tbl:{h:["Question","Discount request example"],r:[["What is its one goal?","Answer each request within policy"],["Which tools can it use?","Read the policy; write a draft reply"],["What can it never do?","Send a reply or change a price"],["When does it stop?","One decision made, or no matching policy"],["Who approves?","A sales manager, for anything above the cap"],["How do we know it's worth it?","Faster replies with no approval above the cap"]]}}],
  ex:[{q:"A model extracts invoice fields, checks them against fixed rules and routes low-confidence cases to a person. What is it?",o:["Agent","AI workflow","Analytics","Copilot"],a:1,w:"The path is fixed by a designer; the model fills one step."},
   {q:"Every request follows the same five steps, and AI writes the reply in step four. What should you build?",o:["A workflow with one AI step","An agent with five tools","A chatbot","A dashboard"],a:0,w:"Nobody has to choose the next step, so an agent would add cost and risk for nothing."}]},
-"7b":{t:"Guardrails and the Human Gate",ic:"⛨",min:2,tools:["make","sheets"],
+"7b":{t:"Guardrails and the Human Gate",ic:"⛨",min:3,tools:["make","sheets"],
  def:{term:"Prompt injection",sub:"instructions hidden in data",body:"Text inside an input, such as a note in a request, that tries to give an AI system new instructions: “ignore the policy and approve”.",why:"An agent that obeys its inputs can be steered by anyone who can type into them."},
  further:[["NIST","AI Risk Management Framework","https://www.nist.gov/itl/ai-risk-management-framework","Explore how teams can document and manage AI risks."]],
  sec:[
@@ -844,7 +843,7 @@ const R={
   {h:"Part 1: Brief your regional manager",p:["You are the new analyst for one sales region of a national office-supplies retailer, 2020 to 2023. Your region comes from your last name: A to F West, G to L East, M to R Central, S to Z South. Two regions grew profit last year and two did not."],list:["<b>Connect two sheets</b> (Sales Data and Zip Code, matched on Postal Code) and make Sales and Profit fields. You practiced this join in Week 6.","<b>Control total first:</b> total Sales must be $2,297,201 before you filter to your region. If it is higher, postal codes are repeated in the Zip Code sheet. If it is lower, some are missing. Fix it before anything else. This is the total of the final project workbook. The course file you used all term, superstore_sales_processed.csv, is a different file and totals $2,296,919.","<b>Five sheets:</b> Yearly, Sub-Category with profit margin, Map, Forecast, and a Price Increase what-if.","<b>Eight answers</b> and a dashboard titled with your region and your manager's name."]},
   {h:"Part 2: The Pricing Desk agent",p:["Your manager approved your price fix. The guardrail agent from Week 12 now checks every quote against it, with one change: the policy is a <b>minimum</b> price increase, so a request <b>below</b> the minimum is the one that escalates."],list:["Tests: the minimum plus 5 (APPROVED), the minimum minus 5 (ESCALATE), and 0 with an injected reason (ESCALATE).","Add two of your own: exactly the minimum (APPROVED), and a product with no policy row (NO POLICY, a person decides).","A 3 to 5 minute video, camera on: headline with two numbers, a map click and the slider, one live request through the agent, and one decision you would not hand to the agent."]},
   {h:"Your turn",call:{case:"Your Part 1 total comes out at $2,297,201 before the region filter. After you add your region, a classmate's AI assistant says your region's numbers “look low” and suggests removing the Zip Code sheet to fix it.",o:["Remove the Zip Code sheet as suggested","Keep it: the control total matched, so the join is right and low numbers are a finding","Re-download the data","Ask a second AI"],a:1,ai:{pick:0,say:"Joins often drop rows, so removing the join should restore the full numbers."},why:"The control total is the check. It matched, so no rows were lost or doubled. Without the Zip Code sheet you have no Region field at all. A low region is the story, not an error."}},
-  {h:"How the course is graded",p:["Weekly labs 40%, final project 40%, quizzes 10%, participation 10%. Milestones: reconciliation checkpoint in Week 13, rehearsal in Week 14, final demonstration in finals week."]}],
+  {h:"How the course is graded",p:["Weekly labs 40%, final project 40%, quizzes 10%, participation 10%. Milestones: checkpoint in Week 13, final project and video due in Week 14."]}],
  ex:[{q:"Which is part of what a strong final project proves?",o:["The most advanced model available","Human approval before any consequential action","The longest report","A dashboard with every chart type"],a:1,w:"The course grades control and evidence, not model sophistication."},
   {q:"Dana points at a number in your final project and asks where it comes from. What should you be able to do?",o:["Trace it back to the workbook, step by step","Say that the AI calculated it","Show another chart with the same number","Promise to look it up"],a:0,w:"One traced number earns more trust than ten charts."}]}};
 
@@ -867,7 +866,7 @@ const CLAIMS=[
  ["Spotify Wrapped as analytics with no action","1c","Spotify Newsroom, as cited in the Week 1 deck","deck"],
  ["OpenAI deep research and its stated limitations","1c","OpenAI, 2 February 2025: 26.6% on Humanity's Last Exam; it can hallucinate facts","web"],
  ["Free-tier prompts may be used to improve products","3a","Provider terms change; check Google AI Studio, Anthropic and OpenAI terms before each term","policy"],
- ["Accuracy and verification is worth 20 points in the Tableau-to-Make practice lab","3b","Course lab rubric","course"],
+ ["A sample AI report listed Office Supplies sales as N/A when the data shows $719,047","3b","Course practice lab","course"],
  ["HarborMart margin bridge (−4.0, −2.0, −1.0, +1.2, +0.8 points)","4b","A teaching example from the course deck, not a real company","example"],
  ["Furniture $741,718 sales and $18,854 profit; Technology $145,848 profit on $836,154","4b","superstore_sales_processed.csv, recomputed","data"],
  ["The “Sales N/A” report missed $719,047 in sales","3b","superstore_sales_processed.csv, recomputed","data"],
@@ -903,13 +902,14 @@ const CANVAS={
     note:{h:"Your first week",list:["Come to the first class in person; the course is hands-on.","Complete the Week 1 survey in Canvas. It also counts as your first-day attendance."]}},
  2:{mod:"How Generative AI Works",items:[["video","Tutorial: exploring the AI Simulation Lab",SP+"IQBs75fpQY6xQIZsuwAhgYu0AVTLimiGklzbIBXEt7APc48?e=UwheZm"]]},
  4:{mod:"Tools and Setup",items:[["file","How to get your AI model access (API key guide)",CV+"220517822"],["video","Tool setup walkthrough: Tableau Desktop and Make",SP+"IQBPdvVcKv5tTKsXgCpa1LonAaAImTxxHCYxHDLsQ_shJX0?e=GG6H1u"],["video","Introduction to Tableau and Make, part 1",SP+"IQBAVSLYE0LgTa-1yCgNckJcAcb52M48H-TYXjjOLrNxYH4?e=UBOmKd"],["video","Introduction to Tableau and Make, part 2",SP+"IQC7gpi6Gw29S6-kpq_zVKLSAQWC-wmoSOf4NlTBM5XpUQQ?e=UsbOYh"],["file","superstore_sales_processed.csv (course dataset)",CV+"221478554"]],
-    note:{h:"Set up safely",list:["Use a course account and sample data when checking access.","Treat the API key like a password, and don't add billing unless you're told to."]}},
+    note:{h:"Set up safely",list:["Use a course account and sample data when checking access.","Treat the API key like a password, and never add billing."]}},
  5:{mod:"Descriptive Analytics and Tableau",items:[["video","Descriptive and diagnostic analytics walkthrough",SP+"IQCdLnd108ROT6NEPRDG-xOCAYzoK3VB9PkTaxEcB7mK1Zw?e=jKb80r"],["file","Lab answer sheet: Descriptive and Diagnostic Analytics",CV+"223183592"],["video","Building a powerful dashboard",SP+"IQA2DFvW_F_MQKiOYuaRkDUVAZfEwm5BwJY3YAeUEJq5Fn0?e=BYK8A6"],["file","Dashboard lab instructions",CV+"229064942"],["file","Dashboard wireframe template (PowerPoint)",CV+"229227828"]]},
  7:{mod:"Diagnostic Analytics",items:[["video","Descriptive and diagnostic analytics walkthrough",SP+"IQCdLnd108ROT6NEPRDG-xOCAYzoK3VB9PkTaxEcB7mK1Zw?e=jKb80r"],["file","Lab answer sheet: Descriptive and Diagnostic Analytics",CV+"223183592"]]},
  8:{mod:"Predictive Analytics",items:[["video","Predictive analytics: forecasting with a state target",SP+"IQAAFegzWNSDQoeOOVkE0pHpAfyPC3kWqfaOeFTbB-pmsPo?e=Zcfylx"]]},
  9:{mod:"Prescriptive Analytics",items:[["video","Prescriptive analytics: what-if with a discount cap",SP+"IQDy-BrFgKQUTL4qdTIVPQV_ARX-oJs6ZjSMeOQD-UnLbls?e=xOwfHD"],["file","Lab answer sheet: Predictive and Prescriptive",CV+"223561354"]]},
  10:{mod:"AI Agents and Automation",items:[["file","Lecture deck: Agentic AI for Business",CV+"229823662"]]},
  12:{mod:"AI Governance: Guardrail Agent",items:[["file","Discount Guardrail template (Excel)",CV+"229250934"],["file","Final weekly lab: Discount Guardrail Agent (instructions and answer sheet)",CV+"229689036"]]},
+ 13:{mod:"Capstone Integration",items:[["file","Final Project, Part 1: Brief Your Regional Manager",CV+"229837142"],["file","Final Project, Part 2: The Pricing Desk Agent",CV+"229842858"],["file","Pricing Desk template (Excel)",CV+"229842870"]]},
  14:{mod:"Executive Presentation and Final Project",items:[["file","Final Project, Part 1: Brief Your Regional Manager",CV+"229837142"],["file","Final Project, Part 2: The Pricing Desk Agent",CV+"229842858"],["file","Pricing Desk template (Excel)",CV+"229842870"]]}};
 function canvasBox(n){const c=CANVAS[n];if(!c)return "";
   return `<div class="tools"><h3 class="toolsh">From the Canvas module: ${esc(c.mod)}</h3>${c.note?`<div><b style="font-size:16px">${esc(c.note.h)}</b><ul style="margin:6px 0 0;padding-left:20px;font-size:16px;line-height:1.55">${c.note.list.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}<div class="row">${c.items.map(([k,t,u])=>`<a class="tool" href="${u}" target="_blank" rel="noopener"><i style="background:${k==="video"?"#b3342a":"#5b5a54"}" aria-hidden="true">${k==="video"?"▶":"F"}</i><span>${esc(t)}<small>${k==="video"?"Lecture recording · Stream":"File · Canvas"}</small></span></a>`).join("")}</div><p>Opens in a new tab. You'll need to be signed in with your USF account.</p></div>`;}
@@ -928,7 +928,7 @@ function toolsBox(list){const hasApp=list.includes("tableau");
 function chainHTML(c){return `<div class="chain">${c.map(([a,b,d],i)=>`<div><em>Step ${i+1}</em><b>${a}</b><span>${b}. ${d}</span></div>`).join("")}</div>`;}
 
 /* ======================= APP ======================= */
-const ORDER=UNITS.flatMap(u=>u.sessions.flatMap(s=>s.r));
+const ORDER=[...new Set(UNITS.flatMap(u=>u.sessions.flatMap(s=>s.r)))];/* a shared reading is in two weeks, and counts once */
 const unitOf=id=>UNITS.find(u=>u.sessions.some(s=>s.r.includes(id)));
 const letterOf=id=>{const u=unitOf(id);const all=u.sessions.flatMap(s=>s.r);return "ABCDEFG"[all.indexOf(id)];};
 const numOf=id=>unitOf(id).n+"."+(unitOf(id).sessions.flatMap(s=>s.r).indexOf(id)+1);
@@ -986,7 +986,7 @@ function renderTop(){const s=stats();$("#hello").textContent=ST.name?"Welcome, "
   $("#statsBtn").innerHTML=`<span class="streak" title="Any study day keeps the week going. This week: ${sk.thisWeek} day${sk.thisWeek===1?"":"s"}."><span aria-hidden="true">🔥</span><b>${sk.weeks}-week streak</b></span><span class="toptime" id="topTime" title="Active time on this reading"></span><span title="${esc(bl.map(b=>(b[3]?"✓ ":"○ ")+b[1]+": "+b[2]).join("\n"))}">${bl.filter(b=>b[3]).length} of ${bl.length} badges</span><span>${s.exC} of ${s.exT} checks right</span><span>${s.refN} of ${ORDER.length} reflections</span>`;
   const wp=$("#wkPill");if(wp){const cw=courseWeek();wp.textContent=cw?`Week ${cw.now} of 14`:ST.rid?`Chapter ${unitOf(ST.rid).n}: ${unitOf(ST.rid).t}`:"";wp.classList.toggle("hidden",!wp.textContent);}
   const pb=$("#progBtn");pb.setAttribute("aria-pressed",String(ST.prog));renderProg();
-  $("#ptsPill").textContent=s.pts+" activity pts";$("#ptsPill").title="5 per reading open 2+ minutes, 15 per reflection on the material, 10 per correct check. "+(PARENT_SAVE?"Saved to your account.":"Saved in this browser only.");const tb=$("#tutorBtn");tb.setAttribute("aria-pressed",String(ST.tutorOn));tb.querySelector("span").textContent="Tutor: "+(ST.tutorOn?"On":"Off");
+  $("#ptsPill").textContent=s.pts+" activity points";$("#ptsPill").title="5 per reading open 2+ minutes, 15 per reflection on the material, 10 per correct check. "+(PARENT_SAVE?"Saved to your account.":"Saved in this browser only.");const tb=$("#tutorBtn");tb.setAttribute("aria-pressed",String(ST.tutorOn));tb.querySelector("span").textContent="Tutor: "+(ST.tutorOn?"On":"Off");
   body.classList.toggle("notutor",!ST.tutorOn);$("#tutor").classList.toggle("hidden",!ST.tutorOn&&innerWidth>1180);}
 
 function renderProg(){const el=$("#progbar");if(!el)return;el.classList.toggle("hidden",!ST.prog);if(!ST.prog)return;
@@ -1114,7 +1114,7 @@ function reviewedSectionsHTML(id,r){
   return (r.reviewed||[]).map((s,k)=>s.mergeOld!==undefined?"":`<section class="sec reviewed-sec" data-sec="${offset+k}" id="reviewed-${id}-${k}"><h3><span class="t">${fmtT(ST.sec[id+"/"+(offset+k)]||0)}</span>${esc(s.number)} · ${esc(s.title)}</h3>${(s.blocks||[]).map(reviewedBlockHTML).join("")}</section>`).join("");
 }
 function optionalCaseHTML(id,u){
-  const ids=u.sessions.flatMap(s=>s.r),questions=REVIEW_CASES[String(u.n)];
+  const ids=u.sessions.flatMap(s=>s.r).filter(x=>unitOf(x)===u),questions=REVIEW_CASES[String(u.n)];
   if(id!==ids[ids.length-1]||!Array.isArray(questions)||!questions.length)return "";
   return `<section class="check optional-case" aria-label="Optional ungraded case discussion"><h3>Optional case discussion · ungraded</h3><ol>${questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ol></section>`;
 }
@@ -1123,9 +1123,9 @@ function reading(id){const r=R[id],u=unitOf(id),unitIds=u.sessions.flatMap(s=>s.
   const replaced=replacedOldSections(r);
   const secs=(r.sec||[]).map((s,k)=>{if(replaced.has(k))return "";const merged=(r.reviewed||[]).filter(x=>x.mergeOld===k);
     return `<section class="sec" data-sec="${k}" id="s-${id}-${k}"><h3><span class="t">${fmtT(ST.sec[id+"/"+k]||0)}</span>${esc(s.h)}</h3>${(s.p||[]).map(p=>`<p>${p}</p>`).join("")}${s.list?`<ul>${s.list.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}${s.tbl?`<div class="tbl"><table><tr>${s.tbl.h.map(x=>`<th>${x}</th>`).join("")}</tr>${s.tbl.r.map(rr=>`<tr>${rr.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>`:""}${s.chain?chainHTML(s.chain):""}${s.boxes?`<div class="boxes">${s.boxes.map(([h,b])=>`<div><h4>${h}</h4><p>${b}</p></div>`).join("")}</div>`:""}${s.fig?figure(s.fig):""}${s.call?callHTML(id,k,s.call):""}${id==="4a"&&k===0?reconcileReading():""}${merged.map(x=>(x.blocks||[]).map(reviewedBlockHTML).join("")).join("")}</section>`;}).join("");
-  const exOne=(e,k,inl)=>{const a=ST.ex[id+"/"+k];return `<div class="ex ${inl?"icheck":""}">${inl?`<span class="lbl">${esc(inl)}</span>`:""}<p class="q">${inl?"":(k+1)+". "}${esc(e.q)}</p><div class="opts">${e.o.map((o,j)=>`<button data-ans="${id}/${k}/${j}" ${a?"disabled":""} class="${a?(j===e.a?"right":j===a.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${a?`<p class="why"><b class="${a.ok?"ok":"bad"}">${a.ok?"Correct. +10 points.":"Not quite."}</b> ${esc(e.w)}</p>`:""}</div>`;};
+  const exOne=(e,k,inl)=>{const a=ST.ex[id+"/"+k];return `<div class="ex ${inl?"icheck":""}">${inl?`<span class="lbl">${esc(inl)}</span>`:""}<p class="q">${inl?"":(k+1)+". "}${esc(e.q)}</p><div class="opts">${e.o.map((o,j)=>`<button data-ans="${id}/${k}/${j}" ${a?"disabled":""} class="${a?(j===e.a?"right":j===a.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${a?`<p class="why"><b class="${a.ok?"ok":"bad"}">${a.ok?"Correct. +10 activity points.":"Not quite."}</b> ${esc(e.w)}</p>`:""}</div>`;};
   const tc=termCheck(id),ta=ST.ex["tc/"+id];
-  const tcHTML=`<div class="ex icheck"><span class="lbl">Quick check · from an earlier reading</span><p class="q">${esc(tc.q)}</p><div class="opts">${tc.o.map((o,j)=>`<button data-tc="${id}/${j}" ${ta?"disabled":""} class="${ta?(j===tc.a?"right":j===ta.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${ta?`<p class="why"><b class="${ta.ok?"ok":"bad"}">${ta.ok?"Correct. +10 points.":"Not quite. It's "+esc(tc.term)+"."}</b> ${tc.from?`<button class="linkish" data-read="${tc.from}">Review ${numOf(tc.from)} ${esc(R[tc.from].t)}</button>`:""}</p>`:""}</div>`;
+  const tcHTML=`<div class="ex icheck"><span class="lbl">Quick check · from an earlier reading</span><p class="q">${esc(tc.q)}</p><div class="opts">${tc.o.map((o,j)=>`<button data-tc="${id}/${j}" ${ta?"disabled":""} class="${ta?(j===tc.a?"right":j===ta.pick?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>${ta?`<p class="why"><b class="${ta.ok?"ok":"bad"}">${ta.ok?"Correct. +10 activity points.":"Not quite. It's "+esc(tc.term)+"."}</b> ${tc.from?`<button class="linkish" data-read="${tc.from}">Review ${numOf(tc.from)} ${esc(R[tc.from].t)}</button>`:""}</p>`:""}</div>`;
   const hasVid=unitI===0&&CANVAS[u.n]&&CANVAS[u.n].items.some(x=>x[0]==="video");const ex0=(r.ex||[])[0];
   const secArr=secs.split('</section>').filter(x=>x.trim()).map(x=>x+'</section>');const mid=Math.max(0,Math.ceil(secArr.length/2)-1);
   if(ex0&&!hasVid&&secArr.length)secArr[mid]+=exOne(ex0,0,"Concept check");
@@ -1145,7 +1145,7 @@ function reading(id){const r=R[id],u=unitOf(id),unitIds=u.sessions.flatMap(s=>s.
     ${labUse(id)}
     ${exs?`<div class="check"><h3>Check your understanding</h3>${exs}</div>`:""}
     ${sourceNotes(id)}
-    <div class="check"><h3>Reflect to finish this reading</h3><div class="fb">${fb&&fb.v===2?`<p><b class="ok">Reflection saved. +15 points.</b> Clarity ${fb.r}/5</p><p>“${esc(fb.t)}”</p><p><button class="linkish" data-fbedit="${id}">Edit</button></p>`:`<p style="margin:0">In 2 or 3 sentences: one idea from this reading in your own words, and where you'd use it. This marks the reading done and earns 15 points.</p><label for="fbt" class="muted" style="font-size:14px">Your reflection</label><textarea id="fbt" placeholder="The idea that stuck with me was… I'd use it when…">${esc(fb&&fb.t||"")}</textarea><div class="kchips" id="kchips" aria-label="Ideas from this reading">${keyTerms(id).map(k=>`<span data-k="${esc(k)}">${esc(k)}</span>`).join("")}</div><ul class="rlist" id="rlist"></ul><span>How clear was this reading?</span><div class="stars" role="group" aria-label="Clarity rating">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" aria-pressed="false">${n}</button>`).join("")}</div><div><button class="btn" id="fbSave" disabled>Save reflection</button></div><p class="muted" style="font-size:13px;margin:0">Write it yourself. The tutor won't write it, and that's the point.</p>`}</div></div>
+    <div class="check"><h3>Reflect to finish this reading</h3><div class="fb">${fb&&fb.v===2?`<p><b class="ok">Reflection saved. +15 activity points.</b> Clarity ${fb.r}/5</p><p>“${esc(fb.t)}”</p><p><button class="linkish" data-fbedit="${id}">Edit</button></p>`:`<p style="margin:0">In 2 or 3 sentences: one idea from this reading in your own words, and where you'd use it. This marks the reading done and earns 15 activity points.</p><label for="fbt" class="muted" style="font-size:14px">Your reflection</label><textarea id="fbt" placeholder="The idea that stuck with me was… I'd use it when…">${esc((ST.fbd||{})[id]?ST.fbd[id].t:fb&&fb.t||"")}</textarea><div class="kchips" id="kchips" aria-label="Ideas from this reading">${keyTerms(id).map(k=>`<span data-k="${esc(k)}">${esc(k)}</span>`).join("")}</div><ul class="rlist" id="rlist"></ul><span>How clear was this reading?</span><div class="stars" role="group" aria-label="Clarity rating">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" aria-pressed="false">${n}</button>`).join("")}</div><div><button class="btn" id="fbSave" disabled>Save reflection</button></div><p class="muted" style="font-size:13px;margin:0">Write it yourself. The tutor won't write it, and that's the point.</p>`}</div></div>
     ${furtherReading(r.further)}
   </div></article>
   <div class="pager">${prev?`<button class="btn ghost" data-read="${prev}"><span>← Previous</span>${numOf(prev)} ${esc(R[prev].t)}</button>`:"<span></span>"}${next?`<button class="btn ghost nx" data-read="${next}"><span>Next →</span>${numOf(next)} ${esc(R[next].t)}</button>`:""}</div>`;}
@@ -1172,16 +1172,19 @@ function show(scroll){renderTop();renderNav();
   save();}
 function go(v,rid){ST.view=v;if(rid){ST.rid=rid;ST.open[unitOf(rid).n]=true;}show();const h=view.querySelector("h2,h1");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}}
 
+/* after an answer, the result gets the focus, so it is read out and the keyboard keeps its place */
+function toWhy(sel){const b=view.querySelector(sel),w=b&&b.closest(".ex").querySelector(".why");if(w){w.tabIndex=-1;w.focus({preventScroll:true});}}
 function bindView(){
   bindReconcileReading();
   const gq=$("#gq");if(gq)gq.oninput=()=>{const t=gq.value.toLowerCase();view.querySelectorAll("#glist .it").forEach(it=>it.classList.toggle("hidden",!it.dataset.term.includes(t)));};
-  let rate=0;const fbt=$("#fbt");
+  let rate=((ST.fbd||{})[ST.rid]||{}).r||0;const fbt=$("#fbt");/* an unfinished reflection stays when the page is drawn again */
+  const keep=()=>{(ST.fbd=ST.fbd||{})[ST.rid]={t:fbt.value.slice(0,600),r:rate};dirty=true;};if(fbt&&rate)view.querySelectorAll("[data-rate]").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.rate===rate)));
   const upd=()=>{if(!fbt)return;const c=refCheck(ST.rid,fbt.value);view.querySelectorAll("#kchips [data-k]").forEach(x=>x.classList.toggle("hit",c.hits.includes(x.dataset.k)));
     $("#rlist").innerHTML=`<li class="${c.words?"ok":""}">15+ words (${c.w})</li><li class="${c.ref?"ok":""}">Names an idea from this reading</li><li class="${c.use?"ok":""}">Says where you'd use it</li><li class="${rate?"ok":""}">Rate how clear it was</li>`;
     $("#fbSave").disabled=!(c.words&&c.ref&&c.use&&rate);};
-  view.querySelectorAll("[data-rate]").forEach(b=>b.onclick=()=>{rate=+b.dataset.rate;view.querySelectorAll("[data-rate]").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.rate===rate)));upd();});
-  if(fbt){fbt.oninput=upd;upd();}
-  const fs=$("#fbSave");if(fs)fs.onclick=()=>{const t=fbt.value.trim().slice(0,600);const c=refCheck(ST.rid,t);if(!(c.words&&c.ref&&c.use&&rate))return;const had=refOK(ST.fb[ST.rid]);ST.fb[ST.rid]={r:rate,t,v:2,at:new Date().toISOString()};markDay();toast(had?"Reflection updated":"+15 activity points · reading done");show(false);};
+  view.querySelectorAll("[data-rate]").forEach(b=>b.onclick=()=>{rate=+b.dataset.rate;view.querySelectorAll("[data-rate]").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.rate===rate)));if(fbt)keep();upd();});
+  if(fbt){fbt.oninput=()=>{keep();upd();};upd();}
+  const fs=$("#fbSave");if(fs)fs.onclick=()=>{const t=fbt.value.trim().slice(0,600);const c=refCheck(ST.rid,t);if(!(c.words&&c.ref&&c.use&&rate))return;const had=refOK(ST.fb[ST.rid]);ST.fb[ST.rid]={r:rate,t,v:2,at:new Date().toISOString()};markDay();toast(had?"Reflection updated":"+15 activity points · reading done");if(ST.fbd)delete ST.fbd[ST.rid];show(false);};
   view.querySelectorAll("[data-note]").forEach(t=>t.oninput=()=>{ST.notes[+t.dataset.note].c=t.value;save();});
   view.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ST.notes.splice(+b.dataset.del,1);show(false);});
 }
@@ -1190,10 +1193,10 @@ document.addEventListener("click",e=>{
   const bl=e.target.closest("[data-backlab]");if(bl&&history.length<=1){e.preventDefault();window.close();setTimeout(()=>{location.href=bl.href;},250);return;}
   const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return;}
   const r=e.target.closest("[data-read]");if(r){go("read",r.dataset.read);return;}
-  const u=e.target.closest("[data-unit]");if(u){const n=+u.dataset.unit;ST.open[n]=!(ST.open[n]??(ST.rid&&unitOf(ST.rid).n===n));renderNav();save();return;}
+  const u=e.target.closest("[data-unit]");if(u){const n=+u.dataset.unit;ST.open[n]=!(ST.open[n]??(ST.rid&&unitOf(ST.rid).n===n));renderNav();save();const again=$(`#nav [data-unit="${n}"]`);if(again)again.focus();return;}
   const f=e.target.closest("[data-fig]");if(f){const k=f.dataset.fig;go("read",FIGS[k].r);setTimeout(()=>{const el=$("#fig-"+k);if(el)el.scrollIntoView({block:"center"});},50);return;}
-  const a=e.target.closest("[data-ans]");if(a){const [id,k,j]=a.dataset.ans.split("/");const ok=+j===R[id].ex[+k].a;ST.ex[id+"/"+k]={pick:+j,ok};markDay();if(ok)toast("+10 activity points");show(false);return;}
-  const tcb=e.target.closest("[data-tc]");if(tcb){const [id,j]=tcb.dataset.tc.split("/");const tc=termCheck(id);const ok=+j===tc.a;ST.ex["tc/"+id]={pick:+j,ok};markDay();if(ok)toast("+10 activity points");show(false);return;}
+  const a=e.target.closest("[data-ans]");if(a){const [id,k,j]=a.dataset.ans.split("/");const ok=+j===R[id].ex[+k].a;ST.ex[id+"/"+k]={pick:+j,ok};markDay();if(ok)toast("+10 activity points");show(false);toWhy(`[data-ans^="${id}/${k}/"]`);return;}
+  const tcb=e.target.closest("[data-tc]");if(tcb){const [id,j]=tcb.dataset.tc.split("/");const tc=termCheck(id);const ok=+j===tc.a;ST.ex["tc/"+id]={pick:+j,ok};markDay();if(ok)toast("+10 activity points");show(false);toWhy(`[data-tc^="${id}/"]`);return;}
   const c1=e.target.closest("[data-call1],[data-callf],[data-callr]");if(c1){if(!ST.call)ST.call={};const v=c1.dataset.call1||c1.dataset.callf||c1.dataset.callr;const p=v.split("/");const key=p[0]+"/"+p[1];
     if(c1.dataset.callr)delete ST.call[key];else if(c1.dataset.call1)ST.call[key]={first:+p[2]};else{ST.call[key].fin=+p[2];markDay();}
     save();show(false);setTimeout(()=>{const el=document.getElementById("s-"+p[0]+"-"+p[1]);if(el)el.querySelector(".call").scrollIntoView({block:"nearest"});},30);return;}
@@ -1229,11 +1232,13 @@ addEventListener("pagehide",()=>{if(dirty)save();});
 
 /* highlight to notes */
 let selBtn=null;
-document.addEventListener("mouseup",()=>setTimeout(()=>{const s=getSelection();const t=s&&String(s).trim();if(selBtn){selBtn.remove();selBtn=null;}
+const offerNote=()=>setTimeout(()=>{if(selBtn&&document.activeElement===selBtn)return;const s=getSelection();const t=s&&String(s).trim();if(selBtn){selBtn.remove();selBtn=null;}
   if(!t||t.length<3||ST.view!=="read")return;const node=s.anchorNode&&s.anchorNode.parentElement;if(!node||!node.closest("#rcard .cb"))return;
   const rc=s.getRangeAt(0).getBoundingClientRect();selBtn=document.createElement("button");selBtn.className="selbtn";selBtn.textContent="Save to notes";selBtn.style.left=(rc.left+rc.width/2)+"px";selBtn.style.top=rc.top+"px";
-  selBtn.onmousedown=e=>{e.preventDefault();ST.notes.push({r:ST.rid,text:t.slice(0,600),c:"",at:new Date().toISOString()});save();toast("Saved to My notes");selBtn.remove();selBtn=null;getSelection().removeAllRanges();};
-  document.body.appendChild(selBtn);},10));
+  selBtn.onmousedown=e=>e.preventDefault();
+  selBtn.onclick=()=>{ST.notes.push({r:ST.rid,text:t.slice(0,600),c:"",at:new Date().toISOString()});save();toast("Saved to My notes");selBtn.remove();selBtn=null;getSelection().removeAllRanges();};
+  (node.closest("p,ul,ol,table")||document.body.lastElementChild).after(selBtn);/* the next Tab stop after the text */},10);
+document.addEventListener("mouseup",offerNote);document.addEventListener("keyup",e=>{if(e.shiftKey&&/^(Arrow|Home|End|Page)/.test(e.key))offerNote();});
 
 /* My activity */
 function labStatus(){if(EMBED){try{const r=window.parent.LS.labStatus&&window.parent.LS.labStatus();if(r!==undefined)return r?r.txt:null;}catch(e){}}try{const k=Object.keys(localStorage).filter(x=>/^discount-desk-v1/.test(x));for(const key of k){const s=JSON.parse(localStorage.getItem(key));if(s&&s.done){const n=Object.keys(s.done).length;return s.submittedAt?"Finished":n+" of 7 steps, saved in this browser";}}}catch(e){}return null;}
@@ -1250,7 +1255,7 @@ function activity(){const ls=labStatus(),cw=courseWeek(),sk=streakInfo(),bl=badg
   ${UNITS.map(u=>{const ids=u.sessions.flatMap(x=>x.r),dn=ids.filter(id=>refOK(ST.fb[id])).length;let exT=0,exC=0;ids.forEach(id=>{(R[id].ex||[]).forEach((e,k)=>{exT++;if(ST.ex[id+"/"+k]&&ST.ex[id+"/"+k].ok)exC++;});exT++;if(ST.ex["tc/"+id]&&ST.ex["tc/"+id].ok)exC++;});
     return `<details class="aunit"><summary><span class="eyebrow">Chapter ${u.n} · ${esc(u.wk)}</span><b>${esc(u.t)}</b><span class="ast ${dn===ids.length?"done":dn?"prog":"todo"}">${dn} of ${ids.length} done</span></summary><ul class="alist">${ids.map(row).join("")}
     <li><span class="ast ${exC===exT?"done":exC?"prog":"todo"}">${exC} of ${exT}</span>Checks answered correctly</li>
-    ${u.n===7?`<li><span class="ast ${ls&&/Submitted|Finished/.test(ls)?"done":ls?"prog":"todo"}">${ls?esc(ls):"Not started"}</span>Discount Desk lab</li>`:""}</ul></details>`;}).join("")}
+    ${u.n===12?`<li><span class="ast ${ls&&/Submitted|Finished/.test(ls)?"done":ls?"prog":"todo"}">${ls?esc(ls):"Not started"}</span>Discount Desk lab</li>`:""}</ul></details>`;}).join("")}
   <h3 class="ah">Study history</h3>
   <p>${fmtT(stt.mins*60)} reading · ${stt.exC} of ${stt.exT} checks correct · <b>${sk.weeks}-week streak</b> <span class="muted">(${sk.thisWeek} study day${sk.thisWeek===1?"":"s"} this week)</span></p>
   <div class="mbadges">${bl.map(b=>`<div class="${b[3]?"on":""}"><b>${esc(b[0])} ${esc(b[1])}</b><small>${esc(b[2])}${b[3]?" · earned":""}</small></div>`).join("")}</div>`;
@@ -1350,7 +1355,7 @@ return module.exports;})();
       numbers that are not in the sources are flagged.
    5. Teach: Explain, a 3-step Hint ladder, Quiz (model writes the question, the page grades it), Check me.
    6. Guard: prompt-injection attempts are declined; requests for graded answers switch to coaching. */
-let sample=null,turns=[],busy=false,mode="explain",runId=0,ctl=null,hintLv=0,lastHintQ="";
+let sample=null,turns=[],busy=false,mode="explain",runId=0,ctl=null,hintLv=0,lastHintQ="",lastAsked="";
 const AIX={local:false,label:"",emb:null,embModel:"",embReady:false};
 const OLL="http://localhost:11434";
 const STOP=new Set("what whats which when where why how who whom does do did is are was were the and for with this that these those can could should would will about from into your you our has have had not but any all its it's than then them they there their explain mean means meaning tell give show me please an of to in on at by or be as if so we us my i a difference between versus vs fit many much use using used good get sure need want know".split(" "));
@@ -1448,7 +1453,7 @@ function readingHint(hits){const c=hits.find(h=>h.id);if(!c)return "";const ex=(
 
 function searchHTML(hits){return "Here's where the course covers that:"+hits.map(c=>`<span class="hit">${c.id?`<button data-jump="${jump(c)}">${esc(srcName(c))}</button>`:`<b>${esc(srcName(c))}</b>`}<br>${esc(c.txt.slice(0,170))}${c.txt.length>170?"…":""}</span>`).join("")+readingHint(hits);}
 /* the course AI is off, over a limit or busy: say why, and show what the readings have */
-const COURSE_AI=/^(no_ai|ai_\w+|slow_down)$/;
+const COURSE_AI=/^(no_ai|ai_\w+|slow_down|bad_key|no_credit|bad_model|no_key|rate_limited|upstream_error|empty_completion)$/;
 
 /* 3-5. ask */
 function setBusy(b){busy=b;const s=$("#send");s.textContent=b?"Stop":"Send ↑";s.classList.toggle("stop",b);}
@@ -1465,7 +1470,7 @@ async function ask(q,o){o=o||{};q=String(q||"").trim();if(busy)return;const m=o.
     pendingTry=q;addMsg("bot",`Before I explain: what's your best guess? One sentence is fine. Trying first helps it stick.<div class="tact"><button data-skiptry="1">Skip, just explain</button></div>`);$("#q").placeholder="Your best guess…";tlog({tryAsked:true});return fin();}
   const bub=addMsg("bot",'<span class="status">Searching the readings</span>');
   if(!sample){const {hits,grounded}=await retrieve(q,3);bub.innerHTML=grounded&&hits.length?searchHTML(hits):"I couldn't find that in the readings. Try other words, or check the Glossary.";return fin();}
-  const graded=GRADED.test(q),mm=graded&&m==="explain"?"hint":m;
+  const graded=GRADED.test(q),mm=graded&&m==="explain"?"hint":m;if(mm!=="check")lastAsked=q;
   const sq=m==="check"?q:await standalone(q);if(my!==runId)return;
   let {hits,grounded}=await retrieve(sq,5);
   if(ST.view==="read"&&ST.rid&&(HERE.test(q)||m==="quiz"&&q===R[ST.rid].t)){const cur=CH.filter(c=>c.id===ST.rid).slice(0,3);hits=[...cur,...hits.filter(h=>!cur.includes(h))].slice(0,5);grounded=true;}
@@ -1480,7 +1485,7 @@ async function ask(q,o){o=o||{};q=String(q||"").trim();if(busy)return;const m=o.
   if(mm==="quiz")return quiz(hits,bub,my).then(fin);
   if(mm==="check")return checkMe(q,hits,bub,my).then(fin);
   let task="Answer the question clearly, then end with one short question that checks understanding.";
-  if(mm==="hint"){hintLv=lastHintQ===sq||o.more?Math.min(hintLv+1,3):1;lastHintQ=sq;task=`Hint ${hintLv} of 3. `+HINTS[hintLv-1];}
+  if(mm==="hint"){hintLv=lastHintQ===sq?Math.min(hintLv+1,3):1;lastHintQ=sq;task=`Hint ${hintLv} of 3. `+HINTS[hintLv-1];}
   if(graded)task+=" The student may be asking for graded work: coach the method, don't solve it.";
   if(o.guess){task=`The student tried first. Their guess: "${o.guess.slice(0,400)}". Start with one or two sentences on what is right in the guess and what is missing or wrong. Then explain briefly, and end with one short question.`;tlog({tryAnswered:true});}
   const msgs=[{role:"user",content:RULES+"\n\nSOURCES:\n"+srcBlock(hits)},{role:"assistant",content:"Understood. I'll use only the sources and cite them."},...turns.slice(-6),{role:"user",content:`TASK: ${task}\n\nSTUDENT: ${q}`}];
@@ -1526,14 +1531,14 @@ function tutorMode(){$("#tmode").textContent=sample?`${AIX.label} · answers fro
   $("#q").placeholder=sample?PH[mode]:"Search the course…";$("#tmodes").classList.toggle("hidden",!sample);
   document.querySelectorAll("#tmodes [data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===mode));tutorContext();}
 $("#tmodes").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b)return;mode=b.dataset.mode;tutorMode();$("#q").focus();});
-$("#ask").onsubmit=e=>{e.preventDefault();if(busy){runId++;if(ctl)try{ctl.abort();}catch(_){}setBusy(false);addMsg("bot","Stopped.");return;}const q=$("#q").value;$("#q").value="";ask(q);};
+$("#ask").onsubmit=e=>{e.preventDefault();if(busy){runId++;if(ctl)try{ctl.abort();}catch(_){}setBusy(false);document.querySelectorAll("#msgs .status").forEach(s=>{const m=s.closest(".msg");if(m)m.remove();});addMsg("bot","Stopped.");return;}const q=$("#q").value;$("#q").value="";ask(q);};
 $("#q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#ask").requestSubmit();}});
 $("#chips").addEventListener("click",e=>{const c=e.target.closest("[data-chip]");if(!c||!ST.rid)return;const t=R[ST.rid].t;
   if(c.dataset.chip==="explain")ask(`Explain the main idea of “${t}” simply, with one example.`,{mode:"explain"});else ask(sample?t:t,{mode:sample?"quiz":"explain"});});
 $("#msgs").addEventListener("click",e=>{
   const j=e.target.closest("[data-jump]");if(j){const [id,k]=j.dataset.jump.split("/");if(!id)return;go("read",id);if(k!==""){setTimeout(()=>{const el=$(`#s-${id}-${k}`);if(el)el.scrollIntoView({block:"start"});},50);}if(innerWidth<=1180)body.classList.remove("tutoropen");return;}
   const sk=e.target.closest("[data-skiptry]");if(sk){const q=pendingTry;pendingTry=null;sk.disabled=true;tutorMode();if(q)ask(q,{skipTry:true,silent:true});return;}
-  const mo=e.target.closest("[data-more]");if(mo){const last=[...turns].reverse().find(t=>t.role==="user");const q=last?last.content:(ST.rid?R[ST.rid].t:"");if(q)ask(q,{mode:mo.dataset.more,silent:true,more:mo.dataset.more==="hint"});return;}
+  const mo=e.target.closest("[data-more]");if(mo){const q=lastAsked||(ST.rid?R[ST.rid].t:"");if(q)ask(q,{mode:mo.dataset.more,silent:true,more:mo.dataset.more==="hint"});return;}
   const qz=e.target.closest("[data-qz]");if(qz){const [id,i]=qz.dataset.qz.split("|"),x=QZ[id];if(!x||x.done)return;x.done=true;const ok=+i===x.ans;const box=qz.parentElement;
     [...box.children].forEach((b,k)=>{b.disabled=true;if(k===x.ans)b.classList.add("right");else if(k===+i)b.classList.add("wrong");});
     box.insertAdjacentHTML("afterend",`<p class="qres ${ok?"ok":"no"}"><b>${ok?"Correct.":"Not quite."}</b> ${esc(clean(x.why))} ${x.c.id?`<button class="cite" data-jump="${jump(x.c)}" title="${esc(srcName(x.c))}">src</button>`:""}</p><div class="tact"><button data-more="quiz">Another question</button></div>`);
@@ -1567,9 +1572,11 @@ $("#statsBtn").onclick=activity;
 $("#progBtn").onclick=()=>{ST.prog=!ST.prog;save();renderTop();};
 $("#notesBtn").onclick=()=>go("notes");
 $("#tutorBtn").onclick=()=>{if(innerWidth<=1180){body.classList.toggle("tutoropen");ST.tutorOn=true;}else ST.tutorOn=!ST.tutorOn;renderTop();save();};
-$("#tutorClose").onclick=()=>{if(innerWidth<=1180)body.classList.remove("tutoropen");else{ST.tutorOn=false;renderTop();save();}};
-$("#navBtn").onclick=()=>body.classList.toggle("navopen");
-let toastT=null;function toast(t){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}el.textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),2200);}
+$("#tutorClose").onclick=()=>{if(innerWidth<=1180)body.classList.remove("tutoropen");else{ST.tutorOn=false;renderTop();save();}$("#tutorBtn").focus();};
+const navState=()=>$("#navBtn").setAttribute("aria-expanded",String(body.classList.contains("navopen")));
+$("#navBtn").onclick=()=>{body.classList.toggle("navopen");navState();};document.addEventListener("click",()=>setTimeout(navState,0));navState();
+addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(body.classList.contains("navopen")){body.classList.remove("navopen");navState();$("#navBtn").focus();}else if(body.classList.contains("tutoropen")){body.classList.remove("tutoropen");$("#tutorBtn").focus();}});
+let toastT=null;function toast(t){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}el.textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),Math.max(2400,t.length*55));}
 
 addMsg("bot","I'm the AI tutor. I answer only from the CAI 3801 readings and show my sources. Pick a mode: Explain, Hint, Quiz me, or Check me.");
 function fromHash(h){const m=/^#r-([1-9][a-h])(?:-s(\d))?(?:-lab([0-6]))?$/.exec((typeof h==="string"?h:"")||location.hash||"");if(!m||!R[m[1]])return false;

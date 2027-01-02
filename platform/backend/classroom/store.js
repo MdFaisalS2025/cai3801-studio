@@ -231,6 +231,8 @@ export async function createFirestoreDocStore(env) {
 }
 
 export async function createDocStore(env = process.env) {
+  // A server without this setting would keep everything in a file that a hosted machine throws away at its next restart.
+  if (!env.CLASS_STORE && env.NODE_ENV === 'production') throw new Error('Set CLASS_STORE in production: libsql for a hosted database, or sqlite for a server with a disk that is kept.');
   const kind = env.CLASS_STORE || 'sqlite';
   if (kind === 'memory') return createMemoryDocStore();
   if (kind === 'sqlite') return createSqliteDocStore(env.CLASS_DB || path.join(process.cwd(), 'data', 'classroom.db'));

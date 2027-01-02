@@ -45,18 +45,18 @@ module.exports = [
   {id:"w11-test-case-prompt",v:1,was:"11:4",comp:"prompt",move:"judge",measured:false,k:"prompt",q:"Pick one business function and ask an AI to propose five test cases for its agent: one normal, one edge, one adversarial, one refusal and one of your choice, as a table.",data:"Function of your choice (marketing, operations, supply chain, finance).",need:["task","context","format"]},
   {id:"w11-dot-easy-tests",v:1,was:"11:5",comp:"agentic",move:"judge",measured:true,k:"teach",q:DOTQ,parts:[["A test set has normal, edge, adversarial and refusal cases.",false],["Testing only the cases the agent already gets right is enough.",true],["Big orders and new suppliers go to a person.",false]],
    fix:"Tests should include the cases that break systems: exactly at a limit, a prompt injection, a request it must refuse.",w:"Easy tests prove nothing."},
-  {id:"w11-shadow-pilot",v:1,was:"11:6",comp:"critical",move:"judge",measured:true,k:"call",
+  {id:"w11-shadow-pilot",v:2,was:"11:6",comp:"critical",move:"judge",measured:true,k:"call",
   case:"A purchasing team checks 100 past orders against its approval policy. Should it pilot the new review assistant?",
   ev:["Policy required a buyer to review 5 orders. The other 95 could proceed.",
       "The assistant flagged 4 of those 5 and also flagged 6 routine orders.",
       "The current shortcut clears every order. A missed approval is costly, and a buyer can review 10 flags per batch."],
   o:["Keep the shortcut because its overall accuracy is higher.",
      "Pilot in shadow mode with a buyer checking outcomes. Track missed approvals and review workload.",
-     "Enable automatic purchasing because the assistant caught most exceptions."],
+     "Enable automatic purchasing because the assistant caught most exceptions, and review the ones it missed each month."],
   a:1, ai:{pick:0,say:"The shortcut gets 95 of 100 decisions right. The assistant gets only 93 right."},
   w:"Both accuracy figures are correct. The shortcut misses all 5 approvals. The assistant misses 1 and sends 10 orders for review, exactly the buyer's capacity. Check another batch with purchases still under human control before changing policy."
 },
-  {id:"w11-pilot-condition",v:1,was:"11:7",comp:"communication",move:"judge",measured:true,k:"mcq",q:"Which sentence states a pilot condition a manager can check?",o:["We'll start when the agent is good enough.","We'll start when all refusal and attack cases pass, and stop if one order goes out without approval.","The agent will be monitored.","The team feels ready."],a:1,w:"Anyone can look at the test results and the log and say yes or no."},
+  {id:"w11-pilot-condition",v:2,was:"11:7",comp:"communication",move:"judge",measured:true,k:"mcq",q:"Which sentence states a pilot condition a manager can check?",o:["We'll start when the agent is good enough, and stop if the team finds that it isn't working well for the business.","We'll start when all refusal and attack cases pass, and stop if one order goes out without approval.","The agent will be monitored.","The team feels ready."],a:1,w:"Anyone can look at the test results and the log and say yes or no."},
   {id:"w11-large-order",v:2,was:"11:8",comp:"agentic",move:"judge",measured:true,k:"call",case:"A supply-chain agent proposes a $250,000 order from a supplier you've never used.",o:["It places the order; that's its job","A buyer approves it first","It asks another agent"],a:1,ai:{pick:1,say:"The amount is large and the supplier is new. Either one is a reason to stop for a person."},w:"Large orders and new suppliers sit above the approval limit."},
   {id:"w11-return-on-cost",v:1,was:"11:9",comp:"ailit",move:"judge",measured:true,k:"blank",q:"An assistant saves staff 50 hours a month at $30 an hour. Tokens and checking cost $1,000 a month. Its return on that cost is ___ %.",n:{v:50,tol:0.5},w:"50 × $30 = $1,500 saved. ($1,500 − $1,000) ÷ $1,000 = 50%. Tell Finance how you measured the 50 hours; that number carries the whole claim."}
 ];

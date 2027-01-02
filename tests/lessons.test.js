@@ -267,7 +267,9 @@ test("the weeks follow the course guide, and each week opens its own unit's read
     const { id, n, more } = wk.lesson.read;
     assert.equal(n, w + ".1");
     assert.equal(ids[0], id);
-    assert.deepEqual([id, ...(more || [])].sort(), [...ids].sort());
+    const shared = (more || []).filter((r) => !ids.includes(r)); // a reading whose own week is another one
+    assert.deepEqual([id, ...(more || [])].filter((r) => !shared.includes(r)).sort(), [...ids].sort());
+    for (const r of shared) assert.ok(units.some((u) => u.n !== w && u.sessions.some((s) => s.r.includes(r))), r);
     all.push(id);
   });
   assert.equal(new Set(all).size, all.length, "each reading is in one week");
@@ -276,7 +278,7 @@ test("the weeks follow the course guide, and each week opens its own unit's read
 test("new number exercises have the right answers", () => {
   const find = (w, re) => LSETS[w].find((x) => re.test(x.q || x.case || ""));
   assert.ok(Math.abs((4000 * 0.8 + 500 * 3.2) / 1e6 - find(2, /4,000 tokens/).n.v) < 1e-9);
-  assert.equal((150 / 1100 * 100).toFixed(1), String(find(6, /Finance divides/).n.v));
+  assert.equal((200 / 1200 * 100).toFixed(1), String(find(6, /Finance divides/).n.v));
   assert.equal(200 - 160, find(9, /4,000 customers/).n.v);
   assert.equal((200 - 160) * 30, LSETS[9].find((x) => x.id === "w09-campaign-control").calc.n.v);
   assert.equal((50 * 30 - 1000) / 1000 * 100, find(11, /50 hours/).n.v);

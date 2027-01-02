@@ -14,14 +14,15 @@
 import { settingsOf } from './settings.js';
 import { sha256 } from './security.js';
 import { dayStart, isDay, trained, coverActive } from './scope.js';
+import { breakDay } from './calendar.js';
 
 const S = settingsOf, DAY = 86400_000, MOVES = ['judge', 'design', 'say', 'stretch'];
 export const HOW = ['Canvas message', 'Email', 'In person', 'Office hours'];
 export const OUTCOMES = ['No reply yet', 'Back on track', 'Has a plan', 'Coming to office hours', 'Passed to the instructor', 'No help needed'];
 export const REMOVE_REASONS = ['Already in touch', 'Not needed', 'Wrong information', 'Instructor is handling it'];
 export const MIN_TIMES = 3, QUIET_DAYS = 10, WAIT_WEEKS = 3, RECENT_DAYS = 14, FRESH_MS = DAY;
-/** The order that ranks the list. */
-export const RULES = ['noaccount', 'twoweeks', 'quiet', 'drop', 'canvas', 'asked', 'firsttry', 'lasthours'];
+/** The order that ranks the list. Someone who asked for their TA was promised a place, so they come first. */
+export const RULES = ['asked', 'noaccount', 'twoweeks', 'quiet', 'drop', 'canvas', 'firsttry', 'lasthours'];
 /** First tries: over the last two weeks, at least this many, and fewer than this share right. */
 export const TRIES_MIN = 8, TRIES_SHARE = 0.4;
 /** Work first opened this close to the deadline. */
@@ -46,6 +47,7 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
  */
 export function reasonsFor(s, { week, firstWeek = 1, now, due = null }) {
   const out = [], add = (code, text) => out.push({ code, text });
+  if (s.asked) add('asked', `Asked their TA to contact them in week ${s.asked}`);
   if (!s.userId) add('noaccount', 'Has not set up a Studio account yet');
   const w1 = week - 1, w2 = week - 2, at = (w) => s.weeks?.[w] || { n: 0, finished: false }, ran = (w) => !!s.userId && !!s.weeks && w >= firstWeek && w >= (s.since || 1);
   const two = ran(w2) && !at(w1).finished && !at(w2).finished;
@@ -54,7 +56,6 @@ export function reasonsFor(s, { week, firstWeek = 1, now, due = null }) {
   // A drop is against their own earlier weeks: at least two steps fewer than the average of the two weeks before.
   if (!two && ran(week - 3)) { const before = (at(w2).n + at(week - 3).n) / 2; if (before - at(w1).n >= 2) add('drop', `Finished ${plural(at(w1).n, 'step')} in week ${w1}, after ${at(week - 3).n} and ${at(w2).n} in the two weeks before`); }
   if (s.missing?.length) add('canvas', `${plural(s.missing.length, 'assignment')} missing in Canvas: ${s.missing.slice(0, 3).join(', ')}${s.missing.length > 3 ? ' and more' : ''}`);
-  if (s.asked) add('asked', `Asked their TA to contact them in week ${s.asked}`);
   const tried = [w2, w1].filter((w) => ran(w) && at(w).answered), sum = (k) => tried.reduce((n, w) => n + at(w)[k], 0), answered = sum('answered'), right = sum('right');
   if (answered >= TRIES_MIN && right < answered * TRIES_SHARE) add('firsttry', `Got ${right} of ${answered} questions right on the first try in week${tried.length > 1 ? 's' : ''} ${tried.join(' and ')}`);
   const before = ran(w1) && due !== null ? due - at(w1).startedAt : NaN;
@@ -94,7 +95,9 @@ export function register(api, ctx) {
     const s = S(cls);
     if (!s.groups) return { on: false };
     const w = week(cls);
-    return { on: true, week: w, firstWeek: s.firstWeek, open: w >= s.firstWeek };
+    // Before the first day every week is "week 1". A list made then would be frozen while students are still signing up.
+    const started = !isDay(cls.termStart) || clock() >= dayStart(cls.termStart, courseTz);
+    return { on: true, week: w, firstWeek: s.firstWeek, open: started && w >= s.firstWeek };
   };
 
   /** Everything the lists need, read once for the whole class however many students or groups there are. */
@@ -125,10 +128,12 @@ export function register(api, ctx) {
     const missing = new Map(); for (const r of canvas?.rows || []) for (const k of [r.userId, r.sisLoginId]) if (k) (missing.get(k) || missing.set(k, []).get(k)).push(String(r.title || `Week ${r.week}`));
     const said = byLogin(d.contacts.filter((c) => !c.withdrawn)), snooze = new Map();
     for (const l of d.lists) for (const r of l.list) if (r.snoozeUntil > (snooze.get(r.sisLoginId) || '')) snooze.set(r.sisLoginId, r.snoozeUntil);
-    const day = today();
+    const day = today(), b = cls.breakStart ? breakDay(cls) : null;
+    // The week with no classes is not silence, so those days are left out of the count.
+    const away = (t) => (b === null ? 0 : Math.max(0, Math.min(now, b + 7 * DAY) - Math.max(t, b)));
     return d.people.filter((p) => !p.user?.disabled).map((p) => {
       const rec = done?.get(p.userId), last = [rec?.at, p.user?.lastSeen, p.user?.createdAt].filter(Boolean).map((t) => (typeof t === 'number' ? t : Date.parse(t))).filter(Number.isFinite);
-      const s = { userId: p.userId, since: p.user ? weekOf(cls, new Date(p.user.createdAt || 0)) : 1, weeks: done ? rec?.weeks || {} : null, lastActive: last.length ? Math.max(...last) : NaN, missing: missing.get(p.userId) || missing.get(p.sisLoginId) || [], asked: asked.get(p.userId) || null };
+      const s = { userId: p.userId, since: p.user ? weekOf(cls, new Date(p.user.createdAt || 0)) : 1, weeks: done ? rec?.weeks || {} : null, lastActive: last.length ? Math.max(...last) + away(Math.max(...last)) : NaN, missing: missing.get(p.userId) || missing.get(p.sisLoginId) || [], asked: asked.get(p.userId) || null };
       const talk = said.get(p.sisLoginId)?.[0];
       return { ...p, reasons: reasonsFor(s, { week: w, firstWeek, now, due }), done: (s.weeks?.[w - 1]?.n || 0) + (s.weeks?.[w - 2]?.n || 0), waited: waitedOf(p.sisLoginId, w, d.lists), recent: !!talk && now - Date.parse(talk.contactedAt) < RECENT_DAYS * DAY, snoozed: snooze.get(p.sisLoginId) > day };
     });
@@ -182,6 +187,20 @@ export function register(api, ctx) {
       return d;
     });
   }
+
+  /** A student who changes groups takes this week's place on the list (or their wait) along, so the new TA sees why. */
+  ctx.moveContactRow = async (cls, login, from, to) => {
+    const st = ready(cls); if (!st.on || !st.open || !from || from === to) return;
+    await locked(cls.id, async () => {
+      const [a, b] = await Promise.all([from, to].map((g) => store.get('contactlists', `${g}:w${st.week}`)));
+      if (!a || !b) return;
+      const row = a.list.find((r) => r.sisLoginId === login), wait = (a.waiting || []).find((r) => r.sisLoginId === login);
+      const there = b.list.some((r) => r.sisLoginId === login) || (b.waiting || []).some((r) => r.sisLoginId === login);
+      if (row && !there) b.list.push({ ...row, order: b.list.length + 1 }); else if (wait && !there) (b.waiting ??= []).push(wait); else return;
+      a.list = a.list.filter((r) => r.sisLoginId !== login); a.waiting = (a.waiting || []).filter((r) => r.sisLoginId !== login);
+      await store.put('contactlists', b.id, b); await store.put('contactlists', a.id, a); // the new place first, so a failure never loses it
+    });
+  };
 
   // ---------- who may change what ----------
   /** The note and how the contact was made are the author's words. Only they or faculty may change or delete them. */
@@ -353,6 +372,11 @@ export function register(api, ctx) {
       // Shared by whoever looks after the group, so any of them may change it.
       change(r, req.user, { removed: what === 'remove' ? { reason, at: nowIso() } : null, snoozeUntil: what === 'snooze' ? new Date(Date.parse(day + 'T12:00:00Z') + weeks * 7 * DAY).toISOString().slice(0, 10) : null });
       await store.put('contactlists', doc.id, doc);
+      // Back on the list ends a snooze from an earlier week too, or they would vanish again next week.
+      if (what === 'add' || what === 'restore') for (const l of await store.find('contactlists', { classId: req.user.classId })) {
+        const old = l.id !== doc.id && l.list.find((x) => x.sisLoginId === login && x.snoozeUntil > day);
+        if (old) { change(old, req.user, { snoozeUntil: null }); await store.put('contactlists', l.id, l); }
+      }
     });
     res.json({ ok: true });
   });
@@ -383,6 +407,7 @@ export function register(api, ctx) {
     for (const cls of await store.find('classes')) {
       try {
         const st = ready(cls);
+        const end = ctx.dueAt(cls, 14); if (end !== null && now > end) continue; // the class is over
         if (!st.on || !st.open || !isDay(cls.termStart) || now < dayStart(cls.termStart, courseTz)) continue;
         const key = (u) => `${u.id}:${kind}:w${st.week}`, due = [];
         for (const u of (await store.find('users', { classId: cls.id })).filter((x) => x.role === 'ta' && !x.disabled && trained(x, now, courseTz))) if (!await store.get('nudgelog', key(u))) due.push(u);

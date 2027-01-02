@@ -84,7 +84,7 @@ module.exports = {
     title: "Three answers, no names",
     minutes: 20,
     steps: [
-      "Show the question and the four Texas sales figures. Everyone writes their own one-sentence answer first. (4 min)",
+      "Show the question and the figures. Everyone writes their own one-sentence answer first. (4 min)",
       "Show replies A, B and C with no source named. Vote for the one you'd send to Dana. One vote each. (3 min)",
       "Before the count, check it: every number in all three replies is correct. Find a different way to tell them apart. (5 min)",
       "Close the vote and show the result once. Open the notes on each reply. (4 min)",

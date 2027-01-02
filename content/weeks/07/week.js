@@ -5,7 +5,7 @@ module.exports = {
   lesson: {
     comps: ["critical", "design", "communication", "creativity", "diagnostic", "descriptive"],
     ag: [],
-    read: { id: "4b", n: "7.1", t: "Why Furniture Loses Money", more: ["4d"] },
+    read: { id: "4b", n: "7.1", t: "Where Furniture Loses Money", more: ["4d"] },
     build: "Lab 5: a trend that changes when you split it by group",
     reflect: "Which 'why' question surprised you?",
     due: "Feb 28",

@@ -90,7 +90,7 @@ const SHAPE = {
     const open = s.status === 'released';
     const out = keepOwn(s, 'case');
     if (!open) for (const k of ['ta', 'comment', 'reviewedBy', 'reviewedAt', 'signedOffBy', 'rubricId']) delete out[k];
-    out.status = open ? 'released' : 'pending';
+    out.status = open ? 'released' : s.status === 'closed' ? 'closed' : 'pending';
     out.checks = objective(s.checks);
     out.history = (s.history || []).filter((h) => h.role === 'student').map(({ at, action, version }) => ({ at, action, version }));
     return out;

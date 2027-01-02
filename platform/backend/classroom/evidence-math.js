@@ -4,6 +4,7 @@
 //   Counts are rounded to the nearest 10. Shares go in steps of 5 points, with "under 10%" and "90% or more" at the ends.
 //   A figure needs at least `min` people. A figure split into parts is shown only when every part has at least `min`
 //   people; otherwise the whole split is left out, because one missing part could be found by subtracting the others.
+import { WEEK_TOPIC } from './rubrics.js';
 const DECAY = 0.85;
 export const EARLY_TO = 7;      // weeks 1 to 7 are early, 8 to 14 are late
 export const FEW_PIECES = 20;   // below this, agreement figures move a lot by luck
@@ -20,6 +21,14 @@ export function step(x) {
 /** Shares of a whole split into parts, or null if any part has fewer than min people. */
 export const split = (counts, min) => { const all = counts.reduce((a, b) => a + b, 0); return counts.every((n) => n >= min) ? counts.map((n) => step(n / all)) : null; };
 
+/* A topic is assessed only in the weeks that teach it, but Canvas repeats its latest result in every later copy. So a
+   topic's result belongs to the last week that taught it. The four skills are assessed every week. */
+const ALWAYS = ['critical', 'design', 'communication', 'creativity'];
+function taughtIn(comp, week) {
+  if (ALWAYS.includes(comp)) return week;
+  const all = Object.keys(WEEK_TOPIC).map(Number).filter((w) => WEEK_TOPIC[w][0] === comp);
+  return all.length ? Math.max(0, ...all.filter((w) => w <= week)) : week;
+}
 /** Weekly outcome copies from Canvas as one list: [{ who, userId, week, comp, met, fresh }].
  *  fresh: new, or different from the copy before it. Canvas keeps only the latest result, so an unchanged one may be old. */
 export function fromSnapshots(snaps) {
@@ -29,8 +38,9 @@ export function fromSnapshots(snaps) {
     if (!who) continue;
     for (const [comp, x] of Object.entries(r.results || {})) {
       if (typeof x?.met !== 'boolean') continue;
-      const k = who + '|' + comp;
-      out.push({ who, userId: r.userId || null, week: s.week, comp, met: x.met, fresh: last.get(k) !== x.met });
+      const k = who + '|' + comp, week = taughtIn(comp, s.week);
+      if (!week) continue;
+      out.push({ who, userId: r.userId || null, week, comp, met: x.met, fresh: last.get(k) !== x.met });
       last.set(k, x.met);
     }
   }

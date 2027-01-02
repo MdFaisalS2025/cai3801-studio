@@ -8,7 +8,7 @@ self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-    for (const w of list) if (w.url.startsWith(self.location.origin) && "focus" in w) return w.focus();
+    for (const w of list) if (w.url.startsWith(self.location.origin) && "focus" in w) { const hash = new URL(url).hash; if (hash) w.postMessage({ hash }); return w.focus(); }
     return self.clients.openWindow(url);
   }));
 });

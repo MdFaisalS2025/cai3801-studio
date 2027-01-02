@@ -47,7 +47,7 @@ function vPrompt(){const P=ST.prompt||(ST.prompt={});const t=PROMPT_TASKS.find(x
     <div class="ingr" id="ingr">${sc.map(i=>`<span class="${i.ok?"on":""}">${i.ok?"✓":"○"} ${i.n}</span>`).join("")}</div>
     <details class="strong"><summary>See a strong prompt</summary><p class="small">${esc(STRONG[t.id])}</p></details>
     <div class="row"><button class="btn" id="prun" ${s.text.trim().length<20?"disabled":""}>Run it</button><span class="tiny soft" id="pmsg">${sampleOK?"Runs on "+esc(AI.label)+".":"No AI connected: you'll check an example answer."}</span></div></section>
-   <section class="card"><h3>3. Check the answer</h3>${m?`<p class="tiny soft">${s.source==="ai"?"AI answer":"Example answer"}. Green numbers match the data. Red ones don't.</p><div class="out">${m.html}</div>
+   <section class="card"><h3>3. Check the answer</h3>${m?`<p class="tiny soft">${s.source!=="ai"&&s.note?`<b>${esc(s.note)}</b> `:""}${s.source==="ai"?"AI answer":"Example answer"}. Green numbers match the data. Red ones don't.</p><div class="out">${m.html}</div>
     <p>${m.bad?`<b class="bad">${m.bad} number${m.bad>1?"s":""} not in the data.</b> Never pass these on.`:m.total?`<b class="ok">All ${m.total} numbers match.</b>`:"No numbers to check."}</p>
     ${s.mine&&s.mine.trim().length>10?(()=>{const mm=markOutput(s.mine,t.allowed);const wc=x=>String(x).trim().split(/\s+/).length;return `<div class="cmp"><b>Yours vs the AI's</b><div class="out">${mm.html}</div><p class="tiny soft">Yours: ${wc(s.mine)} words${mm.bad?`, ${mm.bad} number${mm.bad>1?"s":""} not in the data`:""}. AI: ${wc(s.out)} words${m.bad?`, ${m.bad} not in the data`:""}.</p>
      <p class="small"><b>Which would you send?</b> ${["Mine","The AI's","A mix"].map(o=>`<label><input type="radio" name="pick" value="${o}" ${s.pick===o?"checked":""}> ${o}</label>`).join(" ")}</p></div>`;})():""}
@@ -55,8 +55,8 @@ function vPrompt(){const P=ST.prompt||(ST.prompt={});const t=PROMPT_TASKS.find(x
     <button class="btn alt" id="pdone" ${s.done?"disabled":""}>${s.done?"Done ✓":"Finish (+30 XP)"}</button>${s.done?upNext("prompt",t.week):""}`:`<p class="soft">Run your prompt to see the answer here.</p><ul class="small soft"><li>AI can sound sure and still be wrong.</li><li>Check every number against the data.</li><li>Check it follows the rules.</li></ul>`}</section></div></div>`;}
 function bindPrompt(){const ta=$("#ptext");if(!ta)return;const P=ST.prompt,t=PROMPT_TASKS.find(x=>x.id===(P.cur||"caption"));const s=P[t.id];
   ta.oninput=()=>{s.text=ta.value;save();$("#ingr").innerHTML=promptScore(s.text).map(i=>`<span class="${i.ok?"on":""}">${i.ok?"✓":"○"} ${i.n}</span>`).join("");$("#prun").disabled=s.text.trim().length<20;};
-  $("#prun").onclick=async()=>{if(helpFirst(s.text))return;const b=$("#prun");b.disabled=true;$("#pmsg").textContent=sampleOK?"Asking "+AI.label+"…":"Showing an example answer.";
-    logPrompt("promptlab",s.text,{key:t.id});if(sampleOK){try{const sm=await getSample();const r=await sm(s.text,{modelTier:"quick",cache:false,task:"promptlab",fields:{exercise:t.id,text:s.text.trim().slice(0,1500)}});s.out=String(r.text||"").slice(0,1500);s.source="ai";}catch(e){s.out=t.example;s.source="example";$("#pmsg").textContent="The AI didn't answer, so here's an example.";}}
+  $("#prun").onclick=async()=>{if(helpFirst(s.text))return;const b=$("#prun");b.disabled=true;s.note="";$("#pmsg").textContent=sampleOK?"Asking "+AI.label+"…":"Showing an example answer.";
+    logPrompt("promptlab",s.text,{key:t.id});if(sampleOK){try{const sm=await getSample();const r=await sm(s.text,{modelTier:"quick",cache:false,task:"promptlab",fields:{exercise:t.id,text:s.text.trim().slice(0,1500)}});s.out=String(r.text||"").slice(0,1500);s.source="ai";}catch(e){s.out=t.example;s.source="example";s.note=(e&&e.message&&/^(bad_key|no_credit|bad_model|rate_limited|no_key)$/.test(e.code||"")?e.message+" ":"The AI didn't answer. ")+"Here's an example instead.";}}
     else{s.out=t.example;s.source="example";}
     logEvent("practiced","prompt-"+t.id,t.week);save();render();};
   document.querySelectorAll("[data-self]").forEach(c=>c.onchange=()=>{s.self[c.dataset.self]=c.checked;save();});
@@ -203,7 +203,7 @@ function verifyClick(e){const cs=e.target.closest("[data-vcase]"),lb=e.target.cl
   if(lb){const [i,k]=lb.dataset.vlab.split("|");s.lab[i]=k;save();render();return true;}
   if(ck){const right=c.claims.filter((x,i)=>s.lab[i]===x[1]).length;const first=!s.everDone;s.done=true;s.everDone=true;s.score=right;
     const xp=first?right*5:0;if(xp)ST.bonus=(ST.bonus||0)+xp;logEvent("practiced","verify-"+c.id,c.week,{score:right/c.claims.length});
-    toast(`${right} of ${c.claims.length} right${xp?` · +${xp} XP`:""}`);save();render();return true;}
+    toast(`${right} of ${c.claims.length} right${xp?` · +${xp} XP`:""}`);save();render();$("[data-vretry]")?.focus();return true;}
   if(rt){V[c.id]={lab:{},done:false,everDone:true,score:s.score};save();render();return true;}
   return true;}
 
@@ -269,7 +269,6 @@ let FEATURE_IDEAS=[
  ["Practice","Drag-and-drop Make builder","Assemble Make modules and fix broken Tableau fields, with instant feedback.","Student"],
  ["AI","Hint ladder","The tutor gives one step at a time, a hint before any answer.","Student"],
  ["Peers","Calibrated peer review","Grade 3 TA-scored samples first; your reviews count by how well you match.","Student, TA"],
- ["Peers","Study pods","Groups of 3–4 with a shared weekly assignment and pod XP.","Student"],
  ["Grading","AI vs TA gap report","Pass-rate and score gaps between AI first pass and TAs.","Faculty"]];
 function vFeatures(){const f=ST.ffilter||"All";/* "Simulated" describes the demo; in a class these pages use the class's own data */const all=FEATURES.filter(x=>!(window.CAI_BOOT&&!window.CAI_BOOT.aiGrade&&/^(AI first pass|Accept AI scores)/.test(x[1]))).map(x=>window.CAI_BOOT&&x[3]==="Simulated"?[x[0],x[1],x[2],"Live",x[4]]:x).concat(FEATURE_IDEAS.map(x=>[x[0],x[1],x[2],"Idea",x[3]]));const groups=[...new Set(all.map(x=>x[0]))];
   const st=["All","Live","Simulated","Built, not deployed","Planned","Idea"];const shown=all.filter(x=>f==="All"||x[3]===f);

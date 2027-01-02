@@ -271,6 +271,7 @@ export function register(api, ctx) {
       await event(req, 'moved', { sisLoginId: login, groupId: g.id, from });
       const was = from && await store.get('tagroups', from); if (was) await bump(was);
       await bump(g);
+      await ctx.moveContactRow?.(req.cls, login, from, g.id);
     });
     dropSnap(cid);
     res.json({ ok: true });

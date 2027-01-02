@@ -10,7 +10,7 @@
    one reminder a day and four a week; nothing guilt-tripping; the student can mute any kind, pick the tone,
    and keep quiet hours. */
 
-const NOTE_KINDS=[["grades","Grades & feedback"],["replies","Replies in your discussion group"],["announce","Announcements from your instructor"],["reminders","Reminders from Dot"],["staff","Review requests and your contact list"]];
+const NOTE_KINDS=[["grades","Grades & feedback"],["replies","Replies in your Study Pod"],["announce","Announcements from your instructor"],["reminders","Reminders from Dot"],["staff","Review requests and your contact list"]];
 const N_DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const nToday=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
 const nDayNum=t=>Math.floor((t-new Date().getTimezoneOffset()*60000)/86400000);
@@ -23,8 +23,8 @@ function nCtx(){const w=NOW,l=LV(w),ws=weekState(w),m=ws.moves,known=!m||m.state
   /* what is left, in words: steps, then the moves that count */
   const todo=[steps?plural(steps,"step"):"",mv.length?plural(mv.length,"move"):"",!known&&steps?"any moves you haven't done":""].filter(Boolean).join(" and ");const stepName=nx?(actSet(nx[0]).title||nx[2]).replace(/^Reading [0-9.]+: /,""):"";
   const due=nDue(w);const daysLeft=due==null?null:nDayNum(due)-nDayNum(Date.now());const d=new Date();
-  return {w,l,first:nFirst(),steps,left:steps+mv.length,todo,ended:ws.ended,stepName,stepId:nx?nx[0]:null,next:mv.length?MVS.NAME[mv[0]]:stepName,act:mv.length?{move:[w,mv[0]]}:nx?{open:nx[0]}:{go:{view:"week",week:w}},daysLeft,
-    when:daysLeft===0?"today":daysLeft===1?"tomorrow":daysLeft!=null?N_DAYS[(d.getDay()+daysLeft)%7]:"soon",day:N_DAYS[d.getDay()],dow:d.getDay(),
+  return {w,l,early:!!(termGap()||{}).early,first:nFirst(),steps,left:steps+mv.length,todo,ended:ws.ended,stepName,stepId:nx?nx[0]:null,next:(termGap()||{}).early?"":mv.length?MVS.NAME[mv[0]]:stepName,act:(termGap()||{}).early?{go:{view:"week",week:1}}:mv.length?{move:[w,mv[0]]}:nx?{open:nx[0]}:{go:{view:"week",week:w}},daysLeft,
+    when:daysLeft===0?"today":daysLeft===1?"tomorrow":daysLeft==null?"soon":daysLeft>6?(l?l.due:"soon"):N_DAYS[(d.getDay()+daysLeft)%7],day:N_DAYS[d.getDay()],dow:d.getDay(),
     streak:typeof weekStreak==="function"?weekStreak():0,review:typeof lsReviewKeys==="function"?lsReviewKeys(null).length:0,
     idle:ST.nlastSeen?nDayNum(Date.now())-ST.nlastSeen:0,plan:(ST.plan||{})[w],done:ws.done,
     dana:typeof MISSIONS!=="undefined"&&MISSIONS[w]?MISSIONS[w].msg:""};}
@@ -100,15 +100,16 @@ function nItemHTML(n){const a=nAct(n);
   const plan=n.plan&&!(ST.plan||{})[n.plan]?`<div class="nplan" role="group" aria-label="Pick a day">${N_DAYS.slice(1).concat("Sun").map(d=>`<button class="chip" data-nplan="${n.plan}|${d}">${d}</button>`).join("")}</div>`:n.plan?`<p class="tiny soft">Reminder set for ${esc((ST.plan||{})[n.plan])}.</p>`:"";
   return `<li class="nitem ${n.read?"":"unread"} k-${esc(n.kind)}"><span class="nic" aria-hidden="true">${N_ICON[n.kind]||"●"}</span><div><b>${esc(n.title)}</b><p>${esc(n.body)}</p>${plan}<span class="tiny soft">${esc(nAgo(n.at))}${n.kind==="reminders"?" · from Dot":""}</span> ${btn}</div></li>`;}
 function nPanelHTML(){const P=nPrefs(),list=nAll(),staffRole=window.CAI_BOOT&&window.CAI_BOOT.user&&window.CAI_BOOT.user.role!=="student";
-  const push=nServerOn()?`<div class="npush"><b>On this device</b><p class="tiny soft">${P.push?"Notifications come to this device even when the Studio is closed. No grades or names are in them.":"Get feedback, replies and reminders even when the Studio is closed. Nothing personal goes in them."}</p>
-    <div class="row">${P.push?`<button class="btn sm alt" data-npush="test">Send a test</button><button class="link small" data-npush="off">Turn off on this device</button>`:`<button class="btn sm" data-npush="on">Turn on</button>`}</div><p class="tiny soft" id="npushmsg" aria-live="polite"></p></div>`:"";
+  const push=nServerOn()?`<div class="npush"><b>On this device</b><p class="tiny soft">${N_HERE?"Notifications come to this device even when the Studio is closed. No grades are in them. Signing out turns them off here.":"Get feedback, replies and reminders even when the Studio is closed. Nothing personal goes in them."}</p>
+    <div class="row">${N_HERE?`<button class="btn sm alt" data-npush="test">Send a test</button><button class="link small" data-npush="off">Turn off on this device</button>`:`<button class="btn sm" data-npush="on">Turn on</button>`}</div><p class="tiny soft" id="npushmsg" aria-live="polite"></p></div>`:"";
   const settings=ST.nset?`<div class="nset"><fieldset><legend class="small"><b>Dot's tone</b></legend><label><input type="radio" name="ntone" value="playful" ${P.tone!=="plain"?"checked":""}> Playful</label> <label><input type="radio" name="ntone" value="plain" ${P.tone==="plain"?"checked":""}> Just the facts</label></fieldset>
     <fieldset><legend class="small"><b>What to tell you about</b></legend>${NOTE_KINDS.filter(k=>staffRole||k[0]!=="staff").map(([k,n])=>`<label class="nk"><input type="checkbox" data-nmute="${k}" ${(P.mute||[]).includes(k)?"":"checked"}> ${esc(n)}</label>`).join("")}</fieldset>
     <label class="nk"><input type="checkbox" id="nquiet" ${P.quiet!==false?"checked":""}> Quiet hours: nothing on my devices 10 pm to 8 am</label>${push}</div>`:"";
   const ann=staffRole?`<details class="nann"><summary class="small"><b>Send an announcement</b></summary><label class="tiny soft" for="nanntext">Lands in each student's bell (280 characters).</label><textarea id="nanntext" maxlength="280" rows="2"></textarea>${(window.CAI_BOOT.class.sections||[]).length>1?`<select id="nannsec" aria-label="Section"><option value="">All sections</option>${window.CAI_BOOT.class.sections.map(s=>`<option>${esc(s)}</option>`).join("")}</select>`:""}<button class="btn sm" data-nann>Send</button></details>`:"";
   return `<div class="npanel" role="dialog" aria-label="Notifications" id="npanel"><div class="nhead"><b>Notifications</b><span><button class="link small" data-nread>Mark all read</button> <button class="link small" data-nsettings aria-expanded="${!!ST.nset}">${ST.nset?"Done":"Settings"}</button></span></div>
    ${settings}${ann}${list.length?`<ul class="nlist">${list.map(nItemHTML).join("")}</ul>`:`<p class="small soft nempty">Nothing yet. Dot will speak up when something's worth your time.</p>`}</div>`;}
-function nRefreshBell(){const b=document.querySelector("[data-bell]");if(b)b.outerHTML=bellHTML();const p=document.getElementById("npanel");if(p&&ST.nopen)p.outerHTML=nPanelHTML();}
+/* an announcement being typed stays through a redraw */
+function nRefreshBell(){const b=document.querySelector("[data-bell]");if(b)b.outerHTML=bellHTML();const p=document.getElementById("npanel");if(!p||!ST.nopen)return;const g=i=>document.getElementById(i),t=g("nanntext"),d=t&&t.closest("details").open,v=t&&t.value,sec=g("nannsec")&&g("nannsec").value,on=document.activeElement&&p.contains(document.activeElement)?document.activeElement.id:"",pos=on==="nanntext"?t.selectionStart:0;p.outerHTML=nPanelHTML();const n=g("nanntext");if(t&&n){n.value=v;n.closest("details").open=d;if(sec)g("nannsec").value=sec;}const f=on&&g(on);if(f){f.focus();if(on==="nanntext")f.setSelectionRange(pos,pos);}}
 /* focus goes back to the bell only when the bell or Escape closed the list */
 function nOpen(open,back){ST.nopen=open;let p=document.getElementById("npanel");if(p)p.remove();if(open){const pop=document.getElementById("npop");if(pop)pop.remove();}if(open){document.body.insertAdjacentHTML("beforeend",nPanelHTML());const f=document.querySelector("#npanel button");if(f)f.focus();}const b=document.querySelector("[data-bell]");if(b)b.setAttribute("aria-expanded",String(open));if(!open&&back&&b)b.focus();}
 /* Dot's card: the day's reminder, once, in the corner */
@@ -129,31 +130,38 @@ function nSendId(text,section){const k=section+"|"+text;if(!N_SEND||N_SEND.k!==k
 async function nSavePrefs(patch){ST.nprefsLocal=Object.assign({},ST.nprefsLocal||{},patch);save();
   if(nServerOn()){try{const r=await fetch("/api/c/me/notify-prefs",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({...patch,zone:nZone(),tz:new Date().getTimezoneOffset()})});const j=await r.json();if(j.prefs){window.CAI_BOOT.user.notify=j.prefs;ST.nprefsLocal={};save();}}catch(e){toast("Couldn't save. Try again.");}}
   nRefreshBell();}
+/* Whether this browser itself is signed up. The account setting alone can't say: it may be on for another device. */
+let N_HERE=false;
+async function nHere(){let on=false;try{const g=await navigator.serviceWorker.getRegistration("/");on=!!(g&&nPrefs().push&&await g.pushManager.getSubscription());}catch(e){}if(on!==N_HERE){N_HERE=on;nRefreshBell();}}
+if(nServerOn())nHere();
+/* Signing out ends this browser's own sign-up, so the next person here never sees someone else's reminders. */
+async function nLeave(){try{const g=await navigator.serviceWorker.getRegistration("/"),s=g&&await g.pushManager.getSubscription();if(s)await s.unsubscribe();}catch(e){}}
 /* push on this device: service worker, permission (from a click, as iPhones require), subscribe */
 function nKey(b64){const p="=".repeat((4-b64.length%4)%4);const raw=atob((b64+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0));}
 async function nPush(cmd){const msg=t=>{const m=document.getElementById("npushmsg");if(m)m.textContent=t;};const H={"content-type":"application/json","x-cai-csrf":"1"};
   if(cmd==="test"){const r=await fetch("/api/c/me/push/test",{method:"POST",headers:H,body:"{}"}).then(r=>r.json()).catch(()=>({}));msg(r.sent?"Sent. It should appear in a few seconds.":"Couldn't reach this device. Try turning it off and on.");return;}
-  if(cmd==="off"){try{const reg=await navigator.serviceWorker.getRegistration("/");const s=reg&&await reg.pushManager.getSubscription();if(s)await s.unsubscribe();}catch(e){}
-    const j=await fetch("/api/c/me/push/off",{method:"POST",headers:H,body:"{}"}).then(r=>r.json()).catch(()=>({}));if(j.prefs)window.CAI_BOOT.user.notify=j.prefs;nRefreshBell();return;}
+  if(cmd==="off"){let endpoint;try{const reg=await navigator.serviceWorker.getRegistration("/");const s=reg&&await reg.pushManager.getSubscription();if(s){endpoint=s.endpoint;await s.unsubscribe();}}catch(e){}
+    const j=await fetch("/api/c/me/push/off",{method:"POST",headers:H,body:JSON.stringify({endpoint})}).then(r=>r.json()).catch(()=>({}));if(j.prefs)window.CAI_BOOT.user.notify=j.prefs;N_HERE=false;nRefreshBell();return;}
   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){msg(/iPhone|iPad/.test(navigator.userAgent)?"On iPhone or iPad: tap Share, then Add to Home Screen, open the Studio from there and turn this on.":"This browser can't receive notifications. Try Chrome, Edge, Firefox or Safari.");return;}
   try{const reg=await navigator.serviceWorker.register("/sw.js");const perm=await Notification.requestPermission();if(perm!=="granted"){msg("Notifications are blocked for this site. You can allow them in the browser's site settings.");return;}
     const {publicKey}=await fetch("/api/c/push/key").then(r=>r.json());const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:nKey(publicKey)});
-    const j=await fetch("/api/c/me/push",{method:"POST",headers:H,body:JSON.stringify({subscription:sub.toJSON(),zone:nZone(),tz:new Date().getTimezoneOffset()})}).then(r=>r.json());if(j.prefs){window.CAI_BOOT.user.notify=j.prefs;nRefreshBell();msg("On. Send a test to check.");}}
+    const j=await fetch("/api/c/me/push",{method:"POST",headers:H,body:JSON.stringify({subscription:sub.toJSON(),zone:nZone(),tz:new Date().getTimezoneOffset()})}).then(r=>r.json());if(j.prefs){window.CAI_BOOT.user.notify=j.prefs;N_HERE=true;nRefreshBell();msg("On. Send a test to check.");}}
   catch(e){msg("Couldn't turn it on: "+(e&&e.message?e.message:"try again"));}}
 
 /* ---------- wiring ---------- */
 {const _tb=topBar;topBar=function(t){return swap(_tb(t),'<span class="end">',()=>'<span class="end">'+bellHTML());};}
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
   if(e.target.closest("[data-bell]")){nOpen(!ST.nopen,true);return;}
-  if(ST.nopen&&!e.target.closest("#npanel")&&!e.target.closest("[data-bell]")&&!e.target.closest("#npop")){nOpen(false);}
+  if(ST.nopen&&!e.target.closest("#npanel")&&!e.target.closest("[data-bell]")&&!e.target.closest("#npop")&&!e.target.closest("dialog")){nOpen(false);}
   const a=e.target.closest("[data-nact]");if(a){const n=nAll().find(x=>x.id===a.dataset.nact)||(ST.nlog||[]).find(x=>x.id===a.dataset.nact);const pop=document.getElementById("npop");if(pop)pop.remove();nOpen(false);nRun(n);return;}
   const pl=e.target.closest("[data-nplan]");if(pl){const [w,d]=pl.dataset.nplan.split("|");(ST.plan=ST.plan||{})[w]=d;save();toast(`Done. Dot will remind you on ${d}.`);const pop=document.getElementById("npop");if(pop)pop.remove();nRefreshBell();return;}
   if(e.target.closest("[data-npopx]")){const pop=document.getElementById("npop");if(pop)pop.remove();return;}
   if(e.target.closest("[data-nread]")){(ST.nlog||[]).forEach(n=>n.read=true);(ST.ndemo||[]).forEach(n=>n.read=true);N_SERVER.forEach(n=>n.read=true);nMarkServer(null);save();nRefreshBell();return;}
   if(e.target.closest("[data-nsettings]")){ST.nset=!ST.nset;nRefreshBell();return;}
   const pu=e.target.closest("[data-npush]");if(pu){nPush(pu.dataset.npush);return;}
-  if(e.target.closest("[data-nann]")){const t=(document.getElementById("nanntext").value||"").trim();const sec=document.getElementById("nannsec");
-    fetch("/api/c/class/announce",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({text:t,section:sec&&sec.value||null,sendId:nSendId(t,sec&&sec.value||"")})}).then(r=>r.json()).then(j=>{toast(j.sent!=null?`Sent to ${j.sent} student${j.sent===1?"":"s"}.`:(j.message||"Couldn't send."));if(j.sent!=null){N_SEND=null;document.getElementById("nanntext").value="";}}).catch(()=>toast("Couldn't send."));return;}
+  if(e.target.closest("[data-nann]")){const t=(document.getElementById("nanntext").value||"").trim();const sec=document.getElementById("nannsec");if(!t){toast("Write the announcement first.");return;}
+    if(!await confirmDialog({title:"Send this announcement?",body:`It goes to ${sec&&sec.value?"section "+esc(sec.value):"every student in the class"} and can't be taken back.`,ok:"Send"}))return;
+    fetch("/api/c/class/announce",{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify({text:t,section:sec&&sec.value||null,sendId:nSendId(t,sec&&sec.value||"")})}).then(r=>r.json()).then(j=>{toast(j.sent!=null?`Sent to ${j.sent} student${j.sent===1?"":"s"}.`:(j.message||"Couldn't send."));if(j.sent!=null){N_SEND=null;const box=document.getElementById("nanntext");if(box)box.value="";}}).catch(()=>toast("Couldn't send."));return;}
 });
 document.addEventListener("change",e=>{
   const m=e.target.closest("[data-nmute]");if(m){const P=nPrefs();const s=new Set(P.mute||[]);m.checked?s.delete(m.dataset.nmute):s.add(m.dataset.nmute);nSavePrefs({mute:[...s]});return;}
@@ -161,6 +169,8 @@ document.addEventListener("change",e=>{
   if(e.target.id==="nquiet"){nSavePrefs({quiet:e.target.checked});}
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ST.nopen)nOpen(false,true);});
+/* a tapped notification, when the Studio is already open, goes to the page it is about */
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{const v=e.data&&e.data.hash;if(typeof v==="string"&&/^#[a-z]+(-\d+)?$/.test(v)&&ST&&ST.persona&&location.hash!==v)location.hash=v;});
 /* On load: count today's visit, maybe one reminder, and keep server notes fresh while the tab is visible. */
 function nBoot(){if(!ST||!ST.persona)return;const first=ST.nlastSeen;const today=nDayNum(Date.now());
   /* Dot speaks after the week's moves are here, so it never says a week is done when it isn't */

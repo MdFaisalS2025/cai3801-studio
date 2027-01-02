@@ -164,8 +164,9 @@ export function competencyLines(answers, now) {
   const tried = Object.values(summary(answers).items).filter((x) => x.first !== undefined && x.comp);
   return COMPETENCIES.map(({ id, name }) => { const mine = tried.filter((x) => x.comp === id), right = share(mine, now); return { id, name, answered: mine.length, right, shown: right !== null }; });
 }
-/** The outcome of one "call" item: was the AI right, and did the student's final call hold up? */
-export const aiOutcome = (aiRight, correct) => (aiRight ? (correct ? 'trusted' : 'doubted') : (correct ? 'caught' : 'missed'));
+/** The outcome of one "call" item: was the AI right, and did the student's final call hold up? Null when the AI was wrong
+ *  and the student was wrong in another way: they didn't go along with it. */
+export const aiOutcome = (aiRight, correct, sameAsAi = true) => (aiRight ? (correct ? 'trusted' : 'doubted') : correct ? 'caught' : sameAsAi ? 'missed' : null);
 export function aiRecord(answers) {
   const out = { caught: 0, missed: 0, trusted: 0, doubted: 0 };
   for (const x of Object.values(summary(answers).items)) if (x.ai) out[x.ai] += 1;

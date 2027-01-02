@@ -5,7 +5,7 @@
   "description": "Backend scaffold for CAI 3801 Studio: shared rules, LLM providers, API, MCP server, GCP infra.",
   "type": "module",
   "engines": {
-    "node": ">=22.9"
+    "node": ">=24"
   },
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",

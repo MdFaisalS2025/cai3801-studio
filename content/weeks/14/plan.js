@@ -44,7 +44,7 @@ module.exports = {
       done: "One number, its cost and its risk are ready to say out loud."
     }
   ],
-  launch: "Time one full rehearsal. It must be five minutes or less. Then check that the video link opens in a private browser window.",
+  launch: "Time one full rehearsal. It must be five minutes or less. Then check that the video link opens in a private browser window after you sign in with a USF account.",
   errors: [
     {
       see: "The video link doesn't open.",

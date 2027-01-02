@@ -48,7 +48,12 @@ button.btn:active:not(:disabled){transform:translateY(3px);box-shadow:none}
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function api(path,body){const r=await fetch("/api/c"+path,body?{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify(body)}:{});let j={};try{j=await r.json();}catch(e){}if(!r.ok)throw new Error(j.message||"Something went wrong. Try again.");return j;}
+async function api(path,body){const r=await fetch("/api/c"+path,body?{method:"POST",headers:{"content-type":"application/json","x-cai-csrf":"1"},body:JSON.stringify(body)}:{});let j={};try{j=await r.json();}catch(e){}if(!r.ok)throw Object.assign(new Error(j.message||"Something went wrong. Try again."),{status:r.status});return j;}
+/* A personal link works once. It is kept for this tab only, so a reload before it is used doesn't lose it. */
+const LINK=k=>{let t=decodeURIComponent(location.hash.slice(1));try{if(t)sessionStorage.setItem("cai-link:"+k,Date.now()+"|"+t);else{/* kept ten minutes, so a reload works */const [at,...v]=(sessionStorage.getItem("cai-link:"+k)||"").split("|");if(Date.now()-at<600000)t=v.join("|");else sessionStorage.removeItem("cai-link:"+k);}}catch(e){}return t;};
+const linkUsed=()=>{try{["reset","invite","claim"].forEach(k=>sessionStorage.removeItem("cai-link:"+k));}catch(e){}};
+/* The link was not refused: the server could not be asked. */
+function linkWait(){$("#card").innerHTML=`<h1>We couldn't check your link</h1><p class="sub" role="alert">Your link may still be good. Check your connection and try again.</p><button class="btn" type="button" id="again">Try again</button>`;$("#again").onclick=()=>location.reload();}
 const PRIVACY=savePrompts=>`<details><summary>How your data is used</summary><p>Your instructor and TAs can see your progress, your reading time, how you do on each skill, and the work you submit. The class records your instructor can download also hold your practice answers, what you send in class activities, and drafts saved in your account.</p><p>Your TA may contact you if you fall behind, and may keep a short note about it. The Studio keeps a log of which staff member opened which student's record.</p><p>The course doesn't save what you type to an AI or what it answers. Your browser keeps them until you sign out. ${savePrompts?"If you agree, your teaching team also gets a copy of the prompts you write (not the answers), to coach your prompting and to grade work that asks about it. You can change that choice any time on your Account page.":"Your instructor and TAs can't see them."} AI is optional, and no credit depends on it. If your class lets you connect your own AI key, your messages go straight to that company, and our server never sees the key or the messages.</p><p>Notifications stay inside the Studio unless you turn on push for a device. Push messages never show grades or other people's names.</p><p>You can download your data on your Account page at any time. You can ask your instructor to delete your account. The <a href="/privacy" target="_blank">Privacy</a> page lists everything that is kept.</p></details>`;
 /* Everything the server stores about a student, one row per kind. tests/privacy.test.js compares it with
    platform/backend/classroom/collections.js, so a new kind of record can't be added without a row here.
@@ -105,8 +110,8 @@ async function main(){
   if(p[0]==="join")return join(p[1]||"");
   if(p[0]==="forgot")return forgot();
   if(p[0]==="privacy")return privacy();
-  if(p[0]==="reset"||p[0]==="invite"){/* new links carry the token after #, which is never sent to the server or its logs */const tk=decodeURIComponent(location.hash.slice(1))||p[1]||"";try{history.replaceState(null,"","/"+p[0]);}catch(_){}return token(tk);}
-  if(p[0]==="claim"){const tk=decodeURIComponent(location.hash.slice(1));try{history.replaceState(null,"","/claim");}catch(_){}return claim(tk);}
+  if(p[0]==="reset"||p[0]==="invite"){/* new links carry the token after #, which is never sent to the server or its logs */const tk=LINK(p[0])||p[1]||"";try{history.replaceState(null,"","/"+p[0]);}catch(_){}return token(tk);}
+  if(p[0]==="claim"){const tk=LINK("claim");try{history.replaceState(null,"","/claim");}catch(_){}return claim(tk);}
   return login();
 }
 function login(){form("Sign in","Use the email and password you joined with.",F.email()+F.pw(false),"Sign in",`<div class="links"><a href="/join">I have a class code</a><a href="/forgot">Forgot your password?</a></div>`);
@@ -114,7 +119,7 @@ function login(){form("Sign in","Use the email and password you joined with.",F.
 async function join(code){
   if(!code){form("Join your class","Enter the class code your instructor gave you.",`<label for="code">Class code</label><input type="text" id="code" autocomplete="off" placeholder="ABCD-EFGH" required>`,"Continue",`<div class="links"><a href="/login">I already have an account</a></div>`);
     $("#f").onsubmit=e=>{e.preventDefault();const c=val("code").trim();if(c)location.href="/join/"+encodeURIComponent(c);};$("#code").focus();return;}
-  let info;try{info=await api("/join/"+encodeURIComponent(code));}catch(e){$("#card").innerHTML=`<h1>Code not found</h1><p class="sub">${esc(e.message)}</p><div class="links"><a href="/join">Try another code</a><a href="/login">Sign in</a></div>`;return;}
+  let info;try{info=await api("/join/"+encodeURIComponent(code));}catch(e){if(e.status===403){$("#card").innerHTML=`<h1>Use your personal link</h1><p class="sub">${esc(e.message)}</p><div class="links"><a href="/login">Sign in</a></div>`;return;}$("#card").innerHTML=`<h1>${e.status===404?"Code not found":"We couldn't check that code"}</h1><p class="sub">${esc(e.message)}</p><div class="links"><a href="/join">Try another code</a><a href="/login">Sign in</a></div>`;return;}
   const asks=info.savePrompts!==false;// only some classes collect prompts
   form("Join "+esc(info.className),`${esc(info.term)} · ${esc(info.instructor)}. Create your account.`,F.name().replace("</label>","</label><div class=\"hint\" style=\"margin:-2px 0 6px\">Use your name as it appears in Canvas, so your instructor and TA recognize you.</div>")+F.email().replace(/(<input[^>]*>)$/,"$1<div class=\"hint\">Use your USF email. Grades go into Canvas by the part before @usf.edu, so it has to be the email Canvas knows.</div>")+F.pw(true)+`<label class="chk"><input type="checkbox" id="consent" required> <span>I understand my instructor and TAs can see my work, my progress and my reading time.</span></label>`+(asks?`
   <fieldset class="pc" style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0"><legend style="font-weight:600;padding:0 4px">Save my AI prompts for the teaching team?</legend>
@@ -123,7 +128,7 @@ async function join(code){
   const secs=info.sections||[];if(secs.length>1){$('label[for="name"]').insertAdjacentHTML("beforebegin",`<label for="sec">Your section</label><select id="sec" required style="width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:inherit"><option value="">Choose your section</option>${secs.map(x=>`<option>${esc(x)}</option>`).join("")}</select>`);}
   bind(()=>{const miss=(id,m)=>{const el=$("#"+id);if(el&&!String(el.value||"").trim()){el.focus();throw new Error(m);}};
     if(secs.length>1)miss("sec","Choose your section.");miss("name","Enter your name as it appears in Canvas.");miss("email","Enter your USF email.");miss("pw","Choose a password of at least 10 characters.");
-    if(!$("#consent").checked){$("#consent").focus();throw new Error("Tick the box to confirm you understand who can see your work.");}
+    if(!$("#consent").checked){$("#consent").focus();throw new Error("Check the box to confirm you understand who can see your work.");}
     const pc=document.querySelector('input[name="pc"]:checked');if(asks&&!pc){const r=document.querySelector('input[name="pc"]');if(r)r.focus();throw new Error("Choose yes or no for saving your AI prompts.");}
     return api("/join",{code,name:val("name"),email:val("email"),password:val("pw"),consent:$("#consent").checked,promptConsent:asks?pc.value==="yes":undefined,section:secs.length>1?val("sec"):secs[0]});});}
 /* Someone already signed in opened a join link (common when testing several roles on one computer). */
@@ -146,7 +151,7 @@ function privacy(){$("#card").style.maxWidth="720px";$("#card").innerHTML=`<h1>P
   <p>Some things are kept in your browser and not on our server: weekly answers you typed and haven't saved, your chats with AI tools, and app code an AI wrote for you. They are cleared when you sign out. Chats and app code are also cleared when someone else signs in to the Studio in the same browser.</p>
   <p>If you're signed out or lose your connection before your work is saved, that work waits in this browser and is saved the next time you sign in here. The Studio never shows it to the next person who signs in. After 14 days, it is deleted the next time someone else uses the Studio in this browser.</p>
   <p>Before January 2027 the Studio kept some of those chats and that app code in your account. The next time you open it, they move to your browser and leave our server. Until then only you can get them, in Download my data.</p>
-  <p>Your own AI key, if you use one, also stays in the browser. It goes when you sign out, unless you ticked "Remember this key on this device". On a shared computer, always sign out.</p>
+  <p>Your own AI key, if you use one, also stays in the browser. It goes when you sign out, unless you checked "Remember this key on this device". On a shared computer, always sign out.</p>
   <h2>AI</h2>
   <p>AI is optional, and you never need it to finish the course. Your instructor chooses one of three ways.</p>
   <ul><li><b>No AI.</b> Nothing is sent to an AI company.</li>
@@ -158,19 +163,19 @@ function privacy(){$("#card").style.maxWidth="720px";$("#card").innerHTML=`<h1>P
   <p>The pages load their fonts from Google, so Google sees your internet address. Push messages go through the company that makes your browser. The company that hosts the Studio stores the class database and may keep its own logs of visits.</p>
   <h2>Questions</h2><p>Ask your instructor. This page says what the software does. It doesn't replace the university's own policies or your rights under them.</p><div class="links"><a href="/login">Sign in</a></div>`;}
 async function token(t){
-  let info;try{info=await api("/link/info",{token:t});}catch(e){$("#card").innerHTML=`<h1>This link no longer works</h1><p class="sub">${esc(e.message)}</p>${location.pathname.startsWith("/reset")?`<a class="btn" href="/forgot">Ask for a new reset link</a>`:`<p class="sub">Ask your instructor for a new invitation.</p>`}<div class="links"><a href="/login">Sign in</a></div>`;return;}
-  if(info.kind==="reset"){form("Set a new password",`For ${esc(info.email)}.`,F.pw(true),"Save and sign in");bind(()=>api("/link/use",{token:t,password:val("pw")}));}
-  else{form("Join as a TA",`You've been invited to help with ${esc(info.className)}.`,F.name()+F.email()+F.pw(true),"Create TA account");bind(()=>api("/link/use",{token:t,name:val("name"),email:val("email"),password:val("pw")}));}}
+  let info;try{info=await api("/link/info",{token:t});}catch(e){if(!(e.status>=400&&e.status<500&&e.status!==429))return linkWait();linkUsed();$("#card").innerHTML=`<h1>This link no longer works</h1><p class="sub">${esc(e.message)}</p>${location.pathname.startsWith("/reset")?`<a class="btn" href="/forgot">Ask for a new reset link</a>`:`<p class="sub">Ask your instructor for a new invitation.</p>`}<div class="links"><a href="/login">Sign in</a></div>`;return;}
+  if(info.kind==="reset"){form("Set a new password",`For ${esc(info.email)}.`,F.pw(true),"Save and sign in");bind(()=>api("/link/use",{token:t,password:val("pw")}).then(r=>{linkUsed();return r;}));}
+  else{form("Join as a TA",`You've been invited to help with ${esc(info.className)}.`,F.name()+F.email()+F.pw(true),"Create TA account");bind(()=>api("/link/use",{token:t,name:val("name"),email:val("email"),password:val("pw")}).then(r=>{linkUsed();return r;}));}}
 /* A student's personal link. The page never shows a name or an email, in case the link reached the wrong person. */
 async function claim(t){
-  const dead=m=>{$("#card").innerHTML=`<h1>This link no longer works</h1><p class="sub">${esc(m.replace(/^This link no longer works\. /,""))}</p><div class="links"><a href="/login">Sign in</a></div>`;};
+  const dead=m=>{$("#card").innerHTML=`<h1>This link no longer works</h1><p class="sub">${esc(m.replace(/^This link no longer works\. /,""))}</p><p class="sub">Already set up your account? Sign in with your USF email.</p><div class="links"><a href="/login">Sign in</a></div>`;};
   let info;try{info=await api("/claim/info",{token:t});}catch(e){return dead(e.message);}
   form("Set up your account",`For ${esc(info.className)}.`,`<label for="netid">Your NetID</label><input type="text" id="netid" autocomplete="username" autocapitalize="none" spellcheck="false" required><div class="hint">The part of your USF email before the @.</div>`+F.pw(true)+`<label class="chk"><input type="checkbox" id="consent"> <span>I understand my instructor and TAs can see my work, my progress and my reading time.</span></label>`+PRIVACY(info.savePrompts===true),"Create account",`<div class="links"><a href="/privacy" target="_blank">Privacy</a></div>`);
   $("#f").noValidate=true;$("#netid").focus();
   $("#f").onsubmit=async e=>{e.preventDefault();const b=$("#go"),fail=(m,id)=>{$("#err").textContent=m;if(id)$("#"+id).focus();};
-    if(!val("netid").trim())return fail("Enter your NetID.","netid");if(val("pw").length<10)return fail("Choose a password of at least 10 characters.","pw");if(!$("#consent").checked)return fail("Tick the box to confirm you understand who can see your work.","consent");
+    if(!val("netid").trim())return fail("Enter your NetID.","netid");if(val("pw").length<10)return fail("Choose a password of at least 10 characters.","pw");if(!$("#consent").checked)return fail("Check the box to confirm you understand who can see your work.","consent");
     b.disabled=true;$("#err").textContent="";
-    try{const r=await api("/claim/use",{token:t,netid:val("netid"),password:val("pw"),consent:true});
+    try{const r=await api("/claim/use",{token:t,netid:val("netid"),password:val("pw"),consent:true});linkUsed();
       $("#card").innerHTML=`<h1 tabindex="-1">You're in</h1><p>Next time, sign in with <b>${esc(r.user.email)}</b> and your new password.</p><button class="btn" id="open">Open the Studio</button>`;$("#open").onclick=()=>{location.href="/";};$("#open").focus();
     }catch(err){b.disabled=false;if(/no longer works/.test(err.message))return dead(err.message);fail(err.message,"netid");}};}
 function setup(){form("Set up your course","First run. This creates the faculty account and the class. Use the configured setup code or the code printed at local startup.",
